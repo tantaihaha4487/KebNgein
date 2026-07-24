@@ -169,6 +169,49 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
     }
   });
 
+  /**
+   * Regression test for the cycleRunKey unique-sparse-index bug (QA_REPORT.md
+   * Top Issue #1): every non-recurring (urgent) collection used to get an
+   * explicit cycleRunKey of null, and Mongo's sparse index still indexes an
+   * explicitly-null field, so only ONE urgent collection could ever exist —
+   * every subsequent one 500'd. Deliberately does NOT delete the first
+   * collection before creating the second, unlike the test above, since that
+   * cleanup-before-next-test pattern is exactly what let the bug hide.
+   */
+  test("creating a second urgent collection succeeds without deleting the first", async ({ page, context }) => {
+    await loginAsAdmin(context);
+    const firstTitle = `E2E Urgent First ${randomUUID()}`;
+    const secondTitle = `E2E Urgent Second ${randomUUID()}`;
+    const member = await seedEligibleMember("E2E Urgent Repeat Member");
+
+    async function createUrgentCollection(title: string): Promise<void> {
+      await page.goto("/admin/collections/new");
+      await page.waitForLoadState("networkidle");
+      await page.getByLabel("หัวข้อรายการ").fill(title);
+      await page.getByLabel("เหตุผล").fill("E2E repeat-creation regression test");
+      await page.getByLabel("จำนวนเงินต่อคน (บาท)").fill("10");
+      const confirmDialog = page.getByRole("alertdialog");
+      await clickUntilVisible(page.getByRole("button", { name: "ตรวจสอบก่อนสร้างรายการ" }), confirmDialog);
+      await confirmDialog.getByRole("button", { name: "ยืนยันสร้างรายการ" }).click();
+      await expect(page).toHaveURL(/\/admin\/collections\/[a-f0-9]+$/);
+      await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    }
+
+    try {
+      await createUrgentCollection(firstTitle);
+      await createUrgentCollection(secondTitle);
+
+      await page.goto("/admin/collections");
+      await expect(page.locator("tbody tr").filter({ hasText: firstTitle })).toBeVisible();
+      await expect(page.locator("tbody tr").filter({ hasText: secondTitle })).toBeVisible();
+    } finally {
+      await deleteCollectionsByTitle(firstTitle);
+      await deleteCollectionsByTitle(secondTitle);
+      await deleteMockUser(member.email);
+      await deleteStudentRecord(member.studentId);
+    }
+  });
+
   test("existing credit balance auto-covers the payment as paid_by_credit", async ({ page, context }) => {
     await loginAsAdmin(context);
     const title = `E2E Urgent Credit ${randomUUID()}`;

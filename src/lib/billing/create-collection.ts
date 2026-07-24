@@ -51,7 +51,7 @@ export async function createCollectionWithPayments(input: CreateCollectionInput)
   const collection = await CollectionModel.create({
     type: input.type,
     billingCycleId: input.billingCycleId ?? null,
-    cycleRunKey: input.cycleRunKey ?? null,
+    ...(input.cycleRunKey ? { cycleRunKey: input.cycleRunKey } : {}),
     title: input.title,
     reason: input.reason,
     amountPerMemberSatang: input.amountPerMemberSatang,
