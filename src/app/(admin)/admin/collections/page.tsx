@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel } from "@/lib/db/models";
 import { formatBahtWithUnit } from "@/lib/validation/amount";
 import { formatDateTime } from "@/lib/format-date";
+import { cn } from "@/lib/utils";
 import type { CollectionStatus, CollectionType } from "@/lib/constants";
 
 const TYPE_LABELS: Record<CollectionType, string> = {
@@ -36,7 +37,7 @@ export default async function AdminCollectionsPage() {
     <main className="flex flex-1 flex-col gap-4 px-4 py-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">รายการเก็บเงิน</h1>
-        <Button render={<Link href="/admin/collections/new" />}>เรียกเงินด่วน</Button>
+        <Link href="/admin/collections/new" className={cn(buttonVariants())}>เรียกเงินด่วน</Link>
       </div>
 
       <Card>

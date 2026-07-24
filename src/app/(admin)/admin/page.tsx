@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { dbConnect } from "@/lib/db/connect";
 import { UserModel } from "@/lib/db/models";
+import { cn } from "@/lib/utils";
 
 export default async function AdminDashboardPage() {
   await dbConnect();
@@ -19,7 +20,7 @@ export default async function AdminDashboardPage() {
         </CardHeader>
         <CardContent className="flex items-center justify-between gap-4">
           <p className="text-3xl font-bold">{pendingCount}</p>
-          <Button render={<Link href="/admin/pending" />}>ไปที่คิวตรวจสอบ</Button>
+          <Link href="/admin/pending" className={cn(buttonVariants())}>ไปที่คิวตรวจสอบ</Link>
         </CardContent>
       </Card>
 
@@ -29,9 +30,9 @@ export default async function AdminDashboardPage() {
           <CardDescription>ให้/ถอดสิทธิ์แอดมินของสมาชิกที่ใช้งานอยู่</CardDescription>
         </CardHeader>
         <CardContent>
-          <Button variant="outline" render={<Link href="/admin/members" />}>
+          <Link href="/admin/members" className={cn(buttonVariants({ variant: "outline" }))}>
             จัดการสมาชิก
-          </Button>
+          </Link>
         </CardContent>
       </Card>
     </main>

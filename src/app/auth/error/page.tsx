@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { SAFE_ERROR_MESSAGES_TH } from "@/lib/constants";
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -28,9 +29,9 @@ export default async function AuthErrorPage({
           <CardDescription>{message}</CardDescription>
         </CardHeader>
         <CardContent>
-          <Button render={<Link href="/" />} className="w-full">
+          <Link href="/" className={cn(buttonVariants(), "w-full")}>
             กลับไปหน้าเข้าสู่ระบบ
-          </Button>
+          </Link>
         </CardContent>
       </Card>
     </main>

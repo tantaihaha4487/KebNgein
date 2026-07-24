@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RoleToggleDialog } from "@/components/admin/role-toggle-dialog";
 import { dbConnect } from "@/lib/db/connect";
 import { UserModel } from "@/lib/db/models";
 import { formatBahtWithUnit } from "@/lib/validation/amount";
+import { cn } from "@/lib/utils";
 
 const ERROR_MESSAGES: Record<string, string> = {
   "invalid-role": "บทบาทไม่ถูกต้อง",
@@ -66,9 +67,9 @@ export default async function AdminMembersPage({
                   </TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-2">
-                      <Button size="sm" variant="outline" render={<Link href={`/admin/members/${user._id}`} />}>
+                      <Link href={`/admin/members/${user._id}`} className={cn(buttonVariants({ size: "sm", variant: "outline" }))}>
                         ยอดคงเหลือ
-                      </Button>
+                      </Link>
                       <RoleToggleDialog
                         userId={String(user._id)}
                         userName={user.name}

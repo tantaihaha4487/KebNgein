@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, NotificationJobModel } from "@/lib/db/models";
 import { formatDateTime } from "@/lib/format-date";
+import { cn } from "@/lib/utils";
 import type { NotificationJobStatus, NotificationJobType } from "@/lib/constants";
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -71,14 +72,18 @@ export default async function AdminNotificationsPage({
 
       <div className="flex flex-wrap gap-2">
         {STATUS_FILTERS.map((f) => (
-          <Button
+          <Link
             key={f.value}
-            size="sm"
-            variant={status === f.value || (!status && f.value === "") ? "default" : "outline"}
-            render={<Link href={f.value ? `/admin/notifications?status=${f.value}` : "/admin/notifications"} />}
+            href={f.value ? `/admin/notifications?status=${f.value}` : "/admin/notifications"}
+            className={cn(
+              buttonVariants({
+                size: "sm",
+                variant: status === f.value || (!status && f.value === "") ? "default" : "outline",
+              })
+            )}
           >
             {f.label}
-          </Button>
+          </Link>
         ))}
       </div>
 

@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { auth } from "@/auth";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, MemberBalanceLedgerModel, PaymentModel, UserModel } from "@/lib/db/models";
 import { formatBahtWithUnit } from "@/lib/validation/amount";
 import { formatDateTime } from "@/lib/format-date";
+import { cn } from "@/lib/utils";
 import type { BalanceSourceType, PaymentStatus } from "@/lib/constants";
 
 const SOURCE_TYPE_LABELS: Record<BalanceSourceType, string> = {
@@ -174,10 +175,9 @@ function PaymentRow({
   };
 }) {
   return (
-    <Button
-      variant="outline"
-      className="h-auto w-full justify-between gap-3 py-2"
-      render={<Link href={`/payments/${row.id}`} />}
+    <Link
+      href={`/payments/${row.id}`}
+      className={cn(buttonVariants({ variant: "outline" }), "h-auto w-full justify-between gap-3 py-2")}
     >
       <span className="flex flex-col items-start text-left">
         <span className="font-medium">{row.title}</span>
@@ -187,6 +187,6 @@ function PaymentRow({
         <span className="text-sm font-medium">{formatBahtWithUnit(row.netAmountDueSatang)}</span>
         <Badge variant={PAYMENT_STATUS_VARIANTS[row.displayStatus]}>{PAYMENT_STATUS_LABELS[row.displayStatus]}</Badge>
       </span>
-    </Button>
+    </Link>
   );
 }
