@@ -1,13 +1,14 @@
 import Link from "next/link";
 import mongoose from "mongoose";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PaymentFilters } from "@/components/admin/payment-filters";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { formatBahtWithUnit } from "@/lib/validation/amount";
+import { cn } from "@/lib/utils";
 import type { PaymentStatus } from "@/lib/constants";
 
 const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
@@ -55,7 +56,7 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
   const params = await searchParams;
 
   await dbConnect();
-  const collections = await CollectionModel.find({}, { title: 1 }).sort({ createdAt: -1 }).lean();
+  const collections = await CollectionModel.find({}, { title: 1, memberSnapshot: 1, dueDate: 1 }).sort({ createdAt: -1 }).lean();
   const collectionById = new Map(collections.map((c) => [String(c._id), c]));
 
   const mongoFilter: Record<string, unknown> = {};
@@ -79,7 +80,7 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
 
   let rows = payments.map((payment) => {
     const collection = collectionById.get(String(payment.collectionId));
-    const member = collection?.memberSnapshot.find((m) => String(m.studentRecordId) === String(payment.studentRecordId));
+    const member = collection?.memberSnapshot?.find((m) => String(m.studentRecordId) === String(payment.studentRecordId));
     const activeSlip = activeSlipByPaymentId.get(String(payment._id));
     const status = payment.status as PaymentStatus;
     const dueDate = collection?.dueDate ?? payment.createdAt;
@@ -176,9 +177,9 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
                     </div>
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button size="sm" variant="outline" render={<Link href={`/admin/payments/${row.id}`} />}>
+                    <Link href={`/admin/payments/${row.id}`} className={cn(buttonVariants({ size: "sm", variant: "outline" }))}>
                       ดูรายละเอียด
-                    </Button>
+                    </Link>
                   </TableCell>
                 </TableRow>
               ))}

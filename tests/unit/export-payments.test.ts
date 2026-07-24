@@ -1,6 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildCsvContentDisposition,
   buildPaymentsCsv,
   DEFAULT_EXPORT_FIELD_KEYS,
   EXPORT_FIELD_DEFINITIONS,
@@ -86,5 +87,34 @@ describe("buildPaymentsCsv", () => {
   test("produces only a header row for an empty payment list", () => {
     const csv = buildPaymentsCsv([], ["studentId"]);
     assert.equal(csv, "รหัสนักศึกษา");
+  });
+});
+
+describe("buildCsvContentDisposition", () => {
+  test("a Thai title produces a header with an ASCII-only plain filename (no ByteString-illegal characters)", () => {
+    const header = buildCsvContentDisposition("ค่ากิจกรรม QA Test");
+    assert.doesNotMatch(header, /[^\x00-\xFF]/);
+  });
+
+  test("carries the real Thai title in an RFC 5987 filename* parameter", () => {
+    const header = buildCsvContentDisposition("ค่ากิจกรรม QA Test");
+    assert.match(header, /filename\*=UTF-8''.*_payments\.csv/);
+    const encoded = header.match(/filename\*=UTF-8''([^;]+)/)?.[1];
+    assert.equal(decodeURIComponent(encoded!), "ค่ากิจกรรม QA Test_payments.csv");
+  });
+
+  test("an all-non-ASCII title collapses to a non-empty ASCII fallback filename", () => {
+    const header = buildCsvContentDisposition("ค่ากิจกรรม");
+    assert.match(header, /filename="_+payments\.csv"/);
+  });
+
+  test("an empty title falls back to a generic filename", () => {
+    const header = buildCsvContentDisposition("");
+    assert.match(header, /filename="export_payments\.csv"/);
+  });
+
+  test("an ASCII title round-trips unchanged in the plain filename parameter", () => {
+    const header = buildCsvContentDisposition("Monthly Dues");
+    assert.match(header, /filename="Monthly_Dues_payments\.csv"/);
   });
 });

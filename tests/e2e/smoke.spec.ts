@@ -1,0 +1,157 @@
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { test, expect, type Locator } from "@playwright/test";
+import { loginAs } from "./helpers/login";
+import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
+import { createActiveLinkedMember, deleteMockUser, deleteCollectionsByTitle } from "./helpers/billing";
+
+// Exploratory-QA smoke coverage for the flows verified manually against a
+// running dev server (see QA_REPORT.md). Deliberately does not re-cover
+// ground already owned by onboarding.spec.ts / admin-collections.spec.ts /
+// admin-students.spec.ts / admin-settings.spec.ts. Its unique value is the
+// member payment/slip-submission flow and the cross-account slip-privacy
+// boundary, neither of which had prior e2e coverage.
+
+const SLIP_FIXTURE = path.join(__dirname, "..", "..", "public", "icons", "favicon-32.png");
+
+/** Same hydration-race guard used in admin-collections.spec.ts. */
+async function clickUntilVisible(trigger: Locator, target: Locator): Promise<void> {
+  await expect(async () => {
+    await trigger.click();
+    await expect(target).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+}
+
+function randomStudentId(): string {
+  return Array.from({ length: 11 }, () => Math.floor(Math.random() * 10)).join("");
+}
+
+test.describe("smoke", () => {
+  test("landing page renders the Google sign-in gate for a signed-out visitor", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "เข้าสู่ระบบด้วย Google" })).toBeVisible();
+    await expect(page.getByText("@ubu.ac.th")).toBeVisible();
+  });
+
+  test.describe.serial("member payment submission and slip privacy (shared eligible-member pool)", () => {
+    test.beforeEach(({}, testInfo) => {
+      test.skip(
+        testInfo.project.name !== "desktop-chromium",
+        "collection creation touches the shared global eligible-member pool — run once"
+      );
+    });
+
+    test("member can submit a slip against a due collection, and only the owner/admin can retrieve it", async ({
+      page,
+      context,
+      browser,
+    }) => {
+      // Thai-prefixed title doubles as the regression case for the CSV export
+      // crash (QA_REPORT.md Top Issue #3: Thai characters in the collection
+      // title used to throw when building the Content-Disposition header).
+      const collectionTitle = `ค่ากิจกรรม E2E Smoke ${randomUUID()}`;
+      const studentId = randomStudentId();
+      const adminEmail = `e2e-smoke-admin-${randomUUID()}@ubu.ac.th`;
+      const memberEmail = `e2e-smoke-payer-${randomUUID()}@ubu.ac.th`;
+      const outsiderEmail = `e2e-smoke-outsider-${randomUUID()}@ubu.ac.th`;
+
+      const studentRecordId = await createAvailableStudentRecord({
+        studentId,
+        fullName: "E2E Smoke Payer",
+      });
+      await createActiveLinkedMember({ email: memberEmail, name: "E2E Smoke Payer", studentRecordId });
+
+      try {
+        // Admin creates an urgent collection the seeded member owes money on.
+        await loginAs(context, {
+          email: adminEmail,
+          name: "E2E Smoke Admin",
+          role: "admin",
+          status: "active",
+        });
+        await page.goto("/admin/collections/new");
+        await page.waitForLoadState("networkidle");
+        await page.getByLabel("หัวข้อรายการ").fill(collectionTitle);
+        await page.getByLabel("เหตุผล").fill("E2E smoke test reason");
+        await page.getByLabel("จำนวนเงินต่อคน (บาท)").fill("100");
+        const confirmDialog = page.getByRole("alertdialog");
+        await clickUntilVisible(page.getByRole("button", { name: "ตรวจสอบก่อนสร้างรายการ" }), confirmDialog);
+        await expect(async () => {
+          await confirmDialog.getByRole("button", { name: "ยืนยันสร้างรายการ" }).click();
+          await expect(page).toHaveURL(/\/admin\/collections\/[a-f0-9]+$/, { timeout: 1000 });
+        }).toPass({ timeout: 10_000 });
+        const collectionId = page.url().match(/\/admin\/collections\/([a-f0-9]+)$/)?.[1];
+
+        // Member logs in (replaces the admin session cookie in this context)
+        // and follows the dashboard link straight into the payment page.
+        await loginAs(context, { email: memberEmail, name: "E2E Smoke Payer", status: "active" });
+        await page.goto("/dashboard");
+        await page.getByRole("link", { name: new RegExp(collectionTitle) }).click();
+        await expect(page.getByRole("heading", { name: collectionTitle })).toBeVisible();
+
+        const submitButton = page.getByRole("button", { name: "ส่งสลิป" });
+        await expect(submitButton).toBeDisabled();
+
+        const [fileChooser] = await Promise.all([
+          page.waitForEvent("filechooser"),
+          page.getByRole("button", { name: /ไฟล์สลิป/ }).click(),
+        ]);
+        await fileChooser.setFiles(SLIP_FIXTURE);
+
+        // OCR runs client-side against the (non-slip) fixture image and
+        // finds no amount — advisory-only, so the submit button still
+        // becomes enabled rather than blocking submission.
+        await expect(submitButton).toBeEnabled();
+        await submitButton.click();
+
+        await expect(page.getByText("สลิปของคุณอยู่ระหว่างการตรวจสอบโดยแอดมิน")).toBeVisible();
+        const slipLink = page.getByRole("link", { name: /100\.00 บาท/ });
+        await expect(slipLink).toBeVisible();
+        const slipHref = await slipLink.getAttribute("href");
+        expect(slipHref).toMatch(/^\/api\/slips\/[a-f0-9]+\/file$/);
+
+        // Owner can retrieve their own slip.
+        const ownerResponse = await context.request.get(slipHref!);
+        expect(ownerResponse.status()).toBe(200);
+
+        // An unrelated, unauthenticated-to-this-payment member cannot —
+        // must 404 (not 403), per the slip-privacy boundary in AGENTS.md.
+        const outsiderContext = await browser.newContext();
+        try {
+          await loginAs(outsiderContext, { email: outsiderEmail, name: "E2E Smoke Outsider", status: "active" });
+          const outsiderResponse = await outsiderContext.request.get(slipHref!);
+          expect(outsiderResponse.status()).toBe(404);
+        } finally {
+          await outsiderContext.close();
+        }
+
+        // Regression for QA_REPORT.md Top Issue #2: /admin/payments used to
+        // 500 as soon as any payment existed, because of an under-projected
+        // Collection query. Log back in as the same admin (replaces the
+        // outsider/member session cookie in this context) and load it.
+        await loginAs(context, { email: adminEmail, name: "E2E Smoke Admin", role: "admin", status: "active" });
+        await page.goto("/admin/payments");
+        await expect(page.getByRole("heading", { name: "ตรวจสอบสลิป" })).toBeVisible();
+        // Scoped by studentId too: the collection applies to every eligible
+        // member in the shared test DB (see admin-collections.spec.ts's own
+        // note on this), so a leftover member from another test running in
+        // parallel can add a second row for the same collection title.
+        await expect(
+          page.locator("tbody tr").filter({ hasText: collectionTitle }).filter({ hasText: studentId })
+        ).toBeVisible();
+
+        // Regression for QA_REPORT.md Top Issue #3: exporting a Thai-titled
+        // collection's CSV used to 500 building the Content-Disposition header.
+        expect(collectionId).toBeTruthy();
+        const exportResponse = await context.request.get(`/api/admin/collections/${collectionId}/export`);
+        expect(exportResponse.status()).toBe(200);
+        expect(exportResponse.headers()["content-disposition"]).toMatch(/filename\*=UTF-8''/);
+      } finally {
+        await deleteCollectionsByTitle(collectionTitle);
+        await deleteMockUser(memberEmail);
+        await deleteMockUser(outsiderEmail);
+        await deleteStudentRecord(studentId);
+      }
+    });
+  });
+});

@@ -11,7 +11,13 @@ import {
   StudentRecordModel,
   UserModel,
 } from "@/lib/db/models";
-import { buildPaymentsCsv, DEFAULT_EXPORT_FIELD_KEYS, EXPORT_FIELD_DEFINITIONS, type PaymentExportRow } from "@/lib/csv/export-payments";
+import {
+  buildCsvContentDisposition,
+  buildPaymentsCsv,
+  DEFAULT_EXPORT_FIELD_KEYS,
+  EXPORT_FIELD_DEFINITIONS,
+  type PaymentExportRow,
+} from "@/lib/csv/export-payments";
 import { writeAuditLog } from "@/lib/audit/log";
 import type { NotificationJobStatus, PaymentStatus } from "@/lib/constants";
 
@@ -128,12 +134,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ coll
     metadata: { fields: fieldKeys, rowCount: rows.length },
   });
 
-  const filename = `${collection.title.replace(/[^a-zA-Z0-9ก-๙_-]+/g, "_")}_payments.csv`;
   const UTF8_BOM = "﻿"; // Excel needs the BOM to open Thai text as UTF-8 rather than the system locale.
   return new NextResponse(UTF8_BOM + csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${filename}"`,
+      "Content-Disposition": buildCsvContentDisposition(collection.title),
     },
   });
 }

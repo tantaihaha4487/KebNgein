@@ -104,3 +104,16 @@ export function buildPaymentsCsv(rows: PaymentExportRow[], selectedKeys: string[
   }
   return lines.join("\r\n");
 }
+
+/**
+ * Builds a `Content-Disposition` header value for the payments export CSV.
+ * The plain `filename` parameter must be ByteString-representable (Fetch/Headers
+ * requirement), so it strips non-ASCII characters (e.g. Thai collection titles)
+ * rather than keeping them — the RFC 5987 `filename*=UTF-8''...` parameter carries
+ * the real title for clients that support it, which all modern browsers do.
+ */
+export function buildCsvContentDisposition(collectionTitle: string): string {
+  const asciiTitle = collectionTitle.replace(/[^a-zA-Z0-9_-]+/g, "_") || "export";
+  const utf8Filename = encodeURIComponent(`${collectionTitle}_payments.csv`);
+  return `attachment; filename="${asciiTitle}_payments.csv"; filename*=UTF-8''${utf8Filename}`;
+}
