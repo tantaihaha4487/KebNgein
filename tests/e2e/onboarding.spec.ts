@@ -24,6 +24,19 @@ test.describe("onboarding", () => {
     await expect(page.getByText("กรอกรหัสนักศึกษา", { exact: true })).toBeVisible();
   });
 
+  test("a disabled account is redirected to a dedicated disabled-account page, not the PDPA consent screen", async ({
+    page,
+    context,
+  }) => {
+    const email = `e2e-disabled-${randomUUID()}@ubu.ac.th`;
+    await loginAs(context, { email, name: "E2E Disabled", status: "disabled" });
+
+    await page.goto("/dashboard");
+    await expect(page).toHaveURL(/\/onboarding\/disabled$/);
+    await expect(page.getByText("บัญชีถูกปิดใช้งาน")).toBeVisible();
+    await expect(page.getByText("ยินยอมนโยบายความเป็นส่วนตัว (PDPA)")).not.toBeVisible();
+  });
+
   test("student ID matching an available Student Record links and activates the member", async ({
     page,
     context,

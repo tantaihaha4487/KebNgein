@@ -59,7 +59,9 @@ export const authConfig = {
             ? "/onboarding/rejected"
             : status === "pending"
               ? "/onboarding/pending"
-              : "/onboarding";
+              : status === "disabled"
+                ? "/onboarding/disabled"
+                : "/onboarding";
         return Response.redirect(new URL(destination, request.nextUrl));
       }
 
