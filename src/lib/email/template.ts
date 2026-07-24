@@ -1,0 +1,85 @@
+/** Requirement §19.4: the global email template's known placeholders. */
+export const REQUIRED_PLACEHOLDERS = [
+  "memberName",
+  "amount",
+  "originalAmount",
+  "balanceApplied",
+  "netAmountDue",
+  "collectionTitle",
+  "reason",
+  "dueDate",
+  "paymentUrl",
+  "promptPayId",
+] as const;
+
+export const OPTIONAL_PLACEHOLDERS = ["appName", "cycleName", "studentId"] as const;
+
+export type TemplatePlaceholder =
+  | (typeof REQUIRED_PLACEHOLDERS)[number]
+  | (typeof OPTIONAL_PLACEHOLDERS)[number];
+
+const KNOWN_PLACEHOLDERS = new Set<string>([...REQUIRED_PLACEHOLDERS, ...OPTIONAL_PLACEHOLDERS]);
+
+const PLACEHOLDER_PATTERN = /\{([a-zA-Z]+)\}/g;
+
+function extractPlaceholders(text: string): string[] {
+  return [...text.matchAll(PLACEHOLDER_PATTERN)].map((match) => match[1]);
+}
+
+export type EmailTemplateValidationError = { type: "unknown_placeholder"; placeholder: string };
+
+/**
+ * Validates the combined subject + body against the known placeholder list.
+ * Unknown placeholders (typos, removed fields) must block save/send per
+ * requirement §19.4. There's no requirement that every required placeholder
+ * appear in the template — the recommended default template itself omits
+ * `{amount}` — "required" vs "optional" is documentation of what's
+ * supported, not a presence requirement.
+ */
+export function validateEmailTemplate(
+  subject: string,
+  body: string
+): { valid: true } | { valid: false; errors: EmailTemplateValidationError[] } {
+  const used = new Set(extractPlaceholders(`${subject}\n${body}`));
+
+  const errors: EmailTemplateValidationError[] = [];
+
+  for (const placeholder of used) {
+    if (!KNOWN_PLACEHOLDERS.has(placeholder)) {
+      errors.push({ type: "unknown_placeholder", placeholder });
+    }
+  }
+
+  return errors.length > 0 ? { valid: false, errors } : { valid: true };
+}
+
+export function formatEmailTemplateError(error: EmailTemplateValidationError): string {
+  return `ไม่รู้จักตัวแปร {${error.placeholder}}`;
+}
+
+/** Sample data used to render the admin settings preview — not real payment data. */
+export const SAMPLE_PLACEHOLDER_VALUES: Record<TemplatePlaceholder, string> = {
+  memberName: "สมชาย ใจดี",
+  amount: "500.00",
+  originalAmount: "500.00",
+  balanceApplied: "0.00",
+  netAmountDue: "500.00",
+  collectionTitle: "ค่ากิจกรรมภาควิชา",
+  reason: "ค่าจัดกิจกรรมรับน้อง",
+  dueDate: "31/12/2569",
+  paymentUrl: "https://example.com/payments/sample",
+  promptPayId: "081-xxx-x789",
+  appName: "KebNgein",
+  cycleName: "รอบเดือนธันวาคม",
+  studentId: "65000000001",
+};
+
+export function renderEmailTemplate(
+  subject: string,
+  body: string,
+  values: Record<string, string> = SAMPLE_PLACEHOLDER_VALUES
+): { subject: string; body: string } {
+  const replace = (text: string) =>
+    text.replace(PLACEHOLDER_PATTERN, (match, name: string) => values[name] ?? match);
+  return { subject: replace(subject), body: replace(body) };
+}

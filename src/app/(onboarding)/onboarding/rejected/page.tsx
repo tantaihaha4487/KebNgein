@@ -1,0 +1,64 @@
+import { redirect } from "next/navigation";
+import { auth } from "@/auth";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { getOnboardingUserFields } from "@/lib/onboarding/get-onboarding-user";
+import { SAFE_ERROR_MESSAGES_TH, STUDENT_ID_LENGTH } from "@/lib/constants";
+
+export default async function OnboardingRejectedPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const session = await auth();
+  if (!session?.user) redirect("/");
+
+  const { status, role } = session.user;
+  if (status === "active") redirect(role === "admin" ? "/admin" : "/dashboard");
+  if (status === "onboarding") redirect("/onboarding");
+  if (status === "pending") redirect("/onboarding/pending");
+
+  const fields = await getOnboardingUserFields(session.user.id);
+  const { error } = await searchParams;
+
+  return (
+    <main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-12">
+      <Card className="w-full max-w-sm">
+        <CardHeader>
+          <CardTitle>คำขอไม่ผ่านการตรวจสอบ</CardTitle>
+          <CardDescription>
+            {fields?.rejectionReason
+              ? `เหตุผล: ${fields.rejectionReason}`
+              : "แอดมินไม่อนุมัติคำขอเชื่อมบัญชีของคุณ"}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form action="/api/onboarding/student-id" method="POST" className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="studentId">กรอกรหัสนักศึกษาใหม่อีกครั้ง</Label>
+              <Input
+                id="studentId"
+                name="studentId"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={STUDENT_ID_LENGTH}
+                placeholder="เช่น 65123456789"
+                defaultValue={fields?.submittedStudentId ?? ""}
+                aria-invalid={error === "invalid"}
+                required
+              />
+              {error === "invalid" && (
+                <p className="text-sm text-destructive">{SAFE_ERROR_MESSAGES_TH.invalidStudentId}</p>
+              )}
+            </div>
+            <Button type="submit" className="w-full" size="lg">
+              ส่งคำขออีกครั้ง
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+    </main>
+  );
+}

@@ -1,0 +1,121 @@
+import type { Types } from "mongoose";
+import { dbConnect } from "@/lib/db/connect";
+import { NotificationJobModel, UserModel } from "@/lib/db/models";
+import { isDuplicateKeyError } from "@/lib/db/duplicate-key-error";
+
+export type CollectionNoticeTemplateData = {
+  memberName: string;
+  collectionTitle: string;
+  reason: string;
+  dueDate: string; // ISO string — formatted to Asia/Bangkok at send time (Phase 7).
+  originalAmountSatang: number;
+  balanceAppliedSatang: number;
+  netAmountDueSatang: number;
+  studentId: string;
+  paymentUrl: string;
+};
+
+export type EnqueueCollectionNoticeInput = {
+  paymentId: Types.ObjectId | string;
+  collectionId: Types.ObjectId | string;
+  recipientUserId: Types.ObjectId | string;
+  recipientEmail: string;
+  templateData: CollectionNoticeTemplateData;
+};
+
+/**
+ * Enqueues a `collection_notice` NotificationJob for a payment. Global,
+ * settings-dependent values (promptPayId, appName) are deliberately NOT
+ * frozen into templateData here — they're resolved from live AppSettings
+ * when the queue is actually processed (Phase 7), so an admin settings
+ * change between enqueue and send is reflected in the email.
+ *
+ * The unique partial index on {paymentId, type:"collection_notice"} is the
+ * real dedup guard — a duplicate-key error here just means a job already
+ * exists for this payment, which is fine to swallow.
+ */
+export async function enqueueCollectionNotice(input: EnqueueCollectionNoticeInput): Promise<void> {
+  await dbConnect();
+  try {
+    await NotificationJobModel.create({
+      type: "collection_notice",
+      recipientEmail: input.recipientEmail,
+      recipientUserId: input.recipientUserId,
+      collectionId: input.collectionId,
+      paymentId: input.paymentId,
+      templateData: input.templateData,
+      scheduledFor: new Date(),
+    });
+  } catch (err) {
+    if (isDuplicateKeyError(err)) return;
+    throw err;
+  }
+}
+
+export type PaymentRejectedTemplateData = {
+  memberName: string;
+  collectionTitle: string;
+  rejectionReason: string;
+  paymentUrl: string;
+};
+
+export type EnqueuePaymentRejectedNoticeInput = {
+  paymentId: Types.ObjectId | string;
+  collectionId: Types.ObjectId | string;
+  recipientUserId: Types.ObjectId | string;
+  recipientEmail: string;
+  templateData: PaymentRejectedTemplateData;
+};
+
+/** Requirement §17.5: notify the member their slip was rejected, with the reason. */
+export async function enqueuePaymentRejectedNotice(input: EnqueuePaymentRejectedNoticeInput): Promise<void> {
+  await dbConnect();
+  await NotificationJobModel.create({
+    type: "payment_rejected",
+    recipientEmail: input.recipientEmail,
+    recipientUserId: input.recipientUserId,
+    collectionId: input.collectionId,
+    paymentId: input.paymentId,
+    templateData: input.templateData,
+    scheduledFor: new Date(),
+  });
+}
+
+export type AdminSlipSubmittedTemplateData = {
+  memberName: string;
+  collectionTitle: string;
+  submittedPaidAmountSatang: number;
+  reviewUrl: string;
+};
+
+export type EnqueueAdminSlipSubmittedNoticeInput = {
+  paymentId: Types.ObjectId | string;
+  collectionId: Types.ObjectId | string;
+  templateData: AdminSlipSubmittedTemplateData;
+};
+
+/**
+ * Requirement §17.6: notify all active admins that a member submitted a slip. Whether this
+ * actually sends is governed by AppSettings.adminSlipEmailsEnabled, checked at send time
+ * (Phase 7) rather than here — same deferred-settings-resolution pattern as collection
+ * notices defer promptPayId/appName. Recipients (which admins exist right now) ARE snapshot
+ * at enqueue time, same as a collection's member list is snapshot at creation time.
+ */
+export async function enqueueAdminSlipSubmittedNotice(input: EnqueueAdminSlipSubmittedNoticeInput): Promise<void> {
+  await dbConnect();
+
+  const admins = await UserModel.find({ role: "admin", status: "active" }, { email: 1 }).lean();
+  await Promise.all(
+    admins.map((admin) =>
+      NotificationJobModel.create({
+        type: "admin_slip_submitted",
+        recipientEmail: admin.email,
+        recipientUserId: admin._id,
+        collectionId: input.collectionId,
+        paymentId: input.paymentId,
+        templateData: input.templateData,
+        scheduledFor: new Date(),
+      })
+    )
+  );
+}

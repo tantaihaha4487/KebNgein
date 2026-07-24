@@ -6,10 +6,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 export default async function LandingPage() {
   const session = await auth();
   if (session?.user) {
-    if (session.user.status === "active") {
-      redirect(session.user.role === "admin" ? "/admin" : "/dashboard");
+    const { status, role } = session.user;
+    if (status === "active") {
+      redirect(role === "admin" ? "/admin" : "/dashboard");
     }
-    redirect("/onboarding/pending");
+    if (status === "rejected") redirect("/onboarding/rejected");
+    if (status === "pending") redirect("/onboarding/pending");
+    redirect("/onboarding");
   }
 
   return (

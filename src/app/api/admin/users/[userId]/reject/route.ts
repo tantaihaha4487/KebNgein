@@ -1,0 +1,54 @@
+import { NextResponse } from "next/server";
+import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { dbConnect } from "@/lib/db/connect";
+import { UserModel } from "@/lib/db/models";
+import { writeAuditLog } from "@/lib/audit/log";
+
+/** Requirement §10.7: admin reject with reason — user sees the reason and can retry. */
+export async function POST(request: Request, { params }: { params: Promise<{ userId: string }> }) {
+  let admin;
+  try {
+    admin = await requireAdmin();
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    throw err;
+  }
+
+  const { userId } = await params;
+  const formData = await request.formData();
+  const reason = String(formData.get("reason") ?? "").trim();
+
+  const errorRedirect = (error: string) => {
+    const url = new URL("/admin/pending", request.url);
+    url.searchParams.set("error", error);
+    return NextResponse.redirect(url, 303);
+  };
+
+  if (!reason) return errorRedirect("reason-required");
+
+  await dbConnect();
+  // Atomic conditional transition, not check-then-write: guards against a
+  // concurrent approve (or a second reject) racing on the same pending user.
+  const rejectedUser = await UserModel.findOneAndUpdate(
+    { _id: userId, status: "pending" },
+    { $set: { status: "rejected", rejectionReason: reason } },
+    { returnDocument: "after" }
+  );
+  if (!rejectedUser) {
+    return errorRedirect("not-pending");
+  }
+
+  await writeAuditLog({
+    actorUserId: admin.id,
+    actorEmail: admin.email ?? "",
+    category: "onboarding",
+    action: "user_rejected",
+    entityType: "User",
+    entityId: rejectedUser._id,
+    metadata: { reason },
+  });
+
+  return NextResponse.redirect(new URL("/admin/pending", request.url), 303);
+}

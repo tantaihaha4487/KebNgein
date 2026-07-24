@@ -1,0 +1,78 @@
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { RoleToggleDialog } from "@/components/admin/role-toggle-dialog";
+import { dbConnect } from "@/lib/db/connect";
+import { UserModel } from "@/lib/db/models";
+
+const ERROR_MESSAGES: Record<string, string> = {
+  "invalid-role": "บทบาทไม่ถูกต้อง",
+  "not-active": "ผู้ใช้รายนี้ไม่ได้อยู่ในสถานะใช้งานอยู่",
+  "last-admin": "ไม่สามารถถอดสิทธิ์แอดมินคนสุดท้ายได้ ต้องมีแอดมินอย่างน้อย 1 คนเสมอ",
+};
+
+export default async function AdminMembersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { error } = await searchParams;
+
+  await dbConnect();
+  const activeUsers = await UserModel.find({ status: "active" }).sort({ name: 1 }).lean();
+  const adminCount = activeUsers.filter((u) => u.role === "admin").length;
+
+  return (
+    <main className="flex flex-1 flex-col gap-4 px-4 py-6">
+      <h1 className="text-xl font-semibold">จัดการสมาชิก</h1>
+
+      {error && (
+        <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          {ERROR_MESSAGES[error] ?? "เกิดข้อผิดพลาด กรุณาลองใหม่"}
+        </div>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>สมาชิกที่ใช้งานอยู่ ({activeUsers.length})</CardTitle>
+          <CardDescription>ให้/ถอดสิทธิ์แอดมิน ระบบจะป้องกันไม่ให้ถอดสิทธิ์แอดมินคนสุดท้าย</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>ชื่อ</TableHead>
+                <TableHead>อีเมล</TableHead>
+                <TableHead>บทบาท</TableHead>
+                <TableHead className="text-right">การดำเนินการ</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {activeUsers.map((user) => (
+                <TableRow key={String(user._id)}>
+                  <TableCell>{user.name}</TableCell>
+                  <TableCell>{user.email}</TableCell>
+                  <TableCell>
+                    <Badge variant={user.role === "admin" ? "default" : "outline"}>
+                      {user.role === "admin" ? "แอดมิน" : "สมาชิก"}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex justify-end">
+                      <RoleToggleDialog
+                        userId={String(user._id)}
+                        userName={user.name}
+                        currentRole={user.role}
+                        disableRevoke={adminCount <= 1}
+                      />
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </main>
+  );
+}

@@ -18,6 +18,11 @@ function loadEnvFile(filePath: string): Record<string, string> {
 const testEnv = loadEnvFile(path.join(__dirname, ".env.test"));
 const baseURL = testEnv.APP_URL ?? "http://localhost:3000";
 
+// Also apply to this process (and the worker processes forked from it) so
+// spec files can read e.g. MONGODB_TEST_URI directly for DB fixture setup,
+// not just the spawned webServer.
+Object.assign(process.env, testEnv);
+
 export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: true,

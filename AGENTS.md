@@ -139,8 +139,15 @@ scripts/
   `ALLOW_MOCK_AUTH === 'true'` AND the resolved Mongo URI looks like a test DB. Returns
   404 (not 403) when disallowed, so it's indistinguishable from "doesn't exist"
   outside test env. It mints a real Auth.js session cookie via `next-auth/jwt`'s
-  `encode()` — Playwright's `loginAs()` helper (to be added in `tests/e2e/`) should
-  POST here and inject the returned cookie via `context.addCookies()`.
+  `encode()` — `tests/e2e/helpers/login.ts`'s `loginAs()` POSTs here via
+  `context.request`, which shares its cookie jar with the browser context, so no
+  manual `context.addCookies()` parsing is needed.
+- `tests/e2e/helpers/db.ts` is a separate, non-destructive Mongo connection for E2E
+  fixture setup (e.g. seeding a `StudentRecord`) — deliberately does NOT reuse
+  `tests/setup/test-db.ts`, whose `disconnectTestDb()` drops the whole database and
+  would be unsafe with Playwright's `fullyParallel` + multi-project (desktop/mobile)
+  execution sharing one test DB. E2E tests use random emails/student IDs per test
+  instead of clearing collections, so concurrent runs don't collide.
 - Playwright (`playwright.config.ts`) spawns the app with `.env.test`'s values
   (including `ALLOW_MOCK_AUTH=true` and a test-DB `MONGODB_URI`) — real dev/prod data
   is never touched by E2E runs. Projects: `desktop-chromium` and `mobile-chromium`
@@ -156,7 +163,12 @@ scripts/
 - `jwt` callback only hits the DB on initial sign-in (`account` present) or an
   explicit `trigger === 'update'` call. Call `useSession().update()` client-side after
   onboarding transitions or admin approval to refresh a stale session without forcing
-  re-login.
+  re-login. **Must pass an (even empty) object** — `update({})`, not `update()`. With
+  no argument at all, next-auth's client silently falls back to a plain GET session
+  refetch and never sets `trigger: "update"`, so the jwt callback's DB re-read never
+  runs and the stale claims are returned unchanged. Server-side call sites (e.g.
+  `unstable_update({})` in a Route Handler after mutating the current user's own row)
+  aren't affected — this gotcha is specific to the client `useSession().update` hook.
 - `middleware.ts` is intentionally still used (not renamed to `proxy.ts`) — Next 16
   deprecated but did not remove it, and Auth.js v5's documented middleware pattern
   relies on it. Revisit if a future next-auth release requires `proxy.ts`.
@@ -210,17 +222,10 @@ Build proceeds in 8 phases (requirement.md §32), each ending with `bun run chec
 green, paused for user review before continuing.
 
 - [x] Phase 1 — Foundation
-- [ ] Phase 2 — Onboarding & admin bootstrap
-- [ ] Phase 3 — Settings & student records
-- [ ] Phase 4 — Collections & billing cycles
-- [ ] Phase 5 — Payments, slips, OCR
+- [x] Phase 2 — Onboarding & admin bootstrap
+- [x] Phase 3 — Settings & student records
+- [x] Phase 4 — Collections & billing cycles
+- [x] Phase 5 — Payments, slips, OCR
 - [ ] Phase 6 — Balance system
 - [ ] Phase 7 — Email queue
 - [ ] Phase 8 — Reports, audit, tests
-
-### Phase 2 heads-up (not yet implemented)
-
-- Bootstrap admin (`ADMIN_EMAILS`) special case per requirement §8.1: after
-  PDPA+student-ID entry, a bootstrap admin should auto-activate (`status: 'active'`)
-  even with no matching `StudentRecord`, since there's no other admin to approve them
-  yet. Everyone else follows the normal matched/no-match/already-linked flow.

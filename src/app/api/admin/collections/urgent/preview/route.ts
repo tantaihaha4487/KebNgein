@@ -1,0 +1,52 @@
+import { NextResponse } from "next/server";
+import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { getEligibleMembers } from "@/lib/billing/collection-snapshot";
+import { validateUrgentCollectionInput } from "@/lib/billing/validate-urgent-collection-input";
+import { getSettings } from "@/lib/settings/get-settings";
+import { renderEmailTemplate } from "@/lib/email/template";
+import { satangToBaht } from "@/lib/validation/amount";
+import { maskPromptPayId } from "@/lib/validation/promptpay-id";
+import { formatDateTime } from "@/lib/format-date";
+
+/** Requirement §14.2: confirmation summary — member count, total, due date, reason, email preview. */
+export async function POST(request: Request) {
+  try {
+    await requireAdmin();
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    throw err;
+  }
+
+  const body = await request.json();
+  const parsed = validateUrgentCollectionInput(body);
+  if (!parsed.valid) {
+    return NextResponse.json({ error: parsed.error }, { status: 400 });
+  }
+
+  const [members, settings] = await Promise.all([getEligibleMembers(), getSettings()]);
+
+  const amountLabel = satangToBaht(parsed.value.amountSatang).toFixed(2);
+  const emailPreview = renderEmailTemplate(settings.emailTemplateSubject, settings.emailTemplateBody, {
+    memberName: "(ชื่อสมาชิกแต่ละคน)",
+    amount: amountLabel,
+    originalAmount: amountLabel,
+    balanceApplied: "(ตามยอดคงเหลือของแต่ละคน)",
+    netAmountDue: "(ตามยอดคงเหลือของแต่ละคน)",
+    collectionTitle: parsed.value.title,
+    reason: parsed.value.reason,
+    dueDate: formatDateTime(parsed.value.dueDate),
+    paymentUrl: "(ลิงก์เฉพาะของแต่ละคน)",
+    promptPayId: settings.promptPayId ? maskPromptPayId(settings.promptPayId) : "(ยังไม่ได้ตั้งค่า)",
+    appName: settings.appDisplayName,
+    cycleName: "",
+    studentId: "(รหัสนักศึกษา)",
+  });
+
+  return NextResponse.json({
+    memberCount: members.length,
+    totalAmountSatang: parsed.value.amountSatang * members.length,
+    emailPreview,
+  });
+}

@@ -12,11 +12,19 @@ const studentRecordSchema = new Schema(
       type: Schema.Types.ObjectId,
       ref: "User",
       default: null,
-      unique: true,
-      sparse: true,
     },
   },
   { timestamps: true }
+);
+
+// A plain `sparse: true` index only excludes documents where the field is
+// *absent* — but this field is explicitly set to `null` (never omitted) by
+// default and by the unlink path, so a sparse index would still collide
+// every unlinked record on the same `null` key. A partial index scoped to
+// actual ObjectId values enforces uniqueness only among real links.
+studentRecordSchema.index(
+  { linkedUserId: 1 },
+  { unique: true, partialFilterExpression: { linkedUserId: { $type: "objectId" } } }
 );
 
 export type StudentRecordDoc = InferSchemaType<typeof studentRecordSchema>;

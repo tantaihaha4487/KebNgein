@@ -1,0 +1,28 @@
+import { NextResponse } from "next/server";
+import { AuthorizationError, requireUser } from "@/lib/auth/session";
+import { dbConnect } from "@/lib/db/connect";
+import { UserModel } from "@/lib/db/models";
+import { PDPA_CONSENT_VERSION } from "@/lib/constants";
+
+/** Requirement §10.1-§10.2: PDPA consent must be recorded before student ID entry. */
+export async function POST(request: Request) {
+  let sessionUser;
+  try {
+    sessionUser = await requireUser();
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    throw err;
+  }
+
+  await dbConnect();
+  // Idempotent: only sets consent fields the first time, safe to resubmit
+  // (double form submit, back-button navigation).
+  await UserModel.updateOne(
+    { _id: sessionUser.id, pdpaConsentAt: null },
+    { $set: { pdpaConsentAt: new Date(), pdpaConsentVersion: PDPA_CONSENT_VERSION } }
+  );
+
+  return NextResponse.redirect(new URL("/onboarding/student-id", request.url), 303);
+}

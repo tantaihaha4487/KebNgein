@@ -1,0 +1,48 @@
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+
+export function ToggleBillingCycleDialog({
+  billingCycleId,
+  name,
+  active,
+}: {
+  billingCycleId: string;
+  name: string;
+  active: boolean;
+}) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger render={<Button size="sm" variant={active ? "destructive" : "outline"} />}>
+        {active ? "หยุดชั่วคราว" : "เปิดใช้งาน"}
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{active ? `หยุดรอบ "${name}" ชั่วคราว?` : `เปิดใช้งานรอบ "${name}"?`}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {active
+              ? "ระบบจะไม่สร้างรายการเก็บเงินใหม่จากรอบนี้จนกว่าจะเปิดใช้งานอีกครั้ง"
+              : "ระบบจะเริ่มสร้างรายการเก็บเงินตามรอบนี้อีกครั้งเมื่อถึงกำหนด"}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
+          <form action={`/api/admin/billing-cycles/${billingCycleId}/toggle-active`} method="POST">
+            <AlertDialogAction type="submit" variant={active ? "destructive" : "default"}>
+              ยืนยัน
+            </AlertDialogAction>
+          </form>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}

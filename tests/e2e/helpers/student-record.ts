@@ -1,0 +1,32 @@
+import { connectE2eDb } from "./db";
+import { StudentRecordModel } from "@/lib/db/models";
+import mongoose from "mongoose";
+
+export async function createAvailableStudentRecord(input: {
+  studentId: string;
+  fullName: string;
+}): Promise<string> {
+  await connectE2eDb();
+  const record = await StudentRecordModel.create({
+    studentId: input.studentId,
+    fullName: input.fullName,
+    status: "available",
+  });
+  return String(record._id);
+}
+
+/** Fakes a "linked" record (no real User needed) to test studentId-lock UI/API behavior. */
+export async function createLinkedStudentRecord(input: { studentId: string; fullName: string }): Promise<void> {
+  await connectE2eDb();
+  await StudentRecordModel.create({
+    studentId: input.studentId,
+    fullName: input.fullName,
+    status: "linked",
+    linkedUserId: new mongoose.Types.ObjectId(),
+  });
+}
+
+export async function deleteStudentRecord(studentId: string): Promise<void> {
+  await connectE2eDb();
+  await StudentRecordModel.deleteOne({ studentId });
+}

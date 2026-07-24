@@ -46,12 +46,21 @@ export const authConfig = {
       const status = auth.user.status;
       const role = auth.user.role;
 
-      if (pathname.startsWith("/onboarding")) {
+      // /api/onboarding/* is exempted alongside /onboarding: these routes are
+      // exactly what performs the onboarding/pending/rejected -> active
+      // transition, so they must stay reachable in every non-active status.
+      if (pathname.startsWith("/onboarding") || pathname.startsWith("/api/onboarding")) {
         return true;
       }
 
       if (status !== "active") {
-        return Response.redirect(new URL("/onboarding/pending", request.nextUrl));
+        const destination =
+          status === "rejected"
+            ? "/onboarding/rejected"
+            : status === "pending"
+              ? "/onboarding/pending"
+              : "/onboarding";
+        return Response.redirect(new URL(destination, request.nextUrl));
       }
 
       if (pathname.startsWith("/admin") && role !== "admin") {

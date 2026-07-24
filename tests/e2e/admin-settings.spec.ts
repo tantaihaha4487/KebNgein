@@ -1,0 +1,62 @@
+import { randomUUID } from "node:crypto";
+import { test, expect } from "@playwright/test";
+import { loginAs } from "./helpers/login";
+
+test.describe("admin settings", () => {
+  test("non-admin is redirected away from the settings page", async ({ page, context }) => {
+    const email = `e2e-settings-member-${randomUUID()}@ubu.ac.th`;
+    await loginAs(context, { email, name: "E2E Member", status: "active" });
+    await page.goto("/admin/settings");
+    await expect(page).toHaveURL(/\/dashboard$/);
+  });
+
+  test("admin sees settings sections and client-side validation blocks bad input", async ({ page, context }) => {
+    const email = `e2e-settings-admin-${randomUUID()}@ubu.ac.th`;
+    await loginAs(context, { email, name: "E2E Settings Admin", role: "admin", status: "active" });
+    await page.goto("/admin/settings");
+
+    await expect(page.getByRole("heading", { name: "ตั้งค่าระบบ" })).toBeVisible();
+    await expect(page.getByText("PromptPay", { exact: true })).toBeVisible();
+    await expect(page.getByText("เทมเพลตอีเมล", { exact: true })).toBeVisible();
+
+    const promptPayInput = page.getByLabel("PromptPay ID");
+    await promptPayInput.fill("not-a-valid-id");
+    await expect(page.getByText(/PromptPay ID ต้องเป็นเบอร์โทร/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "บันทึกการตั้งค่า" })).toBeDisabled();
+
+    await promptPayInput.fill("0812345678");
+    await expect(page.getByText(/PromptPay ID ต้องเป็นเบอร์โทร/)).toHaveCount(0);
+
+    const bodyField = page.getByLabel("เนื้อหาอีเมล");
+    await bodyField.fill(`${await bodyField.inputValue()}\n{notARealPlaceholder}`);
+    await expect(page.getByText("ไม่รู้จักตัวแปร {notARealPlaceholder}")).toBeVisible();
+    await expect(page.getByRole("button", { name: "บันทึกการตั้งค่า" })).toBeDisabled();
+  });
+
+  // Guarded to a single project since AppSettings is a global singleton — running this
+  // save-and-revert flow from both desktop/mobile projects concurrently would race.
+  test("admin can save a settings change and it persists", async ({ page, context }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-chromium", "singleton AppSettings write — run once");
+
+    const email = `e2e-settings-save-${randomUUID()}@ubu.ac.th`;
+    await loginAs(context, { email, name: "E2E Settings Save", role: "admin", status: "active" });
+    await page.goto("/admin/settings");
+
+    const appNameInput = page.getByLabel("ชื่อแอปที่แสดงผล");
+    const original = await appNameInput.inputValue();
+    const updated = `${original}-e2e-${Date.now()}`;
+
+    try {
+      await appNameInput.fill(updated);
+      await page.getByRole("button", { name: "บันทึกการตั้งค่า" }).click();
+      await expect(page.getByText("บันทึกการตั้งค่าเรียบร้อย")).toBeVisible();
+
+      await page.reload();
+      await expect(page.getByLabel("ชื่อแอปที่แสดงผล")).toHaveValue(updated);
+    } finally {
+      await appNameInput.fill(original);
+      await page.getByRole("button", { name: "บันทึกการตั้งค่า" }).click();
+      await expect(page.getByText("บันทึกการตั้งค่าเรียบร้อย")).toBeVisible();
+    }
+  });
+});

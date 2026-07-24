@@ -1,0 +1,170 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { formatBahtWithUnit } from "@/lib/validation/amount";
+
+type PreviewResult = {
+  memberCount: number;
+  totalAmountSatang: number;
+  emailPreview: { subject: string; body: string };
+};
+
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export function UrgentCollectionForm() {
+  const router = useRouter();
+  const [title, setTitle] = useState("");
+  const [reason, setReason] = useState("");
+  const [amountBaht, setAmountBaht] = useState("");
+  const [dueDate, setDueDate] = useState(todayIso());
+  const [preview, setPreview] = useState<PreviewResult | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [loadingPreview, setLoadingPreview] = useState(false);
+  const [creating, setCreating] = useState(false);
+
+  async function handlePreview(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setLoadingPreview(true);
+    try {
+      const res = await fetch("/api/admin/collections/urgent/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, reason, amountBaht, dueDate }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error ?? "ตรวจสอบข้อมูลไม่สำเร็จ");
+        return;
+      }
+      setPreview(data as PreviewResult);
+      setConfirmOpen(true);
+    } catch {
+      toast.error("เกิดข้อผิดพลาด กรุณาลองใหม่");
+    } finally {
+      setLoadingPreview(false);
+    }
+  }
+
+  async function handleConfirm() {
+    setCreating(true);
+    try {
+      const res = await fetch("/api/admin/collections/urgent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, reason, amountBaht, dueDate }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error ?? "สร้างรายการเก็บเงินไม่สำเร็จ");
+        return;
+      }
+      toast.success(`สร้างรายการเก็บเงินสำเร็จ (${data.memberCount} คน)`);
+      setConfirmOpen(false);
+      router.push(`/admin/collections/${data.collectionId}`);
+    } catch {
+      toast.error("เกิดข้อผิดพลาด กรุณาลองใหม่");
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  return (
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle>สร้างรายการเก็บเงินด่วน</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handlePreview} className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="urgent-title">หัวข้อรายการ</Label>
+              <Input id="urgent-title" value={title} onChange={(e) => setTitle(e.target.value)} required />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="urgent-reason">เหตุผล</Label>
+              <Textarea id="urgent-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} required />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="urgent-amount">จำนวนเงินต่อคน (บาท)</Label>
+              <Input
+                id="urgent-amount"
+                type="number"
+                step="0.01"
+                min="0.01"
+                value={amountBaht}
+                onChange={(e) => setAmountBaht(e.target.value)}
+                required
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="urgent-due-date">วันครบกำหนด</Label>
+              <Input
+                id="urgent-due-date"
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                required
+              />
+            </div>
+            <Button type="submit" disabled={loadingPreview}>
+              ตรวจสอบก่อนสร้างรายการ
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>ยืนยันสร้างรายการเก็บเงินด่วน?</AlertDialogTitle>
+            <AlertDialogDescription>
+              การยืนยันจะสร้างรายการเก็บเงินทันทีและส่งอีเมลแจ้งสมาชิกที่มียอดต้องจ่าย
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {preview && (
+            <div className="flex flex-col gap-3 text-sm">
+              <div className="grid grid-cols-2 gap-2 rounded-lg border p-3">
+                <span className="text-muted-foreground">จำนวนสมาชิก</span>
+                <span className="text-right font-medium">{preview.memberCount} คน</span>
+                <span className="text-muted-foreground">ยอดรวมก่อนปรับเครดิต/หนี้</span>
+                <span className="text-right font-medium">{formatBahtWithUnit(preview.totalAmountSatang)}</span>
+                <span className="text-muted-foreground">วันครบกำหนด</span>
+                <span className="text-right font-medium">{dueDate}</span>
+              </div>
+              <div className="flex flex-col gap-1 rounded-lg border bg-muted/30 p-3">
+                <p className="font-medium">ตัวอย่างอีเมล</p>
+                <p className="font-semibold">{preview.emailPreview.subject}</p>
+                <p className="whitespace-pre-wrap text-muted-foreground">{preview.emailPreview.body}</p>
+              </div>
+            </div>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void handleConfirm()} disabled={creating}>
+              ยืนยันสร้างรายการ
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}

@@ -1,0 +1,135 @@
+import { isValidStudentId, normalizeStudentId } from "@/lib/validation/student-id";
+
+const REQUIRED_COLUMNS = ["studentId", "fullName"] as const;
+const KNOWN_COLUMNS = new Set(["studentId", "fullName", "nickname", "email"]);
+
+export type StudentImportRow = {
+  studentId: string;
+  fullName: string;
+  nickname: string | null;
+  rosterEmail: string | null;
+};
+
+export type CsvImportRowError = { row: number; message: string };
+
+export type CsvImportResult =
+  | { ok: true; rows: StudentImportRow[] }
+  | { ok: false; errors: CsvImportRowError[] };
+
+/** Splits a single CSV line into fields, supporting RFC4180-style `"quoted,fields"` with `""` escapes. */
+function parseCsvLine(line: string): string[] {
+  const fields: string[] = [];
+  let field = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
+    if (inQuotes) {
+      if (char === '"') {
+        if (line[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += char;
+      }
+    } else if (char === '"') {
+      inQuotes = true;
+    } else if (char === ",") {
+      fields.push(field);
+      field = "";
+    } else {
+      field += char;
+    }
+  }
+  fields.push(field);
+  return fields.map((f) => f.trim());
+}
+
+/**
+ * Parses and validates a CSV of Student Records per requirement §11.3: every
+ * row must be valid before anything is returned (all-or-nothing), duplicate
+ * studentIds within the file are rejected, and row-level errors are
+ * reported together rather than stopping at the first bad row. This does
+ * NOT check the database for already-existing studentIds — that requires a
+ * DB round trip and belongs in the API route calling this function.
+ */
+export function validateCsvImport(csvText: string): CsvImportResult {
+  const lines = csvText.split(/\r\n|\r|\n/).filter((line) => line.trim() !== "");
+
+  if (lines.length === 0) {
+    return { ok: false, errors: [{ row: 0, message: "ไฟล์ CSV ว่างเปล่า" }] };
+  }
+
+  const header = parseCsvLine(lines[0]).map((h) => h.trim());
+  const missingColumns = REQUIRED_COLUMNS.filter((col) => !header.includes(col));
+  if (missingColumns.length > 0) {
+    return {
+      ok: false,
+      errors: [{ row: 0, message: `ไม่พบคอลัมน์ที่จำเป็น: ${missingColumns.join(", ")}` }],
+    };
+  }
+
+  const unknownColumns = header.filter((col) => !KNOWN_COLUMNS.has(col));
+  if (unknownColumns.length > 0) {
+    return {
+      ok: false,
+      errors: [{ row: 0, message: `ไม่รู้จักคอลัมน์: ${unknownColumns.join(", ")}` }],
+    };
+  }
+
+  const dataLines = lines.slice(1);
+  const errors: CsvImportRowError[] = [];
+  const rows: StudentImportRow[] = [];
+  const seenStudentIds = new Map<string, number>();
+
+  dataLines.forEach((line, index) => {
+    const rowNumber = index + 2; // +1 for header row, +1 for 1-indexing
+    const fields = parseCsvLine(line);
+    if (fields.length !== header.length) {
+      errors.push({ row: rowNumber, message: `จำนวนคอลัมน์ไม่ตรงกับหัวตาราง (พบ ${fields.length} คอลัมน์)` });
+      return;
+    }
+
+    const record: Record<string, string> = {};
+    header.forEach((col, i) => {
+      record[col] = fields[i];
+    });
+
+    const studentId = normalizeStudentId(record.studentId ?? "");
+    const fullName = (record.fullName ?? "").trim();
+    const nickname = (record.nickname ?? "").trim();
+    const email = (record.email ?? "").trim();
+
+    if (!isValidStudentId(studentId)) {
+      errors.push({ row: rowNumber, message: `รหัสนักศึกษาไม่ถูกต้อง: "${record.studentId ?? ""}"` });
+      return;
+    }
+    if (!fullName) {
+      errors.push({ row: rowNumber, message: "ต้องระบุชื่อ-นามสกุล" });
+      return;
+    }
+
+    const firstSeenRow = seenStudentIds.get(studentId);
+    if (firstSeenRow !== undefined) {
+      errors.push({ row: rowNumber, message: `รหัสนักศึกษาซ้ำกับแถวที่ ${firstSeenRow}: ${studentId}` });
+      return;
+    }
+    seenStudentIds.set(studentId, rowNumber);
+
+    rows.push({
+      studentId,
+      fullName,
+      nickname: nickname || null,
+      rosterEmail: email || null,
+    });
+  });
+
+  if (errors.length > 0) {
+    return { ok: false, errors };
+  }
+
+  return { ok: true, rows };
+}
