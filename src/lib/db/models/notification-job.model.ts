@@ -1,0 +1,36 @@
+import { Schema, model, models, type InferSchemaType, type Model } from "mongoose";
+import {
+  NOTIFICATION_JOB_TYPES,
+  NOTIFICATION_JOB_STATUSES,
+  NOTIFICATION_MAX_ATTEMPTS,
+} from "@/lib/constants";
+
+const notificationJobSchema = new Schema(
+  {
+    type: { type: String, enum: NOTIFICATION_JOB_TYPES, required: true },
+    status: { type: String, enum: NOTIFICATION_JOB_STATUSES, default: "queued" },
+    recipientEmail: { type: String, required: true },
+    recipientUserId: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    collectionId: { type: Schema.Types.ObjectId, ref: "Collection", default: null },
+    paymentId: { type: Schema.Types.ObjectId, ref: "Payment", default: null },
+    templateData: { type: Schema.Types.Mixed, default: {} },
+    attempts: { type: Number, default: 0 },
+    maxAttempts: { type: Number, default: NOTIFICATION_MAX_ATTEMPTS },
+    lastError: { type: String, default: null },
+    providerMessageId: { type: String, default: null },
+    scheduledFor: { type: Date, default: () => new Date() },
+  },
+  { timestamps: true }
+);
+
+notificationJobSchema.index({ status: 1, scheduledFor: 1 });
+notificationJobSchema.index(
+  { paymentId: 1, type: 1 },
+  { unique: true, partialFilterExpression: { type: "collection_notice" } }
+);
+
+export type NotificationJobDoc = InferSchemaType<typeof notificationJobSchema>;
+
+export const NotificationJobModel: Model<NotificationJobDoc> =
+  (models.NotificationJob as Model<NotificationJobDoc>) ||
+  model<NotificationJobDoc>("NotificationJob", notificationJobSchema);

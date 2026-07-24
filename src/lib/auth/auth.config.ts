@@ -1,0 +1,66 @@
+import type { NextAuthConfig } from "next-auth";
+
+/**
+ * Edge/middleware-safe subset of the Auth.js config: no Mongoose access here.
+ * Used by middleware.ts for coarse UX redirects based on JWT claims only.
+ * Real authorization always happens server-side via requireAdmin()/requireActiveMember()
+ * (src/lib/auth/session.ts) — this config never grants access by itself.
+ */
+export const authConfig = {
+  pages: {
+    signIn: "/",
+    error: "/auth/error",
+  },
+  session: {
+    strategy: "jwt",
+    maxAge: 12 * 60 * 60, // 12h — bounds staleness of role/status claims after admin changes
+  },
+  providers: [],
+  callbacks: {
+    // Token -> session.user field copy. This only reads JWT claims already on
+    // the token (no DB access), so it's safe to run in middleware's edge
+    // instance too — auth.ts spreads these callbacks in and does NOT redefine
+    // `session`, so this is the single source of truth for both.
+    session({ session, token }) {
+      if (token.uid) {
+        session.user.id = token.uid as string;
+        session.user.role = token.role as typeof session.user.role;
+        session.user.status = token.status as typeof session.user.status;
+        session.user.studentRecordId = (token.studentRecordId as string | null) ?? null;
+      }
+      return session;
+    },
+    authorized({ auth, request }) {
+      const isLoggedIn = !!auth?.user;
+      const { pathname } = request.nextUrl;
+
+      const isPublic =
+        pathname === "/" ||
+        pathname.startsWith("/auth/") ||
+        pathname.startsWith("/api/auth/") ||
+        pathname.startsWith("/api/cron/");
+
+      if (isPublic) return true;
+      if (!isLoggedIn) return false;
+
+      const status = auth.user.status;
+      const role = auth.user.role;
+
+      if (pathname.startsWith("/onboarding")) {
+        return true;
+      }
+
+      if (status !== "active") {
+        return Response.redirect(new URL("/onboarding/pending", request.nextUrl));
+      }
+
+      if (pathname.startsWith("/admin") && role !== "admin") {
+        return Response.redirect(new URL("/dashboard", request.nextUrl));
+      }
+
+      return true;
+    },
+  },
+} satisfies NextAuthConfig;
+
+export default authConfig;

@@ -1,0 +1,32 @@
+{
+  "name": "KebNgein เก็บเงิน",
+  "short_name": "KebNgein",
+  "description": "แอปเก็บเงินสำหรับกลุ่มนักศึกษา จัดการเรียกเงิน ติดตามการจ่าย และหลักฐานสลิปในที่เดียว",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#ffffff",
+  "theme_color": "#15803d",
+  "lang": "th",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

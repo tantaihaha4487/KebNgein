@@ -1,0 +1,45 @@
+import { Schema, model, models, type InferSchemaType, type Model } from "mongoose";
+import { COLLECTION_TYPES, COLLECTION_STATUSES } from "@/lib/constants";
+
+const memberSnapshotSchema = new Schema(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    studentRecordId: { type: Schema.Types.ObjectId, ref: "StudentRecord", required: true },
+    studentId: { type: String, required: true },
+    name: { type: String, required: true },
+  },
+  { _id: false }
+);
+
+const collectionSchema = new Schema(
+  {
+    type: { type: String, enum: COLLECTION_TYPES, required: true },
+    billingCycleId: { type: Schema.Types.ObjectId, ref: "BillingCycle", default: null },
+    cycleRunKey: { type: String, default: null },
+    title: { type: String, required: true },
+    reason: { type: String, default: null },
+    amountPerMemberSatang: { type: Number, required: true, min: 1 },
+    dueDate: { type: Date, required: true },
+    status: { type: String, enum: COLLECTION_STATUSES, default: "active" },
+    createdBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    memberSnapshot: { type: [memberSnapshotSchema], default: [] },
+    notificationSummary: {
+      queued: { type: Number, default: 0 },
+      sent: { type: Number, default: 0 },
+      failed: { type: Number, default: 0 },
+    },
+  },
+  { timestamps: true }
+);
+
+collectionSchema.index({ status: 1, dueDate: 1 });
+collectionSchema.index(
+  { cycleRunKey: 1 },
+  { unique: true, sparse: true }
+);
+
+export type CollectionDoc = InferSchemaType<typeof collectionSchema>;
+
+export const CollectionModel: Model<CollectionDoc> =
+  (models.Collection as Model<CollectionDoc>) ||
+  model<CollectionDoc>("Collection", collectionSchema);
