@@ -4,10 +4,17 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dbConnect } from "@/lib/db/connect";
-import { CollectionModel, PaymentModel, UserModel } from "@/lib/db/models";
+import { CollectionModel, MemberBalanceLedgerModel, PaymentModel, UserModel } from "@/lib/db/models";
 import { formatBahtWithUnit } from "@/lib/validation/amount";
 import { formatDateTime } from "@/lib/format-date";
-import type { PaymentStatus } from "@/lib/constants";
+import type { BalanceSourceType, PaymentStatus } from "@/lib/constants";
+
+const SOURCE_TYPE_LABELS: Record<BalanceSourceType, string> = {
+  overpayment: "จ่ายเกิน",
+  underpayment: "จ่ายขาด",
+  credit_applied: "ใช้ยอดคงเหลือ",
+  admin_adjustment: "แอดมินปรับยอด",
+};
 
 const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
   unpaid: "ยังไม่จ่าย",
@@ -36,9 +43,10 @@ export default async function MemberDashboardPage() {
   const user = session!.user;
 
   await dbConnect();
-  const [dbUser, payments] = await Promise.all([
+  const [dbUser, payments, balanceHistory] = await Promise.all([
     UserModel.findById(user.id, { balanceSatang: 1 }).lean(),
     PaymentModel.find({ userId: user.id }).lean(),
+    MemberBalanceLedgerModel.find({ userId: user.id }).sort({ createdAt: -1 }).limit(20).lean(),
   ]);
   const balanceSatang = dbUser?.balanceSatang ?? 0;
 
@@ -112,6 +120,29 @@ export default async function MemberDashboardPage() {
         <CardContent>
           <p className="text-3xl font-bold">{formatBahtWithUnit(balanceSatang)}</p>
         </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>ประวัติยอดคงเหลือ</CardTitle>
+          {balanceHistory.length === 0 && <CardDescription>ยังไม่มีรายการ</CardDescription>}
+        </CardHeader>
+        {balanceHistory.length > 0 && (
+          <CardContent className="flex flex-col gap-2">
+            {balanceHistory.map((entry) => (
+              <div key={String(entry._id)} className="flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm">
+                <span className="flex flex-col">
+                  <span className="font-medium">{SOURCE_TYPE_LABELS[entry.sourceType as BalanceSourceType]}</span>
+                  <span className="text-xs text-muted-foreground">{formatDateTime(entry.createdAt)}</span>
+                </span>
+                <span className={entry.amountDeltaSatang < 0 ? "font-medium text-destructive" : "font-medium"}>
+                  {entry.amountDeltaSatang > 0 ? "+" : ""}
+                  {formatBahtWithUnit(entry.amountDeltaSatang)}
+                </span>
+              </div>
+            ))}
+          </CardContent>
+        )}
       </Card>
 
       <Card>

@@ -1,0 +1,65 @@
+import { NextResponse } from "next/server";
+import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { dbConnect } from "@/lib/db/connect";
+import { UserModel } from "@/lib/db/models";
+import { writeLedgerEntry } from "@/lib/balance/ledger";
+import { writeAuditLog } from "@/lib/audit/log";
+import { bahtToSatang } from "@/lib/validation/amount";
+
+/** Requirement §18.4: admin manually adjusts a member's balance, with a required reason. */
+export async function POST(request: Request, { params }: { params: Promise<{ userId: string }> }) {
+  let admin;
+  try {
+    admin = await requireAdmin();
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    throw err;
+  }
+
+  const { userId } = await params;
+  const formData = await request.formData();
+  const amountBaht = Number.parseFloat(String(formData.get("amountBaht") ?? ""));
+  const reason = String(formData.get("reason") ?? "").trim();
+
+  const errorRedirect = (error: string) => {
+    const url = new URL(`/admin/members/${userId}`, request.url);
+    url.searchParams.set("error", error);
+    return NextResponse.redirect(url, 303);
+  };
+
+  if (!Number.isFinite(amountBaht) || amountBaht === 0) return errorRedirect("invalid-amount");
+  if (reason === "") return errorRedirect("reason-required");
+
+  await dbConnect();
+  const targetUser = await UserModel.findById(userId);
+  if (!targetUser || targetUser.status !== "active") {
+    return errorRedirect("not-active");
+  }
+  if (!targetUser.studentRecordId) {
+    return errorRedirect("no-student-record");
+  }
+
+  const amountDeltaSatang = bahtToSatang(amountBaht);
+  const balanceAfterSatang = await writeLedgerEntry({
+    userId: targetUser._id,
+    studentRecordId: targetUser.studentRecordId,
+    sourceType: "admin_adjustment",
+    amountDeltaSatang,
+    reason,
+    actorUserId: admin.id,
+  });
+
+  await writeAuditLog({
+    actorUserId: admin.id,
+    actorEmail: admin.email ?? "",
+    category: "balance",
+    action: "admin_adjustment",
+    entityType: "User",
+    entityId: targetUser._id,
+    metadata: { amountDeltaSatang, balanceAfterSatang, reason, targetEmail: targetUser.email },
+  });
+
+  return NextResponse.redirect(new URL(`/admin/members/${userId}`, request.url), 303);
+}

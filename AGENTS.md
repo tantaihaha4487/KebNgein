@@ -226,6 +226,6 @@ green, paused for user review before continuing.
 - [x] Phase 3 — Settings & student records
 - [x] Phase 4 — Collections & billing cycles
 - [x] Phase 5 — Payments, slips, OCR
-- [ ] Phase 6 — Balance system
+- [x] Phase 6 — Balance system
 - [ ] Phase 7 — Email queue
 - [ ] Phase 8 — Reports, audit, tests

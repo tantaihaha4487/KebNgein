@@ -1,0 +1,108 @@
+import { notFound } from "next/navigation";
+import mongoose from "mongoose";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { AdjustBalanceDialog } from "@/components/admin/adjust-balance-dialog";
+import { dbConnect } from "@/lib/db/connect";
+import { CollectionModel, MemberBalanceLedgerModel, UserModel } from "@/lib/db/models";
+import { formatBahtWithUnit } from "@/lib/validation/amount";
+import { formatDateTime } from "@/lib/format-date";
+import type { BalanceSourceType } from "@/lib/constants";
+
+const ERROR_MESSAGES: Record<string, string> = {
+  "invalid-amount": "กรุณากรอกจำนวนเงินที่ไม่เป็นศูนย์",
+  "reason-required": "กรุณาระบุเหตุผล",
+  "not-active": "ผู้ใช้รายนี้ไม่ได้อยู่ในสถานะใช้งานอยู่",
+  "no-student-record": "ผู้ใช้นี้ยังไม่ได้เชื่อมรหัสนักศึกษา จึงไม่มียอดคงเหลือให้ปรับ",
+};
+
+const SOURCE_TYPE_LABELS: Record<BalanceSourceType, string> = {
+  overpayment: "จ่ายเกิน",
+  underpayment: "จ่ายขาด",
+  credit_applied: "ใช้ยอดคงเหลือ",
+  admin_adjustment: "แอดมินปรับยอด",
+};
+
+export default async function AdminMemberDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ userId: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { userId } = await params;
+  const { error } = await searchParams;
+  if (!mongoose.isValidObjectId(userId)) notFound();
+
+  await dbConnect();
+  const user = await UserModel.findById(userId).lean();
+  if (!user) notFound();
+
+  const ledgerEntries = await MemberBalanceLedgerModel.find({ userId }).sort({ createdAt: -1 }).limit(100).lean();
+  const collectionIds = ledgerEntries.map((e) => e.collectionId).filter((id): id is NonNullable<typeof id> => !!id);
+  const collections = await CollectionModel.find({ _id: { $in: collectionIds } }, { title: 1 }).lean();
+  const collectionTitleById = new Map(collections.map((c) => [String(c._id), c.title]));
+
+  return (
+    <main className="flex flex-1 flex-col gap-4 px-4 py-6">
+      <div>
+        <h1 className="text-xl font-semibold">{user.name}</h1>
+        <p className="text-sm text-muted-foreground">{user.email}</p>
+      </div>
+
+      {error && (
+        <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          {ERROR_MESSAGES[error] ?? "เกิดข้อผิดพลาด กรุณาลองใหม่"}
+        </div>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>ยอดคงเหลือปัจจุบัน</CardTitle>
+          <CardDescription>ค่าบวกคือเครดิต ค่าลบคือยอดค้างชำระ</CardDescription>
+        </CardHeader>
+        <CardContent className="flex items-center justify-between gap-4">
+          <p className="text-3xl font-bold">{formatBahtWithUnit(user.balanceSatang)}</p>
+          <AdjustBalanceDialog userId={String(user._id)} userName={user.name} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>ประวัติยอดคงเหลือ ({ledgerEntries.length})</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>วันที่</TableHead>
+                <TableHead>ประเภท</TableHead>
+                <TableHead>รายการที่เกี่ยวข้อง</TableHead>
+                <TableHead>จำนวนที่เปลี่ยนแปลง</TableHead>
+                <TableHead>ยอดคงเหลือหลังรายการ</TableHead>
+                <TableHead>เหตุผล</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {ledgerEntries.map((entry) => (
+                <TableRow key={String(entry._id)}>
+                  <TableCell>{formatDateTime(entry.createdAt)}</TableCell>
+                  <TableCell>{SOURCE_TYPE_LABELS[entry.sourceType as BalanceSourceType]}</TableCell>
+                  <TableCell>
+                    {entry.collectionId ? (collectionTitleById.get(String(entry.collectionId)) ?? "-") : "-"}
+                  </TableCell>
+                  <TableCell className={entry.amountDeltaSatang < 0 ? "text-destructive" : ""}>
+                    {entry.amountDeltaSatang > 0 ? "+" : ""}
+                    {formatBahtWithUnit(entry.amountDeltaSatang)}
+                  </TableCell>
+                  <TableCell>{formatBahtWithUnit(entry.balanceAfterSatang)}</TableCell>
+                  <TableCell>{entry.reason ?? "-"}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </main>
+  );
+}
