@@ -1,0 +1,41 @@
+import { Resend } from "resend";
+import { EMAIL_FROM } from "@/lib/constants";
+
+export type SendEmailInput = {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+};
+
+export type SendEmailResult = {
+  providerMessageId: string;
+};
+
+/**
+ * Thin wrapper around the Resend SDK — kept as its own module so automated tests can mock
+ * this exact export instead of hitting the real Resend API (AGENTS.md). RESEND_API_KEY is
+ * unset in dev by design; that's fine because the queue processor only calls this when
+ * AppSettings.emailSendingEnabled is true, which itself defaults to false.
+ */
+export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    throw new Error("RESEND_API_KEY is not set — cannot send email while email sending is enabled.");
+  }
+
+  const resend = new Resend(apiKey);
+  const { data, error } = await resend.emails.send({
+    from: EMAIL_FROM,
+    to: input.to,
+    subject: input.subject,
+    html: input.html,
+    text: input.text,
+  });
+
+  if (error || !data) {
+    throw new Error(error?.message ?? "Resend returned no data and no error");
+  }
+
+  return { providerMessageId: data.id };
+}

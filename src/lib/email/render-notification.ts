@@ -1,0 +1,99 @@
+import { renderEmailTemplate } from "@/lib/email/template";
+import { formatBaht } from "@/lib/validation/amount";
+import { formatDateTime } from "@/lib/format-date";
+import type {
+  CollectionNoticeTemplateData,
+  PaymentRejectedTemplateData,
+  AdminSlipSubmittedTemplateData,
+} from "@/lib/notifications/enqueue";
+
+/** Escapes user/admin-entered text (collection titles, reasons, names) before it goes into HTML email. */
+export function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/** Plain-text body -> minimal HTML body: escape, then turn newlines into <br>. */
+function textToHtml(text: string): string {
+  return escapeHtml(text).replace(/\n/g, "<br>\n");
+}
+
+function wrapEmailHtml(bodyHtml: string, qrDataUrl?: string | null): string {
+  const qrBlock = qrDataUrl
+    ? `<p><img src="${qrDataUrl}" alt="PromptPay QR" width="240" height="240" style="display:block;margin:16px 0" /></p>`
+    : "";
+  return `<div style="font-family:sans-serif;font-size:14px;line-height:1.6;color:#111">${bodyHtml}${qrBlock}</div>`;
+}
+
+export type RenderedEmail = { subject: string; html: string; text: string };
+
+/** Requirement §19.2/§19.4: renders the admin-editable global template for a collection notice, with the PromptPay QR embedded inline. */
+export function renderCollectionNoticeEmail(
+  template: { subject: string; body: string },
+  data: CollectionNoticeTemplateData,
+  settings: { promptPayId: string; appDisplayName: string },
+  qrDataUrl: string | null
+): RenderedEmail {
+  const values: Record<string, string> = {
+    memberName: data.memberName,
+    amount: formatBaht(data.netAmountDueSatang),
+    originalAmount: formatBaht(data.originalAmountSatang),
+    balanceApplied: formatBaht(data.balanceAppliedSatang),
+    netAmountDue: formatBaht(data.netAmountDueSatang),
+    collectionTitle: data.collectionTitle,
+    reason: data.reason,
+    dueDate: formatDateTime(new Date(data.dueDate)),
+    paymentUrl: data.paymentUrl,
+    promptPayId: settings.promptPayId,
+    appName: settings.appDisplayName,
+    studentId: data.studentId,
+  };
+
+  const rendered = renderEmailTemplate(template.subject, template.body, values);
+  const escapedValues = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, escapeHtml(v)]));
+  const htmlBody = renderEmailTemplate(template.subject, template.body, escapedValues).body.replace(/\n/g, "<br>\n");
+
+  return {
+    subject: rendered.subject,
+    text: rendered.body,
+    html: wrapEmailHtml(htmlBody, qrDataUrl),
+  };
+}
+
+/** Requirement §17.5: fixed (non-customizable) rejection notice to the member. */
+export function renderPaymentRejectedEmail(data: PaymentRejectedTemplateData): RenderedEmail {
+  const text = `สวัสดี ${data.memberName}
+
+สลิปที่คุณส่งสำหรับรายการ "${data.collectionTitle}" ถูกปฏิเสธ
+
+เหตุผล: ${data.rejectionReason}
+
+กรุณาตรวจสอบและส่งสลิปใหม่ได้ที่: ${data.paymentUrl}`;
+
+  return {
+    subject: `เก็บเงิน: สลิปสำหรับ "${data.collectionTitle}" ถูกปฏิเสธ`,
+    text,
+    html: wrapEmailHtml(textToHtml(text)),
+  };
+}
+
+/** Requirement §17.6: fixed (non-customizable) notice to admins when a member submits a slip. */
+export function renderAdminSlipSubmittedEmail(data: AdminSlipSubmittedTemplateData): RenderedEmail {
+  const text = `มีการส่งสลิปใหม่
+
+สมาชิก: ${data.memberName}
+รายการ: ${data.collectionTitle}
+ยอดที่แจ้งโอน: ${formatBaht(data.submittedPaidAmountSatang)} บาท
+
+ตรวจสอบได้ที่: ${data.reviewUrl}`;
+
+  return {
+    subject: `เก็บเงิน: สลิปใหม่รอตรวจสอบ - ${data.collectionTitle}`,
+    text,
+    html: wrapEmailHtml(textToHtml(text)),
+  };
+}

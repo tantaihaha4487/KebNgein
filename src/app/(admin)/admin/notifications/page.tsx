@@ -1,0 +1,141 @@
+import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { dbConnect } from "@/lib/db/connect";
+import { CollectionModel, NotificationJobModel } from "@/lib/db/models";
+import { formatDateTime } from "@/lib/format-date";
+import type { NotificationJobStatus, NotificationJobType } from "@/lib/constants";
+
+const ERROR_MESSAGES: Record<string, string> = {
+  "not-found": "ไม่พบรายการแจ้งเตือน",
+  "not-retryable": "รายการนี้ลองส่งใหม่ไม่ได้ในสถานะปัจจุบัน",
+};
+
+const STATUS_LABELS: Record<NotificationJobStatus, string> = {
+  queued: "รอคิว",
+  processing: "กำลังส่ง",
+  sent: "ส่งแล้ว",
+  failed: "ล้มเหลว",
+  cancelled: "ยกเลิก (ปิดการแจ้งเตือนประเภทนี้)",
+};
+
+const STATUS_VARIANTS: Record<NotificationJobStatus, "outline" | "destructive" | "default" | "secondary"> = {
+  queued: "outline",
+  processing: "outline",
+  sent: "default",
+  failed: "destructive",
+  cancelled: "secondary",
+};
+
+const TYPE_LABELS: Record<NotificationJobType, string> = {
+  collection_notice: "แจ้งรายการเก็บเงิน",
+  payment_rejected: "แจ้งปฏิเสธสลิป",
+  admin_slip_submitted: "แจ้งแอดมิน (สลิปใหม่)",
+  manual_resend: "ส่งซ้ำโดยแอดมิน",
+};
+
+const STATUS_FILTERS: { value: string; label: string }[] = [
+  { value: "", label: "ทั้งหมด" },
+  { value: "queued", label: "รอคิว" },
+  { value: "sent", label: "ส่งแล้ว" },
+  { value: "failed", label: "ล้มเหลว" },
+  { value: "cancelled", label: "ยกเลิก" },
+];
+
+export default async function AdminNotificationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string; error?: string }>;
+}) {
+  const { status, error } = await searchParams;
+
+  await dbConnect();
+  const filter: Record<string, unknown> = status ? { status } : {};
+  const jobs = await NotificationJobModel.find(filter).sort({ createdAt: -1 }).limit(200).lean();
+
+  const collectionIds = jobs.map((j) => j.collectionId).filter((id): id is NonNullable<typeof id> => !!id);
+  const collections = await CollectionModel.find({ _id: { $in: collectionIds } }, { title: 1 }).lean();
+  const collectionTitleById = new Map(collections.map((c) => [String(c._id), c.title]));
+
+  return (
+    <main className="flex flex-1 flex-col gap-4 px-4 py-6">
+      <h1 className="text-xl font-semibold">บันทึกการแจ้งเตือน</h1>
+
+      {error && (
+        <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          {ERROR_MESSAGES[error] ?? "เกิดข้อผิดพลาด กรุณาลองใหม่"}
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        {STATUS_FILTERS.map((f) => (
+          <Button
+            key={f.value}
+            size="sm"
+            variant={status === f.value || (!status && f.value === "") ? "default" : "outline"}
+            render={<Link href={f.value ? `/admin/notifications?status=${f.value}` : "/admin/notifications"} />}
+          >
+            {f.label}
+          </Button>
+        ))}
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>รายการแจ้งเตือน ({jobs.length})</CardTitle>
+          <CardDescription>รายการที่ล้มเหลวหลังส่งครบ 3 ครั้งสามารถลองส่งใหม่ได้</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>ผู้รับ</TableHead>
+                <TableHead>ประเภท</TableHead>
+                <TableHead>รายการที่เกี่ยวข้อง</TableHead>
+                <TableHead>สถานะ</TableHead>
+                <TableHead>ครั้งที่ส่ง</TableHead>
+                <TableHead>ข้อผิดพลาดล่าสุด</TableHead>
+                <TableHead>วันที่สร้าง</TableHead>
+                <TableHead className="text-right">การดำเนินการ</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {jobs.map((job) => (
+                <TableRow key={String(job._id)}>
+                  <TableCell>{job.recipientEmail}</TableCell>
+                  <TableCell>{TYPE_LABELS[job.type as NotificationJobType]}</TableCell>
+                  <TableCell>
+                    {job.collectionId ? (collectionTitleById.get(String(job.collectionId)) ?? "-") : "-"}
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={STATUS_VARIANTS[job.status as NotificationJobStatus]}>
+                      {STATUS_LABELS[job.status as NotificationJobStatus]}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    {job.attempts}/{job.maxAttempts}
+                  </TableCell>
+                  <TableCell className="max-w-64 truncate text-destructive" title={job.lastError ?? undefined}>
+                    {job.lastError ?? "-"}
+                  </TableCell>
+                  <TableCell>{formatDateTime(job.createdAt)}</TableCell>
+                  <TableCell className="text-right">
+                    {(job.status === "failed" || job.status === "cancelled") && (
+                      <form action={`/api/admin/notifications/${job._id}/retry`} method="POST">
+                        <Button type="submit" size="sm" variant="outline">
+                          ลองส่งใหม่
+                        </Button>
+                      </form>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </main>
+  );
+}

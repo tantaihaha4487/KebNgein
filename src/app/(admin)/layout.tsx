@@ -10,6 +10,7 @@ const ADMIN_NAV_ITEMS = [
   { href: "/admin/payments", label: "ตรวจสอบสลิป" },
   { href: "/admin/collections", label: "รายการเก็บเงิน" },
   { href: "/admin/billing-cycles", label: "รอบเก็บเงิน" },
+  { href: "/admin/notifications", label: "การแจ้งเตือน" },
   { href: "/admin/settings", label: "ตั้งค่า" },
 ];
 
