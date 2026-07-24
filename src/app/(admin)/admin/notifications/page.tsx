@@ -48,9 +48,18 @@ const STATUS_FILTERS: { value: string; label: string }[] = [
 export default async function AdminNotificationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; error?: string }>;
+  searchParams: Promise<{
+    status?: string;
+    error?: string;
+    processed?: string;
+    claimed?: string;
+    sent?: string;
+    failed?: string;
+    cancelled?: string;
+    sendingDisabled?: string;
+  }>;
 }) {
-  const { status, error } = await searchParams;
+  const { status, error, processed, claimed, sent, failed, cancelled, sendingDisabled } = await searchParams;
 
   await dbConnect();
   const filter: Record<string, unknown> = status ? { status } : {};
@@ -62,11 +71,28 @@ export default async function AdminNotificationsPage({
 
   return (
     <main className="flex flex-1 flex-col gap-4 px-4 py-6">
-      <h1 className="text-xl font-semibold">บันทึกการแจ้งเตือน</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-xl font-semibold">บันทึกการแจ้งเตือน</h1>
+        <form action="/api/admin/notifications/process" method="POST">
+          <Button type="submit" variant="outline">
+            ประมวลผลคิวตอนนี้
+          </Button>
+        </form>
+      </div>
 
       {error && (
         <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
           {ERROR_MESSAGES[error] ?? "เกิดข้อผิดพลาด กรุณาลองใหม่"}
+        </div>
+      )}
+      {processed !== undefined && (
+        <div className="rounded-lg border border-primary/30 bg-primary/10 px-4 py-3 text-sm">
+          ประมวลผล {claimed} รายการ — ส่งสำเร็จ {sent} รายการ, ล้มเหลว {failed} รายการ, ยกเลิก {cancelled} รายการ
+          {sendingDisabled && (
+            <p className="mt-1 text-destructive">
+              การส่งอีเมลถูกปิดใช้งานอยู่ (ตั้งค่า) จึงไม่มีรายการถูกส่งจริง เปิดใช้งาน &quot;เปิดใช้งานการส่งอีเมล&quot; ที่หน้าตั้งค่าก่อน
+            </p>
+          )}
         </div>
       )}
 
