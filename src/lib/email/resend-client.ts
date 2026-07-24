@@ -1,5 +1,4 @@
 import { Resend } from "resend";
-import { EMAIL_FROM } from "@/lib/constants";
 
 export type SendEmailInput = {
   to: string;
@@ -23,10 +22,14 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
   if (!apiKey) {
     throw new Error("RESEND_API_KEY is not set — cannot send email while email sending is enabled.");
   }
+  const emailFrom = process.env.EMAIL_FROM;
+  if (!emailFrom) {
+    throw new Error("EMAIL_FROM is not set — cannot send email while email sending is enabled.");
+  }
 
   const resend = new Resend(apiKey);
   const { data, error } = await resend.emails.send({
-    from: EMAIL_FROM,
+    from: emailFrom,
     to: input.to,
     subject: input.subject,
     html: input.html,

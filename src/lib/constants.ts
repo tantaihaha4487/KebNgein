@@ -13,7 +13,6 @@ export const SLIP_ACCEPTED_MIME_TYPES = [
 ] as const;
 
 export const NOTIFICATION_MAX_ATTEMPTS = 3;
-export const EMAIL_FROM = "KebNgein <onboarding@kebngein.thanachot.xyz>";
 
 export const DEFAULT_DUE_IN_DAYS = 3;
 export const DEFAULT_CYCLE_SEND_TIME = "08:00";

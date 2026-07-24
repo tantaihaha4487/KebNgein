@@ -62,6 +62,7 @@ within 8.0.x).
 | `ADMIN_EMAILS` | Comma-separated, lowercase — bootstrap-admin emails |
 | `CRON_SECRET` | Required as `Authorization: Bearer <secret>` on `/api/cron/*` |
 | `RESEND_API_KEY` | Optional. Unset in dev by design — see Email below |
+| `EMAIL_FROM` | Sender identity, e.g. `KebNgein <onboarding@yourdomain.example>`. Must be on a domain verified in the Resend account (resend.com/domains) — an unverified/shared sender domain (e.g. `resend.dev`) can only send to the Resend account owner's own address, not real recipients. `sendEmail()` throws if unset while a send is attempted |
 | `ALLOW_MOCK_AUTH` | **Test-only.** Must NEVER appear in `.env`. Only in `.env.test` / Playwright's spawned server env |
 
 ## Architecture map
