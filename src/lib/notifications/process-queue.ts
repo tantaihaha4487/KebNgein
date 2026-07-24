@@ -16,6 +16,16 @@ import type {
 
 const BATCH_SIZE = 20;
 
+/**
+ * Requirement §20.4: after a failed send, decide whether the job goes back to "queued" for
+ * another automatic attempt or becomes terminally "failed" once NOTIFICATION_MAX_ATTEMPTS is
+ * reached. `attempts` is the count AFTER the just-failed attempt (already incremented by the
+ * claim step), so `attempts >= maxAttempts` means this failure just used up the last try.
+ */
+export function nextJobStatusAfterFailure(attempts: number, maxAttempts: number): "queued" | "failed" {
+  return attempts >= maxAttempts ? "failed" : "queued";
+}
+
 export type ProcessQueueResult = {
   claimed: number;
   sent: number;
@@ -74,7 +84,7 @@ export async function processNotificationQueue(): Promise<ProcessQueueResult> {
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : String(err);
       job.lastError = errorMessage;
-      job.status = job.attempts >= job.maxAttempts ? "failed" : "queued";
+      job.status = nextJobStatusAfterFailure(job.attempts, job.maxAttempts);
       await job.save();
       await NotificationLogModel.create({
         notificationJobId: job._id,

@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ExportCsvDialog } from "@/components/admin/export-csv-dialog";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel } from "@/lib/db/models";
 import { formatBahtWithUnit } from "@/lib/validation/amount";
@@ -60,7 +61,10 @@ export default async function AdminCollectionDetailPage({
 
   return (
     <main className="flex flex-1 flex-col gap-4 px-4 py-6">
-      <h1 className="text-xl font-semibold">{collection.title}</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-xl font-semibold">{collection.title}</h1>
+        <ExportCsvDialog collectionId={String(collection._id)} />
+      </div>
 
       <Card>
         <CardHeader>

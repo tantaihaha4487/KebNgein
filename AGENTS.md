@@ -228,4 +228,4 @@ green, paused for user review before continuing.
 - [x] Phase 5 — Payments, slips, OCR
 - [x] Phase 6 — Balance system
 - [x] Phase 7 — Email queue
-- [ ] Phase 8 — Reports, audit, tests
+- [x] Phase 8 — Reports, audit, tests

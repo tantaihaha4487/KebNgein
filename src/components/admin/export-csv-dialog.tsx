@@ -1,0 +1,77 @@
+"use client";
+
+import { useState } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { DEFAULT_EXPORT_FIELD_KEYS, EXPORT_FIELD_DEFINITIONS } from "@/lib/csv/export-payments";
+
+export function ExportCsvDialog({ collectionId }: { collectionId: string }) {
+  const [selected, setSelected] = useState<Set<string>>(new Set(DEFAULT_EXPORT_FIELD_KEYS));
+
+  function toggle(key: string, checked: boolean) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }
+
+  const defaultFields = EXPORT_FIELD_DEFINITIONS.filter((f) => f.defaultSelected);
+  const optionalFields = EXPORT_FIELD_DEFINITIONS.filter((f) => !f.defaultSelected);
+  const exportHref = `/api/admin/collections/${collectionId}/export?fields=${[...selected].join(",")}`;
+
+  return (
+    <Dialog>
+      <DialogTrigger render={<Button size="sm" variant="outline" />}>ส่งออก CSV</DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>เลือกคอลัมน์ที่ต้องการส่งออก</DialogTitle>
+          <DialogDescription>ไฟล์ CSV จะรองรับข้อความภาษาไทยและเปิดใน Excel ได้ถูกต้อง</DialogDescription>
+        </DialogHeader>
+
+        <div className="flex max-h-80 flex-col gap-4 overflow-y-auto">
+          <div className="flex flex-col gap-2">
+            <p className="text-xs font-medium text-muted-foreground">คอลัมน์หลัก</p>
+            {defaultFields.map((field) => (
+              <label key={field.key} className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={selected.has(field.key)}
+                  onCheckedChange={(checked) => toggle(field.key, checked === true)}
+                />
+                {field.label}
+              </label>
+            ))}
+          </div>
+          <div className="flex flex-col gap-2">
+            <p className="text-xs font-medium text-muted-foreground">คอลัมน์เพิ่มเติม</p>
+            {optionalFields.map((field) => (
+              <label key={field.key} className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={selected.has(field.key)}
+                  onCheckedChange={(checked) => toggle(field.key, checked === true)}
+                />
+                {field.label}
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button render={<a href={exportHref} />} className="w-full" disabled={selected.size === 0}>
+            ดาวน์โหลด CSV
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

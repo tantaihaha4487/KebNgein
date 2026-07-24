@@ -1,0 +1,90 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import {
+  buildPaymentsCsv,
+  DEFAULT_EXPORT_FIELD_KEYS,
+  EXPORT_FIELD_DEFINITIONS,
+  type PaymentExportRow,
+} from "@/lib/csv/export-payments";
+
+function makeRow(overrides: Partial<PaymentExportRow> = {}): PaymentExportRow {
+  return {
+    studentId: "65000000001",
+    googleProfileName: "Somchai Jaidee",
+    studentRecordFullName: "สมชาย ใจดี",
+    email: "somchai@ubu.ac.th",
+    collectionTitle: "ค่ากิจกรรม",
+    originalAmountSatang: 50000,
+    balanceAppliedSatang: 0,
+    netAmountDueSatang: 50000,
+    paidAmountSatang: 50000,
+    resultingBalanceSatang: 0,
+    status: "paid",
+    dueDate: new Date("2026-01-31T00:00:00.000Z"),
+    submittedAt: new Date("2026-01-15T00:00:00.000Z"),
+    reviewedAt: new Date("2026-01-16T00:00:00.000Z"),
+    reviewerName: "แอดมิน หนึ่ง",
+    rejectionReason: null,
+    ocrAmountSatang: null,
+    ocrDateTime: null,
+    ocrReferenceId: null,
+    duplicateWarning: false,
+    memberNote: null,
+    adminReviewNote: null,
+    notificationStatus: "ส่งแล้ว",
+    ...overrides,
+  };
+}
+
+describe("EXPORT_FIELD_DEFINITIONS", () => {
+  test("default field keys are exactly the defaultSelected:true fields, in column order", () => {
+    const expected = EXPORT_FIELD_DEFINITIONS.filter((f) => f.defaultSelected).map((f) => f.key);
+    assert.deepEqual(DEFAULT_EXPORT_FIELD_KEYS, expected);
+  });
+
+  test("field keys are unique", () => {
+    const keys = EXPORT_FIELD_DEFINITIONS.map((f) => f.key);
+    assert.equal(new Set(keys).size, keys.length);
+  });
+});
+
+describe("buildPaymentsCsv", () => {
+  test("header row uses Thai labels for the selected fields, in definition order regardless of selection order", () => {
+    const csv = buildPaymentsCsv([], ["email", "studentId"]);
+    const [header] = csv.split("\r\n");
+    assert.equal(header, "รหัสนักศึกษา,อีเมล");
+  });
+
+  test("renders a data row with money fields formatted as baht", () => {
+    const csv = buildPaymentsCsv([makeRow()], ["studentId", "netAmountDue"]);
+    const [, row] = csv.split("\r\n");
+    assert.equal(row, "65000000001,500.00");
+  });
+
+  test("quotes and escapes fields containing commas or quotes (RFC4180)", () => {
+    const row = makeRow({ studentRecordFullName: `สมชาย, "ใจดี"` });
+    const csv = buildPaymentsCsv([row], ["studentRecordFullName"]);
+    const [, dataLine] = csv.split("\r\n");
+    assert.equal(dataLine, `"สมชาย, ""ใจดี"""`);
+  });
+
+  test("unknown/tampered field keys are silently ignored", () => {
+    const csv = buildPaymentsCsv([makeRow()], ["studentId", "not-a-real-field"]);
+    const [header] = csv.split("\r\n");
+    assert.equal(header, "รหัสนักศึกษา");
+  });
+
+  test("null optional fields render as empty strings, not 'null'", () => {
+    const csv = buildPaymentsCsv([makeRow({ rejectionReason: null, resultingBalanceSatang: null })], [
+      "rejectionReason",
+      "resultingBalance",
+    ]);
+    const [, row] = csv.split("\r\n");
+    assert.equal(row, ",");
+  });
+
+  test("produces only a header row for an empty payment list", () => {
+    const csv = buildPaymentsCsv([], ["studentId"]);
+    assert.equal(csv, "รหัสนักศึกษา");
+  });
+});
