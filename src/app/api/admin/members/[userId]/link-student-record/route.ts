@@ -30,6 +30,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
 
   const errorRedirect = (error: string) => {
     const url = new URL("/admin/members", request.url);
+    // Named explicitly: with a non-empty approval queue the page defaults to the pending
+    // tab, which is not where this action was taken.
+    url.searchParams.set("tab", "members");
     url.searchParams.set("error", error);
     return NextResponse.redirect(url, 303);
   };
@@ -88,5 +91,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     await unstable_update({});
   }
 
-  return NextResponse.redirect(new URL("/admin/members", request.url), 303);
+  return NextResponse.redirect(new URL("/admin/members?tab=members", request.url), 303);
 }

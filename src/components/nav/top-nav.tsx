@@ -3,7 +3,7 @@ import type { Session } from "next-auth";
 import { LogOutIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { NavLinks } from "@/components/nav/nav-links";
+import { NavLinks, type NavItem } from "@/components/nav/nav-links";
 import { signOut } from "@/auth";
 
 export function TopNav({
@@ -13,7 +13,7 @@ export function TopNav({
 }: {
   title: string;
   user: Session["user"];
-  navItems?: { href: string; label: string }[];
+  navItems?: NavItem[];
 }) {
   const displayName = user.name ?? user.email ?? "";
 

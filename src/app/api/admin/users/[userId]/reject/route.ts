@@ -21,7 +21,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   const reason = String(formData.get("reason") ?? "").trim();
 
   const errorRedirect = (error: string) => {
-    const url = new URL("/admin/pending", request.url);
+    const url = new URL("/admin/members", request.url);
+    // Named explicitly: the page's default tab depends on whether the queue is empty.
+    url.searchParams.set("tab", "pending");
     url.searchParams.set("error", error);
     return NextResponse.redirect(url, 303);
   };
@@ -50,5 +52,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     metadata: { reason },
   });
 
-  return NextResponse.redirect(new URL("/admin/pending", request.url), 303);
+  return NextResponse.redirect(new URL("/admin/members?tab=pending", request.url), 303);
 }

@@ -42,7 +42,7 @@ export default async function AdminDashboardPage() {
     tone: "urgent" | "attention" | "neutral";
   }[] = [
     {
-      href: "/admin/pending",
+      href: "/admin/members?tab=pending",
       label: "ผู้ใช้รอตรวจสอบ",
       description: "บัญชีที่รอการอนุมัติเชื่อมรหัสนักศึกษา",
       count: pendingUsers,
@@ -74,7 +74,7 @@ export default async function AdminDashboardPage() {
       tone: "neutral",
     },
     {
-      href: "/admin/members",
+      href: "/admin/members?tab=members",
       label: "สมาชิกที่ใช้งานอยู่",
       description: "ให้/ถอดสิทธิ์แอดมินของสมาชิก",
       count: activeMembers,

@@ -44,7 +44,7 @@ test.describe("admin members — unlinked users", () => {
     });
 
     try {
-      await page.goto("/admin/members");
+      await page.goto("/admin/members?tab=members");
 
       const row = page.locator("tbody tr").filter({ hasText: email });
       await expect(row).toContainText("ยังไม่เชื่อม — ไม่ถูกเรียกเก็บเงิน");
@@ -59,7 +59,7 @@ test.describe("admin members — unlinked users", () => {
 
       await dialog.getByRole("button", { name: "ยืนยันการเชื่อม" }).click();
 
-      await expect(page).toHaveURL(/\/admin\/members$/);
+      await expect(page).toHaveURL(/\/admin\/members\?tab=members$/);
       const linkedRow = page.locator("tbody tr").filter({ hasText: email });
       await expect(linkedRow).toContainText(studentId);
       await expect(linkedRow).not.toContainText("ยังไม่เชื่อม");
@@ -107,7 +107,7 @@ test.describe("admin members — unlinked users", () => {
       expect(second.status()).toBe(303);
       expect(second.headers()["location"]).toContain("error=already-has-student-record");
 
-      await page.goto("/admin/members");
+      await page.goto("/admin/members?tab=members");
       const row = page.locator("tbody tr").filter({ hasText: email });
       await expect(row).toContainText(firstStudentId);
       await expect(row).not.toContainText(secondStudentId);
@@ -134,6 +134,76 @@ test.describe("admin members — unlinked users", () => {
     } finally {
       await deleteMockUser(email);
       await deleteStudentRecord(studentId);
+    }
+  });
+});
+
+/**
+ * The approval queue used to be its own route. It is now a tab of this page, which only
+ * works if an admin can still tell a request is waiting — hence the nav count and the
+ * queue-first default tab.
+ *
+ * Counts are asserted as "at least one", never as an exact number: the desktop and mobile
+ * projects run concurrently against one test DB, so another spec's pending user can be in
+ * flight at any moment.
+ */
+test.describe("admin members — approval queue tab", () => {
+  test("a waiting request shows a count on the สมาชิก nav item", async ({ page, context, browser }) => {
+    const pendingEmail = `e2e-navbadge-pending-${randomUUID()}@ubu.ac.th`;
+    const adminEmail = `e2e-navbadge-admin-${randomUUID()}@ubu.ac.th`;
+
+    const pendingContext = await browser.newContext();
+    try {
+      await loginAs(pendingContext, { email: pendingEmail, name: "E2E Nav Badge", status: "pending" });
+      await loginAs(context, { email: adminEmail, name: "E2E Nav Badge Admin", role: "admin", status: "active" });
+
+      await page.goto("/admin");
+
+      const navLink = page.getByRole("navigation", { name: "เมนูแอดมิน" }).getByRole("link", {
+        name: /^สมาชิก \(\d+ คำขอรอตรวจสอบ\)$/,
+      });
+      await expect(navLink).toBeVisible();
+
+      // The accessible name carries the number *and* what it counts — a bare digit next to
+      // a nav label is meaningless to a screen reader.
+      const label = await navLink.getAttribute("aria-label");
+      expect(Number(label?.match(/\((\d+)/)?.[1])).toBeGreaterThanOrEqual(1);
+    } finally {
+      await pendingContext.close();
+      await deleteMockUser(pendingEmail);
+      await deleteMockUser(adminEmail);
+    }
+  });
+
+  test("with a request waiting, /admin/members opens on the queue tab", async ({
+    page,
+    context,
+    browser,
+  }) => {
+    const pendingEmail = `e2e-defaulttab-pending-${randomUUID()}@ubu.ac.th`;
+    const adminEmail = `e2e-defaulttab-admin-${randomUUID()}@ubu.ac.th`;
+
+    const pendingContext = await browser.newContext();
+    try {
+      await loginAs(pendingContext, { email: pendingEmail, name: "E2E Default Tab", status: "pending" });
+      await loginAs(context, { email: adminEmail, name: "E2E Default Tab Admin", role: "admin", status: "active" });
+
+      // No ?tab= — the queue is non-empty, so it should surface itself.
+      await page.goto("/admin/members");
+
+      const tabs = page.getByRole("navigation", { name: "มุมมองสมาชิก" });
+      await expect(tabs.getByRole("link", { name: /^รอตรวจสอบ/ })).toHaveAttribute("aria-current", "page");
+      await expect(tabs.getByRole("link", { name: /^สมาชิก/ })).not.toHaveAttribute("aria-current", "page");
+      await expect(page.locator("tbody tr").filter({ hasText: pendingEmail })).toBeVisible();
+
+      // And the members tab is still one click away, with the admin in it.
+      await tabs.getByRole("link", { name: /^สมาชิก/ }).click();
+      await expect(page).toHaveURL(/\/admin\/members\?tab=members$/);
+      await expect(page.locator("tbody tr").filter({ hasText: adminEmail })).toBeVisible();
+    } finally {
+      await pendingContext.close();
+      await deleteMockUser(pendingEmail);
+      await deleteMockUser(adminEmail);
     }
   });
 });

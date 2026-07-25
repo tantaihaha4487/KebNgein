@@ -27,7 +27,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   const fullName = String(formData.get("fullName") ?? "").trim();
 
   const errorRedirect = (error: string) => {
-    const url = new URL("/admin/pending", request.url);
+    const url = new URL("/admin/members", request.url);
+    // The tab is named explicitly because the page's default tab depends on whether the
+    // queue is empty — approving the last request would otherwise bounce the admin to the
+    // member list mid-review.
+    url.searchParams.set("tab", "pending");
     url.searchParams.set("error", error);
     return NextResponse.redirect(url, 303);
   };
@@ -111,5 +115,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     metadata: { userId: String(targetUser._id), viaApproval: true },
   });
 
-  return NextResponse.redirect(new URL("/admin/pending", request.url), 303);
+  return NextResponse.redirect(new URL("/admin/members?tab=pending", request.url), 303);
 }

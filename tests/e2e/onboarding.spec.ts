@@ -79,13 +79,13 @@ test.describe("onboarding", () => {
       const adminEmail = `e2e-admin-approver-${randomUUID()}@ubu.ac.th`;
       await loginAs(adminContext, { email: adminEmail, name: "E2E Approver", role: "admin", status: "active" });
       const adminPage = await adminContext.newPage();
-      await adminPage.goto("/admin/pending");
+      await adminPage.goto("/admin/members?tab=pending");
 
       const row = adminPage.locator("tbody tr").filter({ hasText: email });
       await expect(row).toBeVisible();
       await row.getByRole("button", { name: "อนุมัติ" }).click();
       await adminPage.getByRole("button", { name: "ยืนยันอนุมัติ" }).click();
-      await expect(adminPage).toHaveURL(/\/admin\/pending$/);
+      await expect(adminPage).toHaveURL(/\/admin\/members\?tab=pending$/);
       await expect(adminPage.locator("tbody tr").filter({ hasText: email })).toHaveCount(0);
     } finally {
       await adminContext.close();
@@ -116,14 +116,14 @@ test.describe("onboarding", () => {
       const adminEmail = `e2e-admin-rejector-${randomUUID()}@ubu.ac.th`;
       await loginAs(adminContext, { email: adminEmail, name: "E2E Rejector", role: "admin", status: "active" });
       const adminPage = await adminContext.newPage();
-      await adminPage.goto("/admin/pending");
+      await adminPage.goto("/admin/members?tab=pending");
 
       const row = adminPage.locator("tbody tr").filter({ hasText: email });
       await expect(row).toBeVisible();
       await row.getByRole("button", { name: "ปฏิเสธ" }).click();
       await adminPage.getByLabel("เหตุผล").fill(reason);
       await adminPage.getByRole("button", { name: "ยืนยันปฏิเสธ" }).click();
-      await expect(adminPage).toHaveURL(/\/admin\/pending$/);
+      await expect(adminPage).toHaveURL(/\/admin\/members\?tab=pending$/);
     } finally {
       await adminContext.close();
     }
