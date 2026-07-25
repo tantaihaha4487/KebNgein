@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
-import { AuthorizationError, requireUser } from "@/lib/auth/session";
+import { AuthorizationError, isActiveAdmin, requireUser } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
 import { PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { downloadSlipFile } from "@/lib/storage/gridfs";
@@ -37,9 +37,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ sli
     return NextResponse.json({ error: "ไม่พบไฟล์สลิป" }, { status: 404 });
   }
 
+  // Admin status is re-read from the database rather than taken from the JWT claim, which can be
+  // up to 12h stale — a demoted admin must not keep pulling every member's slips. Only the
+  // non-owner path pays for it, so a member fetching their own slip adds no query.
   const isOwner = String(payment.userId) === user.id;
-  const isAdmin = user.role === "admin";
-  if (!isOwner && !isAdmin) {
+  if (!isOwner && !(await isActiveAdmin(user.id))) {
     return NextResponse.json({ error: "ไม่พบไฟล์สลิป" }, { status: 404 });
   }
 

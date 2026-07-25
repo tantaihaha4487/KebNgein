@@ -5,6 +5,7 @@ import { TopNav } from "@/components/nav/top-nav";
 import type { NavItem } from "@/components/nav/nav-links";
 import { PageTransition } from "@/components/motion/page-transition";
 import { FormFeedbackToast } from "@/components/providers/form-feedback-toast";
+import { isActiveAdmin } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
 import { UserModel } from "@/lib/db/models";
 
@@ -12,13 +13,17 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const session = await auth();
   if (!session?.user) redirect("/");
 
-  const { status, role } = session.user;
+  // The onboarding redirects still read the JWT claim: they only route a user to their own
+  // status page, so a stale claim is a cosmetic detour, not an access grant.
+  const { status } = session.user;
   if (status !== "active") {
     redirect(
       status === "rejected" ? "/onboarding/rejected" : status === "pending" ? "/onboarding/pending" : "/onboarding"
     );
   }
-  if (role !== "admin") redirect("/dashboard");
+  // Admin-ness is not read from the claim — see isActiveAdmin(). Without this, a demoted admin
+  // keeps the whole admin section until their token expires.
+  if (!(await isActiveAdmin(session.user.id))) redirect("/dashboard");
 
   // The approval queue used to be its own nav item: a mostly-empty page holding a permanent
   // slot, and — worse — no way to know a request was waiting without opening it. It now

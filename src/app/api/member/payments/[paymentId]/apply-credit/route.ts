@@ -43,9 +43,15 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pa
 
   // Balance is read fresh from the DB, never from session claims — the JWT holds no balance,
   // and even a stale read here is caught by the compare-and-swap below.
-  const dbUser = await UserModel.findById(user.id, { balanceSatang: 1, studentRecordId: 1 }).lean();
+  const dbUser = await UserModel.findById(user.id, { balanceSatang: 1, studentRecordId: 1, status: 1 }).lean();
   if (!dbUser?.studentRecordId) {
     return NextResponse.json({ error: "ไม่พบข้อมูลนักศึกษาของคุณ" }, { status: 400 });
+  }
+  // requireActiveMember() trusts the JWT, which can be up to 12h stale. This row is already
+  // loaded for the balance, so re-checking status here costs nothing and stops a member disabled
+  // mid-session from still spending credit.
+  if (dbUser.status !== "active") {
+    return NextResponse.json({ error: "บัญชีของคุณไม่สามารถทำรายการได้" }, { status: 403 });
   }
 
   const expectedNetAmountDueSatang = payment.netAmountDueSatang;
