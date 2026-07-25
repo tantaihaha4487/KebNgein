@@ -1,0 +1,183 @@
+import {
+  AlertTriangleIcon,
+  BanIcon,
+  CheckCircle2Icon,
+  CircleDashedIcon,
+  ClockIcon,
+  FileTextIcon,
+  LinkIcon,
+  LoaderIcon,
+  MailCheckIcon,
+  SendIcon,
+  UserCheckIcon,
+  WalletIcon,
+  XCircleIcon,
+  type LucideIcon,
+} from "lucide-react"
+
+import { Badge } from "@/components/ui/badge"
+import { getDisplayPaymentStatus } from "@/lib/billing/overdue"
+import { cn } from "@/lib/utils"
+import type {
+  CollectionStatus,
+  NotificationJobStatus,
+  PaymentStatus,
+  StudentRecordStatus,
+  UserStatus,
+} from "@/lib/constants"
+
+/**
+ * The single source of truth for how a status looks anywhere in the app.
+ *
+ * Before this existed, `PAYMENT_STATUS_LABELS` / `_VARIANTS` were copy-pasted into eight
+ * files and had already drifted: "จ่ายแล้ว" and "รอตรวจสอบ" both rendered as the same solid
+ * green badge, and only one page ever used the semantic `--success` / `--warning` tokens.
+ *
+ * The colour assignment is chosen so status is *preattentive* — recognised as a shape and a
+ * hue before the label is read:
+ *
+ *   unpaid          neutral   nothing is wrong yet, so nothing shouts
+ *   pending_review  amber     in motion, but not the user's turn to act
+ *   paid            green     the ONLY green on the screen now that primary is navy
+ *   rejected        red       needs action
+ *   overdue         red+pulse the one status allowed to move
+ *
+ * Every chip pairs an icon with its label so the distinction survives colour-blindness and
+ * greyscale printing (DESIGN.md rule 8).
+ */
+
+type Variant = "default" | "secondary" | "destructive" | "success" | "warning" | "info" | "outline"
+
+type StatusSpec = {
+  label: string
+  variant: Variant
+  icon: LucideIcon
+  /** Reserved for the single status that earns motion. */
+  pulse?: boolean
+}
+
+const PAYMENT_STATUS: Record<PaymentStatus, StatusSpec> = {
+  unpaid: { label: "ยังไม่จ่าย", variant: "outline", icon: CircleDashedIcon },
+  pending_review: { label: "รอตรวจสอบ", variant: "warning", icon: ClockIcon },
+  paid: { label: "จ่ายแล้ว", variant: "success", icon: CheckCircle2Icon },
+  paid_by_credit: { label: "จ่ายด้วยเครดิต", variant: "success", icon: WalletIcon },
+  rejected: { label: "ถูกปฏิเสธ", variant: "destructive", icon: XCircleIcon },
+  overdue: { label: "เกินกำหนด", variant: "destructive", icon: AlertTriangleIcon, pulse: true },
+}
+
+const COLLECTION_STATUS: Record<CollectionStatus, StatusSpec> = {
+  draft: { label: "ร่าง", variant: "outline", icon: FileTextIcon },
+  active: { label: "กำลังเก็บเงิน", variant: "info", icon: LoaderIcon },
+  completed: { label: "เสร็จสิ้น", variant: "success", icon: CheckCircle2Icon },
+  cancelled: { label: "ยกเลิกแล้ว", variant: "secondary", icon: BanIcon },
+}
+
+const STUDENT_RECORD_STATUS: Record<StudentRecordStatus, StatusSpec> = {
+  available: { label: "พร้อมเชื่อมบัญชี", variant: "outline", icon: CircleDashedIcon },
+  linked: { label: "เชื่อมบัญชีแล้ว", variant: "success", icon: LinkIcon },
+  disabled: { label: "ปิดใช้งาน", variant: "secondary", icon: BanIcon },
+}
+
+const USER_STATUS: Record<UserStatus, StatusSpec> = {
+  onboarding: { label: "กำลังลงทะเบียน", variant: "outline", icon: CircleDashedIcon },
+  pending: { label: "รออนุมัติ", variant: "warning", icon: ClockIcon },
+  active: { label: "ใช้งานอยู่", variant: "success", icon: UserCheckIcon },
+  rejected: { label: "ไม่ผ่านการตรวจสอบ", variant: "destructive", icon: XCircleIcon },
+  disabled: { label: "ปิดใช้งาน", variant: "secondary", icon: BanIcon },
+}
+
+const NOTIFICATION_STATUS: Record<NotificationJobStatus, StatusSpec> = {
+  queued: { label: "รอคิว", variant: "outline", icon: ClockIcon },
+  processing: { label: "กำลังส่ง", variant: "info", icon: SendIcon },
+  sent: { label: "ส่งแล้ว", variant: "success", icon: MailCheckIcon },
+  failed: { label: "ล้มเหลว", variant: "destructive", icon: XCircleIcon },
+  cancelled: { label: "ยกเลิก", variant: "secondary", icon: BanIcon },
+}
+
+function StatusChip({ spec, className }: { spec: StatusSpec; className?: string }) {
+  const Icon = spec.icon
+  return (
+    <Badge
+      variant={spec.variant}
+      className={cn(
+        "gap-1.5",
+        // A slow 2s breathe. It reads as urgency only because nothing else on the screen
+        // moves at rest; globals.css disables it under prefers-reduced-motion.
+        spec.pulse && "animate-attention-pulse",
+        className
+      )}
+    >
+      <Icon aria-hidden />
+      {spec.label}
+    </Badge>
+  )
+}
+
+/**
+ * Payment status chip.
+ *
+ * Pass the raw persisted `status` plus the collection's `dueDate` — overdue is derived here
+ * via the shared `getDisplayPaymentStatus()` helper so no call site can forget to compute
+ * it. Two pages previously inlined that logic and a third silently never showed "เกินกำหนด".
+ */
+function PaymentStatusBadge({
+  status,
+  dueDate,
+  className,
+}: {
+  status: PaymentStatus
+  dueDate: Date
+  className?: string
+}) {
+  return (
+    <StatusChip spec={PAYMENT_STATUS[getDisplayPaymentStatus(status, dueDate)]} className={className} />
+  )
+}
+
+function CollectionStatusBadge({
+  status,
+  className,
+}: {
+  status: CollectionStatus
+  className?: string
+}) {
+  return <StatusChip spec={COLLECTION_STATUS[status]} className={className} />
+}
+
+function StudentRecordStatusBadge({
+  status,
+  className,
+}: {
+  status: StudentRecordStatus
+  className?: string
+}) {
+  return <StatusChip spec={STUDENT_RECORD_STATUS[status]} className={className} />
+}
+
+function UserStatusBadge({ status, className }: { status: UserStatus; className?: string }) {
+  return <StatusChip spec={USER_STATUS[status]} className={className} />
+}
+
+function NotificationStatusBadge({
+  status,
+  className,
+}: {
+  status: NotificationJobStatus
+  className?: string
+}) {
+  return <StatusChip spec={NOTIFICATION_STATUS[status]} className={className} />
+}
+
+/** Label lookups for places that need the text without the chip (CSV exports, emails). */
+const PAYMENT_STATUS_LABELS = Object.fromEntries(
+  Object.entries(PAYMENT_STATUS).map(([key, spec]) => [key, spec.label])
+) as Record<PaymentStatus, string>
+
+export {
+  CollectionStatusBadge,
+  NotificationStatusBadge,
+  PAYMENT_STATUS_LABELS,
+  PaymentStatusBadge,
+  StudentRecordStatusBadge,
+  UserStatusBadge,
+}

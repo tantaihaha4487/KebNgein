@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FadeIn } from "@/components/motion/fade-in";
+import { AlertCircleIcon } from "lucide-react";
 import { getOnboardingUserFields } from "@/lib/onboarding/get-onboarding-user";
 import { SAFE_ERROR_MESSAGES_TH, STUDENT_ID_LENGTH } from "@/lib/constants";
 
@@ -25,8 +27,16 @@ export default async function OnboardingRejectedPage({
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-12">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
+      <FadeIn className="w-full max-w-sm">
+      <Card variant="elevated" className="w-full">
+        <CardHeader className="items-center text-center">
+          <span
+            aria-hidden
+            className="mx-auto mb-1 flex size-12 items-center justify-center rounded-full bg-destructive/[0.10] text-destructive-hover"
+          >
+            <AlertCircleIcon className="size-6" />
+          </span>
+
           <CardTitle>คำขอไม่ผ่านการตรวจสอบ</CardTitle>
           <CardDescription>
             {fields?.rejectionReason
@@ -50,7 +60,9 @@ export default async function OnboardingRejectedPage({
                 required
               />
               {error === "invalid" && (
-                <p className="text-sm text-destructive">{SAFE_ERROR_MESSAGES_TH.invalidStudentId}</p>
+                <p role="alert" className="text-caption text-destructive">
+                  {SAFE_ERROR_MESSAGES_TH.invalidStudentId}
+                </p>
               )}
             </div>
             <Button type="submit" className="w-full" size="lg">
@@ -59,6 +71,7 @@ export default async function OnboardingRejectedPage({
           </form>
         </CardContent>
       </Card>
+      </FadeIn>
     </main>
   );
 }

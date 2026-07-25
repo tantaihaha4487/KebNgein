@@ -3,6 +3,9 @@ import { auth, signOut } from "@/auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PendingStatusRefresher } from "@/components/onboarding/pending-status-refresher";
+import { OnboardingSteps } from "@/components/onboarding/onboarding-steps";
+import { FadeIn } from "@/components/motion/fade-in";
+import { HourglassIcon } from "lucide-react";
 
 export default async function OnboardingPendingPage() {
   const session = await auth();
@@ -15,8 +18,17 @@ export default async function OnboardingPendingPage() {
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-12">
-      <Card className="w-full max-w-sm">
-        <CardHeader className="text-center">
+      <OnboardingSteps current={3} />
+      <FadeIn className="w-full max-w-sm">
+      <Card variant="elevated" className="w-full">
+        <CardHeader className="items-center text-center">
+          <span
+            aria-hidden
+            className="mx-auto mb-1 flex size-12 items-center justify-center rounded-full bg-warning/[0.15] text-warning-foreground"
+          >
+            <HourglassIcon className="size-6" />
+          </span>
+
           <CardTitle>รอแอดมินตรวจสอบ</CardTitle>
           <CardDescription>
             บัญชีของคุณอยู่ระหว่างรอแอดมินตรวจสอบและอนุมัติ กรุณารอการติดต่อกลับ
@@ -37,6 +49,7 @@ export default async function OnboardingPendingPage() {
           </form>
         </CardContent>
       </Card>
+      </FadeIn>
     </main>
   );
 }

@@ -1,15 +1,27 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, m } from "motion/react";
 import { toast } from "sonner";
+import {
+  CheckCircle2Icon,
+  ImageIcon,
+  Loader2Icon,
+  ScanLineIcon,
+  TriangleAlertIcon,
+  UploadCloudIcon,
+  XIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { parseSlipOcrText } from "@/lib/ocr/parse-slip-text";
-import { satangToBaht } from "@/lib/validation/amount";
+import { bahtToSatang, formatBahtWithUnit, satangToBaht } from "@/lib/validation/amount";
+import { DURATION, EASE_OUT } from "@/lib/motion";
+import { cn } from "@/lib/utils";
 import { SAFE_ERROR_MESSAGES_TH } from "@/lib/constants";
 
 const MAX_DIMENSION = 1600;
@@ -22,10 +34,19 @@ type OcrFields = {
   receiverText: string | null;
 };
 
-export function SlipUploadForm({ paymentId, netAmountDueSatang }: { paymentId: string; netAmountDueSatang: number }) {
+export function SlipUploadForm({
+  paymentId,
+  netAmountDueSatang,
+}: {
+  paymentId: string;
+  netAmountDueSatang: number;
+}) {
   const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [compressing, setCompressing] = useState(false);
   const [paidAmountBaht, setPaidAmountBaht] = useState(String(satangToBaht(netAmountDueSatang)));
   const [note, setNote] = useState("");
   const [ocrRawText, setOcrRawText] = useState<string | null>(null);
@@ -33,6 +54,14 @@ export function SlipUploadForm({ paymentId, netAmountDueSatang }: { paymentId: s
   const [ocrError, setOcrError] = useState<string | null>(null);
   const [ocrRunning, setOcrRunning] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [succeeded, setSucceeded] = useState(false);
+
+  // Revoke the last object URL when the component goes away, not just when it's replaced.
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
 
   async function handleFileChange(selected: File | null) {
     setOcrError(null);
@@ -46,6 +75,7 @@ export function SlipUploadForm({ paymentId, netAmountDueSatang }: { paymentId: s
       return;
     }
 
+    setCompressing(true);
     let compressed = selected;
     try {
       const imageCompression = (await import("browser-image-compression")).default;
@@ -58,6 +88,8 @@ export function SlipUploadForm({ paymentId, netAmountDueSatang }: { paymentId: s
     } catch {
       // Compression is best-effort — fall back to the original file if it fails.
       compressed = selected;
+    } finally {
+      setCompressing(false);
     }
 
     setFile(compressed);
@@ -83,6 +115,16 @@ export function SlipUploadForm({ paymentId, netAmountDueSatang }: { paymentId: s
     } finally {
       setOcrRunning(false);
     }
+  }
+
+  function clearFile() {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setFile(null);
+    setPreviewUrl(null);
+    setOcrFields(null);
+    setOcrRawText(null);
+    setOcrError(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
   async function submit() {
@@ -119,64 +161,230 @@ export function SlipUploadForm({ paymentId, netAmountDueSatang }: { paymentId: s
         toast.error(data.error ?? "ส่งสลิปไม่สำเร็จ");
         return;
       }
+      // Hold the success state briefly before refreshing. Sending money is the moment the
+      // user most needs closure — an instant re-render reads as "did that work?".
+      setSucceeded(true);
       toast.success("ส่งสลิปเรียบร้อย รอแอดมินตรวจสอบ");
-      router.refresh();
+      setTimeout(() => router.refresh(), 900);
     } finally {
       setSubmitting(false);
     }
   }
 
+  // Over/underpayment silently creates a balance ledger entry, so surface the mismatch
+  // *before* submit rather than letting the user discover it on their next statement.
+  const enteredBaht = Number.parseFloat(paidAmountBaht);
+  const mismatchSatang =
+    Number.isFinite(enteredBaht) && enteredBaht > 0
+      ? bahtToSatang(enteredBaht) - netAmountDueSatang
+      : 0;
+  const busy = compressing || ocrRunning || submitting || succeeded;
+
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-2">
         <Label htmlFor="slip-file">ไฟล์สลิป (JPEG, PNG, WebP ไม่เกิน 5 MB)</Label>
-        <Input
-          id="slip-file"
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          onChange={(e) => handleFileChange(e.target.files?.[0] ?? null)}
-        />
+
+        {/*
+          A full drop zone rather than a bare file input: it's a far larger target on both
+          mouse and touch, and it states the accepted formats where the decision is made
+          instead of in a footnote.
+        */}
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            handleFileChange(e.dataTransfer.files?.[0] ?? null);
+          }}
+          className={cn(
+            "relative flex flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed px-4 py-8 text-center transition-colors",
+            dragging ? "border-accent bg-accent/5" : "border-border bg-secondary/40",
+            previewUrl && "border-solid"
+          )}
+        >
+          <Input
+            ref={fileInputRef}
+            id="slip-file"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => handleFileChange(e.target.files?.[0] ?? null)}
+            className="absolute inset-0 size-full cursor-pointer border-0 bg-transparent opacity-0"
+            aria-describedby="slip-file-hint"
+          />
+          <UploadCloudIcon
+            className={cn("size-7", dragging ? "text-accent" : "text-subtle-foreground")}
+            aria-hidden
+          />
+          <p className="text-body-sm font-medium text-foreground">
+            ลากไฟล์มาวาง หรือแตะเพื่อเลือกไฟล์
+          </p>
+          <p id="slip-file-hint" className="text-caption text-subtle-foreground">
+            รองรับ JPEG, PNG, WebP ขนาดไม่เกิน 5 MB
+          </p>
+        </div>
       </div>
 
-      {previewUrl && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={previewUrl} alt="ตัวอย่างสลิป" className="max-h-64 w-fit rounded-md border object-contain" />
-      )}
+      <AnimatePresence mode="popLayout">
+        {compressing && (
+          <m.p
+            key="compressing"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: DURATION.default, ease: EASE_OUT }}
+            className="flex items-center gap-2 text-body-sm text-subtle-foreground"
+          >
+            <Loader2Icon className="size-4 animate-spin" aria-hidden />
+            กำลังย่อขนาดรูป...
+          </m.p>
+        )}
 
-      {ocrRunning && <p className="text-sm text-muted-foreground">กำลังอ่านข้อมูลจากสลิป...</p>}
-      {ocrError && (
-        <Alert variant="destructive">
-          <AlertDescription>{ocrError}</AlertDescription>
-        </Alert>
-      )}
-      {ocrFields && !ocrRunning && (
-        <Alert>
-          <AlertDescription>
-            อ่านข้อมูลจากสลิปได้: {ocrFields.amountSatang != null ? `${satangToBaht(ocrFields.amountSatang)} บาท` : "ไม่พบยอดเงิน"}
-            {ocrFields.referenceId ? ` · เลขที่รายการ ${ocrFields.referenceId}` : ""} — กรุณาตรวจสอบยอดที่จ่ายด้านล่างอีกครั้ง
-          </AlertDescription>
-        </Alert>
-      )}
+        {previewUrl && (
+          <m.div
+            key="preview"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: DURATION.default, ease: EASE_OUT }}
+            className="flex items-start gap-3"
+          >
+            <div className="relative">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={previewUrl}
+                alt="ตัวอย่างสลิป"
+                className={cn(
+                  "max-h-64 w-fit rounded-md border border-border object-contain",
+                  // The shimmer sweep runs while OCR reads the image, so the wait is
+                  // attached to the thing being worked on rather than a detached spinner.
+                  ocrRunning && "shimmer"
+                )}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={clearFile}
+                disabled={busy}
+                className="absolute top-1.5 right-1.5 bg-card/90 shadow-sm hover:bg-card"
+              >
+                <XIcon aria-hidden />
+                <span className="sr-only">ลบไฟล์ที่เลือก</span>
+              </Button>
+            </div>
+          </m.div>
+        )}
 
-      <div className="flex flex-col gap-1.5">
+        {ocrRunning && (
+          <m.p
+            key="ocr"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: DURATION.default, ease: EASE_OUT }}
+            className="flex items-center gap-2 text-body-sm text-subtle-foreground"
+          >
+            <ScanLineIcon className="size-4 animate-pulse" aria-hidden />
+            กำลังอ่านข้อมูลจากสลิป...
+          </m.p>
+        )}
+
+        {ocrError && !ocrRunning && (
+          <m.div
+            key="ocr-error"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: DURATION.default, ease: EASE_OUT }}
+          >
+            <Alert variant="destructive">
+              <AlertDescription>{ocrError}</AlertDescription>
+            </Alert>
+          </m.div>
+        )}
+
+        {ocrFields && !ocrRunning && (
+          <m.div
+            key="ocr-result"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: DURATION.default, ease: EASE_OUT }}
+          >
+            <Alert>
+              <ImageIcon aria-hidden />
+              <AlertDescription>
+                อ่านข้อมูลจากสลิปได้:{" "}
+                {ocrFields.amountSatang != null
+                  ? formatBahtWithUnit(ocrFields.amountSatang)
+                  : "ไม่พบยอดเงิน"}
+                {ocrFields.referenceId ? ` · เลขที่รายการ ${ocrFields.referenceId}` : ""} —
+                กรุณาตรวจสอบยอดที่จ่ายด้านล่างอีกครั้ง
+              </AlertDescription>
+            </Alert>
+          </m.div>
+        )}
+      </AnimatePresence>
+
+      <div className="flex flex-col gap-2">
         <Label htmlFor="paid-amount">ยอดที่จ่ายจริง (บาท)</Label>
         <Input
           id="paid-amount"
           type="number"
           min="0"
           step="0.01"
+          inputMode="decimal"
           value={paidAmountBaht}
           onChange={(e) => setPaidAmountBaht(e.target.value)}
+          className="font-money"
         />
+        <p className="text-caption text-subtle-foreground">
+          ยอดที่ต้องจ่าย <span className="font-money">{formatBahtWithUnit(netAmountDueSatang)}</span>
+        </p>
+        <AnimatePresence>
+          {mismatchSatang !== 0 && (
+            <m.p
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: DURATION.fast, ease: EASE_OUT }}
+              className="flex items-start gap-1.5 rounded-md bg-warning/[0.12] px-3 py-2 text-caption text-warning-foreground"
+            >
+              <TriangleAlertIcon className="mt-px size-3.5 shrink-0" aria-hidden />
+              <span>
+                {mismatchSatang > 0
+                  ? `จ่ายเกิน ${formatBahtWithUnit(mismatchSatang)} — ส่วนต่างจะถูกเก็บเป็นเครดิตในบัญชีของคุณ`
+                  : `จ่ายขาด ${formatBahtWithUnit(Math.abs(mismatchSatang))} — ส่วนต่างจะถูกบันทึกเป็นยอดค้าง`}
+              </span>
+            </m.p>
+          )}
+        </AnimatePresence>
       </div>
 
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <Label htmlFor="note">หมายเหตุ (ถ้ามี)</Label>
         <Textarea id="note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
       </div>
 
-      <Button onClick={submit} disabled={submitting || !file}>
-        {submitting ? "กำลังส่ง..." : "ส่งสลิป"}
+      <Button onClick={submit} size="lg" disabled={busy || !file}>
+        {succeeded ? (
+          <>
+            <CheckCircle2Icon aria-hidden />
+            ส่งสลิปเรียบร้อย
+          </>
+        ) : submitting ? (
+          <>
+            <Loader2Icon className="animate-spin" aria-hidden />
+            กำลังส่ง...
+          </>
+        ) : (
+          "ส่งสลิป"
+        )}
       </Button>
     </div>
   );

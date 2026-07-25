@@ -1,8 +1,13 @@
 import Link from "next/link";
+import { ChevronRightIcon, HistoryIcon, InboxIcon, WalletIcon } from "lucide-react";
 import { auth } from "@/auth";
-import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PaymentStatusBadge } from "@/components/ui/status-badge";
+import { AnimatedNumber } from "@/components/motion/animated-number";
+import { FadeIn } from "@/components/motion/fade-in";
+import { StaggerItem, StaggerList } from "@/components/motion/stagger";
+import { Pressable } from "@/components/motion/pressable";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, MemberBalanceLedgerModel, PaymentModel, UserModel } from "@/lib/db/models";
 import { isOverdue } from "@/lib/billing/overdue";
@@ -16,24 +21,6 @@ const SOURCE_TYPE_LABELS: Record<BalanceSourceType, string> = {
   underpayment: "จ่ายขาด",
   credit_applied: "ใช้ยอดคงเหลือ",
   admin_adjustment: "แอดมินปรับยอด",
-};
-
-const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
-  unpaid: "ยังไม่จ่าย",
-  pending_review: "รอตรวจสอบ",
-  paid: "จ่ายแล้ว",
-  paid_by_credit: "จ่ายด้วยเครดิต",
-  rejected: "ถูกปฏิเสธ",
-  overdue: "เกินกำหนด",
-};
-
-const PAYMENT_STATUS_VARIANTS: Record<PaymentStatus, "outline" | "destructive" | "default"> = {
-  unpaid: "outline",
-  pending_review: "default",
-  paid: "default",
-  paid_by_credit: "default",
-  rejected: "destructive",
-  overdue: "destructive",
 };
 
 export default async function MemberDashboardPage() {
@@ -64,98 +51,182 @@ export default async function MemberDashboardPage() {
         title: collection?.title ?? "-",
         dueDate,
         status,
-        displayStatus: (isOverdue(status, dueDate) ? "overdue" : status) as PaymentStatus,
         netAmountDueSatang: payment.netAmountDueSatang,
       };
     })
     .sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime());
 
   const actionable = rows.filter((r) => r.status === "unpaid" || r.status === "rejected");
+  const totalOwedSatang = actionable.reduce((sum, r) => sum + r.netAmountDueSatang, 0);
+  const overdueCount = actionable.filter((r) => isOverdue(r.status, r.dueDate)).length;
   const pendingReview = rows.filter((r) => r.status === "pending_review");
   const paidHistory = rows
     .filter((r) => r.status === "paid" || r.status === "paid_by_credit")
     .sort((a, b) => b.dueDate.getTime() - a.dueDate.getTime());
 
   return (
-    <main className="flex flex-1 flex-col gap-4 px-4 py-6">
-      <div>
-        <h1 className="text-xl font-semibold">สวัสดี, {user.name}</h1>
-        <p className="text-sm text-muted-foreground">ยินดีต้อนรับเข้าสู่ระบบเก็บเงิน</p>
-      </div>
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8">
+      <FadeIn>
+        <div className="flex flex-col gap-1">
+          <h1 className="font-heading text-h2 text-foreground">สวัสดี, {user.name}</h1>
+          <p className="text-body-sm text-subtle-foreground">ยินดีต้อนรับเข้าสู่ระบบเก็บเงิน</p>
+        </div>
+      </FadeIn>
 
-      {actionable.length > 0 && (
-        <Card>
+      {/*
+        The balance card is the answer the user came for, so it leads the page and is the
+        one elevated surface on the screen. Everything below it stays flat — elevation only
+        reads as hierarchy while it stays scarce.
+      */}
+      <FadeIn delay={0.05}>
+        <Card variant="elevated">
           <CardHeader>
-            <CardTitle>รายการที่ต้องจ่าย</CardTitle>
-            <CardDescription>เรียงตามวันครบกำหนดใกล้สุด</CardDescription>
+            <CardTitle>ยอดเครดิต/ค้างชำระ</CardTitle>
+            <CardDescription>ยอดสะสมของคุณในระบบ (ไม่รวมรายการที่ยังไม่จ่าย)</CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            {actionable.map((row) => (
-              <PaymentRow key={row.id} row={row} />
-            ))}
+          <CardContent className="flex flex-col gap-3">
+            <AnimatedNumber
+              satang={balanceSatang}
+              className={cn(
+                "text-display",
+                balanceSatang < 0 ? "text-destructive" : "text-foreground"
+              )}
+            />
+            {totalOwedSatang > 0 && (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-destructive/[0.06] px-3 py-2 text-body-sm text-destructive-hover">
+                <span className="font-medium">
+                  ค้างจ่าย <span className="font-money">{formatBahtWithUnit(totalOwedSatang)}</span>
+                </span>
+                <span className="text-destructive-hover/80">
+                  จาก {actionable.length} รายการ
+                  {overdueCount > 0 ? ` (เกินกำหนดแล้ว ${overdueCount} รายการ)` : ""}
+                </span>
+              </div>
+            )}
           </CardContent>
         </Card>
+      </FadeIn>
+
+      {actionable.length > 0 && (
+        <FadeIn delay={0.1}>
+          <Card>
+            <CardHeader>
+              <CardTitle>รายการที่ต้องจ่าย</CardTitle>
+              <CardDescription>เรียงตามวันครบกำหนดใกล้สุด</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <StaggerList className="gap-2">
+                {actionable.map((row) => (
+                  <StaggerItem key={row.id}>
+                    <PaymentRow row={row} />
+                  </StaggerItem>
+                ))}
+              </StaggerList>
+            </CardContent>
+          </Card>
+        </FadeIn>
       )}
 
       {pendingReview.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>รอผลตรวจสอบ</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            {pendingReview.map((row) => (
-              <PaymentRow key={row.id} row={row} />
-            ))}
-          </CardContent>
-        </Card>
+        <FadeIn delay={0.15}>
+          <Card>
+            <CardHeader>
+              <CardTitle>รอผลตรวจสอบ</CardTitle>
+              <CardDescription>แอดมินกำลังตรวจสลิปของคุณ ไม่ต้องดำเนินการเพิ่ม</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <StaggerList className="gap-2">
+                {pendingReview.map((row) => (
+                  <StaggerItem key={row.id}>
+                    <PaymentRow row={row} />
+                  </StaggerItem>
+                ))}
+              </StaggerList>
+            </CardContent>
+          </Card>
+        </FadeIn>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>ยอดเครดิต/ค้างชำระ</CardTitle>
-          <CardDescription>ยอดสะสมของคุณในระบบ</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <p className="text-3xl font-bold">{formatBahtWithUnit(balanceSatang)}</p>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>ประวัติยอดคงเหลือ</CardTitle>
-          {balanceHistory.length === 0 && <CardDescription>ยังไม่มีรายการ</CardDescription>}
-        </CardHeader>
-        {balanceHistory.length > 0 && (
-          <CardContent className="flex flex-col gap-2">
-            {balanceHistory.map((entry) => (
-              <div key={String(entry._id)} className="flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm">
-                <span className="flex flex-col">
-                  <span className="font-medium">{SOURCE_TYPE_LABELS[entry.sourceType as BalanceSourceType]}</span>
-                  <span className="text-xs text-muted-foreground">{formatDateTime(entry.createdAt)}</span>
-                </span>
-                <span className={entry.amountDeltaSatang < 0 ? "font-medium text-destructive" : "font-medium"}>
-                  {entry.amountDeltaSatang > 0 ? "+" : ""}
-                  {formatBahtWithUnit(entry.amountDeltaSatang)}
-                </span>
-              </div>
-            ))}
+      <FadeIn delay={0.2}>
+        <Card>
+          <CardHeader>
+            <CardTitle>ประวัติยอดคงเหลือ</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {balanceHistory.length === 0 ? (
+              <EmptyState
+                icon={WalletIcon}
+                title="ยังไม่มีรายการ"
+                description="เมื่อมีการจ่ายเกิน จ่ายขาด หรือแอดมินปรับยอด รายการจะแสดงที่นี่"
+              />
+            ) : (
+              <StaggerList className="gap-2">
+                {balanceHistory.map((entry) => {
+                  const delta = entry.amountDeltaSatang;
+                  return (
+                    <StaggerItem key={String(entry._id)}>
+                      <div className="flex items-center justify-between gap-3 rounded-md border border-border px-4 py-3">
+                        <span className="flex flex-col gap-0.5">
+                          <span className="text-body-sm font-medium text-foreground">
+                            {SOURCE_TYPE_LABELS[entry.sourceType as BalanceSourceType]}
+                          </span>
+                          <span className="text-caption text-subtle-foreground">
+                            {formatDateTime(entry.createdAt)}
+                          </span>
+                        </span>
+                        <span
+                          className={cn(
+                            "font-money text-body-sm font-medium",
+                            delta < 0 ? "text-destructive" : "text-success-foreground"
+                          )}
+                        >
+                          {delta > 0 ? "+" : ""}
+                          {formatBahtWithUnit(delta)}
+                        </span>
+                      </div>
+                    </StaggerItem>
+                  );
+                })}
+              </StaggerList>
+            )}
           </CardContent>
-        )}
-      </Card>
+        </Card>
+      </FadeIn>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>ประวัติการจ่ายเงิน</CardTitle>
-          {paidHistory.length === 0 && <CardDescription>ยังไม่มีรายการที่จ่ายแล้ว</CardDescription>}
-        </CardHeader>
-        {paidHistory.length > 0 && (
-          <CardContent className="flex flex-col gap-2">
-            {paidHistory.map((row) => (
-              <PaymentRow key={row.id} row={row} />
-            ))}
+      <FadeIn delay={0.25}>
+        <Card>
+          <CardHeader>
+            <CardTitle>ประวัติการจ่ายเงิน</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {paidHistory.length === 0 ? (
+              <EmptyState
+                icon={HistoryIcon}
+                title="ยังไม่มีรายการที่จ่ายแล้ว"
+                description="รายการที่ชำระเรียบร้อยจะถูกเก็บไว้ที่นี่"
+              />
+            ) : (
+              <StaggerList className="gap-2">
+                {paidHistory.map((row) => (
+                  <StaggerItem key={row.id}>
+                    <PaymentRow row={row} />
+                  </StaggerItem>
+                ))}
+              </StaggerList>
+            )}
           </CardContent>
-        )}
-      </Card>
+        </Card>
+      </FadeIn>
+
+      {rows.length === 0 && (
+        <FadeIn delay={0.3}>
+          <EmptyState
+            icon={InboxIcon}
+            title="ยังไม่มีรายการเก็บเงิน"
+            description="เมื่อแอดมินเปิดรายการเก็บเงิน คุณจะได้รับอีเมลแจ้งเตือนและเห็นรายการที่นี่"
+          />
+        </FadeIn>
+      )}
     </main>
   );
 }
@@ -167,23 +238,32 @@ function PaymentRow({
     id: string;
     title: string;
     dueDate: Date;
-    displayStatus: PaymentStatus;
+    status: PaymentStatus;
     netAmountDueSatang: number;
   };
 }) {
   return (
-    <Link
-      href={`/payments/${row.id}`}
-      className={cn(buttonVariants({ variant: "outline" }), "h-auto w-full justify-between gap-3 py-2")}
-    >
-      <span className="flex flex-col items-start text-left">
-        <span className="font-medium">{row.title}</span>
-        <span className="text-xs text-muted-foreground">ครบกำหนด {formatDateTime(row.dueDate)}</span>
-      </span>
-      <span className="flex items-center gap-2">
-        <span className="text-sm font-medium">{formatBahtWithUnit(row.netAmountDueSatang)}</span>
-        <Badge variant={PAYMENT_STATUS_VARIANTS[row.displayStatus]}>{PAYMENT_STATUS_LABELS[row.displayStatus]}</Badge>
-      </span>
-    </Link>
+    <Pressable>
+      <Link
+        href={`/payments/${row.id}`}
+        className="flex w-full items-center justify-between gap-3 rounded-md border border-border bg-card px-4 py-3 transition-colors outline-none hover:border-primary hover:shadow-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25"
+      >
+        <span className="flex min-w-0 flex-col items-start gap-1 text-left">
+          <span className="truncate text-body-sm font-medium text-foreground">{row.title}</span>
+          <span className="text-caption text-subtle-foreground">
+            ครบกำหนด {formatDateTime(row.dueDate)}
+          </span>
+        </span>
+        <span className="flex shrink-0 items-center gap-3">
+          <span className="flex flex-col items-end gap-1">
+            <span className="font-money text-body-sm font-medium text-foreground">
+              {formatBahtWithUnit(row.netAmountDueSatang)}
+            </span>
+            <PaymentStatusBadge status={row.status} dueDate={row.dueDate} />
+          </span>
+          <ChevronRightIcon className="size-4 text-subtle-foreground" aria-hidden />
+        </span>
+      </Link>
+    </Pressable>
   );
 }

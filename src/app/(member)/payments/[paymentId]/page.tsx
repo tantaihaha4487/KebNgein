@@ -1,36 +1,22 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
+import { ArrowLeftIcon, ExternalLinkIcon, QrCodeIcon } from "lucide-react";
 import { auth } from "@/auth";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { PaymentStatusBadge } from "@/components/ui/status-badge";
+import { FadeIn } from "@/components/motion/fade-in";
+import { StaggerItem, StaggerList } from "@/components/motion/stagger";
 import { SlipUploadForm } from "@/components/member/slip-upload-form";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { getSettings } from "@/lib/settings/get-settings";
 import { generatePromptPayQrDataUrl } from "@/lib/qr/promptpay";
-import { isOverdue } from "@/lib/billing/overdue";
 import { formatBahtWithUnit } from "@/lib/validation/amount";
 import { formatDateTime } from "@/lib/format-date";
+import { cn } from "@/lib/utils";
 import type { PaymentStatus } from "@/lib/constants";
-
-const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
-  unpaid: "ยังไม่จ่าย",
-  pending_review: "รอตรวจสอบ",
-  paid: "จ่ายแล้ว",
-  paid_by_credit: "จ่ายด้วยเครดิต",
-  rejected: "ถูกปฏิเสธ",
-  overdue: "เกินกำหนด",
-};
-
-const PAYMENT_STATUS_VARIANTS: Record<PaymentStatus, "outline" | "destructive" | "default"> = {
-  unpaid: "outline",
-  pending_review: "default",
-  paid: "default",
-  paid_by_credit: "default",
-  rejected: "destructive",
-  overdue: "destructive",
-};
 
 export default async function PaymentDetailPage({ params }: { params: Promise<{ paymentId: string }> }) {
   const { paymentId } = await params;
@@ -50,7 +36,6 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
   const settings = await getSettings();
 
   const status = payment.status as PaymentStatus;
-  const displayStatus: PaymentStatus = isOverdue(status, collection.dueDate) ? "overdue" : status;
   const canSubmitSlip = status === "unpaid" || status === "rejected";
 
   let qrDataUrl: string | null = null;
@@ -59,109 +44,175 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
   }
 
   return (
-    <main className="flex flex-1 flex-col gap-4 px-4 py-6">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">{collection.title}</h1>
-        <Badge variant={PAYMENT_STATUS_VARIANTS[displayStatus]}>{PAYMENT_STATUS_LABELS[displayStatus]}</Badge>
-      </div>
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8">
+      <FadeIn>
+        <div className="flex flex-col gap-3">
+          <Link
+            href="/dashboard"
+            className="inline-flex w-fit items-center gap-1.5 rounded-md text-body-sm text-subtle-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/25"
+          >
+            <ArrowLeftIcon className="size-4" aria-hidden />
+            กลับหน้าหลัก
+          </Link>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="font-heading text-h2 text-foreground">{collection.title}</h1>
+            <PaymentStatusBadge status={status} dueDate={collection.dueDate} />
+          </div>
+        </div>
+      </FadeIn>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>รายละเอียดยอดที่ต้องจ่าย</CardTitle>
-          {collection.reason && <CardDescription>{collection.reason}</CardDescription>}
-        </CardHeader>
-        <CardContent className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-          <div>
-            <p className="text-muted-foreground">ยอดตั้งต้น</p>
-            <p className="font-medium">{formatBahtWithUnit(payment.originalAmountSatang)}</p>
-          </div>
-          <div>
-            <p className="text-muted-foreground">ปรับเครดิต/หนี้</p>
-            <p className="font-medium">
-              {payment.balanceAppliedSatang === 0 ? "-" : formatBahtWithUnit(payment.balanceAppliedSatang)}
-            </p>
-          </div>
-          <div>
-            <p className="text-muted-foreground">ยอดที่ต้องจ่าย</p>
-            <p className="font-medium">{formatBahtWithUnit(payment.netAmountDueSatang)}</p>
-          </div>
-          <div>
-            <p className="text-muted-foreground">ครบกำหนด</p>
-            <p className="font-medium">{formatDateTime(collection.dueDate)}</p>
-          </div>
-        </CardContent>
-      </Card>
+      {/*
+        The amount breakdown leads, and "ยอดที่ต้องจ่าย" is the only figure given display
+        weight — the other three are context for a number the user has already decided to
+        pay. Money is mono + tabular so the column aligns on the decimal.
+      */}
+      <FadeIn delay={0.05}>
+        <Card variant="elevated">
+          <CardHeader>
+            <CardTitle>รายละเอียดยอดที่ต้องจ่าย</CardTitle>
+            {collection.reason && <CardDescription>{collection.reason}</CardDescription>}
+          </CardHeader>
+          <CardContent className="flex flex-col gap-5">
+            <div className="flex flex-col gap-1">
+              <p className="text-caption text-subtle-foreground">ยอดที่ต้องจ่าย</p>
+              <p className="font-money text-display text-foreground">
+                {formatBahtWithUnit(payment.netAmountDueSatang)}
+              </p>
+            </div>
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-3 border-t border-border pt-4 text-body-sm sm:grid-cols-3">
+              <div className="flex justify-between gap-2 sm:flex-col sm:justify-start">
+                <dt className="text-subtle-foreground">ยอดตั้งต้น</dt>
+                <dd className="font-money font-medium text-foreground">
+                  {formatBahtWithUnit(payment.originalAmountSatang)}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-2 sm:flex-col sm:justify-start">
+                <dt className="text-subtle-foreground">ปรับเครดิต/หนี้</dt>
+                <dd
+                  className={cn(
+                    "font-money font-medium",
+                    payment.balanceAppliedSatang === 0
+                      ? "text-subtle-foreground"
+                      : payment.balanceAppliedSatang < 0
+                        ? "text-success-foreground"
+                        : "text-destructive"
+                  )}
+                >
+                  {payment.balanceAppliedSatang === 0
+                    ? "-"
+                    : formatBahtWithUnit(payment.balanceAppliedSatang)}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-2 sm:flex-col sm:justify-start">
+                <dt className="text-subtle-foreground">ครบกำหนด</dt>
+                <dd className="font-medium text-foreground">{formatDateTime(collection.dueDate)}</dd>
+              </div>
+            </dl>
+          </CardContent>
+        </Card>
+      </FadeIn>
 
       {status === "rejected" && payment.rejectionReason && (
-        <Alert variant="destructive">
-          <AlertDescription>เหตุผลที่ถูกปฏิเสธ: {payment.rejectionReason}</AlertDescription>
-        </Alert>
+        <FadeIn delay={0.1}>
+          <Alert variant="destructive">
+            <AlertDescription>เหตุผลที่ถูกปฏิเสธ: {payment.rejectionReason}</AlertDescription>
+          </Alert>
+        </FadeIn>
       )}
 
       {canSubmitSlip && (
-        <Card>
-          <CardHeader>
-            <CardTitle>ช่องทางชำระเงิน</CardTitle>
-            <CardDescription>สแกน QR หรือโอนผ่าน PromptPay แล้วแนบสลิปด้านล่าง</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            {qrDataUrl ? (
-              <div className="flex flex-col items-center gap-2">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={qrDataUrl} alt="PromptPay QR" className="h-56 w-56 rounded-md border bg-white p-2" />
-                <p className="text-sm text-muted-foreground">PromptPay: {settings.promptPayId}</p>
-              </div>
-            ) : (
-              <Alert>
-                <AlertDescription>
-                  {settings.promptPayId
-                    ? "ไม่สามารถสร้าง QR ได้ในขณะนี้ กรุณาโอนเงินตามเลข PromptPay ด้านล่างแล้วแนบสลิป"
-                    : "ยังไม่ได้ตั้งค่า PromptPay กรุณาติดต่อแอดมิน"}
-                </AlertDescription>
-              </Alert>
-            )}
-          </CardContent>
-        </Card>
+        <FadeIn delay={0.1}>
+          <Card>
+            <CardHeader>
+              <CardTitle>ช่องทางชำระเงิน</CardTitle>
+              <CardDescription>สแกน QR หรือโอนผ่าน PromptPay แล้วแนบสลิปด้านล่าง</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              {qrDataUrl ? (
+                <div className="flex flex-col items-center gap-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={qrDataUrl}
+                    alt="PromptPay QR"
+                    className="size-60 rounded-md border border-border bg-white p-3 shadow-sm"
+                  />
+                  <p className="flex items-center gap-1.5 text-body-sm text-subtle-foreground">
+                    <QrCodeIcon className="size-4" aria-hidden />
+                    PromptPay: <span className="font-money">{settings.promptPayId}</span>
+                  </p>
+                </div>
+              ) : (
+                <Alert>
+                  <AlertDescription>
+                    {settings.promptPayId
+                      ? "ไม่สามารถสร้าง QR ได้ในขณะนี้ กรุณาโอนเงินตามเลข PromptPay ด้านล่างแล้วแนบสลิป"
+                      : "ยังไม่ได้ตั้งค่า PromptPay กรุณาติดต่อแอดมิน"}
+                  </AlertDescription>
+                </Alert>
+              )}
+            </CardContent>
+          </Card>
+        </FadeIn>
       )}
 
       {canSubmitSlip && (
-        <Card>
-          <CardHeader>
-            <CardTitle>แนบสลิปโอนเงิน</CardTitle>
-            <CardDescription>ระบบจะช่วยอ่านข้อมูลจากสลิปให้อัตโนมัติ แต่กรุณากรอกยอดที่จ่ายเองให้ถูกต้อง</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SlipUploadForm paymentId={String(payment._id)} netAmountDueSatang={payment.netAmountDueSatang} />
-          </CardContent>
-        </Card>
+        <FadeIn delay={0.15}>
+          <Card>
+            <CardHeader>
+              <CardTitle>แนบสลิปโอนเงิน</CardTitle>
+              <CardDescription>
+                ระบบจะช่วยอ่านข้อมูลจากสลิปให้อัตโนมัติ แต่กรุณากรอกยอดที่จ่ายเองให้ถูกต้อง
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <SlipUploadForm
+                paymentId={String(payment._id)}
+                netAmountDueSatang={payment.netAmountDueSatang}
+              />
+            </CardContent>
+          </Card>
+        </FadeIn>
       )}
 
       {status === "pending_review" && (
-        <Alert>
-          <AlertDescription>สลิปของคุณอยู่ระหว่างการตรวจสอบโดยแอดมิน</AlertDescription>
-        </Alert>
+        <FadeIn delay={0.1}>
+          <Alert>
+            <AlertDescription>สลิปของคุณอยู่ระหว่างการตรวจสอบโดยแอดมิน</AlertDescription>
+          </Alert>
+        </FadeIn>
       )}
 
       {slipHistory.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>ประวัติการส่งสลิป</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            {slipHistory.map((slip) => (
-              <a
-                key={String(slip._id)}
-                href={`/api/slips/${slip._id}/file`}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center justify-between rounded-md border px-3 py-2 text-sm hover:bg-accent"
-              >
-                <span>{formatDateTime(slip.createdAt)}</span>
-                <span>{formatBahtWithUnit(slip.submittedPaidAmountSatang)}</span>
-              </a>
-            ))}
-          </CardContent>
-        </Card>
+        <FadeIn delay={0.2}>
+          <Card>
+            <CardHeader>
+              <CardTitle>ประวัติการส่งสลิป</CardTitle>
+              <CardDescription>เปิดเพื่อดูไฟล์สลิปที่เคยส่ง</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <StaggerList className="gap-2">
+                {slipHistory.map((slip) => (
+                  <StaggerItem key={String(slip._id)}>
+                    <a
+                      href={`/api/slips/${slip._id}/file`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center justify-between gap-3 rounded-md border border-border px-4 py-3 text-body-sm transition-colors outline-none hover:border-primary hover:bg-secondary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25"
+                    >
+                      <span className="flex items-center gap-2 text-foreground">
+                        <ExternalLinkIcon className="size-4 text-subtle-foreground" aria-hidden />
+                        {formatDateTime(slip.createdAt)}
+                      </span>
+                      <span className="font-money font-medium text-foreground">
+                        {formatBahtWithUnit(slip.submittedPaidAmountSatang)}
+                      </span>
+                    </a>
+                  </StaggerItem>
+                ))}
+              </StaggerList>
+            </CardContent>
+          </Card>
+        </FadeIn>
       )}
     </main>
   );
