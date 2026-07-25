@@ -109,6 +109,24 @@ test.describe("smoke", () => {
         // finds no amount — advisory-only, so the submit button still
         // becomes enabled rather than blocking submission.
         await expect(submitButton).toBeEnabled();
+
+        const slipRoute = "**/api/member/payments/*/slip";
+        const rejectAsPlatform413 = async (
+          route: import("@playwright/test").Route
+        ) => {
+          await route.fulfill({
+            status: 413,
+            contentType: "text/html",
+            body: "<html><body>Payload Too Large</body></html>",
+          });
+        };
+        await page.route(slipRoute, rejectAsPlatform413);
+        await submitButton.click();
+        await expect(
+          page.getByText("ไฟล์ใหญ่เกิน 4 MB กรุณาเลือกรูปที่เล็กกว่านี้")
+        ).toBeVisible();
+        await page.unroute(slipRoute, rejectAsPlatform413);
+
         await submitButton.click();
 
         await expect(page.getByText("สลิปของคุณอยู่ระหว่างการตรวจสอบโดยแอดมิน")).toBeVisible();

@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
 import { fileTypeFromBuffer } from "file-type";
-import { SLIP_ACCEPTED_MIME_TYPES, SLIP_MAX_SIZE_BYTES } from "@/lib/constants";
+import {
+  SLIP_ACCEPTED_MIME_TYPES,
+  SLIP_MAX_SIZE_BYTES,
+  SLIP_MAX_SIZE_MB,
+} from "@/lib/constants";
 
 export type SlipFileValidationResult =
   | { valid: true; mimeType: string; fileHash: string }
@@ -16,7 +20,10 @@ export async function validateSlipFile(buffer: Buffer): Promise<SlipFileValidati
     return { valid: false, error: "ไฟล์ว่างเปล่า" };
   }
   if (buffer.byteLength > SLIP_MAX_SIZE_BYTES) {
-    return { valid: false, error: "ไฟล์มีขนาดใหญ่เกิน 5 MB" };
+    return {
+      valid: false,
+      error: `ไฟล์มีขนาดใหญ่เกิน ${SLIP_MAX_SIZE_MB} MB`,
+    };
   }
 
   const detected = await fileTypeFromBuffer(buffer);

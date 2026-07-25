@@ -5,7 +5,8 @@ export const UBU_EMAIL_DOMAIN = "ubu.ac.th";
 
 export const STUDENT_ID_LENGTH = 11;
 
-export const SLIP_MAX_SIZE_BYTES = 5 * 1024 * 1024;
+export const SLIP_MAX_SIZE_MB = 4;
+export const SLIP_MAX_SIZE_BYTES = SLIP_MAX_SIZE_MB * 1024 * 1024;
 export const SLIP_ACCEPTED_MIME_TYPES = [
   "image/jpeg",
   "image/png",

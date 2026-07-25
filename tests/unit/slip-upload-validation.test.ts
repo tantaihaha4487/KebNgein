@@ -1,6 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { validateSlipFile } from "@/lib/validation/slip-upload";
+import { SLIP_MAX_SIZE_BYTES } from "@/lib/constants";
 
 // Minimal valid 1x1 transparent PNG — enough for file-type's magic-byte sniffing.
 const PNG_1X1_BASE64 =
@@ -28,11 +29,11 @@ describe("validateSlipFile", () => {
     assert.equal(result.valid, false);
   });
 
-  test("rejects a file over the 5 MB limit even with a valid image header", async () => {
-    const pngHeader = Buffer.from(PNG_1X1_BASE64, "base64");
-    const oversized = Buffer.concat([pngHeader, Buffer.alloc(6 * 1024 * 1024)]);
+  test("rejects a file one byte over the 4 MB limit", async () => {
+    const oversized = Buffer.alloc(SLIP_MAX_SIZE_BYTES + 1);
     const result = await validateSlipFile(oversized);
     assert.equal(result.valid, false);
+    if (!result.valid) assert.match(result.error, /4 MB/);
   });
 
   test("same bytes always hash identically (duplicate-detection precondition)", async () => {

@@ -22,7 +22,11 @@ import { parseSlipOcrText } from "@/lib/ocr/parse-slip-text";
 import { bahtToSatang, formatBahtWithUnit, satangToBaht } from "@/lib/validation/amount";
 import { DURATION, EASE_OUT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { SAFE_ERROR_MESSAGES_TH } from "@/lib/constants";
+import {
+  SAFE_ERROR_MESSAGES_TH,
+  SLIP_MAX_SIZE_BYTES,
+  SLIP_MAX_SIZE_MB,
+} from "@/lib/constants";
 
 const MAX_DIMENSION = 1600;
 const COMPRESSED_TARGET_MB = 1.5;
@@ -94,6 +98,16 @@ export function SlipUploadForm({
       compressed = selected;
     } finally {
       setCompressing(false);
+    }
+
+    if (compressed.size > SLIP_MAX_SIZE_BYTES) {
+      setFile(null);
+      setPreviewUrl(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      toast.error(
+        `ไฟล์ใหญ่เกิน ${SLIP_MAX_SIZE_MB} MB กรุณาเลือกรูปที่เล็กกว่านี้`
+      );
+      return;
     }
 
     setFile(compressed);
@@ -172,9 +186,17 @@ export function SlipUploadForm({
         method: "POST",
         body: formData,
       });
-      const data = (await res.json()) as { ok?: boolean; error?: string };
-      if (!res.ok || !data.ok) {
-        toast.error(data.error ?? "ส่งสลิปไม่สำเร็จ");
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.ok) {
+        toast.error(
+          data?.error ??
+            (res.status === 413
+              ? `ไฟล์ใหญ่เกิน ${SLIP_MAX_SIZE_MB} MB กรุณาเลือกรูปที่เล็กกว่านี้`
+              : "ส่งสลิปไม่สำเร็จ")
+        );
         return;
       }
       // Hold the success state briefly before refreshing. Sending money is the moment the
@@ -182,6 +204,8 @@ export function SlipUploadForm({
       setSucceeded(true);
       toast.success("ส่งสลิปเรียบร้อย รอแอดมินตรวจสอบ");
       setTimeout(() => router.refresh(), 900);
+    } catch {
+      toast.error("เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
     } finally {
       setSubmitting(false);
     }
@@ -199,7 +223,9 @@ export function SlipUploadForm({
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <Label htmlFor="slip-file">ไฟล์สลิป (JPEG, PNG, WebP ไม่เกิน 5 MB)</Label>
+        <Label htmlFor="slip-file">
+          ไฟล์สลิป (JPEG, PNG, WebP ไม่เกิน {SLIP_MAX_SIZE_MB} MB)
+        </Label>
 
         {/*
           A full drop zone rather than a bare file input: it's a far larger target on both
@@ -240,7 +266,7 @@ export function SlipUploadForm({
             ลากไฟล์มาวาง หรือแตะเพื่อเลือกไฟล์
           </p>
           <p id="slip-file-hint" className="text-caption text-subtle-foreground">
-            รองรับ JPEG, PNG, WebP ขนาดไม่เกิน 5 MB
+            รองรับ JPEG, PNG, WebP ขนาดไม่เกิน {SLIP_MAX_SIZE_MB} MB
           </p>
         </div>
       </div>

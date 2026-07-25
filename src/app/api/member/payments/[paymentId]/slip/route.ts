@@ -9,6 +9,7 @@ import { detectDuplicateSlip } from "@/lib/validation/duplicate-slip";
 import { isValidPositiveAmountBaht, bahtToSatang } from "@/lib/validation/amount";
 import { writeAuditLog } from "@/lib/audit/log";
 import { enqueueAdminSlipSubmittedNotice } from "@/lib/notifications/enqueue";
+import { SLIP_MAX_SIZE_BYTES, SLIP_MAX_SIZE_MB } from "@/lib/constants";
 
 /** Requirement §16.4/§16.5/§16.6: member submits a slip (image + paid amount + optional note + client-side OCR fields). */
 export async function POST(request: Request, { params }: { params: Promise<{ paymentId: string }> }) {
@@ -44,6 +45,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   const file = formData.get("file");
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "กรุณาแนบไฟล์สลิป" }, { status: 400 });
+  }
+  if (file.size > SLIP_MAX_SIZE_BYTES) {
+    return NextResponse.json(
+      { error: `ไฟล์มีขนาดใหญ่เกิน ${SLIP_MAX_SIZE_MB} MB` },
+      { status: 413 }
+    );
   }
 
   const paidAmountBahtRaw = formData.get("paidAmountBaht");
