@@ -26,6 +26,7 @@ Always use `bun run <script>`, not `npx`/direct binary invocation — Bun auto-l
 | `bun run db:start` | Starts the local rootless MongoDB 7.0 instance (see note below) |
 | `bun run db:check` | Verifies `MONGODB_URI` and `MONGODB_TEST_URI` are reachable |
 | `bun run db:seed` | Ensures the `AppSettings` singleton exists, prints bootstrap info |
+| `bun run db:reconcile-collections` | Re-derives every collection's `completed` status from its payments |
 
 ## Local MongoDB: use `bun run db:start`, not the system `mongod` service
 
@@ -130,6 +131,28 @@ scripts/
   `getDisplayPaymentStatus()` rather than rendering the raw persisted
   `payment.status` — three read sites previously read the raw status directly and
   silently never showed "เกินกำหนด" (overdue) after the due date passed.
+- **Collection `completed` is derived from its payments, never hand-set.**
+  `syncCollectionCompletion()` (`lib/billing/collection-completion.ts`) flips a
+  collection to `completed` once every payment is `paid`/`paid_by_credit`, and back to
+  `active` if one reopens (an admin rejecting a slip they had approved). Any write that
+  can change a payment's status must call it — approve, reject, apply-credit, and
+  create-collection all do. Nothing else may assign `status: "completed"`. The daily
+  cron and `bun run db:reconcile-collections` re-derive every collection as a safety
+  net; before this existed, fully-paid collections sat at `active` forever.
+- **Never display `Payment.balanceAppliedSatang` as a single signed figure.** It packs
+  two opposite meanings (positive = credit spent, negative = previous debt carried in),
+  which is correct for the ledger (delta is always its negation) but unreadable to a
+  member — "ยอดปรับจากเครดิต/ยอดค้าง: -100.00" doesn't say which happened. Every UI,
+  email, and export splits it with `splitBalanceApplied()`
+  (`lib/billing/balance-breakdown.ts`) into `creditAppliedSatang` / `carriedDebtSatang`,
+  both non-negative and mutually exclusive, each with its own label. The email template
+  exposes them as `{creditApplied}` / `{carriedDebt}`; `{balanceApplied}` still
+  substitutes and validates (`DEPRECATED_PLACEHOLDERS`) so admin-customised templates
+  don't break, but nothing new should use it.
+- **Changing `DEFAULT_EMAIL_BODY` needs a `LEGACY_DEFAULT_EMAIL_BODIES` entry.** A
+  Mongoose schema `default` only applies at insert, so an existing AppSettings doc keeps
+  the old text forever. `getSettings()` upgrades a body that still matches a known
+  legacy default verbatim — anything an admin actually edited is left alone.
 - **Idempotency**: recurring collections rely on the unique-sparse
   `Collection.cycleRunKey` index; notification dedup relies on the unique partial
   index on `NotificationJob{paymentId, type:'collection_notice'}`. Don't add
@@ -147,6 +170,11 @@ scripts/
   (b) differs from `MONGODB_URI`, and (c) has "test" in the resolved database name.
   DB-backed unit tests must call `connectTestDb()`/`disconnectTestDb()` and only
   `deleteMany({})` the collections they touch.
+- `test:unit` passes `--test-concurrency=1` on purpose. node:test runs each file in its
+  own process, `disconnectTestDb()` drops the whole test database, and every DB-backed
+  file shares one `MONGODB_TEST_URI` — in parallel, one file's teardown deletes another
+  file's fixtures mid-test (flaky "Cannot read properties of null"). Don't remove the
+  flag to speed the suite up without first making teardown per-collection.
 - Mock login (`POST /api/auth/mock-login`) is gated by
   `lib/auth/mock-auth.ts::isMockAuthAllowed()` — `NODE_ENV !== 'production'` AND
   `ALLOW_MOCK_AUTH === 'true'` AND the resolved Mongo URI looks like a test DB. Returns
