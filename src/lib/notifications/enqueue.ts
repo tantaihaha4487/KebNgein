@@ -81,6 +81,41 @@ export async function enqueuePaymentRejectedNotice(input: EnqueuePaymentRejected
   });
 }
 
+export type CreditAvailableTemplateData = {
+  memberName: string;
+  balanceSatang: number;
+  openPayments: { collectionTitle: string; netAmountDueSatang: number }[];
+  paymentUrl: string;
+};
+
+export type EnqueueCreditAvailableNoticeInput = {
+  recipientUserId: Types.ObjectId | string;
+  recipientEmail: string;
+  templateData: CreditAvailableTemplateData;
+};
+
+/**
+ * Requirement §18.6: tell a member their credit can be spent on an outstanding payment.
+ * Fired when credit *arrives* (approved overpayment or admin adjustment) while something is
+ * still open — never at collection creation, where §18.3 has already exhausted the credit
+ * and the remaining spendable amount is always zero.
+ *
+ * Unlike collection notices there's no unique index backing this: credit can legitimately
+ * arrive more than once for the same member, and each arrival is worth a fresh notice.
+ */
+export async function enqueueCreditAvailableNotice(
+  input: EnqueueCreditAvailableNoticeInput
+): Promise<void> {
+  await dbConnect();
+  await NotificationJobModel.create({
+    type: "credit_available",
+    recipientEmail: input.recipientEmail,
+    recipientUserId: input.recipientUserId,
+    templateData: input.templateData,
+    scheduledFor: new Date(),
+  });
+}
+
 export type AdminSlipSubmittedTemplateData = {
   memberName: string;
   collectionTitle: string;

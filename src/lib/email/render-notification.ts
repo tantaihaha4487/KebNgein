@@ -5,6 +5,7 @@ import type {
   CollectionNoticeTemplateData,
   PaymentRejectedTemplateData,
   AdminSlipSubmittedTemplateData,
+  CreditAvailableTemplateData,
 } from "@/lib/notifications/enqueue";
 
 /** Escapes user/admin-entered text (collection titles, reasons, names) before it goes into HTML email. */
@@ -76,6 +77,33 @@ export function renderPaymentRejectedEmail(data: PaymentRejectedTemplateData): R
 
   return {
     subject: `เก็บเงิน: สลิปสำหรับ "${data.collectionTitle}" ถูกปฏิเสธ`,
+    text,
+    html: wrapEmailHtml(textToHtml(text)),
+  };
+}
+
+/**
+ * Requirement §18.6: fixed (non-customizable) notice that a member's credit can be spent on
+ * an outstanding payment. Deliberately action-free — applying credit is a web-only action, so
+ * this only points at the payment page rather than carrying a one-click apply link, which
+ * would be an unauthenticated state change from an inbox.
+ */
+export function renderCreditAvailableEmail(data: CreditAvailableTemplateData): RenderedEmail {
+  const openList = data.openPayments
+    .map((p) => `- ${p.collectionTitle}  ${formatBaht(p.netAmountDueSatang)} บาท`)
+    .join("\n");
+
+  const text = `สวัสดี ${data.memberName}
+
+คุณมีเครดิตคงเหลือ ${formatBaht(data.balanceSatang)} บาท
+
+รายการที่ยังค้างชำระ:
+${openList}
+
+สามารถใช้เครดิตแทนการโอนได้ที่หน้าเว็บ: ${data.paymentUrl}`;
+
+  return {
+    subject: `เก็บเงิน: คุณมีเครดิตคงเหลือ ${formatBaht(data.balanceSatang)} บาท`,
     text,
     html: wrapEmailHtml(textToHtml(text)),
   };

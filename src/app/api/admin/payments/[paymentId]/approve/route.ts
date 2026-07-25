@@ -6,6 +6,7 @@ import { CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/mod
 import { computeReviewBalanceDelta } from "@/lib/billing/apply-balance";
 import { writeLedgerEntry } from "@/lib/balance/ledger";
 import { writeAuditLog } from "@/lib/audit/log";
+import { notifyCreditAvailable } from "@/lib/notifications/notify-credit-available";
 import { isValidPositiveAmountBaht, bahtToSatang } from "@/lib/validation/amount";
 
 type ApproveBody = {
@@ -85,6 +86,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
       reason: `ส่วนต่างจากการตรวจสอบสลิป: ${collection?.title ?? ""}`,
       actorUserId: admin.id,
     });
+
+    // §18.6: an overpayment is the main way credit appears while other payments are still
+    // open — let the member know they can spend it instead of transferring again.
+    if (delta.sourceType === "overpayment") {
+      await notifyCreditAvailable(payment.userId);
+    }
   }
 
   await writeAuditLog({

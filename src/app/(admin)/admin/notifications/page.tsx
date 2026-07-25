@@ -18,6 +18,7 @@ const TYPE_LABELS: Record<NotificationJobType, string> = {
   collection_notice: "แจ้งรายการเก็บเงิน",
   payment_rejected: "แจ้งปฏิเสธสลิป",
   admin_slip_submitted: "แจ้งแอดมิน (สลิปใหม่)",
+  credit_available: "แจ้งเครดิตคงเหลือ",
   manual_resend: "ส่งซ้ำโดยแอดมิน",
 };
 

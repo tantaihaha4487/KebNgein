@@ -19,6 +19,38 @@ export function computeReviewBalanceDelta(netAmountDueSatang: number, paidAmount
   };
 }
 
+export type CreditApplication = {
+  creditAppliedSatang: number;
+  newNetAmountDueSatang: number;
+  fullyCovered: boolean;
+};
+
+/**
+ * Requirement §18.6: a member choosing, on the web, to spend their existing credit on an
+ * already-open payment. Distinct from `computeBalanceApplication` below, which runs once at
+ * payment *creation* — by the time that has run, credit is always exhausted against the new
+ * bill, so credit only becomes spendable again when it arrives later (an approved overpayment
+ * or an admin adjustment) while a payment is still open.
+ *
+ * Only positive balance is ever consumed here: a member action must never be able to move
+ * debt around. A negative balance yields a zero application rather than an error, so callers
+ * can treat "nothing to apply" uniformly.
+ */
+export function computeCreditApplication(
+  netAmountDueSatang: number,
+  currentBalanceSatang: number
+): CreditApplication {
+  const usableCreditSatang = Math.max(currentBalanceSatang, 0);
+  const creditAppliedSatang = Math.min(usableCreditSatang, Math.max(netAmountDueSatang, 0));
+  const newNetAmountDueSatang = netAmountDueSatang - creditAppliedSatang;
+
+  return {
+    creditAppliedSatang,
+    newNetAmountDueSatang,
+    fullyCovered: newNetAmountDueSatang <= 0,
+  };
+}
+
 export type BalanceApplication = {
   originalAmountSatang: number;
   balanceAppliedSatang: number;

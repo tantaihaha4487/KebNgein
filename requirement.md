@@ -928,6 +928,43 @@ History should include:
 - Resulting balance
 - Admin reason if manual
 
+### 18.6 Member-initiated credit use (web only)
+
+§18.3 applies credit only at payment creation, and always exhausts it against the new bill.
+Credit that arrives afterwards — an approved overpayment (§18.2) or an admin adjustment
+(§18.4) — therefore strands next to payments that are still open. Members must be able to
+spend it themselves.
+
+On an open payment (`unpaid` or `rejected`), the member can apply their credit:
+
+- Applied amount is `min(positive balance, net amount due)` — one action, no amount entry
+- Only positive balance is usable; debt is never moved by a member action
+- Takes effect immediately, with no admin review — the credit is already system-verified
+- Reduces net amount due; leftover credit stays on the balance
+- If it fully covers the remainder, the payment becomes `paid_by_credit`
+- Writes a `credit_applied` ledger entry and an AuditLog entry
+- Not available while a payment is `pending_review`, `paid`, or `paid_by_credit`
+
+Concurrency: applying credit must be guarded so a repeated submission cannot spend the same
+credit twice. There are no multi-document transactions, so the payment update is conditional
+on the net amount due the credit was computed against; a losing request is rejected and
+retried rather than applied.
+
+Applying credit is a web-only action. Emails must never carry a one-click apply link — a
+balance change must not be triggerable from an inbox without an authenticated session.
+
+### 18.7 Credit-available notice
+
+When credit arrives while the member has at least one open payment, queue a `credit_available`
+email:
+
+- Triggered from the credit-increasing paths only (approved overpayment, positive admin
+  adjustment) — never at collection creation, where spendable credit is always zero
+- Fixed (non-customizable) template, unlike the collection notice
+- States the balance and lists outstanding payments
+- Links to the payment page; contains no apply action
+- Best-effort: a failure to queue must not roll back the balance change
+
 ## 19. Email Notification Requirements
 
 ### 19.1 Email provider

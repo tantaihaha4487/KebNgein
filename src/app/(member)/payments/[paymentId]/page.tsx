@@ -9,8 +9,10 @@ import { PaymentStatusBadge } from "@/components/ui/status-badge";
 import { FadeIn } from "@/components/motion/fade-in";
 import { StaggerItem, StaggerList } from "@/components/motion/stagger";
 import { SlipUploadForm } from "@/components/member/slip-upload-form";
+import { ApplyCreditForm } from "@/components/member/apply-credit-form";
 import { dbConnect } from "@/lib/db/connect";
-import { CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
+import { CollectionModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
+import { computeCreditApplication } from "@/lib/billing/apply-balance";
 import { getSettings } from "@/lib/settings/get-settings";
 import { generatePromptPayQrDataUrl } from "@/lib/qr/promptpay";
 import { formatBahtWithUnit } from "@/lib/validation/amount";
@@ -37,6 +39,14 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
 
   const status = payment.status as PaymentStatus;
   const canSubmitSlip = status === "unpaid" || status === "rejected";
+
+  // Credit is only offered while the payment is still open. It reaches a payment created
+  // before the credit existed — at creation time §18.3 always exhausts credit against the
+  // new bill, so anything spendable here arrived later (overpayment or admin adjustment).
+  const dbUser = await UserModel.findById(user.id, { balanceSatang: 1 }).lean();
+  const balanceSatang = dbUser?.balanceSatang ?? 0;
+  const creditApplication = computeCreditApplication(payment.netAmountDueSatang, balanceSatang);
+  const canApplyCredit = canSubmitSlip && creditApplication.creditAppliedSatang > 0;
 
   let qrDataUrl: string | null = null;
   if (settings.promptPayId && canSubmitSlip && payment.netAmountDueSatang > 0) {
@@ -117,6 +127,33 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
           <Alert variant="destructive">
             <AlertDescription>เหตุผลที่ถูกปฏิเสธ: {payment.rejectionReason}</AlertDescription>
           </Alert>
+        </FadeIn>
+      )}
+
+      {/*
+        Placed above the QR deliberately: paying with credit the member already holds should
+        be the first option they see, not a footnote under a QR they've started scanning.
+      */}
+      {canApplyCredit && (
+        <FadeIn delay={0.1}>
+          <Card>
+            <CardHeader>
+              <CardTitle>ใช้เครดิตคงเหลือ</CardTitle>
+              <CardDescription>
+                {creditApplication.fullyCovered
+                  ? "เครดิตของคุณครอบคลุมยอดนี้ทั้งหมด ใช้แล้วไม่ต้องโอนเงิน"
+                  : "ใช้เครดิตเพื่อลดยอดที่ต้องโอน แล้วโอนส่วนที่เหลือ"}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ApplyCreditForm
+                paymentId={String(payment._id)}
+                netAmountDueSatang={payment.netAmountDueSatang}
+                balanceSatang={balanceSatang}
+                creditAppliedSatang={creditApplication.creditAppliedSatang}
+              />
+            </CardContent>
+          </Card>
         </FadeIn>
       )}
 

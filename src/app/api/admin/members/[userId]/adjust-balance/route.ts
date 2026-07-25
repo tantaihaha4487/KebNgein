@@ -4,6 +4,7 @@ import { dbConnect } from "@/lib/db/connect";
 import { UserModel } from "@/lib/db/models";
 import { writeLedgerEntry } from "@/lib/balance/ledger";
 import { writeAuditLog } from "@/lib/audit/log";
+import { notifyCreditAvailable } from "@/lib/notifications/notify-credit-available";
 import { bahtToSatang } from "@/lib/validation/amount";
 
 /** Requirement §18.4: admin manually adjusts a member's balance, with a required reason. */
@@ -60,6 +61,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     entityId: targetUser._id,
     metadata: { amountDeltaSatang, balanceAfterSatang, reason, targetEmail: targetUser.email },
   });
+
+  // §18.6: only a credit-increasing adjustment is worth notifying about — a debt adjustment
+  // gives the member nothing to spend.
+  if (amountDeltaSatang > 0) {
+    await notifyCreditAvailable(targetUser._id);
+  }
 
   return NextResponse.redirect(new URL(`/admin/members/${userId}`, request.url), 303);
 }

@@ -60,6 +60,7 @@ export const NOTIFICATION_JOB_TYPES = [
   "collection_notice",
   "payment_rejected",
   "admin_slip_submitted",
+  "credit_available",
   "manual_resend",
 ] as const;
 export type NotificationJobType = (typeof NOTIFICATION_JOB_TYPES)[number];

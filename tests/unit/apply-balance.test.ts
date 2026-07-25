@@ -1,6 +1,60 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { computeBalanceApplication, computeReviewBalanceDelta } from "@/lib/billing/apply-balance";
+import {
+  computeBalanceApplication,
+  computeCreditApplication,
+  computeReviewBalanceDelta,
+} from "@/lib/billing/apply-balance";
+
+describe("computeCreditApplication", () => {
+  test("credit exactly covers the remaining due", () => {
+    assert.deepEqual(computeCreditApplication(15000, 15000), {
+      creditAppliedSatang: 15000,
+      newNetAmountDueSatang: 0,
+      fullyCovered: true,
+    });
+  });
+
+  test("credit exceeds the due: capped at the due, leftover stays on the balance", () => {
+    assert.deepEqual(computeCreditApplication(15000, 20000), {
+      creditAppliedSatang: 15000,
+      newNetAmountDueSatang: 0,
+      fullyCovered: true,
+    });
+  });
+
+  test("credit partially covers the due: remainder still payable by slip", () => {
+    assert.deepEqual(computeCreditApplication(15000, 4000), {
+      creditAppliedSatang: 4000,
+      newNetAmountDueSatang: 11000,
+      fullyCovered: false,
+    });
+  });
+
+  test("zero balance applies nothing", () => {
+    assert.deepEqual(computeCreditApplication(15000, 0), {
+      creditAppliedSatang: 0,
+      newNetAmountDueSatang: 15000,
+      fullyCovered: false,
+    });
+  });
+
+  test("debt is never consumed by a member action: negative balance applies nothing", () => {
+    assert.deepEqual(computeCreditApplication(15000, -8000), {
+      creditAppliedSatang: 0,
+      newNetAmountDueSatang: 15000,
+      fullyCovered: false,
+    });
+  });
+
+  test("an already-covered payment consumes no further credit", () => {
+    assert.deepEqual(computeCreditApplication(0, 20000), {
+      creditAppliedSatang: 0,
+      newNetAmountDueSatang: 0,
+      fullyCovered: true,
+    });
+  });
+});
 
 describe("computeBalanceApplication", () => {
   test("no existing balance: due is unchanged", () => {

@@ -5,12 +5,14 @@ import { sendEmail } from "@/lib/email/resend-client";
 import {
   renderAdminSlipSubmittedEmail,
   renderCollectionNoticeEmail,
+  renderCreditAvailableEmail,
   renderPaymentRejectedEmail,
 } from "@/lib/email/render-notification";
 import { generatePromptPayQrDataUrl } from "@/lib/qr/promptpay";
 import type {
   AdminSlipSubmittedTemplateData,
   CollectionNoticeTemplateData,
+  CreditAvailableTemplateData,
   PaymentRejectedTemplateData,
 } from "@/lib/notifications/enqueue";
 
@@ -119,6 +121,8 @@ async function renderJobEmail(
     }
     case "payment_rejected":
       return renderPaymentRejectedEmail(templateData as PaymentRejectedTemplateData);
+    case "credit_available":
+      return renderCreditAvailableEmail(templateData as CreditAvailableTemplateData);
     case "admin_slip_submitted":
       return renderAdminSlipSubmittedEmail(templateData as AdminSlipSubmittedTemplateData);
     default:
