@@ -1,8 +1,9 @@
-import type { Types } from "mongoose";
+import mongoose, { type Types } from "mongoose";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
 import type { PaymentStatus } from "@/lib/constants";
+import { createDeadline, type Deadline } from "@/lib/runtime/deadline";
 
 /**
  * Payment statuses that need nothing further from the member. `rejected` and
@@ -36,6 +37,12 @@ export async function syncCollectionCompletion(
 ): Promise<CollectionCompletionResult> {
   await dbConnect();
 
+  const [meta] = await CollectionModel.aggregate<{ status: string; expected: number }>([
+    { $match: { _id: new mongoose.Types.ObjectId(String(collectionId)) } },
+    { $project: { status: 1, expected: { $size: { $ifNull: ["$memberSnapshot", []] } } } },
+  ]);
+  if (!meta) return "unchanged";
+
   const [totalPayments, outstandingPayments] = await Promise.all([
     PaymentModel.countDocuments({ collectionId }),
     PaymentModel.countDocuments({ collectionId, status: { $nin: SETTLED_PAYMENT_STATUSES } }),
@@ -44,7 +51,7 @@ export async function syncCollectionCompletion(
   // A collection with no payments at all is mid-creation, not finished.
   if (totalPayments === 0) return "unchanged";
 
-  const settled = outstandingPayments === 0;
+  const settled = outstandingPayments === 0 && totalPayments >= meta.expected;
   const from = settled ? "active" : "completed";
   const to = settled ? "completed" : "active";
 
@@ -70,8 +77,10 @@ export async function syncCollectionCompletion(
 
 export type ReconcileCollectionStatusesResult = {
   evaluated: number;
+  drifted: number;
   completed: number;
   reopened: number;
+  skippedForBudget: boolean;
 };
 
 /**
@@ -81,13 +90,61 @@ export type ReconcileCollectionStatusesResult = {
  * the daily billing cron; `cancelled` and `draft` collections are deliberately left
  * alone, since neither is waiting on payments.
  */
-export async function reconcileCollectionStatuses(): Promise<ReconcileCollectionStatusesResult> {
+export async function reconcileCollectionStatuses(
+  { limit = 50, deadline = createDeadline() }: { limit?: number; deadline?: Deadline } = {}
+): Promise<ReconcileCollectionStatusesResult> {
   await dbConnect();
 
-  const collections = await CollectionModel.find({ status: { $in: ["active", "completed"] } }, { _id: 1 }).lean();
-  const result: ReconcileCollectionStatusesResult = { evaluated: collections.length, completed: 0, reopened: 0 };
+  const [perCollection, candidates] = await Promise.all([
+    PaymentModel.aggregate<{ _id: Types.ObjectId; total: number; outstanding: number }>([
+      {
+        $group: {
+          _id: "$collectionId",
+          total: { $sum: 1 },
+          outstanding: {
+            $sum: { $cond: [{ $in: ["$status", SETTLED_PAYMENT_STATUSES] }, 0, 1] },
+          },
+        },
+      },
+    ]),
+    CollectionModel.aggregate<{
+      _id: Types.ObjectId;
+      status: string;
+      snapshotSize: number;
+    }>([
+      { $match: { status: { $in: ["active", "completed"] } } },
+      {
+        $project: {
+          status: 1,
+          snapshotSize: { $size: { $ifNull: ["$memberSnapshot", []] } },
+        },
+      },
+    ]),
+  ]);
 
-  for (const collection of collections) {
+  const byId = new Map(perCollection.map((payment) => [String(payment._id), payment]));
+  const drifted = candidates.filter((collection) => {
+    const payment = byId.get(String(collection._id));
+    const settled =
+      !!payment &&
+      payment.total > 0 &&
+      payment.outstanding === 0 &&
+      payment.total >= collection.snapshotSize;
+    return collection.status !== (settled ? "completed" : "active");
+  });
+  const result: ReconcileCollectionStatusesResult = {
+    evaluated: candidates.length,
+    drifted: drifted.length,
+    completed: 0,
+    reopened: 0,
+    skippedForBudget: false,
+  };
+
+  for (const collection of drifted.slice(0, Math.max(0, limit))) {
+    if (deadline.expired()) {
+      result.skippedForBudget = true;
+      break;
+    }
     const outcome = await syncCollectionCompletion(collection._id);
     if (outcome === "completed") result.completed++;
     else if (outcome === "reopened") result.reopened++;

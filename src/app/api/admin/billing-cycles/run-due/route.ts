@@ -18,6 +18,9 @@ export async function POST(request: Request) {
 
   const result = await runDueCycles(admin.id);
   await reconcileCollectionStatuses();
+  const incomplete = result.skipped.filter(
+    (item) => item.reason === "incomplete-collection"
+  ).length;
 
   await writeAuditLog({
     actorUserId: admin.id,
@@ -36,5 +39,6 @@ export async function POST(request: Request) {
   const url = new URL("/admin/collections", request.url);
   url.searchParams.set("ran", String(result.collectionsCreated));
   url.searchParams.set("evaluated", String(result.cyclesEvaluated));
+  url.searchParams.set("incomplete", String(incomplete));
   return NextResponse.redirect(url, 303);
 }

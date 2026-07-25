@@ -1,8 +1,15 @@
 import { dbConnect } from "@/lib/db/connect";
-import { BillingCycleModel } from "@/lib/db/models";
-import { createCollectionWithPayments, NoEligibleMembersError } from "@/lib/billing/create-collection";
+import { BillingCycleModel, CollectionModel } from "@/lib/db/models";
+import {
+  createCollectionWithPayments,
+  ensurePaymentsForCollection,
+  IncompleteCollectionError,
+  NoEligibleMembersError,
+} from "@/lib/billing/create-collection";
 import { isDuplicateKeyError } from "@/lib/db/duplicate-key-error";
 import { TIMEZONE } from "@/lib/constants";
+import { syncCollectionCompletion } from "@/lib/billing/collection-completion";
+import { createDeadline, type Deadline } from "@/lib/runtime/deadline";
 
 export function addDays(date: Date, days: number): Date {
   const next = new Date(date);
@@ -24,7 +31,10 @@ export function renderCycleTitle(template: string, windowStart: Date): string {
 export type RunDueCyclesResult = {
   cyclesEvaluated: number;
   collectionsCreated: number;
-  skipped: { cycleId: string; reason: "duplicate-run-key" | "no-eligible-members" }[];
+  skipped: {
+    cycleId: string;
+    reason: "duplicate-run-key" | "no-eligible-members" | "incomplete-collection";
+  }[];
   errors: { cycleId: string; message: string }[];
 };
 
@@ -36,7 +46,10 @@ export type RunDueCyclesResult = {
  * down) catches up one window per subsequent invocation rather than
  * bursting many collections out of a single run.
  */
-export async function runDueCycles(actorUserId: string | null): Promise<RunDueCyclesResult> {
+export async function runDueCycles(
+  actorUserId: string | null,
+  deadline: Deadline = createDeadline()
+): Promise<RunDueCyclesResult> {
   await dbConnect();
 
   const now = new Date();
@@ -50,26 +63,48 @@ export async function runDueCycles(actorUserId: string | null): Promise<RunDueCy
   };
 
   for (const cycle of dueCycles) {
+    if (deadline.expired()) break;
     const windowStart = cycle.nextRunAt;
     const cycleRunKey = buildCycleRunKey(cycle._id, windowStart);
     const dueDate = addDays(windowStart, cycle.dueInDays);
     const title = renderCycleTitle(cycle.collectionTitleTemplate, windowStart);
 
     try {
-      await createCollectionWithPayments({
-        type: "recurring",
-        title,
-        reason: cycle.description ?? null,
-        amountPerMemberSatang: cycle.amountSatang,
-        dueDate,
-        createdBy: actorUserId,
-        billingCycleId: cycle._id,
-        cycleRunKey,
-      });
+      await createCollectionWithPayments(
+        {
+          type: "recurring",
+          title,
+          reason: cycle.description ?? null,
+          amountPerMemberSatang: cycle.amountSatang,
+          dueDate,
+          createdBy: actorUserId,
+          billingCycleId: cycle._id,
+          cycleRunKey,
+        },
+        deadline
+      );
       result.collectionsCreated++;
     } catch (err) {
       if (isDuplicateKeyError(err)) {
+        const existing = await CollectionModel.findOne({ cycleRunKey });
+        const outcome = existing
+          ? await ensurePaymentsForCollection(existing, deadline)
+          : null;
+        if (!existing || !outcome || outcome.missingRemaining > 0) {
+          result.skipped.push({
+            cycleId: String(cycle._id),
+            reason: "incomplete-collection",
+          });
+          continue;
+        }
+        await syncCollectionCompletion(existing._id);
         result.skipped.push({ cycleId: String(cycle._id), reason: "duplicate-run-key" });
+      } else if (err instanceof IncompleteCollectionError) {
+        result.skipped.push({
+          cycleId: String(cycle._id),
+          reason: "incomplete-collection",
+        });
+        continue;
       } else if (err instanceof NoEligibleMembersError) {
         result.skipped.push({ cycleId: String(cycle._id), reason: "no-eligible-members" });
       } else {

@@ -34,9 +34,9 @@ const TYPE_LABELS: Record<CollectionType, string> = {
 export default async function AdminCollectionsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ran?: string; evaluated?: string }>;
+  searchParams: Promise<{ ran?: string; evaluated?: string; incomplete?: string }>;
 }) {
-  const { ran, evaluated } = await searchParams;
+  const { ran, evaluated, incomplete } = await searchParams;
 
   await dbConnect();
   const [collections, cycles] = await Promise.all([
@@ -54,6 +54,11 @@ export default async function AdminCollectionsPage({
       {ran !== undefined && (
         <div className="rounded-lg border border-primary/30 bg-primary/10 px-4 py-3 text-sm">
           ตรวจสอบ {evaluated} รอบที่ครบกำหนด สร้างรายการเก็บเงินใหม่ {ran} รายการ
+          {Number(incomplete ?? 0) > 0 && (
+            <p className="mt-1 text-warning-foreground">
+              ยังสร้างไม่ครบ {incomplete} รอบ ระบบจะทำต่อในการรันครั้งถัดไป
+            </p>
+          )}
         </div>
       )}
 

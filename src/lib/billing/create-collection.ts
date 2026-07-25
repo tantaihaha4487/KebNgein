@@ -1,6 +1,6 @@
-import type { Types } from "mongoose";
+import type { HydratedDocument, Types } from "mongoose";
 import { dbConnect } from "@/lib/db/connect";
-import { CollectionModel, PaymentModel } from "@/lib/db/models";
+import { CollectionModel, PaymentModel, UserModel } from "@/lib/db/models";
 import { getEligibleMembers } from "@/lib/billing/collection-snapshot";
 import { computeBalanceApplication } from "@/lib/billing/apply-balance";
 import { syncCollectionCompletion } from "@/lib/billing/collection-completion";
@@ -9,6 +9,9 @@ import { enqueueCollectionNotice } from "@/lib/notifications/enqueue";
 import { nextSendTime } from "@/lib/notifications/send-window";
 import { getSettings } from "@/lib/settings/get-settings";
 import { DEFAULT_CYCLE_SEND_TIME, type CollectionType } from "@/lib/constants";
+import type { CollectionDoc } from "@/lib/db/models/collection.model";
+import { isDuplicateKeyError } from "@/lib/db/duplicate-key-error";
+import { createDeadline } from "@/lib/runtime/deadline";
 
 /**
  * When this collection's notices become claimable by the queue.
@@ -53,6 +56,127 @@ export type CreateCollectionResult = {
   totalOriginalAmountSatang: number;
 };
 
+export type EnsurePaymentsResult = {
+  created: number;
+  paidByCredit: number;
+  queued: number;
+  missingRemaining: number;
+};
+
+export class IncompleteCollectionError extends Error {
+  constructor() {
+    super("การสร้างรายการเก็บเงินยังไม่ครบทุกสมาชิก");
+    this.name = "IncompleteCollectionError";
+  }
+}
+
+export async function ensurePaymentsForCollection(
+  collection: HydratedDocument<CollectionDoc>,
+  deadline = createDeadline()
+): Promise<EnsurePaymentsResult> {
+  await dbConnect();
+
+  const existing = await PaymentModel.find(
+    { collectionId: collection._id },
+    { userId: 1 }
+  ).lean();
+  const existingUserIds = new Set(existing.map((payment) => String(payment.userId)));
+  const missingSnapshot = collection.memberSnapshot.filter(
+    (member) => !existingUserIds.has(String(member.userId))
+  );
+  const missingIds = missingSnapshot.map((member) => member.userId);
+  const liveUsers = await UserModel.find(
+    { _id: { $in: missingIds } },
+    { balanceSatang: 1, email: 1 }
+  ).lean();
+  const liveById = new Map(liveUsers.map((user) => [String(user._id), user]));
+  const billableMissing = missingSnapshot.filter((member) =>
+    liveById.has(String(member.userId))
+  );
+
+  const result: EnsurePaymentsResult = {
+    created: 0,
+    paidByCredit: 0,
+    queued: 0,
+    missingRemaining: billableMissing.length,
+  };
+  const appUrl = process.env.APP_URL ?? "";
+  const scheduledFor = await resolveNoticeSendTime(collection.type);
+
+  for (const member of billableMissing) {
+    if (deadline.expired()) break;
+    const user = liveById.get(String(member.userId))!;
+    const application = computeBalanceApplication(
+      collection.amountPerMemberSatang,
+      user.balanceSatang
+    );
+    const status = application.netAmountDueSatang <= 0 ? "paid_by_credit" : "unpaid";
+
+    let payment;
+    try {
+      payment = await PaymentModel.create({
+        collectionId: collection._id,
+        userId: member.userId,
+        studentRecordId: member.studentRecordId,
+        originalAmountSatang: application.originalAmountSatang,
+        balanceAppliedSatang: application.balanceAppliedSatang,
+        netAmountDueSatang: application.netAmountDueSatang,
+        status,
+      });
+    } catch (err) {
+      if (isDuplicateKeyError(err)) {
+        result.missingRemaining--;
+        continue;
+      }
+      throw err;
+    }
+
+    result.created++;
+    result.missingRemaining--;
+    if (application.balanceAppliedSatang !== 0) {
+      await writeLedgerEntry({
+        userId: member.userId,
+        studentRecordId: member.studentRecordId,
+        sourceType: "credit_applied",
+        amountDeltaSatang: -application.balanceAppliedSatang,
+        collectionId: collection._id,
+        paymentId: payment._id,
+        reason: `นำยอดคงเหลือมาใช้กับรายการ "${collection.title}"`,
+      });
+    }
+
+    if (status === "paid_by_credit") {
+      result.paidByCredit++;
+    } else {
+      await enqueueCollectionNotice({
+        paymentId: payment._id,
+        collectionId: collection._id,
+        recipientUserId: member.userId,
+        recipientEmail: user.email,
+        templateData: {
+          memberName: member.name,
+          collectionTitle: collection.title,
+          reason: collection.reason ?? "",
+          dueDate: collection.dueDate.toISOString(),
+          originalAmountSatang: application.originalAmountSatang,
+          balanceAppliedSatang: application.balanceAppliedSatang,
+          netAmountDueSatang: application.netAmountDueSatang,
+          studentId: member.studentId,
+          paymentUrl: `${appUrl}/payments/${payment._id}`,
+        },
+        scheduledFor,
+      });
+      result.queued++;
+      await CollectionModel.updateOne(
+        { _id: collection._id },
+        { $inc: { "notificationSummary.queued": 1 } }
+      );
+    }
+  }
+
+  return result;
+}
+
 /**
  * Shared creation flow for both urgent (§14.3) and recurring/cron-generated
  * (§13.3) collections: snapshot eligible members, apply each member's
@@ -62,7 +186,10 @@ export type CreateCollectionResult = {
  * see AGENTS.md) rather than batched, so a mid-loop failure leaves earlier
  * payments intact instead of silently missing.
  */
-export async function createCollectionWithPayments(input: CreateCollectionInput): Promise<CreateCollectionResult> {
+export async function createCollectionWithPayments(
+  input: CreateCollectionInput,
+  deadline = createDeadline()
+): Promise<CreateCollectionResult> {
   await dbConnect();
 
   const members = await getEligibleMembers();
@@ -86,80 +213,18 @@ export async function createCollectionWithPayments(input: CreateCollectionInput)
     })),
   });
 
-  const appUrl = process.env.APP_URL ?? "";
-  // Resolved once for the whole collection so every member in it gets the same send time —
-  // billing a large group takes long enough that a per-member `new Date()` would otherwise
-  // straddle the boundary and split one collection's notices across two days.
-  const scheduledFor = await resolveNoticeSendTime(input.type);
-  let paidByCreditCount = 0;
-  let notificationsQueued = 0;
-  let totalOriginalAmountSatang = 0;
-
-  for (const member of members) {
-    totalOriginalAmountSatang += input.amountPerMemberSatang;
-    const application = computeBalanceApplication(input.amountPerMemberSatang, member.balanceSatang);
-    const status = application.netAmountDueSatang <= 0 ? "paid_by_credit" : "unpaid";
-
-    const payment = await PaymentModel.create({
-      collectionId: collection._id,
-      userId: member.userId,
-      studentRecordId: member.studentRecordId,
-      originalAmountSatang: application.originalAmountSatang,
-      balanceAppliedSatang: application.balanceAppliedSatang,
-      netAmountDueSatang: application.netAmountDueSatang,
-      status,
-    });
-
-    if (application.balanceAppliedSatang !== 0) {
-      await writeLedgerEntry({
-        userId: member.userId,
-        studentRecordId: member.studentRecordId,
-        sourceType: "credit_applied",
-        amountDeltaSatang: -application.balanceAppliedSatang,
-        collectionId: collection._id,
-        paymentId: payment._id,
-        reason: `นำยอดคงเหลือมาใช้กับรายการ "${input.title}"`,
-      });
-    }
-
-    if (status === "paid_by_credit") {
-      paidByCreditCount++;
-    } else {
-      await enqueueCollectionNotice({
-        paymentId: payment._id,
-        collectionId: collection._id,
-        recipientUserId: member.userId,
-        recipientEmail: member.email,
-        templateData: {
-          memberName: member.name,
-          collectionTitle: input.title,
-          reason: input.reason ?? "",
-          dueDate: input.dueDate.toISOString(),
-          originalAmountSatang: application.originalAmountSatang,
-          balanceAppliedSatang: application.balanceAppliedSatang,
-          netAmountDueSatang: application.netAmountDueSatang,
-          studentId: member.studentId,
-          paymentUrl: `${appUrl}/payments/${payment._id}`,
-        },
-        scheduledFor,
-      });
-      notificationsQueued++;
-    }
-  }
-
-  collection.notificationSummary = { queued: notificationsQueued, sent: 0, failed: 0 };
-  await collection.save();
-
-  // Everyone's existing credit covered the whole bill — the collection is already done.
-  if (paidByCreditCount === members.length) {
+  const ensured = await ensurePaymentsForCollection(collection, deadline);
+  if (ensured.missingRemaining === 0) {
     await syncCollectionCompletion(collection._id);
+  } else if (input.cycleRunKey) {
+    throw new IncompleteCollectionError();
   }
 
   return {
     collectionId: String(collection._id),
     memberCount: members.length,
-    paidByCreditCount,
-    notificationsQueued,
-    totalOriginalAmountSatang,
+    paidByCreditCount: ensured.paidByCredit,
+    notificationsQueued: ensured.queued,
+    totalOriginalAmountSatang: members.length * input.amountPerMemberSatang,
   };
 }
