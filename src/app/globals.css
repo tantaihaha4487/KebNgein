@@ -7,9 +7,44 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+
+  /* Latin from the Verdana faces, Thai from Noto Sans Thai via per-glyph fallback. */
+  --font-sans: var(--font-dm-sans), var(--font-thai), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-jakarta), var(--font-thai), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-fira), ui-monospace, SFMono-Regular, monospace;
+
+  /* Type scale — DESIGN.md. Line-heights are Thai-safe (never tighten below 1.15). */
+  --text-display: 40px;
+  --text-display--line-height: 1.15;
+  --text-display--font-weight: 700;
+  --text-h1: 32px;
+  --text-h1--line-height: 1.2;
+  --text-h1--font-weight: 700;
+  --text-h2: 24px;
+  --text-h2--line-height: 1.25;
+  --text-h2--font-weight: 600;
+  --text-h3: 20px;
+  --text-h3--line-height: 1.3;
+  --text-h3--font-weight: 600;
+  --text-h4: 16px;
+  --text-h4--line-height: 1.35;
+  --text-h4--font-weight: 500;
+  --text-body-lg: 18px;
+  --text-body-lg--line-height: 1.6;
+  --text-body-lg--font-weight: 400;
+  --text-body: 16px;
+  --text-body--line-height: 1.6;
+  --text-body--font-weight: 400;
+  --text-body-sm: 14px;
+  --text-body-sm--line-height: 1.5;
+  --text-body-sm--font-weight: 400;
+  --text-caption: 12px;
+  --text-caption--line-height: 1.4;
+  --text-caption--font-weight: 500;
+  --text-code: 14px;
+  --text-code--line-height: 1.6;
+  --text-code--font-weight: 400;
+
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -27,106 +62,185 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-hover: var(--destructive-hover);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
   --color-muted: var(--muted);
+  --color-subtle-foreground: var(--subtle-foreground);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
   --color-primary: var(--primary);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Radius — DESIGN.md explicit steps, not a multiplicative scale.
+     sm 4px chips/badges · md 8px buttons/cards/inputs · lg 12px modals/panels · xl 16px containers */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 24px;
+  --radius-4xl: 28px;
+
+  /* Elevation — gentle, diffused. Never heavier than this. */
+  --shadow-2xs: 0 1px 3px 0 color-mix(in srgb, var(--shadow-color) 3%, transparent);
+  --shadow-xs: 0 1px 3px 0 color-mix(in srgb, var(--shadow-color) 3%, transparent);
+  --shadow-sm: 0 1px 3px 0 color-mix(in srgb, var(--shadow-color) 3%, transparent);
+  --shadow-DEFAULT: 0 2px 6px 0 color-mix(in srgb, var(--shadow-color) 5%, transparent);
+  --shadow-md: 0 4px 16px 0 color-mix(in srgb, var(--shadow-color) 7%, transparent);
+  --shadow-lg: 0 8px 32px 0 color-mix(in srgb, var(--shadow-color) 10%, transparent);
+  --shadow-xl: 0 8px 32px 0 color-mix(in srgb, var(--shadow-color) 10%, transparent);
+
+  /* Motion — mirrors src/lib/motion.ts so CSS and Framer Motion stay in step. */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-attention-pulse: attention-pulse 2s var(--ease-out-expo) infinite;
+  --animate-check-draw: check-draw 0.4s var(--ease-out-expo) forwards;
+
+  @keyframes attention-pulse {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--destructive) 0%, transparent);
+    }
+    50% {
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--destructive) 18%, transparent);
+    }
+  }
+
+  @keyframes check-draw {
+    from {
+      stroke-dashoffset: 24;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
 }
 
 :root {
-  --background: oklch(0.99 0.004 106);
-  --foreground: oklch(0.2 0.02 155);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.02 155);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0.02 155);
-  --primary: oklch(0.5 0.13 152);
-  --primary-foreground: oklch(0.99 0.01 152);
-  --secondary: oklch(0.96 0.02 152);
-  --secondary-foreground: oklch(0.3 0.05 152);
-  --muted: oklch(0.96 0.01 106);
-  --muted-foreground: oklch(0.5 0.02 155);
-  --accent: oklch(0.94 0.05 152);
-  --accent-foreground: oklch(0.3 0.05 152);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.91 0.01 152);
-  --input: oklch(0.91 0.01 152);
-  --ring: oklch(0.5 0.13 152);
-  --success: oklch(0.55 0.15 152);
-  --success-foreground: oklch(0.99 0.01 152);
-  --warning: oklch(0.75 0.16 75);
-  --warning-foreground: oklch(0.25 0.05 75);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.75rem;
-  --sidebar: oklch(0.985 0.005 152);
-  --sidebar-foreground: oklch(0.2 0.02 155);
-  --sidebar-primary: oklch(0.5 0.13 152);
-  --sidebar-primary-foreground: oklch(0.99 0.01 152);
-  --sidebar-accent: oklch(0.94 0.05 152);
-  --sidebar-accent-foreground: oklch(0.3 0.05 152);
-  --sidebar-border: oklch(0.91 0.01 152);
-  --sidebar-ring: oklch(0.5 0.13 152);
+  --shadow-color: #0f172a;
+
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+
+  /* Primary Navy — primary actions, strong headers */
+  --primary: #0f172a;
+  --primary-foreground: #ffffff;
+  --primary-hover: #020617;
+
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+  /* Secondary Slate — secondary text */
+  --subtle-foreground: #64748b;
+
+  /* Tertiary Sage — links, CTAs, highlights ONLY. Never a surface fill. */
+  --accent: #059669;
+  --accent-foreground: #ffffff;
+
+  --destructive: #ef4444;
+  --destructive-hover: #dc2626;
+
+  /* Semantic pairs: --x is the fill hue, --x-foreground is the text on its 15% tint. */
+  --success: #22c55e;
+  --success-foreground: #16a34a;
+  --warning: #eab308;
+  --warning-foreground: #ca8a04;
+  --info: #0ea5e9;
+  --info-foreground: #0284c7;
+
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #0f172a;
+
+  --chart-1: #0f172a;
+  --chart-2: #059669;
+  --chart-3: #64748b;
+  --chart-4: #0ea5e9;
+  --chart-5: #cbd5e1;
+
+  --radius: 8px;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0f172a;
+  --sidebar-primary: #0f172a;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f1f5f9;
+  --sidebar-accent-foreground: #0f172a;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #0f172a;
 }
 
+/* DESIGN.md documents light mode only. This is a coherent navy-derived inversion so the
+   `dark:` variants scattered through the shadcn primitives don't fall back to stale
+   neutrals — nothing currently sets the `.dark` class, and no theme toggle is wired. */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --success: oklch(0.65 0.15 152);
-  --success-foreground: oklch(0.15 0.02 152);
-  --warning: oklch(0.75 0.16 75);
-  --warning-foreground: oklch(0.2 0.05 75);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --shadow-color: #000000;
+
+  --background: #020617;
+  --foreground: #f8fafc;
+  --card: #0f172a;
+  --card-foreground: #f8fafc;
+  --popover: #0f172a;
+  --popover-foreground: #f8fafc;
+
+  --primary: #f8fafc;
+  --primary-foreground: #0f172a;
+  --primary-hover: #ffffff;
+
+  --secondary: #1e293b;
+  --secondary-foreground: #f8fafc;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --subtle-foreground: #94a3b8;
+
+  --accent: #10b981;
+  --accent-foreground: #022c22;
+
+  --destructive: #f87171;
+  --destructive-hover: #ef4444;
+
+  --success: #22c55e;
+  --success-foreground: #4ade80;
+  --warning: #eab308;
+  --warning-foreground: #facc15;
+  --info: #0ea5e9;
+  --info-foreground: #38bdf8;
+
+  --border: #1e293b;
+  --input: #1e293b;
+  --ring: #cbd5e1;
+
+  --chart-1: #f8fafc;
+  --chart-2: #10b981;
+  --chart-3: #94a3b8;
+  --chart-4: #38bdf8;
+  --chart-5: #475569;
+
+  --sidebar: #0f172a;
+  --sidebar-foreground: #f8fafc;
+  --sidebar-primary: #f8fafc;
+  --sidebar-primary-foreground: #0f172a;
+  --sidebar-accent: #1e293b;
+  --sidebar-accent-foreground: #f8fafc;
+  --sidebar-border: #1e293b;
+  --sidebar-ring: #cbd5e1;
 }
 
 @layer base {
@@ -135,8 +249,42 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-size: 16px;
+    line-height: 1.6;
   }
   html {
     @apply font-sans;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-heading;
+  }
+}
+
+@layer utilities {
+  /* Money. Mono + tabular so ฿ figures stacked in a list align on the decimal and can be
+     compared by shape without being read. DESIGN.md rule 10. */
+  .font-money {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+    letter-spacing: -0.01em;
+  }
+}
+
+/* Nothing in this app should move at rest for users who asked for stillness.
+   Framer Motion is handled separately by MotionConfig reducedMotion="user". */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
