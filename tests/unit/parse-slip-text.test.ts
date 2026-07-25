@@ -94,4 +94,35 @@ describe("parseSlipOcrText", () => {
     const result = parseSlipOcrText("To: Mr. John Smith");
     assert.equal(result.receiverText, "Mr. John Smith");
   });
+
+  /*
+    Amounts written without thousands separators. `\d{1,3}(?:,\d{3})*` consumed three digits and
+    never backtracked, so 1500.00 parsed as 150 — a 1,500-baht slip was read as 150 baht, on both
+    the labeled pattern and the บาท-suffixed fallback. Plenty of Thai banks print ungrouped
+    amounts, so this was not an edge case.
+  */
+  test("parses an amount with no thousands separator at full magnitude", () => {
+    assert.equal(parseSlipOcrText("จำนวนเงิน 1500.00 บาท").amountSatang, 150000);
+    assert.equal(parseSlipOcrText("จำนวนเงิน 10000.00 บาท").amountSatang, 1000000);
+    assert.equal(parseSlipOcrText("ยอดเงิน 2000 บาท").amountSatang, 200000);
+  });
+
+  test("still parses separated amounts, including multi-group ones", () => {
+    assert.equal(parseSlipOcrText("จำนวนเงิน 1,500.00 บาท").amountSatang, 150000);
+    assert.equal(parseSlipOcrText("จำนวนเงิน 1,234,567.89 บาท").amountSatang, 123456789);
+  });
+
+  test("suffixed fallback takes the whole number when the label is mangled", () => {
+    assert.equal(parseSlipOcrText("โอนเงิน 1500.00 บาท").amountSatang, 150000);
+  });
+
+  /*
+    "To" was tested with includes(), so it matched inside "Total" — the amount line was accepted
+    as the receiver line and the real ไปยัง line below it was never reached, yielding a
+    "receiver" of "500.00 THB".
+  */
+  test("does not treat the word Total as the receiver keyword To", () => {
+    const result = parseSlipOcrText("โอนเงินสำเร็จ\nTotal 1,500.00 THB\nไปยัง นายสมชาย ใจดี");
+    assert.equal(result.receiverText, "นายสมชาย ใจดี");
+  });
 });

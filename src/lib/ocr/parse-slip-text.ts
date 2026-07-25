@@ -69,9 +69,12 @@ const THAI_MONTHS: Record<string, number> = {
   december: 12,
 };
 
+/**
+ * Thai keywords are matched as plain substrings — Thai has no inter-word spaces, so a word
+ * boundary is meaningless and a substring hit is the intended behaviour.
+ */
 const RECEIVER_KEYWORDS = [
   "ไปยัง",
-  "To",
   "ถึง",
   "เข้าบัญชี",
   "ผู้รับเงิน",
@@ -81,6 +84,28 @@ const RECEIVER_KEYWORDS = [
   "รับเงิน",
   "รับโอน",
 ];
+
+/**
+ * Latin keywords need a real word boundary, unlike the Thai ones above. `"To"` tested with
+ * `includes()` matches inside `"Total"`, so a slip line like `Total 1,500.00 THB` was accepted
+ * as the receiver line and the actual `ไปยัง <name>` line below it was never reached — the
+ * extracted "receiver" came out as `500.00 THB`.
+ */
+const LATIN_RECEIVER_KEYWORDS = [/\bTo\b/i, /\bReceiver\b/i, /\bRecipient\b/i];
+
+/**
+ * The receiver keyword text this line carries, or null. Returns the matched substring rather
+ * than the pattern, so the caller can strip exactly what matched. Thai wins over Latin.
+ */
+function matchReceiverKeyword(line: string): string | null {
+  const thai = RECEIVER_KEYWORDS.find((kw) => line.includes(kw));
+  if (thai) return thai;
+  for (const re of LATIN_RECEIVER_KEYWORDS) {
+    const found = line.match(re);
+    if (found) return found[0];
+  }
+  return null;
+}
 
 // Ordered longest-first so a more specific title (e.g. นางสาว) isn't shadowed by a shorter
 // one that happens to be a prefix of it (นาง) when scanning — though since the whole line
@@ -102,17 +127,32 @@ function bangkokDate(year: number, month: number, day: number, hour = 0, minute 
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/**
+ * A slip amount, with or without thousands separators.
+ *
+ * The grouped alternative comes first and requires at least one `,###` group, so a plain run of
+ * digits can only be matched by the second alternative — which takes all of them. Written the
+ * naive way (`\d{1,3}(?:,\d{3})*`), the `*` lets the group count drop to zero while `\d{1,3}`
+ * has already consumed three digits and has no reason to backtrack, so `1500.00` matched as
+ * `150` and a 1,500-baht slip was read as 150 baht.
+ *
+ * `(?<![\d.,])` / `(?![\d,])` stop a match from starting or stopping mid-number, which is what
+ * kept the suffixed fallback broken even once the alternation was fixed: without them
+ * `10000.00 บาท` still matched the trailing `000.00`.
+ */
+const AMOUNT_PATTERN = String.raw`(?<![\d.,])(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)(?![\d,])`;
+
 function extractAmountSatang(text: string): number | null {
   // Primary: a label, then non-greedily skip any OCR garbage between the label and the
   // number (a single logical field routinely gets split across OCR lines). Includes both
   // Unicode spellings of "จำนวนเงิน" — Thai has two ways to encode the sara am vowel and
   // both appear in the wild depending on font rendering.
   const labeled = text.match(
-    /(?:จํานวนเงิน|จำนวนเงิน|ยอดเงิน|ยอดรวม|จำนวน|amount)[:\s]*[\s\S]*?(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?)/i
+    new RegExp(`(?:จํานวนเงิน|จำนวนเงิน|ยอดเงิน|ยอดรวม|จำนวน|amount)[:\\s]*[\\s\\S]*?${AMOUNT_PATTERN}`, "i")
   );
   // Fallback: if the label itself got OCR-mangled beyond recognition, a number immediately
   // followed by the currency word is much more reliable than fuzzy-matching the label.
-  const suffixed = text.match(/(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?)\s*(?:บาท|thb|baht)/i);
+  const suffixed = text.match(new RegExp(`${AMOUNT_PATTERN}\\s*(?:บาท|thb|baht)`, "i"));
   const match = labeled ?? suffixed;
   if (!match) return null;
 
@@ -218,7 +258,7 @@ function extractReceiverText(text: string): string | null {
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    const keyword = RECEIVER_KEYWORDS.find((kw) => line.includes(kw));
+    const keyword = matchReceiverKeyword(line);
     if (!keyword) continue;
 
     const stripped = line.replace(keyword, "").replace(/^[:\s]+/, "").trim();

@@ -31,12 +31,19 @@ function textToHtml(text: string): string {
  */
 export const PROMPTPAY_QR_CID = "promptpay-qr";
 
+/**
+ * Field names are Resend's wire format (`EmailApiAttachment`), which is snake_case — they are
+ * forwarded to `resend.emails.send` verbatim. camelCase here type-checks fine (excess-property
+ * checks don't apply once this is passed as a typed value rather than an object literal) but the
+ * API silently drops the unrecognised keys, so the QR ships with no Content-ID and every
+ * `cid:` reference in the HTML resolves to a broken image.
+ */
 export type EmailAttachment = {
   filename: string;
   content: Buffer;
-  contentType: string;
-  /** Set => sent as an inline attachment, referenced from the HTML as `cid:<contentId>`. */
-  contentId?: string;
+  content_type: string;
+  /** Set => sent as an inline attachment, referenced from the HTML as `cid:<content_id>`. */
+  content_id?: string;
 };
 
 function wrapEmailHtml(bodyHtml: string, hasQr = false): string {
@@ -82,7 +89,7 @@ export function renderCollectionNoticeEmail(
     text: rendered.body,
     html: wrapEmailHtml(htmlBody, qrPng != null),
     attachments: qrPng
-      ? [{ filename: "promptpay-qr.png", content: qrPng, contentType: "image/png", contentId: PROMPTPAY_QR_CID }]
+      ? [{ filename: "promptpay-qr.png", content: qrPng, content_type: "image/png", content_id: PROMPTPAY_QR_CID }]
       : undefined,
   };
 }

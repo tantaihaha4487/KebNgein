@@ -6,7 +6,7 @@ export type SendEmailInput = {
   subject: string;
   html: string;
   text: string;
-  /** Inline attachments (those with a contentId) are referenced from `html` as `cid:<contentId>`. */
+  /** Inline attachments (those with a content_id) are referenced from `html` as `cid:<content_id>`. */
   attachments?: EmailAttachment[];
 };
 

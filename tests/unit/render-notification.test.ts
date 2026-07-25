@@ -53,8 +53,14 @@ describe("renderCollectionNoticeEmail", () => {
     const result = renderCollectionNoticeEmail(template, data, settings, png);
     assert.ok(result.html.includes(`<img src="cid:${PROMPTPAY_QR_CID}"`));
     assert.ok(!result.html.includes("data:image"));
+    // snake_case on purpose: these keys are forwarded verbatim to `resend.emails.send`, whose
+    // `EmailApiAttachment` is `content_type`/`content_id`. camelCase still type-checks but the
+    // API drops the unknown keys, so the QR arrives with no Content-ID and the `cid:` reference
+    // above resolves to a broken image. Asserting the wire names is the only thing that catches
+    // that here — an earlier version of this test asserted camelCase and passed while every
+    // real send was broken.
     assert.deepEqual(result.attachments, [
-      { filename: "promptpay-qr.png", content: png, contentType: "image/png", contentId: PROMPTPAY_QR_CID },
+      { filename: "promptpay-qr.png", content: png, content_type: "image/png", content_id: PROMPTPAY_QR_CID },
     ]);
   });
 

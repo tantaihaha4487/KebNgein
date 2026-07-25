@@ -45,6 +45,12 @@ export function ApplyCreditForm({
         fullyCovered ? "ใช้เครดิตชำระครบแล้ว ไม่ต้องโอนเพิ่ม" : "ใช้เครดิตเรียบร้อย"
       );
       setTimeout(() => router.refresh(), 900);
+    } catch {
+      // A rejected fetch (offline, dropped connection) never reaches the branches above, so
+      // without this the panel just sits there and the member cannot tell whether they spent
+      // their credit. The request may in fact have landed, hence "ตรวจสอบยอดอีกครั้ง".
+      toast.error("เชื่อมต่อไม่สำเร็จ กรุณาตรวจสอบยอดอีกครั้งก่อนลองใหม่");
+      setConfirming(false);
     } finally {
       setSubmitting(false);
     }

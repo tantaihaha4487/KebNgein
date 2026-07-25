@@ -263,6 +263,42 @@
     font-feature-settings: "tnum";
     letter-spacing: -0.01em;
   }
+
+  /* Indeterminate progress for work with no measurable percentage — currently the OCR pass
+     over an uploaded slip. A sweep rather than a spinner because it reads as "this surface is
+     busy" without claiming to know how far along it is. Both token colours, so it inverts with
+     the theme; the reduced-motion block below stops the sweep for users who asked for stillness,
+     leaving a flat tint that still marks the element as busy. */
+  .shimmer {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, var(--muted) 50%, transparent);
+    transform: translateX(-100%);
+    animation: shimmer-sweep 1.4s ease-in-out infinite;
+  }
+
+  @keyframes shimmer-sweep {
+    to {
+      transform: translateX(100%);
+    }
+  }
+
+  /* Pairs with overflow-x-auto on the admin nav: the row is meant to be swiped, and the
+     scrollbar rendered under a tab strip on a narrow viewport reads as a stray rule. */
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* Nothing in this app should move at rest for users who asked for stillness.
