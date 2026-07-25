@@ -210,7 +210,7 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
 
           <SettingToggle
             label="รวมแอดมินในรายการเก็บเงิน"
-            description="แอดมินจะถูกเรียกเก็บเงินเหมือนสมาชิกทั่วไปด้วย"
+            description="แอดมินจะถูกเรียกเก็บเงินเหมือนสมาชิกทั่วไปด้วย เฉพาะแอดมินที่เชื่อมรหัสนักศึกษาแล้วเท่านั้น (ตรวจสอบได้ที่หน้าจัดการสมาชิก)"
             checked={values.includeAdminsInCollections}
             onChange={(v) => set("includeAdminsInCollections", v)}
           />

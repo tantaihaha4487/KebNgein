@@ -5,11 +5,14 @@ import mongoose from "mongoose";
 export async function createAvailableStudentRecord(input: {
   studentId: string;
   fullName: string;
+  /** Roster email column — the admin link dialog preselects the record matching a user's email. */
+  rosterEmail?: string;
 }): Promise<string> {
   await connectE2eDb();
   const record = await StudentRecordModel.create({
     studentId: input.studentId,
     fullName: input.fullName,
+    rosterEmail: input.rosterEmail ?? null,
     status: "available",
   });
   return String(record._id);

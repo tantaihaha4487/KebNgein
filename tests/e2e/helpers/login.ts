@@ -7,6 +7,9 @@ import type { UserRole, UserStatus } from "@/lib/constants";
  * set the session cookie. `context.request` shares its cookie jar with the
  * browser context it belongs to, so no manual cookie parsing/injection is
  * needed — subsequent page.goto() calls in this context are authenticated.
+ *
+ * Returns the upserted user's id, for tests that need to hit a
+ * `/api/admin/.../[userId]/...` route against the account they just signed in as.
  */
 export async function loginAs(
   context: BrowserContext,
@@ -17,7 +20,7 @@ export async function loginAs(
     status?: UserStatus;
     studentRecordId?: string | null;
   }
-): Promise<void> {
+): Promise<string> {
   const response = await context.request.post("/api/auth/mock-login", {
     data: {
       email: options.email,
@@ -30,4 +33,6 @@ export async function loginAs(
   if (!response.ok()) {
     throw new Error(`mock-login failed: ${response.status()} ${await response.text()}`);
   }
+  const body = (await response.json()) as { userId: string };
+  return body.userId;
 }
