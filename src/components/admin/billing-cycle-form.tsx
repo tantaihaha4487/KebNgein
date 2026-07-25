@@ -1,29 +1,26 @@
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { DEFAULT_DUE_IN_DAYS } from "@/lib/constants";
 
-export function AddBillingCycleDialog() {
+/**
+ * The recurring half of `/admin/collections/new`. Deliberately a plain
+ * `<form method="POST">` server component — it needs no preview step, so it needs no client
+ * JS; `/api/admin/billing-cycles` redirects back here with `?error=` on failure, which
+ * `FormFeedbackToast` turns into a toast.
+ */
+export function BillingCycleForm() {
   const today = new Date().toISOString().slice(0, 10);
 
   return (
-    <Dialog>
-      <DialogTrigger render={<Button />}>สร้างรอบเก็บเงิน</DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>สร้างรอบเก็บเงินประจำ</DialogTitle>
-          <DialogDescription>ระบบจะสร้างรายการเก็บเงินอัตโนมัติตามรอบที่กำหนด</DialogDescription>
-        </DialogHeader>
+    <Card>
+      <CardHeader>
+        <CardTitle>สร้างรอบเก็บเงินประจำ</CardTitle>
+        <CardDescription>ระบบจะสร้างรายการเก็บเงินอัตโนมัติตามรอบที่กำหนด</CardDescription>
+      </CardHeader>
+      <CardContent>
         <form action="/api/admin/billing-cycles" method="POST" className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <Label htmlFor="cycle-name">ชื่อรอบ</Label>
@@ -68,13 +65,9 @@ export function AddBillingCycleDialog() {
             <Label htmlFor="cycle-description">คำอธิบาย/เหตุผล (ไม่บังคับ)</Label>
             <Textarea id="cycle-description" name="description" rows={2} />
           </div>
-          <DialogFooter>
-            <Button type="submit" className="w-full">
-              สร้างรอบเก็บเงิน
-            </Button>
-          </DialogFooter>
+          <Button type="submit">สร้างรอบเก็บเงิน</Button>
         </form>
-      </DialogContent>
-    </Dialog>
+      </CardContent>
+    </Card>
   );
 }

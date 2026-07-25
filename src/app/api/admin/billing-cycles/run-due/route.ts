@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     },
   });
 
-  const url = new URL("/admin/billing-cycles", request.url);
+  const url = new URL("/admin/collections", request.url);
   url.searchParams.set("ran", String(result.collectionsCreated));
   url.searchParams.set("evaluated", String(result.cyclesEvaluated));
   return NextResponse.redirect(url, 303);

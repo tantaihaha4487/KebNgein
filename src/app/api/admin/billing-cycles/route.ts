@@ -27,8 +27,12 @@ export async function POST(request: Request) {
   const startDateInput = String(formData.get("startDate") ?? "");
   const description = String(formData.get("description") ?? "").trim();
 
+  // Back to the form that was just submitted, not to the list — the create form lives on
+  // /admin/collections/new's recurring tab, and dumping the admin on the list after a
+  // validation error would throw away everything they typed with nowhere to retype it.
   const errorRedirect = (error: string) => {
-    const url = new URL("/admin/billing-cycles", request.url);
+    const url = new URL("/admin/collections/new", request.url);
+    url.searchParams.set("type", "recurring");
     url.searchParams.set("error", error);
     return NextResponse.redirect(url, 303);
   };
@@ -65,5 +69,5 @@ export async function POST(request: Request) {
     metadata: { name, amountSatang: cycle.amountSatang, intervalDays },
   });
 
-  return NextResponse.redirect(new URL("/admin/billing-cycles", request.url), 303);
+  return NextResponse.redirect(new URL("/admin/collections", request.url), 303);
 }

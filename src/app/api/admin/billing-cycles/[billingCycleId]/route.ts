@@ -32,7 +32,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ bil
   const description = String(formData.get("description") ?? "").trim();
 
   const errorRedirect = (error: string) => {
-    const url = new URL("/admin/billing-cycles", request.url);
+    const url = new URL("/admin/collections", request.url);
     url.searchParams.set("error", error);
     return NextResponse.redirect(url, 303);
   };
@@ -76,5 +76,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ bil
     });
   }
 
-  return NextResponse.redirect(new URL("/admin/billing-cycles", request.url), 303);
+  return NextResponse.redirect(new URL("/admin/collections", request.url), 303);
 }

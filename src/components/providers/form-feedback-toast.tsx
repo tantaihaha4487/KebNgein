@@ -23,6 +23,13 @@ const ERROR_MESSAGES: Record<string, string> = {
   "duplicate-student-id": "รหัสนักศึกษานี้มีอยู่ในระบบแล้ว",
   // Notifications
   "not-retryable": "รายการนี้ลองส่งใหม่ไม่ได้ในสถานะปัจจุบัน",
+  // Billing cycles
+  "missing-name": "กรุณาระบุชื่อรอบ",
+  "missing-title-template": "กรุณาระบุหัวข้อรายการเก็บเงิน",
+  "invalid-amount": "จำนวนเงินไม่ถูกต้อง",
+  "invalid-interval": "ระยะเวลารอบต้องเป็นจำนวนเต็มตั้งแต่ 1 วันขึ้นไป",
+  "invalid-due-in-days": "จำนวนวันครบกำหนดต้องเป็นจำนวนเต็มตั้งแต่ 1 วันขึ้นไป",
+  "invalid-start-date": "วันที่เริ่มรอบไม่ถูกต้อง",
   // Shared
   "not-found": "ไม่พบข้อมูลที่ต้องการ",
   forbidden: "คุณไม่มีสิทธิ์ดำเนินการนี้",

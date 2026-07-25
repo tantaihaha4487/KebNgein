@@ -21,7 +21,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ bil
   await dbConnect();
   const cycle = await BillingCycleModel.findById(billingCycleId);
   if (!cycle) {
-    const url = new URL("/admin/billing-cycles", request.url);
+    const url = new URL("/admin/collections", request.url);
     url.searchParams.set("error", "not-found");
     return NextResponse.redirect(url, 303);
   }
@@ -39,5 +39,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ bil
     metadata: { name: cycle.name },
   });
 
-  return NextResponse.redirect(new URL("/admin/billing-cycles", request.url), 303);
+  return NextResponse.redirect(new URL("/admin/collections", request.url), 303);
 }

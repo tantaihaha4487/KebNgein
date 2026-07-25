@@ -68,7 +68,7 @@ export default async function AdminDashboardPage() {
     {
       href: "/admin/collections",
       label: "รายการเก็บเงินที่เปิดอยู่",
-      description: "รายการที่ยังอยู่ระหว่างเก็บเงิน",
+      description: "รายการที่ยังอยู่ระหว่างเก็บเงิน และรอบเก็บเงินประจำ",
       count: activeCollections,
       icon: BanknoteIcon,
       tone: "neutral",
@@ -162,16 +162,10 @@ export default async function AdminDashboardPage() {
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
             <Link href="/admin/collections/new" className={cn(buttonVariants())}>
-              เรียกเงินด่วน
+              สร้างรายการเก็บเงิน
             </Link>
             <Link href="/admin/students" className={cn(buttonVariants({ variant: "outline" }))}>
               จัดการรายชื่อนักศึกษา
-            </Link>
-            <Link
-              href="/admin/billing-cycles"
-              className={cn(buttonVariants({ variant: "outline" }))}
-            >
-              รอบเก็บเงินประจำ
             </Link>
             <Link href="/admin/settings" className={cn(buttonVariants({ variant: "outline" }))}>
               ตั้งค่าระบบ

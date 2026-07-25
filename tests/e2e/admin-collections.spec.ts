@@ -59,15 +59,13 @@ test.describe("admin billing cycle CRUD", () => {
     const name = `E2E Cycle ${randomUUID()}`;
 
     try {
-      await page.goto("/admin/billing-cycles");
-      const dialog = page.getByRole("dialog");
-      await clickUntilVisible(page.getByRole("button", { name: "สร้างรอบเก็บเงิน" }), dialog);
-      await dialog.getByLabel("ชื่อรอบ").fill(name);
-      await dialog.getByLabel("หัวข้อรายการเก็บเงิน").fill("E2E Cycle Title");
-      await dialog.getByLabel("จำนวนเงินต่อคน (บาท)").fill("50");
-      await dialog.getByRole("button", { name: "สร้างรอบเก็บเงิน" }).click();
+      await page.goto("/admin/collections/new?type=recurring");
+      await page.getByLabel("ชื่อรอบ").fill(name);
+      await page.getByLabel("หัวข้อรายการเก็บเงิน").fill("E2E Cycle Title");
+      await page.getByLabel("จำนวนเงินต่อคน (บาท)").fill("50");
+      await page.getByRole("button", { name: "สร้างรอบเก็บเงิน" }).click();
 
-      await expect(page).toHaveURL(/\/admin\/billing-cycles$/);
+      await expect(page).toHaveURL(/\/admin\/collections$/);
       const row = page.locator("tbody tr").filter({ hasText: name });
       await expect(row).toContainText("50.00");
       await expect(row).toContainText("ใช้งานอยู่");
@@ -120,21 +118,19 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
     const member = await seedEligibleMember("E2E Due Cycle Member");
 
     try {
-      await page.goto("/admin/billing-cycles");
-      const dialog = page.getByRole("dialog");
-      await clickUntilVisible(page.getByRole("button", { name: "สร้างรอบเก็บเงิน" }), dialog);
-      await dialog.getByLabel("ชื่อรอบ").fill(cycleName);
-      await dialog.getByLabel("หัวข้อรายการเก็บเงิน").fill(collectionTitle);
-      await dialog.getByLabel("จำนวนเงินต่อคน (บาท)").fill("20");
+      await page.goto("/admin/collections/new?type=recurring");
+      await page.getByLabel("ชื่อรอบ").fill(cycleName);
+      await page.getByLabel("หัวข้อรายการเก็บเงิน").fill(collectionTitle);
+      await page.getByLabel("จำนวนเงินต่อคน (บาท)").fill("20");
       const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-      await dialog.getByLabel("วันที่เริ่มรอบแรก").fill(yesterday);
-      await dialog.getByRole("button", { name: "สร้างรอบเก็บเงิน" }).click();
-      await expect(page).toHaveURL(/\/admin\/billing-cycles$/);
+      await page.getByLabel("วันที่เริ่มรอบแรก").fill(yesterday);
+      await page.getByRole("button", { name: "สร้างรอบเก็บเงิน" }).click();
+      await expect(page).toHaveURL(/\/admin\/collections$/);
 
       await page.getByRole("button", { name: "รันรอบที่ครบกำหนดตอนนี้" }).click();
+      // The run-due redirect lands back on the merged page, whose lower table already
+      // lists the collection it just generated — no second navigation needed.
       await expect(page).toHaveURL(/[?&]ran=/);
-
-      await page.goto("/admin/collections");
       await expect(page.locator("tbody tr").filter({ hasText: collectionTitle })).toBeVisible();
     } finally {
       await deleteCollectionsByTitle(collectionTitle);
