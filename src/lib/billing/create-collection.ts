@@ -3,6 +3,7 @@ import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel } from "@/lib/db/models";
 import { getEligibleMembers } from "@/lib/billing/collection-snapshot";
 import { computeBalanceApplication } from "@/lib/billing/apply-balance";
+import { syncCollectionCompletion } from "@/lib/billing/collection-completion";
 import { writeLedgerEntry } from "@/lib/balance/ledger";
 import { enqueueCollectionNotice } from "@/lib/notifications/enqueue";
 import type { CollectionType } from "@/lib/constants";
@@ -124,6 +125,11 @@ export async function createCollectionWithPayments(input: CreateCollectionInput)
 
   collection.notificationSummary = { queued: notificationsQueued, sent: 0, failed: 0 };
   await collection.save();
+
+  // Everyone's existing credit covered the whole bill — the collection is already done.
+  if (paidByCreditCount === members.length) {
+    await syncCollectionCompletion(collection._id);
+  }
 
   return {
     collectionId: String(collection._id),

@@ -12,7 +12,8 @@
     "check": "bun run lint && bun run build && bun run test:unit",
     "db:start": "bash scripts/start-local-mongo.sh",
     "db:check": "node --env-file=.env --import tsx scripts/check-mongo-connectivity.ts",
-    "db:seed": "node --env-file=.env --import tsx scripts/seed-dev.ts"
+    "db:seed": "node --env-file=.env --import tsx scripts/seed-dev.ts",
+    "db:reconcile-collections": "node --env-file=.env --import tsx scripts/reconcile-collections.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",

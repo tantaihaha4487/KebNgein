@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, UserModel } from "@/lib/db/models";
+import { syncCollectionCompletion } from "@/lib/billing/collection-completion";
 import { writeAuditLog } from "@/lib/audit/log";
 import { enqueuePaymentRejectedNotice } from "@/lib/notifications/enqueue";
 
@@ -47,6 +48,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   payment.reviewedAt = new Date();
   payment.rejectionReason = rejectionReason.slice(0, 1000);
   await payment.save();
+
+  // Reopens the collection if this rejection undid the last settled payment.
+  await syncCollectionCompletion(payment.collectionId, { userId: admin.id, email: admin.email ?? "" });
 
   await writeAuditLog({
     actorUserId: admin.id,

@@ -4,6 +4,7 @@ import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { computeReviewBalanceDelta } from "@/lib/billing/apply-balance";
+import { syncCollectionCompletion } from "@/lib/billing/collection-completion";
 import { writeLedgerEntry } from "@/lib/balance/ledger";
 import { writeAuditLog } from "@/lib/audit/log";
 import { notifyCreditAvailable } from "@/lib/notifications/notify-credit-available";
@@ -73,6 +74,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   payment.reviewedAt = new Date();
   payment.adminReviewNote = body.note?.trim() || null;
   await payment.save();
+
+  await syncCollectionCompletion(payment.collectionId, { userId: admin.id, email: admin.email ?? "" });
 
   if (delta.sourceType) {
     const collection = await CollectionModel.findById(payment.collectionId, { title: 1 }).lean();

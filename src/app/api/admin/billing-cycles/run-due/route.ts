@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
 import { runDueCycles } from "@/lib/billing/run-due-cycles";
+import { reconcileCollectionStatuses } from "@/lib/billing/collection-completion";
 import { writeAuditLog } from "@/lib/audit/log";
 
 /** Requirement §13.4: manual fallback using the exact same logic as the cron route. */
@@ -16,6 +17,7 @@ export async function POST(request: Request) {
   }
 
   const result = await runDueCycles(admin.id);
+  await reconcileCollectionStatuses();
 
   await writeAuditLog({
     actorUserId: admin.id,

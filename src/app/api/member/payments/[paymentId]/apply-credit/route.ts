@@ -4,6 +4,7 @@ import { AuthorizationError, requireActiveMember } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, UserModel } from "@/lib/db/models";
 import { computeCreditApplication } from "@/lib/billing/apply-balance";
+import { syncCollectionCompletion } from "@/lib/billing/collection-completion";
 import { writeLedgerEntry } from "@/lib/balance/ledger";
 import { writeAuditLog } from "@/lib/audit/log";
 
@@ -91,6 +92,10 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pa
     would then restore the credit. That window is accepted here for consistency with the
     existing flow rather than solved with a different scheme.
   */
+  if (application.fullyCovered) {
+    await syncCollectionCompletion(payment.collectionId, { userId: user.id, email: user.email ?? "" });
+  }
+
   const collection = await CollectionModel.findById(payment.collectionId, { title: 1 }).lean();
   const balanceAfterSatang = await writeLedgerEntry({
     userId: payment.userId,
