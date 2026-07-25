@@ -19,6 +19,7 @@ import {
   type PaymentExportRow,
 } from "@/lib/csv/export-payments";
 import { writeAuditLog } from "@/lib/audit/log";
+import { getDisplayPaymentStatus } from "@/lib/billing/overdue";
 import type { NotificationJobStatus, PaymentStatus } from "@/lib/constants";
 
 const NOTIFICATION_STATUS_LABELS: Record<NotificationJobStatus, string> = {
@@ -106,7 +107,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ coll
       netAmountDueSatang: payment.netAmountDueSatang,
       paidAmountSatang: payment.paidAmountSatang,
       resultingBalanceSatang: lastLedgerBalanceByPaymentId.get(String(payment._id)) ?? null,
-      status: payment.status as PaymentStatus,
+      status: getDisplayPaymentStatus(payment.status as PaymentStatus, collection.dueDate),
       dueDate: collection.dueDate,
       submittedAt: slip?.createdAt ?? null,
       reviewedAt: payment.reviewedAt ?? null,

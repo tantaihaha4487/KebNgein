@@ -15,21 +15,28 @@ export type WriteLedgerEntryInput = {
 };
 
 /**
- * Writes a MemberBalanceLedger entry — the source of truth for balance — and
- * only then updates the User.balanceSatang cache (AGENTS.md: "the ledger/
- * source-of-truth write happens first; cached fields are treated as
- * recomputable from the ledger, never as the only copy of the truth"). No
- * multi-document transactions are available, so this is a best-effort
- * sequenced pair, not atomic — `recomputeUserBalance` exists to repair the
- * cache from the ledger if the two ever drift.
+ * Updates the User.balanceSatang cache via an atomic `$inc`, then writes the
+ * matching MemberBalanceLedger entry (the source of truth for balance) using
+ * the atomic update's own return value. No multi-document transactions are
+ * available, so this can't be a single atomic pair — but the cache update
+ * itself must be atomic (not read-then-`save()`) or concurrent callers for
+ * the same user (e.g. a cron-driven collection auto-consuming credit racing
+ * an admin adjustment) can read the same stale value and the second write
+ * silently clobbers the first delta. `recomputeUserBalance` exists to repair
+ * the cache from the ledger if the two ever drift (e.g. a crash between the
+ * two writes here).
  */
 export async function writeLedgerEntry(input: WriteLedgerEntryInput): Promise<number> {
   await dbConnect();
 
-  const user = await UserModel.findById(input.userId);
-  if (!user) throw new Error(`writeLedgerEntry: user ${input.userId} not found`);
+  const updatedUser = await UserModel.findByIdAndUpdate(
+    input.userId,
+    { $inc: { balanceSatang: input.amountDeltaSatang } },
+    { returnDocument: "after" }
+  );
+  if (!updatedUser) throw new Error(`writeLedgerEntry: user ${input.userId} not found`);
 
-  const balanceAfterSatang = user.balanceSatang + input.amountDeltaSatang;
+  const balanceAfterSatang = updatedUser.balanceSatang;
 
   await MemberBalanceLedgerModel.create({
     userId: input.userId,
@@ -42,9 +49,6 @@ export async function writeLedgerEntry(input: WriteLedgerEntryInput): Promise<nu
     reason: input.reason ?? null,
     actorUserId: input.actorUserId ?? null,
   });
-
-  user.balanceSatang = balanceAfterSatang;
-  await user.save();
 
   return balanceAfterSatang;
 }

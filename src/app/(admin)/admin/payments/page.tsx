@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PaymentFilters } from "@/components/admin/payment-filters";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
+import { isOverdue } from "@/lib/billing/overdue";
 import { formatBahtWithUnit } from "@/lib/validation/amount";
 import { cn } from "@/lib/utils";
 import type { PaymentStatus } from "@/lib/constants";
@@ -37,10 +38,6 @@ const STATUS_PRIORITY: Record<PaymentStatus, number> = {
   paid: 2,
   paid_by_credit: 2,
 };
-
-function isOverdue(status: PaymentStatus, dueDate: Date): boolean {
-  return (status === "unpaid" || status === "rejected") && dueDate.getTime() < Date.now();
-}
 
 type SearchParams = {
   collectionId?: string;

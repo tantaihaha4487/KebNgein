@@ -9,6 +9,7 @@ import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { getSettings } from "@/lib/settings/get-settings";
 import { generatePromptPayQrDataUrl } from "@/lib/qr/promptpay";
+import { isOverdue } from "@/lib/billing/overdue";
 import { formatBahtWithUnit } from "@/lib/validation/amount";
 import { formatDateTime } from "@/lib/format-date";
 import type { PaymentStatus } from "@/lib/constants";
@@ -30,10 +31,6 @@ const PAYMENT_STATUS_VARIANTS: Record<PaymentStatus, "outline" | "destructive" |
   rejected: "destructive",
   overdue: "destructive",
 };
-
-function isOverdue(status: PaymentStatus, dueDate: Date): boolean {
-  return (status === "unpaid" || status === "rejected") && dueDate.getTime() < Date.now();
-}
 
 export default async function PaymentDetailPage({ params }: { params: Promise<{ paymentId: string }> }) {
   const { paymentId } = await params;

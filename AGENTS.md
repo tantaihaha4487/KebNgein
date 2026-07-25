@@ -78,7 +78,7 @@ src/
   lib/db/models/             all 10 Mongoose schemas (see requirement.md §27)
   lib/validation/            student-id, amount(satang), promptpay-id, csv-import
   lib/settings/get-settings.ts   AppSettings singleton getter (auto-creates with defaults)
-  lib/billing/               collection snapshot, balance apply, run-due-cycles
+  lib/billing/               collection snapshot, balance apply, run-due-cycles, overdue.ts (shared isOverdue/getDisplayPaymentStatus)
   lib/balance/ledger.ts      MemberBalanceLedger writes + cached balance recompute
   lib/notifications/         enqueue (write) + process-queue (claim-then-process)
   lib/email/                 Resend client, template render, QR embedding
@@ -113,16 +113,28 @@ scripts/
   authorization or totals — only session identity, server-sniffed file bytes/MIME,
   file size, and the member-entered `submittedPaidAmountSatang`.
 - **No multi-document Mongo transactions.** Local `mongod` is a standalone instance
-  (no replica set). Multi-step writes are sequenced so the ledger/source-of-truth
-  write happens first; cached fields (`User.balanceSatang`) are treated as
-  recomputable from `MemberBalanceLedger`, never as the only copy of the truth.
+  (no replica set). Cached fields (`User.balanceSatang`) are treated as recomputable
+  from `MemberBalanceLedger`, never as the only copy of the truth. Without a
+  transaction, the cache update itself must still be atomic — `writeLedgerEntry`
+  (`lib/balance/ledger.ts`) uses `findByIdAndUpdate` with `$inc`, not a
+  read-`user.balanceSatang`-then-`save()` pair, or concurrent balance-affecting
+  writes for the same user (e.g. a cron-driven collection auto-consuming credit
+  racing an admin adjustment) silently lose one delta. Because atomicity requires
+  not reading the value beforehand, the write order there is cache-update-first,
+  ledger-insert-second (using the atomic update's own return value) — the reverse
+  of what you'd naively assume "source of truth first" means.
+- **Overdue payment status must go through the shared helper.** `isOverdue()` /
+  `getDisplayPaymentStatus()` in `lib/billing/overdue.ts` compute overdue at read
+  time (due date passed + status `unpaid`/`rejected`) — never persisted or
+  cron-flipped. Every page or export that displays a payment's status must call
+  `getDisplayPaymentStatus()` rather than rendering the raw persisted
+  `payment.status` — three read sites previously read the raw status directly and
+  silently never showed "เกินกำหนด" (overdue) after the due date passed.
 - **Idempotency**: recurring collections rely on the unique-sparse
   `Collection.cycleRunKey` index; notification dedup relies on the unique partial
   index on `NotificationJob{paymentId, type:'collection_notice'}`. Don't add
   pre-check-then-insert logic as the *only* guard — the unique index is what actually
   prevents duplicates under concurrency.
-- **Overdue is computed at read time** (due date passed + status `unpaid`/`rejected`),
-  never persisted or cron-flipped.
 - GridFS bucket name is always `"slips"`. Slip retrieval
   (`app/api/slips/[slipId]/file/route.ts`) must verify the requester is the payment's
   owner or an admin — this is the slip-privacy boundary, get it right.

@@ -5,6 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, MemberBalanceLedgerModel, PaymentModel, UserModel } from "@/lib/db/models";
+import { isOverdue } from "@/lib/billing/overdue";
 import { formatBahtWithUnit } from "@/lib/validation/amount";
 import { formatDateTime } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
@@ -34,10 +35,6 @@ const PAYMENT_STATUS_VARIANTS: Record<PaymentStatus, "outline" | "destructive" |
   rejected: "destructive",
   overdue: "destructive",
 };
-
-function isOverdue(status: PaymentStatus, dueDate: Date): boolean {
-  return (status === "unpaid" || status === "rejected") && dueDate.getTime() < Date.now();
-}
 
 export default async function MemberDashboardPage() {
   const session = await auth();

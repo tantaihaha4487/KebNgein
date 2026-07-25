@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PaymentReviewActions } from "@/components/admin/payment-review-actions";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
+import { getDisplayPaymentStatus } from "@/lib/billing/overdue";
 import { formatBahtWithUnit, satangToBaht } from "@/lib/validation/amount";
 import { formatDateTime } from "@/lib/format-date";
 import type { PaymentStatus } from "@/lib/constants";
@@ -49,7 +50,7 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
   ]);
   const activeSlip = slipHistory.find((s) => String(s._id) === String(payment.activeSlipSubmissionId)) ?? null;
 
-  const status = payment.status as PaymentStatus;
+  const status = getDisplayPaymentStatus(payment.status as PaymentStatus, collection.dueDate);
 
   return (
     <main className="flex flex-1 flex-col gap-4 px-4 py-6">

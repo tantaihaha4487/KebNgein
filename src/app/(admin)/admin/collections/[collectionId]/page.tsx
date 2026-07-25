@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ExportCsvDialog } from "@/components/admin/export-csv-dialog";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel } from "@/lib/db/models";
+import { getDisplayPaymentStatus } from "@/lib/billing/overdue";
 import { formatBahtWithUnit } from "@/lib/validation/amount";
 import { formatDateTime } from "@/lib/format-date";
 import type { CollectionStatus, PaymentStatus } from "@/lib/constants";
@@ -114,7 +115,7 @@ export default async function AdminCollectionDetailPage({
             <TableBody>
               {payments.map((payment) => {
                 const member = nameByStudentRecordId.get(String(payment.studentRecordId));
-                const status = payment.status as PaymentStatus;
+                const status = getDisplayPaymentStatus(payment.status as PaymentStatus, collection.dueDate);
                 return (
                   <TableRow key={String(payment._id)}>
                     <TableCell>{member?.name ?? "-"}</TableCell>
