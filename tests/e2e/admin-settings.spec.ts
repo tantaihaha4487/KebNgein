@@ -33,6 +33,34 @@ test.describe("admin settings", () => {
     await expect(page.getByRole("button", { name: "บันทึกการตั้งค่า" })).toBeDisabled();
   });
 
+  test("the PromptPay QR preview tracks the ID being typed", async ({ page, context }) => {
+    const email = `e2e-settings-qr-${randomUUID()}@ubu.ac.th`;
+    await loginAs(context, { email, name: "E2E Settings QR", role: "admin", status: "active" });
+    await page.goto("/admin/settings");
+
+    const promptPayInput = page.getByLabel("PromptPay ID");
+    const qr = page.getByRole("img", { name: /^ตัวอย่าง QR PromptPay/ });
+
+    // A half-typed or malformed ID must not render a QR — a scannable code for the wrong
+    // account is worse than no code, because it looks like confirmation.
+    await promptPayInput.fill("08123");
+    await expect(qr).toHaveCount(0);
+    await expect(page.getByText("กรอก PromptPay ID เพื่อดูตัวอย่าง")).toBeVisible();
+
+    await promptPayInput.fill("0812345678");
+    await expect(qr).toBeVisible();
+    await expect(qr).toHaveAttribute("alt", "ตัวอย่าง QR PromptPay สำหรับ 0812345678");
+    // Flags that what's on screen isn't what the app is billing with yet.
+    await expect(page.getByText("ยังไม่บันทึก")).toBeVisible();
+
+    // 13-digit national IDs are the other accepted form.
+    await promptPayInput.fill("1234567890123");
+    await expect(qr).toHaveAttribute("alt", "ตัวอย่าง QR PromptPay สำหรับ 1234567890123");
+
+    await promptPayInput.fill("");
+    await expect(qr).toHaveCount(0);
+  });
+
   // Guarded to a single project since AppSettings is a global singleton — running this
   // save-and-revert flow from both desktop/mobile projects concurrently would race.
   test("admin can save a settings change and it persists", async ({ page, context }, testInfo) => {

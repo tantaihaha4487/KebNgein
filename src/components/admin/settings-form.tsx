@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { PromptPayQrPreview } from "@/components/admin/promptpay-qr-preview";
 import {
   formatEmailTemplateError,
   OPTIONAL_PLACEHOLDERS,
@@ -113,22 +114,28 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
           <CardTitle>PromptPay</CardTitle>
           <CardDescription>ใช้สำหรับสร้าง QR รับเงินทุกรายการเก็บเงิน การเปลี่ยนแปลงต้องยืนยันก่อนบันทึก</CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-2">
-          <Label htmlFor="promptPayId">PromptPay ID</Label>
-          <Input
-            id="promptPayId"
-            value={values.promptPayId}
-            onChange={(e) => set("promptPayId", e.target.value)}
-            placeholder="เบอร์โทร 10 หลัก หรือเลขบัตรประชาชน 13 หลัก"
-            aria-invalid={!promptPayResult.valid}
+        <CardContent className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="promptPayId">PromptPay ID</Label>
+            <Input
+              id="promptPayId"
+              value={values.promptPayId}
+              onChange={(e) => set("promptPayId", e.target.value)}
+              placeholder="เบอร์โทร 10 หลัก หรือเลขบัตรประชาชน 13 หลัก"
+              aria-invalid={!promptPayResult.valid}
+            />
+            {!promptPayResult.valid ? (
+              <p className="text-sm text-destructive">{promptPayResult.error}</p>
+            ) : promptPayResult.value === "" ? (
+              <p className="text-sm text-muted-foreground">ยังไม่ได้ตั้งค่า PromptPay ID — ระบบจะสร้าง QR รับเงินไม่ได้จนกว่าจะตั้งค่า</p>
+            ) : (
+              <p className="text-sm text-muted-foreground">ตัวอย่างที่ปิดบัง: {maskPromptPayId(promptPayResult.value)}</p>
+            )}
+          </div>
+          <PromptPayQrPreview
+            promptPayId={promptPayResult.valid ? promptPayResult.value : ""}
+            unsaved={promptPayChanged}
           />
-          {!promptPayResult.valid ? (
-            <p className="text-sm text-destructive">{promptPayResult.error}</p>
-          ) : promptPayResult.value === "" ? (
-            <p className="text-sm text-muted-foreground">ยังไม่ได้ตั้งค่า PromptPay ID — ระบบจะสร้าง QR รับเงินไม่ได้จนกว่าจะตั้งค่า</p>
-          ) : (
-            <p className="text-sm text-muted-foreground">ตัวอย่างที่ปิดบัง: {maskPromptPayId(promptPayResult.value)}</p>
-          )}
         </CardContent>
       </Card>
 
