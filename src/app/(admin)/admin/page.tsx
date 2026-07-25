@@ -121,7 +121,7 @@ export default async function AdminDashboardPage() {
           const Icon = tile.icon;
           const isWaiting = tile.count > 0 && tile.tone !== "neutral";
           return (
-            <StaggerItem key={tile.href}>
+            <StaggerItem key={tile.label}>
               <Pressable className="h-full">
                 <Link
                   href={tile.href}
