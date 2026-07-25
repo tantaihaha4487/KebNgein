@@ -27,6 +27,10 @@ import { SAFE_ERROR_MESSAGES_TH } from "@/lib/constants";
 const MAX_DIMENSION = 1600;
 const COMPRESSED_TARGET_MB = 1.5;
 
+// tesseract.js is dynamically imported (browser-only, heavy wasm payload) — this type-only
+// alias lets us type the worker without a static import.
+type TesseractModule = typeof import("tesseract.js");
+
 type OcrFields = {
   amountSatang: number | null;
   dateTime: Date | null;
@@ -100,9 +104,20 @@ export function SlipUploadForm({
   async function runOcr(target: File) {
     setOcrRunning(true);
     setOcrError(null);
+    let worker: Awaited<ReturnType<TesseractModule["createWorker"]>> | null = null;
     try {
       const Tesseract = await import("tesseract.js");
-      const result = await Tesseract.recognize(target, "eng+tha");
+      // tha+eng (both langs loaded together — slips mix Thai labels with Latin/digit
+      // reference numbers), PSM 6 "assume a single uniform block of text" (matches a
+      // slip's stacked label/value layout). OEM is LSTM_ONLY, not the combined
+      // LSTM+legacy mode a desktop `tesseract --oem 3` CLI would use: tesseract.js's
+      // default fetched traineddata is LSTM-only ("fast") and has no legacy-engine
+      // components, so requesting the combined mode throws ("Tesseract (legacy) engine
+      // requested, but components are not present") — verified against real slip images
+      // during manual testing. LSTM_ONLY produces identical output with no such error.
+      worker = await Tesseract.createWorker("tha+eng", Tesseract.OEM.LSTM_ONLY);
+      await worker.setParameters({ tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK });
+      const result = await worker.recognize(target);
       const rawText = result.data.text;
       setOcrRawText(rawText);
       const parsed = parseSlipOcrText(rawText);
@@ -113,6 +128,7 @@ export function SlipUploadForm({
     } catch {
       setOcrError(SAFE_ERROR_MESSAGES_TH.ocrFailed);
     } finally {
+      await worker?.terminate();
       setOcrRunning(false);
     }
   }

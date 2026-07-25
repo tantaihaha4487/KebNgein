@@ -55,4 +55,43 @@ describe("parseSlipOcrText", () => {
       receiverText: null,
     });
   });
+
+  test("does not fabricate a date from a label word mistaken for a garbled month", () => {
+    // Regression case from the reference parser: a loose "any short dotted-or-not token
+    // between a day and a year" fallback previously matched "00 จำนวนเงิน 150.00" as if
+    // "จำนวนเงิน" were a month name. This app doesn't port that fallback at all (it can't
+    // resolve a garbled month token to a real month number), so this must stay null.
+    const result = parseSlipOcrText("เวลา 15:00 จำนวนเงิน 150.00 บาท");
+    assert.equal(result.dateTime, null);
+  });
+
+  test("extracts reference id via fallback when the label is OCR-mangled", () => {
+    const result = parseSlipOcrText("อ้างฮิง N006773132726047937705424 เรียบร้อย");
+    assert.equal(result.referenceId, "N006773132726047937705424");
+  });
+
+  test("reference id fallback does not match a masked account number", () => {
+    const result = parseSlipOcrText("บัญชี XXX-X-XX539-5 โอนเงินสำเร็จ");
+    assert.equal(result.referenceId, null);
+  });
+
+  test("extracts receiver from the next line when the label is alone on its own line", () => {
+    const result = parseSlipOcrText("ไปยัง\nนายเอ บีซี\nจำนวนเงิน 100.00 บาท");
+    assert.equal(result.receiverText, "นายเอ บีซี");
+  });
+
+  test("extracts receiver via title-prefix fallback when no keyword is present", () => {
+    const result = parseSlipOcrText("โอนเงินสำเร็จ\nนายกสิกร รักไทย\nจำนวนเงิน 100.00 บาท");
+    assert.equal(result.receiverText, "นายกสิกร รักไทย");
+  });
+
+  test("receiver name cleanup strips a leading icon-glyph token but keeps Thai combining marks", () => {
+    const result = parseSlipOcrText("ไปยัง: 0) นางสาวณัชุพงศ์ ใจดี");
+    assert.equal(result.receiverText, "นางสาวณัชุพงศ์ ใจดี");
+  });
+
+  test("receiver name cleanup preserves a Mr. title prefix", () => {
+    const result = parseSlipOcrText("To: Mr. John Smith");
+    assert.equal(result.receiverText, "Mr. John Smith");
+  });
 });
