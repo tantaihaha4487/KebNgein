@@ -27,8 +27,8 @@ export default async function AdminMembersPage({
   const adminCount = activeUsers.filter((u) => u.role === "admin").length;
 
   return (
-    <main className="flex flex-1 flex-col gap-4 px-4 py-6">
-      <h1 className="text-xl font-semibold">จัดการสมาชิก</h1>
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
+      <h1 className="font-heading text-h2 text-foreground">จัดการสมาชิก</h1>
 
       {error && (
         <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">

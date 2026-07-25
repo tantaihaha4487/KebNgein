@@ -18,8 +18,8 @@ export default async function AdminSettingsPage() {
   };
 
   return (
-    <main className="flex flex-1 flex-col gap-4 px-4 py-6">
-      <h1 className="text-xl font-semibold">ตั้งค่าระบบ</h1>
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
+      <h1 className="font-heading text-h2 text-foreground">ตั้งค่าระบบ</h1>
       <SettingsForm initial={initial} />
     </main>
   );

@@ -8,6 +8,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import type { PaymentStatus } from "@/lib/constants";
 
+// Native <select> kept (no JS-driven listbox needed here), but sized and stated to match
+// the Input primitive so the filter bar doesn't mix a 42px input with a 36px browser
+// default. `appearance-none` plus an inlined chevron keeps the arrow consistent across
+// platforms, where the native one varies wildly.
+const SELECT_CLASS =
+  "h-[42px] min-w-40 appearance-none rounded-md border border-input bg-card bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat py-2.5 pr-9 pl-3.5 text-sm text-foreground transition-colors outline-none hover:border-primary focus-visible:border-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/10 bg-[url('data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 fill=%22none%22 stroke=%22%2364748b%22 stroke-width=%222%22 stroke-linecap=%22round%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22m6 9 6 6 6-6%22/%3E%3C/svg%3E')]";
+
 const STATUS_OPTIONS: { value: PaymentStatus | ""; label: string }[] = [
   { value: "", label: "ทุกสถานะ" },
   { value: "pending_review", label: "รอตรวจสอบ" },
@@ -50,13 +57,13 @@ export function PaymentFilters({
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border p-3">
-      <div className="flex flex-wrap gap-3">
-        <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-4 rounded-md border border-border bg-card p-6">
+      <div className="flex flex-wrap items-end gap-4">
+        <div className="flex flex-col gap-2">
           <Label htmlFor="filter-status">สถานะ</Label>
           <select
             id="filter-status"
-            className="h-9 rounded-md border bg-transparent px-2 text-sm"
+            className={SELECT_CLASS}
             value={values.status}
             onChange={(e) => apply({ ...values, status: e.target.value })}
           >
@@ -68,11 +75,11 @@ export function PaymentFilters({
           </select>
         </div>
 
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-2">
           <Label htmlFor="filter-collection">รายการเก็บเงิน</Label>
           <select
             id="filter-collection"
-            className="h-9 rounded-md border bg-transparent px-2 text-sm"
+            className={SELECT_CLASS}
             value={values.collectionId}
             onChange={(e) => apply({ ...values, collectionId: e.target.value })}
           >
@@ -85,11 +92,11 @@ export function PaymentFilters({
           </select>
         </div>
 
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-2">
           <Label htmlFor="filter-q">ชื่อ / รหัสนักศึกษา</Label>
           <Input
             id="filter-q"
-            className="h-9 w-48"
+            className="w-56"
             value={values.q}
             onChange={(e) => setValues((prev) => ({ ...prev, q: e.target.value }))}
             onBlur={() => apply(values)}
@@ -101,21 +108,21 @@ export function PaymentFilters({
       </div>
 
       <div className="flex flex-wrap items-center gap-4">
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex cursor-pointer items-center gap-2 text-body-sm">
           <Checkbox
             checked={values.duplicate}
             onCheckedChange={(checked) => apply({ ...values, duplicate: checked === true })}
           />
           สงสัยว่าซ้ำ
         </label>
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex cursor-pointer items-center gap-2 text-body-sm">
           <Checkbox
             checked={values.mismatch}
             onCheckedChange={(checked) => apply({ ...values, mismatch: checked === true })}
           />
           ยอดไม่ตรง
         </label>
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex cursor-pointer items-center gap-2 text-body-sm">
           <Checkbox
             checked={values.overdue}
             onCheckedChange={(checked) => apply({ ...values, overdue: checked === true })}

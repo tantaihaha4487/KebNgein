@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
+import { CollectionStatusBadge } from "@/components/ui/status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -15,28 +15,14 @@ const TYPE_LABELS: Record<CollectionType, string> = {
   urgent: "เร่งด่วน",
 };
 
-const STATUS_LABELS: Record<CollectionStatus, string> = {
-  draft: "ร่าง",
-  active: "กำลังเก็บเงิน",
-  completed: "เสร็จสิ้น",
-  cancelled: "ยกเลิกแล้ว",
-};
-
-const STATUS_VARIANTS: Record<CollectionStatus, "default" | "outline" | "secondary" | "destructive"> = {
-  draft: "outline",
-  active: "default",
-  completed: "secondary",
-  cancelled: "destructive",
-};
-
 export default async function AdminCollectionsPage() {
   await dbConnect();
   const collections = await CollectionModel.find({}).sort({ createdAt: -1 }).lean();
 
   return (
-    <main className="flex flex-1 flex-col gap-4 px-4 py-6">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">รายการเก็บเงิน</h1>
+        <h1 className="font-heading text-h2 text-foreground">รายการเก็บเงิน</h1>
         <Link href="/admin/collections/new" className={cn(buttonVariants())}>เรียกเงินด่วน</Link>
       </div>
 
@@ -70,9 +56,7 @@ export default async function AdminCollectionsPage() {
                   <TableCell>{collection.memberSnapshot.length} คน</TableCell>
                   <TableCell>{formatDateTime(collection.dueDate)}</TableCell>
                   <TableCell>
-                    <Badge variant={STATUS_VARIANTS[collection.status as CollectionStatus]}>
-                      {STATUS_LABELS[collection.status as CollectionStatus]}
-                    </Badge>
+                    <CollectionStatusBadge status={collection.status as CollectionStatus} />
                   </TableCell>
                 </TableRow>
               ))}

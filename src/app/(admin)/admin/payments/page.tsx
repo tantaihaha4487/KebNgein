@@ -1,6 +1,7 @@
 import Link from "next/link";
 import mongoose from "mongoose";
 import { Badge } from "@/components/ui/badge";
+import { PaymentStatusBadge } from "@/components/ui/status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -11,24 +12,6 @@ import { isOverdue } from "@/lib/billing/overdue";
 import { formatBahtWithUnit } from "@/lib/validation/amount";
 import { cn } from "@/lib/utils";
 import type { PaymentStatus } from "@/lib/constants";
-
-const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
-  unpaid: "ยังไม่จ่าย",
-  pending_review: "รอตรวจสอบ",
-  paid: "จ่ายแล้ว",
-  paid_by_credit: "จ่ายด้วยเครดิต",
-  rejected: "ถูกปฏิเสธ",
-  overdue: "เกินกำหนด",
-};
-
-const PAYMENT_STATUS_VARIANTS: Record<PaymentStatus, "outline" | "destructive" | "default"> = {
-  unpaid: "outline",
-  pending_review: "default",
-  paid: "default",
-  paid_by_credit: "default",
-  rejected: "destructive",
-  overdue: "destructive",
-};
 
 const STATUS_PRIORITY: Record<PaymentStatus, number> = {
   pending_review: 0,
@@ -116,8 +99,8 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
   });
 
   return (
-    <main className="flex flex-1 flex-col gap-4 px-4 py-6">
-      <h1 className="text-xl font-semibold">ตรวจสอบสลิป</h1>
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
+      <h1 className="font-heading text-h2 text-foreground">ตรวจสอบสลิป</h1>
 
       <PaymentFilters
         collections={collections.map((c) => ({ id: String(c._id), title: c.title }))}
@@ -167,9 +150,7 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
-                      <Badge variant={PAYMENT_STATUS_VARIANTS[row.displayStatus]}>
-                        {PAYMENT_STATUS_LABELS[row.displayStatus]}
-                      </Badge>
+                      <PaymentStatusBadge status={row.status} dueDate={row.dueDate} />
                       {row.hasDuplicate && <Badge variant="destructive">สงสัยซ้ำ</Badge>}
                     </div>
                   </TableCell>

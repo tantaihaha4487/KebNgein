@@ -27,7 +27,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { satangToBaht } from "@/lib/validation/amount";
+import { bahtToSatang, formatBahtWithUnit, satangToBaht } from "@/lib/validation/amount";
+import { CheckIcon, Loader2Icon, TriangleAlertIcon, XIcon } from "lucide-react";
 
 export function PaymentReviewActions({
   paymentId,
@@ -47,7 +48,11 @@ export function PaymentReviewActions({
   const [rejectionReason, setRejectionReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const mismatch = Number.parseFloat(paidAmountBaht) * 100 !== netAmountDueSatang;
+  const enteredBaht = Number.parseFloat(paidAmountBaht);
+  const mismatchSatang =
+    Number.isFinite(enteredBaht) && enteredBaht > 0
+      ? bahtToSatang(enteredBaht) - netAmountDueSatang
+      : 0;
 
   async function approve() {
     const amount = Number.parseFloat(paidAmountBaht);
@@ -106,7 +111,9 @@ export function PaymentReviewActions({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>อนุมัติการชำระเงิน</DialogTitle>
-            <DialogDescription>ยอดที่ต้องจ่าย {satangToBaht(netAmountDueSatang)} บาท</DialogDescription>
+            <DialogDescription>
+              ยอดที่ต้องจ่าย <span className="font-money">{formatBahtWithUnit(netAmountDueSatang)}</span>
+            </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
@@ -116,11 +123,20 @@ export function PaymentReviewActions({
                 type="number"
                 min="0"
                 step="0.01"
+                inputMode="decimal"
                 value={paidAmountBaht}
                 onChange={(e) => setPaidAmountBaht(e.target.value)}
+                className="font-money"
               />
-              {mismatch && (
-                <p className="text-xs text-destructive">ยอดนี้ไม่ตรงกับยอดที่ต้องจ่าย ระบบจะบันทึกส่วนต่างเป็นเครดิต/หนี้อัตโนมัติ</p>
+              {mismatchSatang !== 0 && (
+                <p className="flex items-start gap-1.5 rounded-md bg-warning/[0.12] px-3 py-2 text-caption text-warning-foreground">
+                  <TriangleAlertIcon className="mt-px size-3.5 shrink-0" aria-hidden />
+                  <span>
+                    {mismatchSatang > 0
+                      ? `จ่ายเกิน ${formatBahtWithUnit(mismatchSatang)} — ระบบจะบันทึกเป็นเครดิตให้สมาชิก`
+                      : `จ่ายขาด ${formatBahtWithUnit(Math.abs(mismatchSatang))} — ระบบจะบันทึกเป็นยอดค้างของสมาชิก`}
+                  </span>
+                </p>
               )}
             </div>
             <div className="flex flex-col gap-1.5">
@@ -130,7 +146,17 @@ export function PaymentReviewActions({
           </div>
           <DialogFooter>
             <Button onClick={approve} disabled={submitting} className="w-full">
-              {submitting ? "กำลังบันทึก..." : "ยืนยันอนุมัติ"}
+              {submitting ? (
+                <>
+                  <Loader2Icon className="animate-spin" aria-hidden />
+                  กำลังบันทึก...
+                </>
+              ) : (
+                <>
+                  <CheckIcon aria-hidden />
+                  ยืนยันอนุมัติ
+                </>
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -155,8 +181,18 @@ export function PaymentReviewActions({
           </div>
           <AlertDialogFooter>
             <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
-            <AlertDialogAction onClick={reject} disabled={submitting}>
-              ยืนยันปฏิเสธ
+            <AlertDialogAction onClick={reject} disabled={submitting || rejectionReason.trim() === ""}>
+              {submitting ? (
+                <>
+                  <Loader2Icon className="animate-spin" aria-hidden />
+                  กำลังบันทึก...
+                </>
+              ) : (
+                <>
+                  <XIcon aria-hidden />
+                  ยืนยันปฏิเสธ
+                </>
+              )}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

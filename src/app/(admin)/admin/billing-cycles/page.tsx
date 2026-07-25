@@ -31,9 +31,9 @@ export default async function AdminBillingCyclesPage({
   const cycles = await BillingCycleModel.find({}).sort({ createdAt: -1 }).lean();
 
   return (
-    <main className="flex flex-1 flex-col gap-4 px-4 py-6">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">รอบเก็บเงินประจำ</h1>
+        <h1 className="font-heading text-h2 text-foreground">รอบเก็บเงินประจำ</h1>
         <div className="flex gap-2">
           <form action="/api/admin/billing-cycles/run-due" method="POST">
             <Button type="submit" variant="outline">

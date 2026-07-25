@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
-import { Badge } from "@/components/ui/badge";
+import { PaymentStatusBadge } from "@/components/ui/status-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PaymentReviewActions } from "@/components/admin/payment-review-actions";
@@ -10,24 +10,6 @@ import { getDisplayPaymentStatus } from "@/lib/billing/overdue";
 import { formatBahtWithUnit, satangToBaht } from "@/lib/validation/amount";
 import { formatDateTime } from "@/lib/format-date";
 import type { PaymentStatus } from "@/lib/constants";
-
-const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
-  unpaid: "ยังไม่จ่าย",
-  pending_review: "รอตรวจสอบ",
-  paid: "จ่ายแล้ว",
-  paid_by_credit: "จ่ายด้วยเครดิต",
-  rejected: "ถูกปฏิเสธ",
-  overdue: "เกินกำหนด",
-};
-
-const PAYMENT_STATUS_VARIANTS: Record<PaymentStatus, "outline" | "destructive" | "default"> = {
-  unpaid: "outline",
-  pending_review: "default",
-  paid: "default",
-  paid_by_credit: "default",
-  rejected: "destructive",
-  overdue: "destructive",
-};
 
 export default async function AdminPaymentDetailPage({ params }: { params: Promise<{ paymentId: string }> }) {
   const { paymentId } = await params;
@@ -53,15 +35,15 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
   const status = getDisplayPaymentStatus(payment.status as PaymentStatus, collection.dueDate);
 
   return (
-    <main className="flex flex-1 flex-col gap-4 px-4 py-6">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-semibold">{collection.title}</h1>
+          <h1 className="font-heading text-h2 text-foreground">{collection.title}</h1>
           <p className="text-sm text-muted-foreground">
             {member?.name ?? "-"} · {member?.studentId ?? "-"}
           </p>
         </div>
-        <Badge variant={PAYMENT_STATUS_VARIANTS[status]}>{PAYMENT_STATUS_LABELS[status]}</Badge>
+        <PaymentStatusBadge status={payment.status as PaymentStatus} dueDate={collection.dueDate} />
       </div>
 
       {(payment.duplicateWarning?.imageHash || payment.duplicateWarning?.referenceId) && (
@@ -181,7 +163,7 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
                 href={`/api/slips/${slip._id}/file`}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center justify-between rounded-md border px-3 py-2 text-sm hover:bg-accent"
+                className="flex items-center justify-between rounded-md border px-3 py-2 text-sm hover:bg-secondary"
               >
                 <span>{formatDateTime(slip.createdAt)}</span>
                 <span>{formatBahtWithUnit(slip.submittedPaidAmountSatang)}</span>

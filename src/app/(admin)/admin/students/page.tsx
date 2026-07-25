@@ -1,4 +1,4 @@
-import { Badge } from "@/components/ui/badge";
+import { StudentRecordStatusBadge } from "@/components/ui/status-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AddStudentDialog } from "@/components/admin/add-student-dialog";
@@ -16,18 +16,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   "not-found": "ไม่พบข้อมูลนักศึกษา",
 };
 
-const STATUS_LABELS: Record<StudentRecordStatus, string> = {
-  available: "พร้อมเชื่อมบัญชี",
-  linked: "เชื่อมบัญชีแล้ว",
-  disabled: "ปิดใช้งาน",
-};
-
-const STATUS_VARIANTS: Record<StudentRecordStatus, "default" | "outline" | "secondary"> = {
-  available: "outline",
-  linked: "default",
-  disabled: "secondary",
-};
-
 export default async function AdminStudentsPage({
   searchParams,
 }: {
@@ -42,9 +30,9 @@ export default async function AdminStudentsPage({
     .lean();
 
   return (
-    <main className="flex flex-1 flex-col gap-4 px-4 py-6">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">รายชื่อนักศึกษา</h1>
+        <h1 className="font-heading text-h2 text-foreground">รายชื่อนักศึกษา</h1>
         <div className="flex gap-2">
           <CsvImportDialog />
           <AddStudentDialog />
@@ -91,9 +79,7 @@ export default async function AdminStudentsPage({
                     </TableCell>
                     <TableCell>{student.rosterEmail ?? "-"}</TableCell>
                     <TableCell>
-                      <Badge variant={STATUS_VARIANTS[student.status as StudentRecordStatus]}>
-                        {STATUS_LABELS[student.status as StudentRecordStatus]}
-                      </Badge>
+                      <StudentRecordStatusBadge status={student.status as StudentRecordStatus} />
                     </TableCell>
                     <TableCell>
                       {linkedUser ? (

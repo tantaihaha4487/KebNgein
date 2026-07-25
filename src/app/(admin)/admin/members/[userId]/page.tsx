@@ -44,9 +44,9 @@ export default async function AdminMemberDetailPage({
   const collectionTitleById = new Map(collections.map((c) => [String(c._id), c.title]));
 
   return (
-    <main className="flex flex-1 flex-col gap-4 px-4 py-6">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
       <div>
-        <h1 className="text-xl font-semibold">{user.name}</h1>
+        <h1 className="font-heading text-h2 text-foreground">{user.name}</h1>
         <p className="text-sm text-muted-foreground">{user.email}</p>
       </div>
 

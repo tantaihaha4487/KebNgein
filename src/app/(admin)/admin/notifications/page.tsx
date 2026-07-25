@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
+import { NotificationStatusBadge } from "@/components/ui/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -12,22 +12,6 @@ import type { NotificationJobStatus, NotificationJobType } from "@/lib/constants
 const ERROR_MESSAGES: Record<string, string> = {
   "not-found": "ไม่พบรายการแจ้งเตือน",
   "not-retryable": "รายการนี้ลองส่งใหม่ไม่ได้ในสถานะปัจจุบัน",
-};
-
-const STATUS_LABELS: Record<NotificationJobStatus, string> = {
-  queued: "รอคิว",
-  processing: "กำลังส่ง",
-  sent: "ส่งแล้ว",
-  failed: "ล้มเหลว",
-  cancelled: "ยกเลิก (ปิดการแจ้งเตือนประเภทนี้)",
-};
-
-const STATUS_VARIANTS: Record<NotificationJobStatus, "outline" | "destructive" | "default" | "secondary"> = {
-  queued: "outline",
-  processing: "outline",
-  sent: "default",
-  failed: "destructive",
-  cancelled: "secondary",
 };
 
 const TYPE_LABELS: Record<NotificationJobType, string> = {
@@ -70,9 +54,9 @@ export default async function AdminNotificationsPage({
   const collectionTitleById = new Map(collections.map((c) => [String(c._id), c.title]));
 
   return (
-    <main className="flex flex-1 flex-col gap-4 px-4 py-6">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">บันทึกการแจ้งเตือน</h1>
+        <h1 className="font-heading text-h2 text-foreground">บันทึกการแจ้งเตือน</h1>
         <form action="/api/admin/notifications/process" method="POST">
           <Button type="submit" variant="outline">
             ประมวลผลคิวตอนนี้
@@ -141,9 +125,7 @@ export default async function AdminNotificationsPage({
                     {job.collectionId ? (collectionTitleById.get(String(job.collectionId)) ?? "-") : "-"}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={STATUS_VARIANTS[job.status as NotificationJobStatus]}>
-                      {STATUS_LABELS[job.status as NotificationJobStatus]}
-                    </Badge>
+                    <NotificationStatusBadge status={job.status as NotificationJobStatus} />
                   </TableCell>
                   <TableCell>
                     {job.attempts}/{job.maxAttempts}

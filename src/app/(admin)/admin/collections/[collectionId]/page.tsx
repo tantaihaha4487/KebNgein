@@ -1,49 +1,14 @@
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
-import { Badge } from "@/components/ui/badge";
+import { CollectionStatusBadge, PaymentStatusBadge } from "@/components/ui/status-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ExportCsvDialog } from "@/components/admin/export-csv-dialog";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel } from "@/lib/db/models";
-import { getDisplayPaymentStatus } from "@/lib/billing/overdue";
 import { formatBahtWithUnit } from "@/lib/validation/amount";
 import { formatDateTime } from "@/lib/format-date";
 import type { CollectionStatus, PaymentStatus } from "@/lib/constants";
-
-const COLLECTION_STATUS_LABELS: Record<CollectionStatus, string> = {
-  draft: "ร่าง",
-  active: "กำลังเก็บเงิน",
-  completed: "เสร็จสิ้น",
-  cancelled: "ยกเลิกแล้ว",
-};
-
-const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
-  unpaid: "ยังไม่จ่าย",
-  pending_review: "รอตรวจสอบ",
-  paid: "จ่ายแล้ว",
-  paid_by_credit: "จ่ายด้วยเครดิต",
-  rejected: "ถูกปฏิเสธ",
-  overdue: "เกินกำหนด",
-};
-
-const PAYMENT_STATUS_CLASSNAMES: Record<PaymentStatus, string> = {
-  unpaid: "",
-  pending_review: "bg-warning/15 text-warning-foreground",
-  paid: "bg-success/15 text-success",
-  paid_by_credit: "bg-success/15 text-success",
-  rejected: "",
-  overdue: "",
-};
-
-const PAYMENT_STATUS_VARIANTS: Record<PaymentStatus, "outline" | "destructive" | "default"> = {
-  unpaid: "outline",
-  pending_review: "default",
-  paid: "default",
-  paid_by_credit: "default",
-  rejected: "destructive",
-  overdue: "destructive",
-};
 
 export default async function AdminCollectionDetailPage({
   params,
@@ -61,9 +26,9 @@ export default async function AdminCollectionDetailPage({
   const nameByStudentRecordId = new Map(collection.memberSnapshot.map((m) => [String(m.studentRecordId), m]));
 
   return (
-    <main className="flex flex-1 flex-col gap-4 px-4 py-6">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">{collection.title}</h1>
+        <h1 className="font-heading text-h2 text-foreground">{collection.title}</h1>
         <ExportCsvDialog collectionId={String(collection._id)} />
       </div>
 
@@ -87,7 +52,7 @@ export default async function AdminCollectionDetailPage({
           </div>
           <div>
             <p className="text-muted-foreground">สถานะ</p>
-            <p className="font-medium">{COLLECTION_STATUS_LABELS[collection.status as CollectionStatus]}</p>
+            <CollectionStatusBadge status={collection.status as CollectionStatus} />
           </div>
         </CardContent>
       </Card>
@@ -115,7 +80,6 @@ export default async function AdminCollectionDetailPage({
             <TableBody>
               {payments.map((payment) => {
                 const member = nameByStudentRecordId.get(String(payment.studentRecordId));
-                const status = getDisplayPaymentStatus(payment.status as PaymentStatus, collection.dueDate);
                 return (
                   <TableRow key={String(payment._id)}>
                     <TableCell>{member?.name ?? "-"}</TableCell>
@@ -126,9 +90,10 @@ export default async function AdminCollectionDetailPage({
                     </TableCell>
                     <TableCell>{formatBahtWithUnit(payment.netAmountDueSatang)}</TableCell>
                     <TableCell>
-                      <Badge variant={PAYMENT_STATUS_VARIANTS[status]} className={PAYMENT_STATUS_CLASSNAMES[status]}>
-                        {PAYMENT_STATUS_LABELS[status]}
-                      </Badge>
+                      <PaymentStatusBadge
+                        status={payment.status as PaymentStatus}
+                        dueDate={collection.dueDate}
+                      />
                     </TableCell>
                   </TableRow>
                 );
