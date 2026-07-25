@@ -3,7 +3,8 @@ export const REQUIRED_PLACEHOLDERS = [
   "memberName",
   "amount",
   "originalAmount",
-  "balanceApplied",
+  "creditApplied",
+  "carriedDebt",
   "netAmountDue",
   "collectionTitle",
   "reason",
@@ -14,11 +15,25 @@ export const REQUIRED_PLACEHOLDERS = [
 
 export const OPTIONAL_PLACEHOLDERS = ["appName", "cycleName", "studentId"] as const;
 
+/**
+ * Still substituted, still valid to save, but not offered in the admin placeholder
+ * list: `{balanceApplied}` is the single signed credit-or-debt figure that
+ * `{creditApplied}` + `{carriedDebt}` replaced (see lib/billing/balance-breakdown.ts).
+ * Kept accepted so a template an admin customised around it doesn't start failing
+ * validation and blocking sends.
+ */
+export const DEPRECATED_PLACEHOLDERS = ["balanceApplied"] as const;
+
 export type TemplatePlaceholder =
   | (typeof REQUIRED_PLACEHOLDERS)[number]
-  | (typeof OPTIONAL_PLACEHOLDERS)[number];
+  | (typeof OPTIONAL_PLACEHOLDERS)[number]
+  | (typeof DEPRECATED_PLACEHOLDERS)[number];
 
-const KNOWN_PLACEHOLDERS = new Set<string>([...REQUIRED_PLACEHOLDERS, ...OPTIONAL_PLACEHOLDERS]);
+const KNOWN_PLACEHOLDERS = new Set<string>([
+  ...REQUIRED_PLACEHOLDERS,
+  ...OPTIONAL_PLACEHOLDERS,
+  ...DEPRECATED_PLACEHOLDERS,
+]);
 
 const PLACEHOLDER_PATTERN = /\{([a-zA-Z]+)\}/g;
 
@@ -60,10 +75,12 @@ export function formatEmailTemplateError(error: EmailTemplateValidationError): s
 /** Sample data used to render the admin settings preview — not real payment data. */
 export const SAMPLE_PLACEHOLDER_VALUES: Record<TemplatePlaceholder, string> = {
   memberName: "สมชาย ใจดี",
-  amount: "500.00",
+  amount: "450.00",
   originalAmount: "500.00",
-  balanceApplied: "0.00",
-  netAmountDue: "500.00",
+  creditApplied: "50.00",
+  carriedDebt: "0.00",
+  balanceApplied: "50.00",
+  netAmountDue: "450.00",
   collectionTitle: "ค่ากิจกรรมภาควิชา",
   reason: "ค่าจัดกิจกรรมรับน้อง",
   dueDate: "31/12/2569",

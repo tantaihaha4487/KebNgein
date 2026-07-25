@@ -170,6 +170,10 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
                 <Badge key={p} variant="outline">{`{${p}}`}</Badge>
               ))}
             </div>
+            <p className="text-sm text-muted-foreground">
+              {"{creditApplied}"} คือเครดิตคงเหลือที่ถูกนำมาหักลบยอดรอบนี้ และ {"{carriedDebt}"}{" "}
+              คือยอดค้างชำระจากรอบก่อนที่ถูกนำมาบวกเพิ่ม ทั้งสองค่าเป็นจำนวนบวกเสมอ และมีได้ครั้งละอย่างเดียว
+            </p>
           </div>
 
           <div className="flex flex-col gap-2 rounded-lg border bg-muted/30 p-3">

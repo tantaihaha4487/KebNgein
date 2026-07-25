@@ -1,4 +1,5 @@
 import { renderEmailTemplate } from "@/lib/email/template";
+import { splitBalanceApplied } from "@/lib/billing/balance-breakdown";
 import { formatBaht } from "@/lib/validation/amount";
 import { formatDateTime } from "@/lib/format-date";
 import type {
@@ -54,10 +55,13 @@ export function renderCollectionNoticeEmail(
   settings: { promptPayId: string; appDisplayName: string },
   qrPng: Buffer | null
 ): RenderedEmail {
+  const breakdown = splitBalanceApplied(data.balanceAppliedSatang);
   const values: Record<string, string> = {
     memberName: data.memberName,
     amount: formatBaht(data.netAmountDueSatang),
     originalAmount: formatBaht(data.originalAmountSatang),
+    creditApplied: formatBaht(breakdown.creditAppliedSatang),
+    carriedDebt: formatBaht(breakdown.carriedDebtSatang),
     balanceApplied: formatBaht(data.balanceAppliedSatang),
     netAmountDue: formatBaht(data.netAmountDueSatang),
     collectionTitle: data.collectionTitle,

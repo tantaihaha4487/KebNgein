@@ -32,6 +32,8 @@ export async function POST(request: Request) {
     memberName: "(ชื่อสมาชิกแต่ละคน)",
     amount: amountLabel,
     originalAmount: amountLabel,
+    creditApplied: "(เครดิตคงเหลือของแต่ละคน)",
+    carriedDebt: "(ยอดค้างชำระของแต่ละคน)",
     balanceApplied: "(ตามยอดคงเหลือของแต่ละคน)",
     netAmountDue: "(ตามยอดคงเหลือของแต่ละคน)",
     collectionTitle: parsed.value.title,

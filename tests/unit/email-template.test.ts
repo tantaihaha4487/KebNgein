@@ -1,24 +1,15 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import {
+  DEPRECATED_PLACEHOLDERS,
   REQUIRED_PLACEHOLDERS,
   renderEmailTemplate,
   validateEmailTemplate,
 } from "@/lib/email/template";
+import { DEFAULT_EMAIL_BODY, LEGACY_DEFAULT_EMAIL_BODIES } from "@/lib/db/models/app-settings.model";
 
 const VALID_SUBJECT = "เก็บเงิน: {collectionTitle} จำนวน {netAmountDue} บาท";
-const VALID_BODY = `สวัสดี {memberName}
-
-มีรายการเก็บเงินใหม่: {collectionTitle}
-ยอดตั้งต้น: {originalAmount} บาท
-ยอดปรับจากเครดิต/ยอดค้าง: {balanceApplied} บาท
-ยอดที่ต้องจ่าย: {netAmountDue} บาท
-กำหนดจ่ายภายใน: {dueDate}
-
-เหตุผล: {reason}
-
-จ่ายผ่าน PromptPay: {promptPayId}
-เปิดหน้าจ่ายเงินและอัปโหลดสลิปได้ที่: {paymentUrl}`;
+const VALID_BODY = DEFAULT_EMAIL_BODY;
 
 describe("email template validation", () => {
   test("accepts the default template with all required placeholders", () => {
@@ -49,6 +40,26 @@ describe("email template validation", () => {
     const body = REQUIRED_PLACEHOLDERS.map((p) => `{${p}}`).join(" ");
     const result = validateEmailTemplate("subject", body);
     assert.deepEqual(result, { valid: true });
+  });
+
+  test("the default body separates credit from carried debt and never uses the combined figure", () => {
+    assert.ok(DEFAULT_EMAIL_BODY.includes("{creditApplied}"));
+    assert.ok(DEFAULT_EMAIL_BODY.includes("{carriedDebt}"));
+    assert.ok(!DEFAULT_EMAIL_BODY.includes("{balanceApplied}"));
+  });
+
+  // An admin who customised a template around {balanceApplied} must not have their sends
+  // blocked by validation the moment the placeholder is retired from the offered list.
+  test("deprecated placeholders still validate", () => {
+    const body = DEPRECATED_PLACEHOLDERS.map((p) => `{${p}}`).join(" ");
+    assert.deepEqual(validateEmailTemplate("subject", body), { valid: true });
+  });
+
+  test("every legacy default body is still a valid template", () => {
+    for (const legacyBody of LEGACY_DEFAULT_EMAIL_BODIES) {
+      assert.deepEqual(validateEmailTemplate(VALID_SUBJECT, legacyBody), { valid: true });
+      assert.notEqual(legacyBody, DEFAULT_EMAIL_BODY);
+    }
   });
 
   test("renderEmailTemplate substitutes sample values", () => {

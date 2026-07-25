@@ -1,3 +1,4 @@
+import { splitBalanceApplied } from "@/lib/billing/balance-breakdown";
 import { formatBaht } from "@/lib/validation/amount";
 import { formatDateTime } from "@/lib/format-date";
 import type { PaymentStatus } from "@/lib/constants";
@@ -60,7 +61,18 @@ export const EXPORT_FIELD_DEFINITIONS: ExportFieldDefinition[] = [
   { key: "email", label: "อีเมล", defaultSelected: true, getValue: (r) => r.email },
   { key: "collectionTitle", label: "รายการเก็บเงิน", defaultSelected: true, getValue: (r) => r.collectionTitle },
   { key: "originalAmount", label: "ยอดตั้งต้น", defaultSelected: true, getValue: (r) => money(r.originalAmountSatang) },
-  { key: "balanceApplied", label: "เครดิต/หนี้ที่นำมาใช้", defaultSelected: true, getValue: (r) => money(r.balanceAppliedSatang) },
+  {
+    key: "creditApplied",
+    label: "เครดิตที่นำมาหักลบ",
+    defaultSelected: true,
+    getValue: (r) => money(splitBalanceApplied(r.balanceAppliedSatang).creditAppliedSatang),
+  },
+  {
+    key: "carriedDebt",
+    label: "ยอดค้างชำระยกมา",
+    defaultSelected: true,
+    getValue: (r) => money(splitBalanceApplied(r.balanceAppliedSatang).carriedDebtSatang),
+  },
   { key: "netAmountDue", label: "ยอดที่ต้องจ่าย", defaultSelected: true, getValue: (r) => money(r.netAmountDueSatang) },
   { key: "paidAmount", label: "ยอดที่จ่ายจริง", defaultSelected: true, getValue: (r) => money(r.paidAmountSatang) },
   { key: "resultingBalance", label: "ยอดคงเหลือหลังรายการ", defaultSelected: true, getValue: (r) => money(r.resultingBalanceSatang) },

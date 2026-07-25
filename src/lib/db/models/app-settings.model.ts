@@ -3,10 +3,36 @@ import { DEFAULT_CYCLE_SEND_TIME, TIMEZONE } from "@/lib/constants";
 
 export const APP_SETTINGS_ID = "app-settings";
 
-const DEFAULT_EMAIL_SUBJECT =
+export const DEFAULT_EMAIL_SUBJECT =
   "เก็บเงิน: {collectionTitle} จำนวน {netAmountDue} บาท";
 
-const DEFAULT_EMAIL_BODY = `สวัสดี {memberName}
+export const DEFAULT_EMAIL_BODY = `สวัสดี {memberName}
+
+มีรายการเก็บเงินใหม่: {collectionTitle}
+
+ยอดเรียกเก็บรอบนี้: {originalAmount} บาท
+หักด้วยเครดิตคงเหลือของคุณ: {creditApplied} บาท
+บวกด้วยยอดค้างชำระยกมาจากรอบก่อน: {carriedDebt} บาท
+รวมยอดที่ต้องจ่ายครั้งนี้: {netAmountDue} บาท
+
+กำหนดจ่ายภายใน: {dueDate}
+เหตุผล: {reason}
+
+จ่ายผ่าน PromptPay: {promptPayId}
+เปิดหน้าจ่ายเงินและอัปโหลดสลิปได้ที่: {paymentUrl}
+
+จ่ายแล้วอย่าลืมอัปโหลดสลิปในระบบนะ
+ขอบคุณมาก`;
+
+/**
+ * Bodies shipped as the default in earlier versions. A settings doc still holding one
+ * of these verbatim has never been edited by an admin, so `getSettings()` upgrades it
+ * in place to `DEFAULT_EMAIL_BODY` — the schema `default` only ever applies at insert,
+ * and every one of these packed credit and carried debt into a single ambiguous
+ * "{balanceApplied}" line. An admin's own wording is never touched.
+ */
+export const LEGACY_DEFAULT_EMAIL_BODIES: readonly string[] = [
+  `สวัสดี {memberName}
 
 มีรายการเก็บเงินใหม่: {collectionTitle}
 ยอดตั้งต้น: {originalAmount} บาท
@@ -20,7 +46,8 @@ const DEFAULT_EMAIL_BODY = `สวัสดี {memberName}
 เปิดหน้าจ่ายเงินและอัปโหลดสลิปได้ที่: {paymentUrl}
 
 จ่ายแล้วอย่าลืมอัปโหลดสลิปในระบบนะ
-ขอบคุณมาก`;
+ขอบคุณมาก`,
+];
 
 const appSettingsSchema = new Schema(
   {

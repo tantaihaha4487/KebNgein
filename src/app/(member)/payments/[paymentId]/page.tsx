@@ -13,11 +13,11 @@ import { ApplyCreditForm } from "@/components/member/apply-credit-form";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
 import { computeCreditApplication } from "@/lib/billing/apply-balance";
+import { splitBalanceApplied } from "@/lib/billing/balance-breakdown";
 import { getSettings } from "@/lib/settings/get-settings";
 import { generatePromptPayQrDataUrl } from "@/lib/qr/promptpay";
 import { formatBahtWithUnit } from "@/lib/validation/amount";
 import { formatDateTime } from "@/lib/format-date";
-import { cn } from "@/lib/utils";
 import type { PaymentStatus } from "@/lib/constants";
 
 export default async function PaymentDetailPage({ params }: { params: Promise<{ paymentId: string }> }) {
@@ -39,6 +39,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
 
   const status = payment.status as PaymentStatus;
   const canSubmitSlip = status === "unpaid" || status === "rejected";
+  const { creditAppliedSatang, carriedDebtSatang } = splitBalanceApplied(payment.balanceAppliedSatang);
 
   // Credit is only offered while the payment is still open. It reaches a payment created
   // before the credit existed — at creation time §18.3 always exhausts credit against the
@@ -73,8 +74,8 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
 
       {/*
         The amount breakdown leads, and "ยอดที่ต้องจ่าย" is the only figure given display
-        weight — the other three are context for a number the user has already decided to
-        pay. Money is mono + tabular so the column aligns on the decimal.
+        weight — the rest are context for a number the user has already decided to pay.
+        Money is mono + tabular so the column aligns on the decimal.
       */}
       <FadeIn delay={0.05}>
         <Card variant="elevated">
@@ -96,23 +97,28 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
                   {formatBahtWithUnit(payment.originalAmountSatang)}
                 </dd>
               </div>
-              <div className="flex justify-between gap-2 sm:flex-col sm:justify-start">
-                <dt className="text-subtle-foreground">ปรับเครดิต/หนี้</dt>
-                <dd
-                  className={cn(
-                    "font-money font-medium",
-                    payment.balanceAppliedSatang === 0
-                      ? "text-subtle-foreground"
-                      : payment.balanceAppliedSatang < 0
-                        ? "text-success-foreground"
-                        : "text-destructive"
-                  )}
-                >
-                  {payment.balanceAppliedSatang === 0
-                    ? "-"
-                    : formatBahtWithUnit(payment.balanceAppliedSatang)}
-                </dd>
-              </div>
+              {/*
+                Credit and carried debt are never shown as one signed figure — a member
+                reading "-100.00" next to a combined label can't tell whether the app
+                gave them money back or added last round's shortfall. Only the one that
+                actually happened is rendered, with its own label and sign.
+              */}
+              {creditAppliedSatang > 0 && (
+                <div className="flex justify-between gap-2 sm:flex-col sm:justify-start">
+                  <dt className="text-subtle-foreground">หักเครดิตคงเหลือ</dt>
+                  <dd className="font-money font-medium text-success-foreground">
+                    -{formatBahtWithUnit(creditAppliedSatang)}
+                  </dd>
+                </div>
+              )}
+              {carriedDebtSatang > 0 && (
+                <div className="flex justify-between gap-2 sm:flex-col sm:justify-start">
+                  <dt className="text-subtle-foreground">ยอดค้างชำระยกมา</dt>
+                  <dd className="font-money font-medium text-destructive">
+                    +{formatBahtWithUnit(carriedDebtSatang)}
+                  </dd>
+                </div>
+              )}
               <div className="flex justify-between gap-2 sm:flex-col sm:justify-start">
                 <dt className="text-subtle-foreground">ครบกำหนด</dt>
                 <dd className="font-medium text-foreground">{formatDateTime(collection.dueDate)}</dd>

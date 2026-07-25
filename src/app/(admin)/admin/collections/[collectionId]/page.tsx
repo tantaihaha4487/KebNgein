@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ExportCsvDialog } from "@/components/admin/export-csv-dialog";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel } from "@/lib/db/models";
+import { splitBalanceApplied } from "@/lib/billing/balance-breakdown";
 import { formatBahtWithUnit } from "@/lib/validation/amount";
 import { formatDateTime } from "@/lib/format-date";
 import type { CollectionStatus, PaymentStatus } from "@/lib/constants";
@@ -72,7 +73,8 @@ export default async function AdminCollectionDetailPage({
                 <TableHead>ชื่อ</TableHead>
                 <TableHead>รหัสนักศึกษา</TableHead>
                 <TableHead>ยอดตั้งต้น</TableHead>
-                <TableHead>ปรับเครดิต/หนี้</TableHead>
+                <TableHead>หักเครดิต</TableHead>
+                <TableHead>ยอดค้างยกมา</TableHead>
                 <TableHead>ยอดที่ต้องจ่าย</TableHead>
                 <TableHead>สถานะ</TableHead>
               </TableRow>
@@ -80,13 +82,17 @@ export default async function AdminCollectionDetailPage({
             <TableBody>
               {payments.map((payment) => {
                 const member = nameByStudentRecordId.get(String(payment.studentRecordId));
+                const { creditAppliedSatang, carriedDebtSatang } = splitBalanceApplied(payment.balanceAppliedSatang);
                 return (
                   <TableRow key={String(payment._id)}>
                     <TableCell>{member?.name ?? "-"}</TableCell>
                     <TableCell>{member?.studentId ?? "-"}</TableCell>
                     <TableCell>{formatBahtWithUnit(payment.originalAmountSatang)}</TableCell>
-                    <TableCell>
-                      {payment.balanceAppliedSatang === 0 ? "-" : formatBahtWithUnit(payment.balanceAppliedSatang)}
+                    <TableCell className={creditAppliedSatang > 0 ? "text-success-foreground" : undefined}>
+                      {creditAppliedSatang === 0 ? "-" : `-${formatBahtWithUnit(creditAppliedSatang)}`}
+                    </TableCell>
+                    <TableCell className={carriedDebtSatang > 0 ? "text-destructive" : undefined}>
+                      {carriedDebtSatang === 0 ? "-" : `+${formatBahtWithUnit(carriedDebtSatang)}`}
                     </TableCell>
                     <TableCell>{formatBahtWithUnit(payment.netAmountDueSatang)}</TableCell>
                     <TableCell>
