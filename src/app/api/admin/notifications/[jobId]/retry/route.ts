@@ -27,13 +27,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ job
   await dbConnect();
   const job = await NotificationJobModel.findById(jobId);
   if (!job) return errorRedirect("not-found");
-  if (job.status !== "failed" && job.status !== "cancelled") {
+  const leaseExpired =
+    job.status === "processing" &&
+    (!job.leaseExpiresAt || job.leaseExpiresAt <= new Date());
+  if (
+    job.status !== "failed" &&
+    job.status !== "cancelled" &&
+    !leaseExpired
+  ) {
     return errorRedirect("not-retryable");
   }
 
   job.status = "queued";
   job.attempts = 0;
   job.lastError = null;
+  job.leaseExpiresAt = null;
   job.scheduledFor = new Date();
   await job.save();
 

@@ -42,9 +42,20 @@ export default async function AdminNotificationsPage({
     failed?: string;
     cancelled?: string;
     sendingDisabled?: string;
+    budgetExhausted?: string;
   }>;
 }) {
-  const { status, error, processed, claimed, sent, failed, cancelled, sendingDisabled } = await searchParams;
+  const {
+    status,
+    error,
+    processed,
+    claimed,
+    sent,
+    failed,
+    cancelled,
+    sendingDisabled,
+    budgetExhausted,
+  } = await searchParams;
 
   await dbConnect();
   const filter: Record<string, unknown> = status ? { status } : {};
@@ -76,6 +87,11 @@ export default async function AdminNotificationsPage({
           {sendingDisabled && (
             <p className="mt-1 text-destructive">
               การส่งอีเมลถูกปิดใช้งานอยู่ (ตั้งค่า) จึงไม่มีรายการถูกส่งจริง เปิดใช้งาน &quot;เปิดใช้งานการส่งอีเมล&quot; ที่หน้าตั้งค่าก่อน
+            </p>
+          )}
+          {budgetExhausted && (
+            <p className="mt-1 text-warning-foreground">
+              หมดเวลาประมวลผลรอบนี้ ยังมีงานค้าง ระบบจะทำต่อในรอบถัดไป
             </p>
           )}
         </div>
@@ -136,7 +152,11 @@ export default async function AdminNotificationsPage({
                   </TableCell>
                   <TableCell>{formatDateTime(job.createdAt)}</TableCell>
                   <TableCell className="text-right">
-                    {(job.status === "failed" || job.status === "cancelled") && (
+                    {(job.status === "failed" ||
+                      job.status === "cancelled" ||
+                      (job.status === "processing" &&
+                        (!job.leaseExpiresAt ||
+                          job.leaseExpiresAt <= new Date()))) && (
                       <form action={`/api/admin/notifications/${job._id}/retry`} method="POST">
                         <Button type="submit" size="sm" variant="outline">
                           ลองส่งใหม่

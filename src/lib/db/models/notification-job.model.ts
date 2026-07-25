@@ -19,6 +19,7 @@ const notificationJobSchema = new Schema(
     lastError: { type: String, default: null },
     providerMessageId: { type: String, default: null },
     scheduledFor: { type: Date, default: () => new Date() },
+    leaseExpiresAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

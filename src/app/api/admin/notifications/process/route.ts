@@ -34,6 +34,7 @@ export async function POST(request: Request) {
   url.searchParams.set("sent", String(result.sent));
   url.searchParams.set("failed", String(result.failed));
   url.searchParams.set("cancelled", String(result.cancelled));
+  if (result.budgetExhausted) url.searchParams.set("budgetExhausted", "1");
   if (!settings.emailSendingEnabled) url.searchParams.set("sendingDisabled", "1");
   return NextResponse.redirect(url, 303);
 }

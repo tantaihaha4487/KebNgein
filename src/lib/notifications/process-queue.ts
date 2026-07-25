@@ -1,5 +1,9 @@
 import { dbConnect } from "@/lib/db/connect";
-import { NotificationJobModel, NotificationLogModel } from "@/lib/db/models";
+import {
+  NotificationJobModel,
+  NotificationLogModel,
+  PaymentModel,
+} from "@/lib/db/models";
 import { getSettings } from "@/lib/settings/get-settings";
 import { sendEmail } from "@/lib/email/resend-client";
 import {
@@ -15,8 +19,12 @@ import type {
   CreditAvailableTemplateData,
   PaymentRejectedTemplateData,
 } from "@/lib/notifications/enqueue";
+import { NOTIFICATION_LEASE_MS } from "@/lib/constants";
+import { createDeadline, type Deadline } from "@/lib/runtime/deadline";
 
-const BATCH_SIZE = 20;
+const MAX_JOBS_PER_RUN = 25;
+const EXPIRED_LEASE_ERROR =
+  "งานค้างในสถานะกำลังส่งเกินกำหนด (lease หมดอายุ)";
 
 /**
  * Requirement §20.4: after a failed send, decide whether the job goes back to "queued" for
@@ -33,6 +41,15 @@ export type ProcessQueueResult = {
   sent: number;
   failed: number;
   cancelled: number;
+  budgetExhausted: boolean;
+};
+
+type SendEmail = typeof sendEmail;
+
+type ProcessQueueDependencies = {
+  send?: SendEmail;
+  deadline?: Deadline;
+  now?: () => Date;
 };
 
 /**
@@ -46,32 +63,100 @@ export type ProcessQueueResult = {
  * until an admin turns sending on (this is also why RESEND_API_KEY being unset in dev is
  * safe: emailSendingEnabled defaults to false, so sendEmail() is never reached).
  */
-export async function processNotificationQueue(): Promise<ProcessQueueResult> {
+export async function processNotificationQueue({
+  send = sendEmail,
+  deadline = createDeadline(),
+  now = () => new Date(),
+}: ProcessQueueDependencies = {}): Promise<ProcessQueueResult> {
   await dbConnect();
   const settings = await getSettings();
 
-  const result: ProcessQueueResult = { claimed: 0, sent: 0, failed: 0, cancelled: 0 };
+  const result: ProcessQueueResult = {
+    claimed: 0,
+    sent: 0,
+    failed: 0,
+    cancelled: 0,
+    budgetExhausted: false,
+  };
   if (!settings.emailSendingEnabled) return result;
 
-  for (let i = 0; i < BATCH_SIZE; i++) {
+  for (let i = 0; i < MAX_JOBS_PER_RUN; i++) {
+    if (deadline.expired()) {
+      result.budgetExhausted = true;
+      break;
+    }
+    const claimTime = now();
+    const leaseUntil = new Date(claimTime.getTime() + NOTIFICATION_LEASE_MS);
     const job = await NotificationJobModel.findOneAndUpdate(
-      { status: "queued", scheduledFor: { $lte: new Date() } },
-      { $set: { status: "processing" }, $inc: { attempts: 1 } },
+      {
+        scheduledFor: { $lte: claimTime },
+        $or: [
+          { status: "queued" },
+          {
+            status: "processing",
+            leaseExpiresAt: { $lte: claimTime },
+          },
+        ],
+      },
+      {
+        $set: { status: "processing", leaseExpiresAt: leaseUntil },
+        $inc: { attempts: 1 },
+      },
       { sort: { scheduledFor: 1 }, returnDocument: "after" }
     );
     if (!job) break;
     result.claimed++;
 
+    if (job.attempts > job.maxAttempts) {
+      job.status = "failed";
+      job.leaseExpiresAt = null;
+      job.lastError = EXPIRED_LEASE_ERROR;
+      await job.save();
+      await NotificationLogModel.create({
+        notificationJobId: job._id,
+        attemptNumber: job.attempts,
+        status: "failed",
+        errorMessage: EXPIRED_LEASE_ERROR,
+      });
+      result.failed++;
+      continue;
+    }
+
     if (job.type === "admin_slip_submitted" && !settings.adminSlipEmailsEnabled) {
       job.status = "cancelled";
+      job.leaseExpiresAt = null;
       await job.save();
       result.cancelled++;
       continue;
     }
 
     try {
-      const email = await renderJobEmail(job.type, job.templateData, settings);
-      const sent = await sendEmail({
+      let templateData = job.templateData;
+      if (job.type === "collection_notice" && job.paymentId) {
+        const payment = await PaymentModel.findById(
+          job.paymentId,
+          { status: 1, netAmountDueSatang: 1 }
+        ).lean();
+        if (
+          payment?.status === "paid" ||
+          payment?.status === "paid_by_credit"
+        ) {
+          job.status = "cancelled";
+          job.leaseExpiresAt = null;
+          await job.save();
+          result.cancelled++;
+          continue;
+        }
+        if (payment) {
+          templateData = {
+            ...(job.templateData as CollectionNoticeTemplateData),
+            netAmountDueSatang: payment.netAmountDueSatang,
+          };
+        }
+      }
+
+      const email = await renderJobEmail(job.type, templateData, settings);
+      const sent = await send({
         to: job.recipientEmail,
         subject: email.subject,
         html: email.html,
@@ -81,6 +166,7 @@ export async function processNotificationQueue(): Promise<ProcessQueueResult> {
       job.status = "sent";
       job.providerMessageId = sent.providerMessageId;
       job.lastError = null;
+      job.leaseExpiresAt = null;
       await job.save();
       await NotificationLogModel.create({
         notificationJobId: job._id,
@@ -93,6 +179,7 @@ export async function processNotificationQueue(): Promise<ProcessQueueResult> {
       const errorMessage = err instanceof Error ? err.message : String(err);
       job.lastError = errorMessage;
       job.status = nextJobStatusAfterFailure(job.attempts, job.maxAttempts);
+      job.leaseExpiresAt = null;
       await job.save();
       await NotificationLogModel.create({
         notificationJobId: job._id,
