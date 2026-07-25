@@ -1,5 +1,6 @@
 import { SettingsForm, type SettingsFormValues } from "@/components/admin/settings-form";
 import { getSettings } from "@/lib/settings/get-settings";
+import { DEFAULT_CYCLE_SEND_TIME } from "@/lib/constants";
 
 export default async function AdminSettingsPage() {
   const settings = await getSettings();
@@ -13,7 +14,10 @@ export default async function AdminSettingsPage() {
     emailSendingEnabled: Boolean(settings.emailSendingEnabled),
     ocrEnabled: Boolean(settings.ocrEnabled),
     autoCyclesEnabled: Boolean(settings.autoCyclesEnabled),
-    defaultCycleSendTime: settings.defaultCycleSendTime ?? "08:00",
+    // Undefined on a settings doc written before this field existed — treat as instant,
+    // matching both the schema default and the behaviour that install has today.
+    sendCycleNoticesInstantly: settings.sendCycleNoticesInstantly !== false,
+    defaultCycleSendTime: settings.defaultCycleSendTime ?? DEFAULT_CYCLE_SEND_TIME,
     appDisplayName: settings.appDisplayName ?? "KebNgein",
   };
 

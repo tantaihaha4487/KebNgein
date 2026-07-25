@@ -60,6 +60,9 @@ const appSettingsSchema = new Schema(
     emailSendingEnabled: { type: Boolean, default: false },
     ocrEnabled: { type: Boolean, default: true },
     autoCyclesEnabled: { type: Boolean, default: true },
+    // Default true so an existing install keeps sending the moment a cycle runs, which is
+    // what every collection notice did before defaultCycleSendTime was wired to anything.
+    sendCycleNoticesInstantly: { type: Boolean, default: true },
     defaultCycleSendTime: { type: String, default: DEFAULT_CYCLE_SEND_TIME },
     timezone: { type: String, default: TIMEZONE },
     appDisplayName: { type: String, default: "KebNgein" },

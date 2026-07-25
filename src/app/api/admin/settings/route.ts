@@ -16,6 +16,7 @@ type SettingsPayload = {
   emailSendingEnabled: boolean;
   ocrEnabled: boolean;
   autoCyclesEnabled: boolean;
+  sendCycleNoticesInstantly: boolean;
   defaultCycleSendTime: string;
   appDisplayName: string;
 };
@@ -74,6 +75,7 @@ export async function POST(request: Request) {
     emailSendingEnabled: Boolean(body.emailSendingEnabled),
     ocrEnabled: Boolean(body.ocrEnabled),
     autoCyclesEnabled: Boolean(body.autoCyclesEnabled),
+    sendCycleNoticesInstantly: Boolean(body.sendCycleNoticesInstantly),
     defaultCycleSendTime: body.defaultCycleSendTime,
     appDisplayName,
     updatedBy: admin.id,

@@ -21,6 +21,12 @@ export type EnqueueCollectionNoticeInput = {
   recipientUserId: Types.ObjectId | string;
   recipientEmail: string;
   templateData: CollectionNoticeTemplateData;
+  /**
+   * When the queue is allowed to claim this job. Defaults to now (send at the next
+   * process-notifications tick); a recurring collection passes the admin's configured
+   * send time so a cycle generated at 01:00 doesn't email everyone at 01:00.
+   */
+  scheduledFor?: Date;
 };
 
 /**
@@ -44,7 +50,7 @@ export async function enqueueCollectionNotice(input: EnqueueCollectionNoticeInpu
       collectionId: input.collectionId,
       paymentId: input.paymentId,
       templateData: input.templateData,
-      scheduledFor: new Date(),
+      scheduledFor: input.scheduledFor ?? new Date(),
     });
   } catch (err) {
     if (isDuplicateKeyError(err)) return;
