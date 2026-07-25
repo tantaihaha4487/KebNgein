@@ -59,17 +59,36 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   }
   if (!record) return errorRedirect("record-lookup-failed");
 
-  // Atomic conditional claim (not check-then-write): guards against a
-  // concurrent approval/self-onboarding race for the same Student Record.
+  /*
+    Atomic conditional claim (not check-then-write): guards against a concurrent
+    approval/self-onboarding race for the same Student Record.
+
+    Only a genuinely free record can be *claimed*. The filter used to also accept a record already
+    linked to this same user, which made the claim non-exclusive — two concurrent approvals of one
+    pending user both "succeeded", and the one that then lost the user transition below released
+    the record the winner had just linked, leaving an active user pointing at an `available` record
+    that anyone else could take. Tracking who actually claimed it is what makes the release safe.
+  */
   const claimed = await StudentRecordModel.findOneAndUpdate(
-    {
-      _id: record._id,
-      $or: [{ linkedUserId: null }, { linkedUserId: targetUser._id }],
-    },
+    { _id: record._id, linkedUserId: null },
     { $set: { status: "linked", linkedUserId: targetUser._id } },
     { returnDocument: "after" }
   );
-  if (!claimed) return errorRedirect("already-linked");
+  const claimedByThisRequest = claimed !== null;
+
+  // A record already linked to this same user is legitimate — self-onboarding may have linked it
+  // before an admin approved. It is ours to use, but not ours to release.
+  const owned =
+    claimed ?? (String(record.linkedUserId ?? "") === String(targetUser._id) ? record : null);
+  if (!owned) return errorRedirect("already-linked");
+
+  if (!claimedByThisRequest && owned.status !== "linked") {
+    // Idempotent repair: linked to us, but left in some other status by an earlier partial write.
+    await StudentRecordModel.updateOne(
+      { _id: owned._id, linkedUserId: targetUser._id },
+      { $set: { status: "linked" } }
+    );
+  }
 
   // Atomic conditional transition, not check-then-write: guards against a
   // concurrent reject (or a second approve) racing on the same pending user.
@@ -78,7 +97,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     {
       $set: {
         status: "active",
-        studentRecordId: claimed._id,
+        studentRecordId: owned._id,
         submittedStudentId: studentIdValidation.value,
         rejectionReason: null,
       },
@@ -87,12 +106,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   );
 
   if (!activatedUser) {
-    // Lost the race — release the Student Record claim we just took so it
-    // isn't left linked to a user who never actually became active.
-    await StudentRecordModel.findOneAndUpdate(
-      { _id: claimed._id, linkedUserId: targetUser._id },
-      { $set: { status: "available", linkedUserId: null } }
-    );
+    // Lost the race — release the claim, but only if this request is the one that took it.
+    // Releasing a record we merely found already linked would undo the winner's work.
+    if (claimedByThisRequest) {
+      await StudentRecordModel.findOneAndUpdate(
+        { _id: owned._id, linkedUserId: targetUser._id },
+        { $set: { status: "available", linkedUserId: null } }
+      );
+    }
     return errorRedirect("not-pending");
   }
 
@@ -103,7 +124,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     action: "user_approved",
     entityType: "User",
     entityId: targetUser._id,
-    metadata: { studentId: studentIdValidation.value, studentRecordId: String(claimed._id) },
+    metadata: { studentId: studentIdValidation.value, studentRecordId: String(owned._id) },
   });
   await writeAuditLog({
     actorUserId: admin.id,
@@ -111,7 +132,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     category: "student_record",
     action: "linked",
     entityType: "StudentRecord",
-    entityId: claimed._id,
+    entityId: owned._id,
     metadata: { userId: String(targetUser._id), viaApproval: true },
   });
 

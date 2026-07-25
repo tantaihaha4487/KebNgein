@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   bahtToSatang,
   satangToBaht,
+  isValidAmountBaht,
   isValidPositiveAmountBaht,
   formatBaht,
 } from "@/lib/validation/amount";
@@ -38,5 +39,51 @@ describe("satang/baht amount handling", () => {
 
   test("formats satang as Thai baht string with 2 decimals", () => {
     assert.equal(formatBaht(150050), "1,500.50");
+  });
+});
+
+/*
+  isValidPositiveAmountBaht used to be `Number.isInteger(bahtToSatang(value))`, which is a
+  tautology because bahtToSatang rounds — every finite positive number passed. 10.005 was silently
+  accepted as 1001 satang, and with no upper bound a crafted value produced satang past
+  MAX_SAFE_INTEGER, after which ledger sums stop being exact.
+*/
+describe("amount validation precision and bounds", () => {
+  test("rejects sub-satang precision", () => {
+    assert.equal(isValidPositiveAmountBaht(10.005), false);
+    assert.equal(isValidPositiveAmountBaht(0.001), false);
+    assert.equal(isValidPositiveAmountBaht(1.2345), false);
+  });
+
+  // 10.10 * 100 === 1009.9999999999999 in IEEE-754 — real money that a strict integer check
+  // on the scaled value would wrongly reject.
+  test("accepts genuine two-decimal amounts despite float representation", () => {
+    assert.equal(isValidPositiveAmountBaht(10.1), true);
+    assert.equal(isValidPositiveAmountBaht(0.01), true);
+    assert.equal(isValidPositiveAmountBaht(1234.56), true);
+  });
+
+  test("rejects amounts too large to stay exact in satang", () => {
+    assert.equal(isValidPositiveAmountBaht(1e15), false);
+    assert.equal(isValidPositiveAmountBaht(1_000_000.01), false);
+    assert.equal(isValidPositiveAmountBaht(1_000_000), true);
+  });
+
+  test("rejects non-numbers, zero and negatives", () => {
+    for (const bad of [0, -1, NaN, Infinity, "10", null, undefined, {}]) {
+      assert.equal(isValidPositiveAmountBaht(bad), false, `${String(bad)} must be rejected`);
+    }
+  });
+
+  // Admin balance adjustments are the one signed money input.
+  test("the signed variant accepts negatives but keeps every other rule", () => {
+    assert.equal(isValidAmountBaht(-50), true);
+    assert.equal(isValidAmountBaht(-10.005), false);
+    assert.equal(isValidAmountBaht(-1e15), false);
+    assert.equal(isValidAmountBaht(0), true);
+  });
+
+  test("bahtToSatang throws rather than returning an inexact value", () => {
+    assert.throws(() => bahtToSatang(1e15), /too large/);
   });
 });

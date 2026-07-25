@@ -5,7 +5,7 @@ import { UserModel } from "@/lib/db/models";
 import { writeLedgerEntry } from "@/lib/balance/ledger";
 import { writeAuditLog } from "@/lib/audit/log";
 import { notifyCreditAvailable } from "@/lib/notifications/notify-credit-available";
-import { bahtToSatang } from "@/lib/validation/amount";
+import { bahtToSatang, isValidAmountBaht } from "@/lib/validation/amount";
 
 /** Requirement §18.4: admin manually adjusts a member's balance, with a required reason. */
 export async function POST(request: Request, { params }: { params: Promise<{ userId: string }> }) {
@@ -30,7 +30,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     return NextResponse.redirect(url, 303);
   };
 
-  if (!Number.isFinite(amountBaht) || amountBaht === 0) return errorRedirect("invalid-amount");
+  // Signed: an adjustment may legitimately be negative. isValidAmountBaht also rejects sub-satang
+  // precision and anything too large to sum exactly, which bare isFinite let straight through.
+  if (!isValidAmountBaht(amountBaht) || amountBaht === 0) return errorRedirect("invalid-amount");
   if (reason === "") return errorRedirect("reason-required");
 
   await dbConnect();
