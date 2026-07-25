@@ -1,0 +1,103 @@
+import type { Types } from "mongoose";
+import { dbConnect } from "@/lib/db/connect";
+import { MemberBalanceLedgerModel, UserModel } from "@/lib/db/models";
+import { writeAuditLog } from "@/lib/audit/log";
+import { recomputeUserBalance } from "@/lib/balance/ledger";
+
+export type BalanceDrift = {
+  userId: Types.ObjectId;
+  email: string;
+  cachedSatang: number;
+  ledgerTotalSatang: number;
+  deltaSatang: number;
+};
+
+/** Read-only comparison of active users' cached balances against their ledger totals. */
+export async function findBalanceDrift(): Promise<BalanceDrift[]> {
+  await dbConnect();
+
+  const [ledgerTotals, users] = await Promise.all([
+    MemberBalanceLedgerModel.aggregate<{
+      _id: Types.ObjectId;
+      total: number;
+    }>([
+      {
+        $group: {
+          _id: "$userId",
+          total: { $sum: "$amountDeltaSatang" },
+        },
+      },
+    ]),
+    UserModel.find(
+      { status: "active" },
+      { balanceSatang: 1, email: 1 }
+    ).lean(),
+  ]);
+  const totalsByUser = new Map(
+    ledgerTotals.map((entry) => [String(entry._id), entry.total])
+  );
+
+  return users.flatMap((user) => {
+    const ledgerTotalSatang = totalsByUser.get(String(user._id)) ?? 0;
+    if (user.balanceSatang === ledgerTotalSatang) return [];
+    return [
+      {
+        userId: user._id,
+        email: user.email,
+        cachedSatang: user.balanceSatang,
+        ledgerTotalSatang,
+        deltaSatang: user.balanceSatang - ledgerTotalSatang,
+      },
+    ];
+  });
+}
+
+/** Cron-facing detector: records mismatches but deliberately never repairs money automatically. */
+export async function detectAndAuditBalanceDrift(): Promise<{
+  mismatches: number;
+}> {
+  const drifted = await findBalanceDrift();
+  for (const drift of drifted) {
+    await writeAuditLog({
+      actorUserId: null,
+      actorEmail: "system",
+      category: "balance",
+      action: "balance_drift_detected",
+      entityType: "User",
+      entityId: drift.userId,
+      metadata: {
+        cachedSatang: drift.cachedSatang,
+        ledgerTotalSatang: drift.ledgerTotalSatang,
+        deltaSatang: drift.deltaSatang,
+      },
+    });
+  }
+  return { mismatches: drifted.length };
+}
+
+/** Deliberate operator repair used by the maintenance script, never by cron. */
+export async function recomputeDetectedBalanceDrift(): Promise<{
+  detected: number;
+  repaired: number;
+}> {
+  const drifted = await findBalanceDrift();
+  let repaired = 0;
+  for (const drift of drifted) {
+    const toSatang = await recomputeUserBalance(drift.userId);
+    if (drift.cachedSatang === toSatang) continue;
+    await writeAuditLog({
+      actorUserId: null,
+      actorEmail: "system",
+      category: "balance",
+      action: "balance_recomputed",
+      entityType: "User",
+      entityId: drift.userId,
+      metadata: {
+        fromSatang: drift.cachedSatang,
+        toSatang,
+      },
+    });
+    repaired++;
+  }
+  return { detected: drifted.length, repaired };
+}

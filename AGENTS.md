@@ -27,6 +27,7 @@ Always use `bun run <script>`, not `npx`/direct binary invocation — Bun auto-l
 | `bun run db:check` | Verifies `MONGODB_URI` and `MONGODB_TEST_URI` are reachable |
 | `bun run db:seed` | Ensures the `AppSettings` singleton exists, prints bootstrap info |
 | `bun run db:reconcile-collections` | Re-derives every collection's `completed` status from its payments |
+| `bun run db:recompute-balances` | Repairs cached balances that differ from their ledger totals |
 
 ## Local MongoDB: use `bun run db:start`, not the system `mongod` service
 

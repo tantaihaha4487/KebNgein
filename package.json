@@ -13,7 +13,8 @@
     "db:start": "bash scripts/start-local-mongo.sh",
     "db:check": "node --env-file=.env --import tsx scripts/check-mongo-connectivity.ts",
     "db:seed": "node --env-file=.env --import tsx scripts/seed-dev.ts",
-    "db:reconcile-collections": "node --env-file=.env --import tsx scripts/reconcile-collections.ts"
+    "db:reconcile-collections": "node --env-file=.env --import tsx scripts/reconcile-collections.ts",
+    "db:recompute-balances": "node --env-file=.env --import tsx scripts/recompute-balances.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",

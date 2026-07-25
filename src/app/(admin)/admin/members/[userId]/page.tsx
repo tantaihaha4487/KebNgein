@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AdjustBalanceDialog } from "@/components/admin/adjust-balance-dialog";
+import { RecomputeBalanceDialog } from "@/components/admin/recompute-balance-dialog";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, MemberBalanceLedgerModel, UserModel } from "@/lib/db/models";
 import { formatBahtWithUnit } from "@/lib/validation/amount";
@@ -14,6 +15,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   "reason-required": "กรุณาระบุเหตุผล",
   "not-active": "ผู้ใช้รายนี้ไม่ได้อยู่ในสถานะใช้งานอยู่",
   "no-student-record": "ผู้ใช้นี้ยังไม่ได้เชื่อมรหัสนักศึกษา จึงไม่มียอดคงเหลือให้ปรับ",
+  "invalid-member": "ไม่พบสมาชิกที่ใช้งานอยู่",
 };
 
 const SOURCE_TYPE_LABELS: Record<BalanceSourceType, string> = {
@@ -28,10 +30,10 @@ export default async function AdminMemberDetailPage({
   searchParams,
 }: {
   params: Promise<{ userId: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; success?: string }>;
 }) {
   const { userId } = await params;
-  const { error } = await searchParams;
+  const { error, success } = await searchParams;
   if (!mongoose.isValidObjectId(userId)) notFound();
 
   await dbConnect();
@@ -55,6 +57,11 @@ export default async function AdminMemberDetailPage({
           {ERROR_MESSAGES[error] ?? "เกิดข้อผิดพลาด กรุณาลองใหม่"}
         </div>
       )}
+      {success === "balance-recomputed" && (
+        <div className="rounded-lg border border-primary/30 bg-primary/10 px-4 py-3 text-sm">
+          คำนวณยอดคงเหลือจากประวัติเรียบร้อยแล้ว
+        </div>
+      )}
 
       <Card>
         <CardHeader>
@@ -63,7 +70,13 @@ export default async function AdminMemberDetailPage({
         </CardHeader>
         <CardContent className="flex items-center justify-between gap-4">
           <p className="text-3xl font-bold">{formatBahtWithUnit(user.balanceSatang)}</p>
-          <AdjustBalanceDialog userId={String(user._id)} userName={user.name} />
+          <div className="flex flex-wrap gap-2">
+            <RecomputeBalanceDialog
+              userId={String(user._id)}
+              userName={user.name}
+            />
+            <AdjustBalanceDialog userId={String(user._id)} userName={user.name} />
+          </div>
         </CardContent>
       </Card>
 

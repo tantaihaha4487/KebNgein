@@ -4,6 +4,7 @@ import {
   ChevronRightIcon,
   ClipboardCheckIcon,
   MailWarningIcon,
+  ScaleIcon,
   UserCheckIcon,
   UsersIcon,
   type LucideIcon,
@@ -16,17 +17,26 @@ import { Pressable } from "@/components/motion/pressable";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, NotificationJobModel, PaymentModel, UserModel } from "@/lib/db/models";
 import { cn } from "@/lib/utils";
+import { findBalanceDrift } from "@/lib/balance/detect-balance-drift";
 
 export default async function AdminDashboardPage() {
   await dbConnect();
 
-  const [pendingUsers, pendingSlips, activeMembers, activeCollections, failedJobs] =
+  const [
+    pendingUsers,
+    pendingSlips,
+    activeMembers,
+    activeCollections,
+    failedJobs,
+    balanceDrift,
+  ] =
     await Promise.all([
       UserModel.countDocuments({ status: "pending" }),
       PaymentModel.countDocuments({ status: "pending_review" }),
       UserModel.countDocuments({ status: "active" }),
       CollectionModel.countDocuments({ status: "active" }),
       NotificationJobModel.countDocuments({ status: "failed" }),
+      findBalanceDrift(),
     ]);
 
   // Ordered by how much each demands of the admin, not alphabetically. A tile with a
@@ -63,6 +73,14 @@ export default async function AdminDashboardPage() {
       description: "อีเมลที่ส่งไม่สำเร็จและควรลองส่งใหม่",
       count: failedJobs,
       icon: MailWarningIcon,
+      tone: "urgent",
+    },
+    {
+      href: "/admin/members?tab=members",
+      label: "ยอดคงเหลือไม่ตรงกัน",
+      description: "ยอดแคชที่ต้องตรวจสอบและคำนวณใหม่จากประวัติ",
+      count: balanceDrift.length,
+      icon: ScaleIcon,
       tone: "urgent",
     },
     {

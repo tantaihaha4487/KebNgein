@@ -3,6 +3,7 @@ import { isAuthorizedCronRequest } from "@/lib/auth/cron-auth";
 import { runDueCycles } from "@/lib/billing/run-due-cycles";
 import { reconcileCollectionStatuses } from "@/lib/billing/collection-completion";
 import { createDeadline } from "@/lib/runtime/deadline";
+import { detectAndAuditBalanceDrift } from "@/lib/balance/detect-balance-drift";
 
 /** Requirement §6.2/§13.3: Vercel Cron hits this on a schedule to run due recurring billing cycles. */
 export async function GET(request: Request) {
@@ -14,10 +15,18 @@ export async function GET(request: Request) {
   const result = await runDueCycles(null, deadline);
   // Safety net for collections whose last payment settled through a write path that
   // died before it could sync — completion is derived, so re-deriving it is free.
-  const skippedForBudget = deadline.expired();
-  const reconciled = skippedForBudget
+  const reconciled = deadline.expired()
     ? null
     : await reconcileCollectionStatuses({ deadline });
+  const detectedDrift = deadline.expired()
+    ? null
+    : await detectAndAuditBalanceDrift();
+  const skippedForBudget = deadline.expired();
 
-  return NextResponse.json({ ...result, reconciled, skippedForBudget });
+  return NextResponse.json({
+    ...result,
+    reconciled,
+    detectedDrift,
+    skippedForBudget,
+  });
 }
