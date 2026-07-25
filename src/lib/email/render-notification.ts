@@ -23,21 +23,36 @@ function textToHtml(text: string): string {
   return escapeHtml(text).replace(/\n/g, "<br>\n");
 }
 
-function wrapEmailHtml(bodyHtml: string, qrDataUrl?: string | null): string {
-  const qrBlock = qrDataUrl
-    ? `<p><img src="${qrDataUrl}" alt="PromptPay QR" width="240" height="240" style="display:block;margin:16px 0" /></p>`
+/**
+ * Content-ID of the inline PromptPay QR attachment. Mail clients (Gmail, Outlook, Apple Mail)
+ * strip `data:` URI images, which is why the QR must travel as a real inline attachment
+ * referenced with `cid:` rather than being base64-inlined into the src attribute.
+ */
+export const PROMPTPAY_QR_CID = "promptpay-qr";
+
+export type EmailAttachment = {
+  filename: string;
+  content: Buffer;
+  contentType: string;
+  /** Set => sent as an inline attachment, referenced from the HTML as `cid:<contentId>`. */
+  contentId?: string;
+};
+
+function wrapEmailHtml(bodyHtml: string, hasQr = false): string {
+  const qrBlock = hasQr
+    ? `<p><img src="cid:${PROMPTPAY_QR_CID}" alt="PromptPay QR" width="240" height="240" style="display:block;margin:16px 0" /></p>`
     : "";
   return `<div style="font-family:sans-serif;font-size:14px;line-height:1.6;color:#111">${bodyHtml}${qrBlock}</div>`;
 }
 
-export type RenderedEmail = { subject: string; html: string; text: string };
+export type RenderedEmail = { subject: string; html: string; text: string; attachments?: EmailAttachment[] };
 
 /** Requirement §19.2/§19.4: renders the admin-editable global template for a collection notice, with the PromptPay QR embedded inline. */
 export function renderCollectionNoticeEmail(
   template: { subject: string; body: string },
   data: CollectionNoticeTemplateData,
   settings: { promptPayId: string; appDisplayName: string },
-  qrDataUrl: string | null
+  qrPng: Buffer | null
 ): RenderedEmail {
   const values: Record<string, string> = {
     memberName: data.memberName,
@@ -61,7 +76,10 @@ export function renderCollectionNoticeEmail(
   return {
     subject: rendered.subject,
     text: rendered.body,
-    html: wrapEmailHtml(htmlBody, qrDataUrl),
+    html: wrapEmailHtml(htmlBody, qrPng != null),
+    attachments: qrPng
+      ? [{ filename: "promptpay-qr.png", content: qrPng, contentType: "image/png", contentId: PROMPTPAY_QR_CID }]
+      : undefined,
   };
 }
 

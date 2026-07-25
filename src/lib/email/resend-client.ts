@@ -1,10 +1,13 @@
 import { Resend } from "resend";
+import type { EmailAttachment } from "@/lib/email/render-notification";
 
 export type SendEmailInput = {
   to: string;
   subject: string;
   html: string;
   text: string;
+  /** Inline attachments (those with a contentId) are referenced from `html` as `cid:<contentId>`. */
+  attachments?: EmailAttachment[];
 };
 
 export type SendEmailResult = {
@@ -34,6 +37,7 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
     subject: input.subject,
     html: input.html,
     text: input.text,
+    attachments: input.attachments,
   });
 
   if (error || !data) {

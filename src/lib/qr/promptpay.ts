@@ -14,7 +14,7 @@ export async function generatePromptPayQrDataUrl(promptPayId: string, amountSata
   return QRCode.toDataURL(payload, { errorCorrectionLevel: "M", margin: 1, width: 320 });
 }
 
-/** PNG buffer — for embedding as an email attachment (Phase 7). */
+/** PNG buffer — for the inline `cid:` email attachment (mail clients strip `data:` URI images). */
 export async function generatePromptPayQrBuffer(promptPayId: string, amountSatang?: number): Promise<Buffer> {
   const payload = generatePromptPayPayload(promptPayId, amountSatang);
   return QRCode.toBuffer(payload, { errorCorrectionLevel: "M", margin: 1, width: 320 });

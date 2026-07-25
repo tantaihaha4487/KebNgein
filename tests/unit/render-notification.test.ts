@@ -4,6 +4,7 @@ import {
   escapeHtml,
   renderAdminSlipSubmittedEmail,
   renderCollectionNoticeEmail,
+  PROMPTPAY_QR_CID,
   renderPaymentRejectedEmail,
 } from "@/lib/email/render-notification";
 
@@ -45,14 +46,22 @@ describe("renderCollectionNoticeEmail", () => {
     assert.ok(result.html.includes("&lt;img"));
   });
 
-  test("embeds the QR image when a data URL is provided", () => {
-    const result = renderCollectionNoticeEmail(template, data, settings, "data:image/png;base64,abc123");
-    assert.ok(result.html.includes('<img src="data:image/png;base64,abc123"'));
+  // Mail clients strip `data:` URI images (they render as a broken image with only the alt
+  // text), so the QR must go out as an inline `cid:` attachment instead.
+  test("references the QR as a cid: inline attachment when a PNG is provided", () => {
+    const png = Buffer.from("fake-png-bytes");
+    const result = renderCollectionNoticeEmail(template, data, settings, png);
+    assert.ok(result.html.includes(`<img src="cid:${PROMPTPAY_QR_CID}"`));
+    assert.ok(!result.html.includes("data:image"));
+    assert.deepEqual(result.attachments, [
+      { filename: "promptpay-qr.png", content: png, contentType: "image/png", contentId: PROMPTPAY_QR_CID },
+    ]);
   });
 
-  test("omits the QR block when no data URL is provided", () => {
+  test("omits the QR block and attachment when no PNG is provided", () => {
     const result = renderCollectionNoticeEmail(template, data, settings, null);
     assert.ok(!result.html.includes("<img"));
+    assert.equal(result.attachments, undefined);
   });
 });
 

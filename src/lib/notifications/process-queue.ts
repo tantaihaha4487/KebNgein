@@ -8,7 +8,7 @@ import {
   renderCreditAvailableEmail,
   renderPaymentRejectedEmail,
 } from "@/lib/email/render-notification";
-import { generatePromptPayQrDataUrl } from "@/lib/qr/promptpay";
+import { generatePromptPayQrBuffer } from "@/lib/qr/promptpay";
 import type {
   AdminSlipSubmittedTemplateData,
   CollectionNoticeTemplateData,
@@ -71,7 +71,13 @@ export async function processNotificationQueue(): Promise<ProcessQueueResult> {
 
     try {
       const email = await renderJobEmail(job.type, job.templateData, settings);
-      const sent = await sendEmail({ to: job.recipientEmail, subject: email.subject, html: email.html, text: email.text });
+      const sent = await sendEmail({
+        to: job.recipientEmail,
+        subject: email.subject,
+        html: email.html,
+        text: email.text,
+        attachments: email.attachments,
+      });
       job.status = "sent";
       job.providerMessageId = sent.providerMessageId;
       job.lastError = null;
@@ -109,14 +115,14 @@ async function renderJobEmail(
   switch (type) {
     case "collection_notice": {
       const data = templateData as CollectionNoticeTemplateData;
-      const qrDataUrl = settings.promptPayId
-        ? await generatePromptPayQrDataUrl(settings.promptPayId, data.netAmountDueSatang)
+      const qrPng = settings.promptPayId
+        ? await generatePromptPayQrBuffer(settings.promptPayId, data.netAmountDueSatang)
         : null;
       return renderCollectionNoticeEmail(
         { subject: settings.emailTemplateSubject, body: settings.emailTemplateBody },
         data,
         settings,
-        qrDataUrl
+        qrPng
       );
     }
     case "payment_rejected":
