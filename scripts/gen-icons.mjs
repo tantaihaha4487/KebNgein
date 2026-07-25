@@ -4,8 +4,9 @@ import { mkdirSync } from "node:fs";
 const OUT_DIR = "/home/mashiro/Development/JavaScript/KebNgein/public/icons";
 mkdirSync(OUT_DIR, { recursive: true });
 
-const GREEN = "#15803d";
-const GREEN_DARK = "#0f5c2c";
+// Verdana Health navy (DESIGN.md Primary Navy → its darkest hover step).
+const NAVY = "#0F172A";
+const NAVY_DARK = "#020617";
 
 function flatIconSvg(size, { padding = 0 } = {}) {
   const inner = size - padding * 2;
@@ -15,8 +16,8 @@ function flatIconSvg(size, { padding = 0 } = {}) {
 <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="${GREEN}"/>
-      <stop offset="1" stop-color="${GREEN_DARK}"/>
+      <stop offset="0" stop-color="${NAVY}"/>
+      <stop offset="1" stop-color="${NAVY_DARK}"/>
     </linearGradient>
   </defs>
   <rect x="${padding}" y="${padding}" width="${inner}" height="${inner}" rx="${r}" fill="url(#g)"/>

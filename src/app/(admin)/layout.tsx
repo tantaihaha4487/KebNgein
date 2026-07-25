@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
+import { Suspense } from "react";
 import { TopNav } from "@/components/nav/top-nav";
+import { PageTransition } from "@/components/motion/page-transition";
+import { FormFeedbackToast } from "@/components/providers/form-feedback-toast";
 
 const ADMIN_NAV_ITEMS = [
   { href: "/admin", label: "แดชบอร์ด" },
@@ -29,7 +32,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <TopNav title="KebNgein แอดมิน" user={session.user} navItems={ADMIN_NAV_ITEMS} />
-      <div className="flex flex-1 flex-col">{children}</div>
+      <PageTransition>{children}</PageTransition>
+      {/* useSearchParams needs a Suspense boundary to keep the layout statically shaped. */}
+      <Suspense fallback={null}>
+        <FormFeedbackToast />
+      </Suspense>
     </div>
   );
 }
