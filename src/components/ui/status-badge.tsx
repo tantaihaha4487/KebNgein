@@ -40,7 +40,7 @@ import type {
  *   pending_review  amber     in motion, but not the user's turn to act
  *   paid            green     the ONLY green on the screen now that primary is navy
  *   rejected        red       needs action
- *   overdue         red+pulse the one status allowed to move
+ *   overdue         red       needs action, and the deadline has passed
  *
  * Every chip pairs an icon with its label so the distinction survives colour-blindness and
  * greyscale printing (DESIGN.md rule 8).
@@ -52,8 +52,6 @@ type StatusSpec = {
   label: string
   variant: Variant
   icon: LucideIcon
-  /** Reserved for the single status that earns motion. */
-  pulse?: boolean
 }
 
 const PAYMENT_STATUS: Record<PaymentStatus, StatusSpec> = {
@@ -62,7 +60,7 @@ const PAYMENT_STATUS: Record<PaymentStatus, StatusSpec> = {
   paid: { label: "จ่ายแล้ว", variant: "success", icon: CheckCircle2Icon },
   paid_by_credit: { label: "จ่ายด้วยเครดิต", variant: "success", icon: WalletIcon },
   rejected: { label: "ถูกปฏิเสธ", variant: "destructive", icon: XCircleIcon },
-  overdue: { label: "เกินกำหนด", variant: "destructive", icon: AlertTriangleIcon, pulse: true },
+  overdue: { label: "เกินกำหนด", variant: "destructive", icon: AlertTriangleIcon },
 }
 
 const COLLECTION_STATUS: Record<CollectionStatus, StatusSpec> = {
@@ -99,13 +97,7 @@ function StatusChip({ spec, className }: { spec: StatusSpec; className?: string 
   return (
     <Badge
       variant={spec.variant}
-      className={cn(
-        "gap-1.5",
-        // A slow 2s breathe. It reads as urgency only because nothing else on the screen
-        // moves at rest; globals.css disables it under prefers-reduced-motion.
-        spec.pulse && "animate-attention-pulse",
-        className
-      )}
+      className={cn("gap-1.5", className)}
     >
       <Icon aria-hidden />
       {spec.label}

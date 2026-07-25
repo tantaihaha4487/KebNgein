@@ -105,18 +105,7 @@
 
   /* Motion — mirrors src/lib/motion.ts so CSS and Framer Motion stay in step. */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-attention-pulse: attention-pulse 2s var(--ease-out-expo) infinite;
   --animate-check-draw: check-draw 0.4s var(--ease-out-expo) forwards;
-
-  @keyframes attention-pulse {
-    0%,
-    100% {
-      box-shadow: 0 0 0 0 color-mix(in srgb, var(--destructive) 0%, transparent);
-    }
-    50% {
-      box-shadow: 0 0 0 4px color-mix(in srgb, var(--destructive) 18%, transparent);
-    }
-  }
 
   @keyframes check-draw {
     from {
