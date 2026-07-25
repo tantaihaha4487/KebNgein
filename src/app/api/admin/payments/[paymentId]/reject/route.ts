@@ -43,14 +43,31 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
     return NextResponse.json({ error: "กรุณาระบุเหตุผลที่ปฏิเสธ" }, { status: 400 });
   }
 
-  payment.status = "rejected";
-  payment.reviewedBy = new mongoose.Types.ObjectId(admin.id);
-  payment.reviewedAt = new Date();
-  payment.rejectionReason = rejectionReason.slice(0, 1000);
-  await payment.save();
+  // Same conditional transition as approve: whichever of the two lands first owns the outcome, so
+  // a concurrent approve/reject can't leave the ledger credit from one and the rejection email
+  // from the other. See the comment in the approve route.
+  const rejected = await PaymentModel.findOneAndUpdate(
+    { _id: payment._id, status: "pending_review" },
+    {
+      $set: {
+        status: "rejected",
+        reviewedBy: new mongoose.Types.ObjectId(admin.id),
+        reviewedAt: new Date(),
+        rejectionReason: rejectionReason.slice(0, 1000),
+      },
+    },
+    { returnDocument: "after" }
+  );
+
+  if (!rejected) {
+    return NextResponse.json(
+      { error: "รายการนี้เพิ่งถูกตรวจสอบไปแล้ว กรุณารีเฟรชหน้า" },
+      { status: 409 }
+    );
+  }
 
   // Reopens the collection if this rejection undid the last settled payment.
-  await syncCollectionCompletion(payment.collectionId, { userId: admin.id, email: admin.email ?? "" });
+  await syncCollectionCompletion(rejected.collectionId, { userId: admin.id, email: admin.email ?? "" });
 
   await writeAuditLog({
     actorUserId: admin.id,
@@ -58,27 +75,28 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
     category: "payment",
     action: "rejected",
     entityType: "Payment",
-    entityId: payment._id,
-    metadata: { rejectionReason: payment.rejectionReason },
+    entityId: rejected._id,
+    metadata: { rejectionReason: rejected.rejectionReason },
   });
 
   const [member, collection] = await Promise.all([
-    UserModel.findById(payment.userId, { name: 1, email: 1 }).lean(),
-    CollectionModel.findById(payment.collectionId, { title: 1 }).lean(),
+    UserModel.findById(rejected.userId, { name: 1, email: 1 }).lean(),
+    CollectionModel.findById(rejected.collectionId, { title: 1 }).lean(),
   ]);
 
   if (member) {
     const appUrl = process.env.APP_URL ?? "";
     await enqueuePaymentRejectedNotice({
-      paymentId: payment._id,
-      collectionId: payment.collectionId,
-      recipientUserId: payment.userId,
+      paymentId: rejected._id,
+      collectionId: rejected.collectionId,
+      recipientUserId: rejected.userId,
       recipientEmail: member.email,
       templateData: {
         memberName: member.name,
         collectionTitle: collection?.title ?? "",
-        rejectionReason: payment.rejectionReason,
-        paymentUrl: `${appUrl}/payments/${payment._id}`,
+        // The persisted (truncated) reason from the winning transition, not the request body.
+        rejectionReason: rejected.rejectionReason ?? rejectionReason,
+        paymentUrl: `${appUrl}/payments/${rejected._id}`,
       },
     });
   }

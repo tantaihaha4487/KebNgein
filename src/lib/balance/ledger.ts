@@ -36,8 +36,41 @@ export async function writeLedgerEntry(input: WriteLedgerEntryInput): Promise<nu
   );
   if (!updatedUser) throw new Error(`writeLedgerEntry: user ${input.userId} not found`);
 
-  const balanceAfterSatang = updatedUser.balanceSatang;
+  await insertLedgerRow(input, updatedUser.balanceSatang);
+  return updatedUser.balanceSatang;
+}
 
+/**
+ * `writeLedgerEntry` with a minimum-balance condition on the `$inc`, returning null instead of
+ * applying the delta when the condition fails.
+ *
+ * The unconditional `$inc` above prevents *lost updates* — two concurrent deltas both land — but
+ * it cannot prevent *overspending*, because nothing ties the amount being deducted to the balance
+ * that was read to compute it. A member with 100 THB of credit and two open 100 THB payments could
+ * apply that credit to both: each request read the same 100, and each compare-and-swap guarded only
+ * its own payment row, so both matched and both deducted. Two bills settled from one credit, and a
+ * balance of -100.
+ *
+ * Folding the check into the update's own filter is what closes it — the balance is read and
+ * decremented in a single atomic operation, so the loser matches nothing.
+ */
+export async function tryWriteLedgerEntry(
+  input: WriteLedgerEntryInput & { requireBalanceAtLeastSatang: number }
+): Promise<number | null> {
+  await dbConnect();
+
+  const updatedUser = await UserModel.findOneAndUpdate(
+    { _id: input.userId, balanceSatang: { $gte: input.requireBalanceAtLeastSatang } },
+    { $inc: { balanceSatang: input.amountDeltaSatang } },
+    { returnDocument: "after" }
+  );
+  if (!updatedUser) return null; // insufficient balance, or another request got there first
+
+  await insertLedgerRow(input, updatedUser.balanceSatang);
+  return updatedUser.balanceSatang;
+}
+
+async function insertLedgerRow(input: WriteLedgerEntryInput, balanceAfterSatang: number): Promise<void> {
   await MemberBalanceLedgerModel.create({
     userId: input.userId,
     studentRecordId: input.studentRecordId,
@@ -49,8 +82,6 @@ export async function writeLedgerEntry(input: WriteLedgerEntryInput): Promise<nu
     reason: input.reason ?? null,
     actorUserId: input.actorUserId ?? null,
   });
-
-  return balanceAfterSatang;
 }
 
 /** Repairs User.balanceSatang by summing the full ledger — the cache is always recomputable, never authoritative. */

@@ -52,9 +52,41 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   }
   const paidAmountSatang = bahtToSatang(body.paidAmountBaht as number);
 
-  if (payment.activeSlipSubmissionId && body.correctedOcr) {
+  /*
+    The status check above is a friendly error, not the guard — between it and the write, another
+    admin (or the same one double-clicking) can approve the same payment. Both would have seen
+    pending_review, both would have saved, and both would have written a ledger entry, handing the
+    member twice the overpayment credit. The same window let an approve and a reject both
+    "succeed", leaving the ledger credit from one and the rejection email from the other.
+
+    With no transactions available, the transition itself has to be the guard: only one request can
+    move the row out of pending_review, and every side effect below hangs off that winner.
+  */
+  const approved = await PaymentModel.findOneAndUpdate(
+    { _id: payment._id, status: "pending_review" },
+    {
+      $set: {
+        status: "paid",
+        paidAmountSatang,
+        reviewedBy: new mongoose.Types.ObjectId(admin.id),
+        reviewedAt: new Date(),
+        adminReviewNote: body.note?.trim() || null,
+      },
+    },
+    { returnDocument: "after" }
+  );
+
+  if (!approved) {
+    return NextResponse.json(
+      { error: "รายการนี้เพิ่งถูกตรวจสอบไปแล้ว กรุณารีเฟรชหน้า" },
+      { status: 409 }
+    );
+  }
+
+  // After the CAS, so a losing admin can't overwrite the winner's corrections.
+  if (approved.activeSlipSubmissionId && body.correctedOcr) {
     const corrected = body.correctedOcr;
-    await SlipSubmissionModel.findByIdAndUpdate(payment.activeSlipSubmissionId, {
+    await SlipSubmissionModel.findByIdAndUpdate(approved.activeSlipSubmissionId, {
       $set: {
         "adminCorrectedFields.amountSatang": isValidPositiveAmountBaht(corrected.amountBaht)
           ? bahtToSatang(corrected.amountBaht as number)
@@ -66,26 +98,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
     });
   }
 
-  const delta = computeReviewBalanceDelta(payment.netAmountDueSatang, paidAmountSatang);
+  // Computed from the returned document, not the earlier read. Safe by construction: apply-credit
+  // only moves netAmountDueSatang while the payment is unpaid/rejected, never pending_review.
+  const delta = computeReviewBalanceDelta(approved.netAmountDueSatang, paidAmountSatang);
 
-  payment.status = "paid";
-  payment.paidAmountSatang = paidAmountSatang;
-  payment.reviewedBy = new mongoose.Types.ObjectId(admin.id);
-  payment.reviewedAt = new Date();
-  payment.adminReviewNote = body.note?.trim() || null;
-  await payment.save();
-
-  await syncCollectionCompletion(payment.collectionId, { userId: admin.id, email: admin.email ?? "" });
+  await syncCollectionCompletion(approved.collectionId, { userId: admin.id, email: admin.email ?? "" });
 
   if (delta.sourceType) {
-    const collection = await CollectionModel.findById(payment.collectionId, { title: 1 }).lean();
+    const collection = await CollectionModel.findById(approved.collectionId, { title: 1 }).lean();
     await writeLedgerEntry({
-      userId: payment.userId,
-      studentRecordId: payment.studentRecordId,
+      userId: approved.userId,
+      studentRecordId: approved.studentRecordId,
       sourceType: delta.sourceType,
       amountDeltaSatang: delta.amountDeltaSatang,
-      collectionId: payment.collectionId,
-      paymentId: payment._id,
+      collectionId: approved.collectionId,
+      paymentId: approved._id,
       reason: `ส่วนต่างจากการตรวจสอบสลิป: ${collection?.title ?? ""}`,
       actorUserId: admin.id,
     });
@@ -93,7 +120,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
     // §18.6: an overpayment is the main way credit appears while other payments are still
     // open — let the member know they can spend it instead of transferring again.
     if (delta.sourceType === "overpayment") {
-      await notifyCreditAvailable(payment.userId);
+      await notifyCreditAvailable(approved.userId);
     }
   }
 
@@ -103,10 +130,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
     category: "payment",
     action: "approved",
     entityType: "Payment",
-    entityId: payment._id,
+    entityId: approved._id,
     metadata: {
       paidAmountSatang,
-      netAmountDueSatang: payment.netAmountDueSatang,
+      netAmountDueSatang: approved.netAmountDueSatang,
       balanceDeltaSatang: delta.amountDeltaSatang,
     },
   });
