@@ -140,12 +140,17 @@ export function UrgentCollectionForm() {
               การยืนยันจะสร้างรายการเก็บเงินทันทีและส่งอีเมลแจ้งสมาชิกที่มียอดต้องจ่าย
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {/*
+            The email preview renders an admin-editable template of unbounded length, so
+            this region scrolls on its own — otherwise a long body pushes the confirm/cancel
+            footer past the bottom of the viewport and the dialog can't be completed.
+          */}
           {preview && (
-            <div className="flex flex-col gap-3 text-sm">
+            <div className="flex max-h-[50vh] flex-col gap-3 overflow-y-auto text-sm">
               <div className="grid grid-cols-2 gap-2 rounded-lg border p-3">
                 <span className="text-muted-foreground">จำนวนสมาชิก</span>
                 <span className="text-right font-medium">{preview.memberCount} คน</span>
-                <span className="text-muted-foreground">ยอดรวมก่อนปรับเครดิต/หนี้</span>
+                <span className="text-muted-foreground">ยอดรวมตั้งต้น (ก่อนหักเครดิตและบวกยอดค้าง)</span>
                 <span className="text-right font-medium">{formatBahtWithUnit(preview.totalAmountSatang)}</span>
                 <span className="text-muted-foreground">วันครบกำหนด</span>
                 <span className="text-right font-medium">{dueDate}</span>
