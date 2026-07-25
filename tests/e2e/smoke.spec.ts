@@ -76,10 +76,17 @@ test.describe("smoke", () => {
         await page.getByLabel("จำนวนเงินต่อคน (บาท)").fill("100");
         const confirmDialog = page.getByRole("alertdialog");
         await clickUntilVisible(page.getByRole("button", { name: "ตรวจสอบก่อนสร้างรายการ" }), confirmDialog);
-        await expect(async () => {
-          await confirmDialog.getByRole("button", { name: "ยืนยันสร้างรายการ" }).click();
-          await expect(page).toHaveURL(/\/admin\/collections\/[a-f0-9]+$/, { timeout: 1000 });
-        }).toPass({ timeout: 10_000 });
+        /*
+          Deliberately a single click, not a retry loop. The dialog is already open and
+          hydrated by this point, so there is no click to retry — and the previous
+          click-then-assert-URL-within-1s loop made every slow navigation fire another
+          click, creating a duplicate collection each time. Creating a collection bills
+          every eligible member one payment at a time and then dev-compiles the detail
+          route, which routinely takes longer than a second, so the URL gets the default
+          expect timeout instead.
+        */
+        await confirmDialog.getByRole("button", { name: "ยืนยันสร้างรายการ" }).click();
+        await expect(page).toHaveURL(/\/admin\/collections\/[a-f0-9]+$/);
         const collectionId = page.url().match(/\/admin\/collections\/([a-f0-9]+)$/)?.[1];
 
         // Member logs in (replaces the admin session cookie in this context)

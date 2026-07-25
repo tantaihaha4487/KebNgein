@@ -27,6 +27,11 @@ function randomStudentId(): string {
   return Array.from({ length: 11 }, () => Math.floor(Math.random() * 10)).join("");
 }
 
+/** A due date comfortably in the future, so payments never render as overdue mid-test. */
+function futureDateIso(): string {
+  return new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 async function loginAsAdmin(context: BrowserContext): Promise<void> {
   await loginAs(context, {
     email: `e2e-collections-admin-${randomUUID()}@ubu.ac.th`,
@@ -150,6 +155,10 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
       await page.getByLabel("หัวข้อรายการ").fill(title);
       await page.getByLabel("เหตุผล").fill("E2E test reason");
       await page.getByLabel("จำนวนเงินต่อคน (บาท)").fill("100");
+      // The form defaults the due date to *today*, which parses to midnight and is
+      // therefore already past by any afternoon run — the row would render "เกินกำหนด"
+      // instead of "ยังไม่จ่าย". Pin a future date so the assertion is time-independent.
+      await page.getByLabel("วันครบกำหนด").fill(futureDateIso());
       const confirmDialog = page.getByRole("alertdialog");
       await clickUntilVisible(page.getByRole("button", { name: "ตรวจสอบก่อนสร้างรายการ" }), confirmDialog);
       await expect(confirmDialog).toContainText("คน");
