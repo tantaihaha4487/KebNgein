@@ -45,9 +45,11 @@ type OcrFields = {
 export function SlipUploadForm({
   paymentId,
   netAmountDueSatang,
+  isReplacement = false,
 }: {
   paymentId: string;
   netAmountDueSatang: number;
+  isReplacement?: boolean;
 }) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -56,6 +58,8 @@ export function SlipUploadForm({
   const [dragging, setDragging] = useState(false);
   const [compressing, setCompressing] = useState(false);
   const [paidAmountBaht, setPaidAmountBaht] = useState(String(satangToBaht(netAmountDueSatang)));
+  const [amountDirty, setAmountDirty] = useState(false);
+  const amountDirtyRef = useRef(false);
   const [note, setNote] = useState("");
   const [ocrRawText, setOcrRawText] = useState<string | null>(null);
   const [ocrFields, setOcrFields] = useState<OcrFields | null>(null);
@@ -63,6 +67,8 @@ export function SlipUploadForm({
   const [ocrRunning, setOcrRunning] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [succeeded, setSucceeded] = useState(false);
+  const ocrWorkerRef = useRef<Awaited<ReturnType<TesseractModule["createWorker"]>> | null>(null);
+  const ocrRunIdRef = useRef(0);
 
   // Revoke the last object URL when the component goes away, not just when it's replaced.
   useEffect(() => {
@@ -72,6 +78,7 @@ export function SlipUploadForm({
   }, [previewUrl]);
 
   async function handleFileChange(selected: File | null) {
+    if (ocrRunning) await cancelOcr();
     setOcrError(null);
     setOcrFields(null);
     setOcrRawText(null);
@@ -116,11 +123,13 @@ export function SlipUploadForm({
   }
 
   async function runOcr(target: File) {
+    const runId = ++ocrRunIdRef.current;
     setOcrRunning(true);
     setOcrError(null);
     let worker: Awaited<ReturnType<TesseractModule["createWorker"]>> | null = null;
     try {
       const Tesseract = await import("tesseract.js");
+      if (runId !== ocrRunIdRef.current) return;
       // tha+eng (both langs loaded together — slips mix Thai labels with Latin/digit
       // reference numbers), PSM 6 "assume a single uniform block of text" (matches a
       // slip's stacked label/value layout). OEM is LSTM_ONLY, not the combined
@@ -130,24 +139,40 @@ export function SlipUploadForm({
       // requested, but components are not present") — verified against real slip images
       // during manual testing. LSTM_ONLY produces identical output with no such error.
       worker = await Tesseract.createWorker("tha+eng", Tesseract.OEM.LSTM_ONLY);
+      if (runId !== ocrRunIdRef.current) {
+        await worker.terminate();
+        return;
+      }
+      ocrWorkerRef.current = worker;
       await worker.setParameters({ tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK });
       const result = await worker.recognize(target);
+      if (runId !== ocrRunIdRef.current) return;
       const rawText = result.data.text;
       setOcrRawText(rawText);
       const parsed = parseSlipOcrText(rawText);
       setOcrFields(parsed);
-      if (parsed.amountSatang != null) {
+      if (parsed.amountSatang != null && !amountDirtyRef.current) {
         setPaidAmountBaht(String(satangToBaht(parsed.amountSatang)));
       }
     } catch {
-      setOcrError(SAFE_ERROR_MESSAGES_TH.ocrFailed);
+      if (runId === ocrRunIdRef.current) setOcrError(SAFE_ERROR_MESSAGES_TH.ocrFailed);
     } finally {
+      if (ocrWorkerRef.current === worker) ocrWorkerRef.current = null;
       await worker?.terminate();
-      setOcrRunning(false);
+      if (runId === ocrRunIdRef.current) setOcrRunning(false);
     }
   }
 
-  function clearFile() {
+  async function cancelOcr() {
+    ocrRunIdRef.current += 1;
+    const worker = ocrWorkerRef.current;
+    ocrWorkerRef.current = null;
+    if (worker) await worker.terminate();
+    setOcrRunning(false);
+  }
+
+  async function clearFile() {
+    if (ocrRunning) await cancelOcr();
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setFile(null);
     setPreviewUrl(null);
@@ -168,6 +193,9 @@ export function SlipUploadForm({
       return;
     }
 
+    // OCR is advisory. Submit exactly what is currently in the form, even if recognition is
+    // still downloading or running in the background.
+    if (ocrRunning) await cancelOcr();
     setSubmitting(true);
     try {
       const formData = new FormData();
@@ -218,7 +246,8 @@ export function SlipUploadForm({
     Number.isFinite(enteredBaht) && enteredBaht > 0
       ? bahtToSatang(enteredBaht) - netAmountDueSatang
       : 0;
-  const busy = compressing || ocrRunning || submitting || succeeded;
+  const busy = compressing || submitting || succeeded;
+  const ocrAmountSuggestionSatang = amountDirty ? ocrFields?.amountSatang ?? null : null;
 
   return (
     <div className="flex flex-col gap-5">
@@ -333,6 +362,9 @@ export function SlipUploadForm({
           >
             <ScanLineIcon className="size-4 animate-pulse" aria-hidden />
             กำลังอ่านข้อมูลจากสลิป...
+            <Button type="button" size="xs" variant="outline" onClick={cancelOcr}>
+              ข้าม
+            </Button>
           </m.p>
         )}
 
@@ -345,7 +377,14 @@ export function SlipUploadForm({
             transition={{ duration: DURATION.default, ease: EASE_OUT }}
           >
             <Alert variant="destructive">
-              <AlertDescription>{ocrError}</AlertDescription>
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                <span>{ocrError}</span>
+                {file && (
+                  <Button type="button" size="xs" variant="outline" onClick={() => runOcr(file)}>
+                    ลองอ่านใหม่
+                  </Button>
+                )}
+              </AlertDescription>
             </Alert>
           </m.div>
         )}
@@ -367,6 +406,17 @@ export function SlipUploadForm({
                   : "ไม่พบยอดเงิน"}
                 {ocrFields.referenceId ? ` · เลขที่รายการ ${ocrFields.referenceId}` : ""} —
                 กรุณาตรวจสอบยอดที่จ่ายด้านล่างอีกครั้ง
+                {ocrAmountSuggestionSatang != null && (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    className="mt-2"
+                    onClick={() => setPaidAmountBaht(String(satangToBaht(ocrAmountSuggestionSatang)))}
+                  >
+                    ใช้ยอดนี้
+                  </Button>
+                )}
               </AlertDescription>
             </Alert>
           </m.div>
@@ -382,7 +432,11 @@ export function SlipUploadForm({
           step="0.01"
           inputMode="decimal"
           value={paidAmountBaht}
-          onChange={(e) => setPaidAmountBaht(e.target.value)}
+          onChange={(e) => {
+            amountDirtyRef.current = true;
+            setAmountDirty(true);
+            setPaidAmountBaht(e.target.value);
+          }}
           className="font-money"
         />
         <p className="text-caption text-subtle-foreground">
@@ -424,6 +478,8 @@ export function SlipUploadForm({
             <Loader2Icon className="animate-spin" aria-hidden />
             กำลังส่ง...
           </>
+        ) : isReplacement ? (
+          "ส่งสลิปฉบับใหม่"
         ) : (
           "ส่งสลิป"
         )}

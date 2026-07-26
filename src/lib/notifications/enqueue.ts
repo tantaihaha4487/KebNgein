@@ -58,6 +58,28 @@ export async function enqueueCollectionNotice(input: EnqueueCollectionNoticeInpu
   }
 }
 
+export type EnqueueManualResendInput = {
+  paymentId: Types.ObjectId | string;
+  collectionId: Types.ObjectId | string;
+  recipientUserId: Types.ObjectId | string;
+  recipientEmail: string;
+  templateData: CollectionNoticeTemplateData;
+};
+
+/** Requirement §19.3/§15.2: enqueue a deliberate resend without touching collection_notice dedup. */
+export async function enqueueManualResend(input: EnqueueManualResendInput): Promise<void> {
+  await dbConnect();
+  await NotificationJobModel.create({
+    type: "manual_resend",
+    recipientEmail: input.recipientEmail,
+    recipientUserId: input.recipientUserId,
+    collectionId: input.collectionId,
+    paymentId: input.paymentId,
+    templateData: input.templateData,
+    scheduledFor: new Date(),
+  });
+}
+
 export type PaymentRejectedTemplateData = {
   memberName: string;
   collectionTitle: string;

@@ -4,6 +4,7 @@ import {
   escapeHtml,
   renderAdminSlipSubmittedEmail,
   renderCollectionNoticeEmail,
+  renderManualResendEmail,
   PROMPTPAY_QR_CID,
   renderPaymentRejectedEmail,
 } from "@/lib/email/render-notification";
@@ -68,6 +69,30 @@ describe("renderCollectionNoticeEmail", () => {
     const result = renderCollectionNoticeEmail(template, data, settings, null);
     assert.ok(!result.html.includes("<img"));
     assert.equal(result.attachments, undefined);
+  });
+});
+
+describe("renderManualResendEmail", () => {
+  test("uses the editable collection template and inline QR exactly like the first notice", () => {
+    const result = renderManualResendEmail(
+      { subject: "{collectionTitle}", body: "สวัสดี {memberName} {netAmountDue}" },
+      {
+        memberName: "สมาชิก",
+        collectionTitle: "ค่าทดสอบ",
+        reason: "",
+        dueDate: "2026-07-26T00:00:00.000Z",
+        originalAmountSatang: 10000,
+        balanceAppliedSatang: 0,
+        netAmountDueSatang: 10000,
+        studentId: "65000000001",
+        paymentUrl: "https://example.test/payments/1",
+      },
+      { promptPayId: "0812345678", appDisplayName: "KebNgein" },
+      Buffer.from("qr")
+    );
+    assert.equal(result.subject, "ค่าทดสอบ");
+    assert.match(result.text, /100\.00/);
+    assert.ok(result.html.includes(`cid:${PROMPTPAY_QR_CID}`));
   });
 });
 

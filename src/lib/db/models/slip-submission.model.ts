@@ -15,6 +15,8 @@ const slipSubmissionSchema = new Schema(
     ocrExtractedDateTime: { type: Date, default: null },
     ocrExtractedReferenceId: { type: String, default: null },
     ocrExtractedReceiverText: { type: String, default: null },
+    supersededAt: { type: Date, default: null },
+    supersededBy: { type: Schema.Types.ObjectId, ref: "SlipSubmission", default: null },
     adminCorrectedFields: {
       amountSatang: { type: Number, default: null },
       dateTime: { type: Date, default: null },

@@ -1,13 +1,11 @@
 import { GridFSBucket, ObjectId } from "mongodb";
 import { dbConnect } from "@/lib/db/connect";
 
-const BUCKET_NAME = "slips";
-
-async function getBucket(): Promise<GridFSBucket> {
+async function getBucket(bucketName: string): Promise<GridFSBucket> {
   const mongoose = await dbConnect();
   const db = mongoose.connection.db;
   if (!db) throw new Error("gridfs: no active database connection");
-  return new GridFSBucket(db, { bucketName: BUCKET_NAME });
+  return new GridFSBucket(db, { bucketName });
 }
 
 /** Uploads a slip file's bytes to the "slips" GridFS bucket, returning the new file's ObjectId. */
@@ -16,13 +14,20 @@ export async function uploadSlipFile(
   filename: string,
   contentType: string
 ): Promise<ObjectId> {
-  const bucket = await getBucket();
+  const bucket = await getBucket("slips");
   return new Promise((resolve, reject) => {
     const uploadStream = bucket.openUploadStream(filename, { metadata: { contentType } });
     uploadStream.once("error", reject);
     uploadStream.once("finish", () => resolve(uploadStream.id as ObjectId));
     uploadStream.end(buffer);
   });
+}
+
+/** Removes a just-uploaded file when a later payment CAS loses to another state change. */
+export async function deleteSlipFile(fileId: ObjectId | string): Promise<void> {
+  const bucket = await getBucket("slips");
+  const id = typeof fileId === "string" ? new ObjectId(fileId) : fileId;
+  await bucket.delete(id);
 }
 
 export type SlipFile = {
@@ -32,7 +37,7 @@ export type SlipFile = {
 
 /** Reads a slip file's full bytes back out of GridFS, or null if the file doesn't exist. */
 export async function downloadSlipFile(fileId: ObjectId | string): Promise<SlipFile | null> {
-  const bucket = await getBucket();
+  const bucket = await getBucket("slips");
   const id = typeof fileId === "string" ? new ObjectId(fileId) : fileId;
 
   const files = await bucket.find({ _id: id }).toArray();

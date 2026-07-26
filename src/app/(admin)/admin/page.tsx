@@ -4,7 +4,9 @@ import {
   ChevronRightIcon,
   ClipboardCheckIcon,
   MailWarningIcon,
+  PlayCircleIcon,
   ScaleIcon,
+  UploadIcon,
   UserCheckIcon,
   UsersIcon,
   type LucideIcon,
@@ -18,6 +20,8 @@ import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, NotificationJobModel, PaymentModel, UserModel } from "@/lib/db/models";
 import { cn } from "@/lib/utils";
 import { findBalanceDrift } from "@/lib/balance/detect-balance-drift";
+import { getAdminDashboardSummary } from "@/lib/billing/dashboard-summary";
+import { formatBahtWithUnit } from "@/lib/validation/amount";
 
 export default async function AdminDashboardPage() {
   await dbConnect();
@@ -29,6 +33,7 @@ export default async function AdminDashboardPage() {
     activeCollections,
     failedJobs,
     balanceDrift,
+    dashboardSummary,
   ] =
     await Promise.all([
       UserModel.countDocuments({ status: "pending" }),
@@ -37,6 +42,7 @@ export default async function AdminDashboardPage() {
       CollectionModel.countDocuments({ status: "active" }),
       NotificationJobModel.countDocuments({ status: "failed" }),
       findBalanceDrift(),
+      getAdminDashboardSummary(),
     ]);
 
   // Ordered by how much each demands of the admin, not alphabetically. A tile with a
@@ -116,6 +122,41 @@ export default async function AdminDashboardPage() {
         </div>
       </FadeIn>
 
+      <FadeIn delay={0.05}>
+        <Card>
+          <CardHeader>
+            <CardTitle>ภาพรวมการเงิน</CardTitle>
+            <CardDescription>รวมเฉพาะรายการชำระเงินในรายการเก็บเงินที่กำลังเปิดอยู่</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <p className="text-body-sm text-subtle-foreground">ยอดที่คาดว่าจะได้รับ</p>
+              <p className="font-money text-h3 text-foreground">
+                {formatBahtWithUnit(dashboardSummary.totalExpectedSatang)}
+              </p>
+            </div>
+            <div>
+              <p className="text-body-sm text-subtle-foreground">ยอดที่ได้รับแล้ว</p>
+              <p className="font-money text-h3 text-success-foreground">
+                {formatBahtWithUnit(dashboardSummary.totalPaidSatang)}
+              </p>
+            </div>
+            <div>
+              <p className="text-body-sm text-subtle-foreground">ยอดคงค้างสุทธิ</p>
+              <p className="font-money text-h3 text-warning-foreground">
+                {formatBahtWithUnit(dashboardSummary.totalOutstandingSatang)}
+              </p>
+            </div>
+            <div>
+              <p className="text-body-sm text-subtle-foreground">รายการเกินกำหนด</p>
+              <p className="font-money text-h3 text-destructive-hover">
+                {dashboardSummary.overdueCount.toLocaleString("th-TH")} รายการ
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      </FadeIn>
+
       <StaggerList className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {tiles.map((tile) => {
           const Icon = tile.icon;
@@ -187,6 +228,14 @@ export default async function AdminDashboardPage() {
             </Link>
             <Link href="/admin/settings" className={cn(buttonVariants({ variant: "outline" }))}>
               ตั้งค่าระบบ
+            </Link>
+            <Link href="/admin/collections" className={cn(buttonVariants({ variant: "outline" }))}>
+              <PlayCircleIcon aria-hidden />
+              รันรอบที่ถึงกำหนด
+            </Link>
+            <Link href="/admin/students?import=1" className={cn(buttonVariants({ variant: "outline" }))}>
+              <UploadIcon aria-hidden />
+              นำเข้ารายชื่อนักศึกษา
             </Link>
           </CardContent>
         </Card>

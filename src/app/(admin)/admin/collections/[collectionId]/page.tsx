@@ -4,6 +4,7 @@ import { CollectionStatusBadge, PaymentStatusBadge } from "@/components/ui/statu
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ExportCsvDialog } from "@/components/admin/export-csv-dialog";
+import { ManualResendButton } from "@/components/admin/manual-resend-button";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel } from "@/lib/db/models";
 import { splitBalanceApplied } from "@/lib/billing/balance-breakdown";
@@ -77,6 +78,7 @@ export default async function AdminCollectionDetailPage({
                 <TableHead>ยอดค้างยกมา</TableHead>
                 <TableHead>ยอดที่ต้องจ่าย</TableHead>
                 <TableHead>สถานะ</TableHead>
+                <TableHead className="text-right">การดำเนินการ</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -100,6 +102,9 @@ export default async function AdminCollectionDetailPage({
                         status={payment.status as PaymentStatus}
                         dueDate={collection.dueDate}
                       />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <ManualResendButton paymentId={String(payment._id)} />
                     </TableCell>
                   </TableRow>
                 );

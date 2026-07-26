@@ -19,9 +19,9 @@ const ERROR_MESSAGES: Record<string, string> = {
 export default async function AdminStudentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; import?: string }>;
 }) {
-  const { error } = await searchParams;
+  const { error, import: importParam } = await searchParams;
 
   await dbConnect();
   const students = await StudentRecordModel.find({})
@@ -34,7 +34,7 @@ export default async function AdminStudentsPage({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="font-heading text-h2 text-foreground">รายชื่อนักศึกษา</h1>
         <div className="flex gap-2">
-          <CsvImportDialog />
+          <CsvImportDialog initialOpen={importParam === "1"} />
           <AddStudentDialog />
         </div>
       </div>

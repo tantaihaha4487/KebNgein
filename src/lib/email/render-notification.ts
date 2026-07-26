@@ -94,6 +94,9 @@ export function renderCollectionNoticeEmail(
   };
 }
 
+/** Manual resend uses the same template and QR rendering as the original collection notice. */
+export const renderManualResendEmail = renderCollectionNoticeEmail;
+
 /** Requirement §17.5: fixed (non-customizable) rejection notice to the member. */
 export function renderPaymentRejectedEmail(data: PaymentRejectedTemplateData): RenderedEmail {
   const text = `สวัสดี ${data.memberName}

@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import { AuthorizationError, requireActiveMember } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
-import { uploadSlipFile } from "@/lib/storage/gridfs";
+import { deleteSlipFile, uploadSlipFile } from "@/lib/storage/gridfs";
 import { validateSlipFile } from "@/lib/validation/slip-upload";
 import { detectDuplicateSlip } from "@/lib/validation/duplicate-slip";
 import { isValidPositiveAmountBaht, bahtToSatang } from "@/lib/validation/amount";
@@ -34,9 +34,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
     return NextResponse.json({ error: "ไม่พบรายการที่ต้องชำระ" }, { status: 404 });
   }
 
-  if (payment.status === "pending_review") {
-    return NextResponse.json({ error: "มีสลิปที่รอตรวจสอบอยู่แล้ว กรุณารอผลการตรวจสอบ" }, { status: 400 });
-  }
   if (payment.status === "paid" || payment.status === "paid_by_credit") {
     return NextResponse.json({ error: "รายการนี้ชำระเงินแล้ว" }, { status: 400 });
   }
@@ -84,6 +81,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
 
   const duplicateWarning = await detectDuplicateSlip(validation.fileHash, ocrReferenceId);
 
+  const previousActiveSlipSubmissionId = payment.activeSlipSubmissionId;
   const slipSubmission = await SlipSubmissionModel.create({
     paymentId: payment._id,
     userId: user.id,
@@ -100,35 +98,78 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
     ocrExtractedReceiverText: ocrReceiverText,
   });
 
-  payment.activeSlipSubmissionId = slipSubmission._id;
-  payment.status = "pending_review";
-  payment.duplicateWarning = duplicateWarning;
-  await payment.save();
+  const updatedPayment = await PaymentModel.findOneAndUpdate(
+    {
+      _id: payment._id,
+      userId: user.id,
+      status: payment.status,
+      activeSlipSubmissionId: previousActiveSlipSubmissionId,
+    },
+    {
+      $set: {
+        activeSlipSubmissionId: slipSubmission._id,
+        status: "pending_review",
+        duplicateWarning,
+        rejectionReason: null,
+        reviewedBy: null,
+        reviewedAt: null,
+        adminReviewNote: null,
+      },
+    },
+    { returnDocument: "after" }
+  );
+
+  if (!updatedPayment) {
+    await SlipSubmissionModel.deleteOne({ _id: slipSubmission._id });
+    try {
+      await deleteSlipFile(gridfsFileId);
+    } catch {
+      // The database state is safe; a rare cleanup failure only leaves an unreachable GridFS file.
+    }
+    return NextResponse.json(
+      {
+        error:
+          payment.status === "pending_review"
+            ? "รายการนี้เพิ่งถูกตรวจสอบแล้ว กรุณารีเฟรชหน้า"
+            : "รายการนี้เพิ่งถูกอัปเดต กรุณารีเฟรชหน้าแล้วลองใหม่",
+      },
+      { status: 409 }
+    );
+  }
+
+  if (previousActiveSlipSubmissionId) {
+    await SlipSubmissionModel.findOneAndUpdate(
+      { _id: previousActiveSlipSubmissionId, paymentId: payment._id },
+      { $set: { supersededAt: new Date(), supersededBy: slipSubmission._id } },
+      { returnDocument: "after" }
+    );
+  }
 
   await writeAuditLog({
     actorUserId: user.id,
     actorEmail: user.email ?? "",
     category: "payment",
-    action: "slip_submitted",
+    action: payment.status === "pending_review" ? "slip_replaced" : "slip_submitted",
     entityType: "Payment",
     entityId: payment._id,
     metadata: {
       slipSubmissionId: String(slipSubmission._id),
       submittedPaidAmountSatang: slipSubmission.submittedPaidAmountSatang,
       duplicateWarning,
+      replacedSlipSubmissionId: previousActiveSlipSubmissionId ? String(previousActiveSlipSubmissionId) : null,
     },
   });
 
-  const collection = await CollectionModel.findById(payment.collectionId, { title: 1 }).lean();
+  const collection = await CollectionModel.findById(updatedPayment.collectionId, { title: 1 }).lean();
   const appUrl = process.env.APP_URL ?? "";
   await enqueueAdminSlipSubmittedNotice({
-    paymentId: payment._id,
-    collectionId: payment.collectionId,
+    paymentId: updatedPayment._id,
+    collectionId: updatedPayment.collectionId,
     templateData: {
       memberName: user.name ?? "",
       collectionTitle: collection?.title ?? "",
       submittedPaidAmountSatang: slipSubmission.submittedPaidAmountSatang,
-      reviewUrl: `${appUrl}/admin/payments/${payment._id}`,
+      reviewUrl: `${appUrl}/admin/payments/${updatedPayment._id}`,
     },
   });
 

@@ -19,10 +19,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 type RowError = { row: number; message: string };
 
-export function CsvImportDialog() {
+export function CsvImportDialog({ initialOpen = false }: { initialOpen?: boolean }) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const [errors, setErrors] = useState<RowError[]>([]);
   const [submitting, setSubmitting] = useState(false);
 

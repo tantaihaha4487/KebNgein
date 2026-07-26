@@ -1,16 +1,9 @@
-import Link from "next/link";
 import mongoose from "mongoose";
-import { Badge } from "@/components/ui/badge";
-import { PaymentStatusBadge } from "@/components/ui/status-badge";
-import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PaymentFilters } from "@/components/admin/payment-filters";
+import { BulkApproveBar, type BulkPaymentRow } from "@/components/admin/bulk-approve-bar";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { isOverdue } from "@/lib/billing/overdue";
-import { formatBahtWithUnit } from "@/lib/validation/amount";
-import { cn } from "@/lib/utils";
 import type { PaymentStatus } from "@/lib/constants";
 
 const STATUS_PRIORITY: Record<PaymentStatus, number> = {
@@ -58,7 +51,7 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
 
   const query = params.q?.trim().toLowerCase() ?? "";
 
-  let rows = payments.map((payment) => {
+  let rows: BulkPaymentRow[] = payments.map((payment) => {
     const collection = collectionById.get(String(payment.collectionId));
     const member = collection?.memberSnapshot?.find((m) => String(m.studentRecordId) === String(payment.studentRecordId));
     const activeSlip = activeSlipByPaymentId.get(String(payment._id));
@@ -77,9 +70,9 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
       submittedPaidAmountSatang: activeSlip?.submittedPaidAmountSatang ?? null,
       status,
       displayStatus,
-      dueDate,
+      dueDate: dueDate.toISOString(),
       hasMismatch,
-      hasDuplicate,
+      hasDuplicate: Boolean(hasDuplicate),
     };
   });
 
@@ -95,7 +88,7 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
   rows.sort((a, b) => {
     const priorityDiff = STATUS_PRIORITY[a.status] - STATUS_PRIORITY[b.status];
     if (priorityDiff !== 0) return priorityDiff;
-    return a.dueDate.getTime() - b.dueDate.getTime();
+    return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
   });
 
   return (
@@ -114,57 +107,7 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
         }}
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>รายการ ({rows.length})</CardTitle>
-          <CardDescription>รายการที่รอตรวจสอบจะแสดงก่อนเสมอ</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>รายการเก็บเงิน</TableHead>
-                <TableHead>ชื่อ</TableHead>
-                <TableHead>รหัสนักศึกษา</TableHead>
-                <TableHead>ยอดที่ต้องจ่าย</TableHead>
-                <TableHead>ยอดที่แจ้ง</TableHead>
-                <TableHead>สถานะ</TableHead>
-                <TableHead className="text-right">การดำเนินการ</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell>{row.collectionTitle}</TableCell>
-                  <TableCell>{row.memberName}</TableCell>
-                  <TableCell>{row.studentId}</TableCell>
-                  <TableCell>{formatBahtWithUnit(row.netAmountDueSatang)}</TableCell>
-                  <TableCell>
-                    {row.submittedPaidAmountSatang == null ? (
-                      "-"
-                    ) : (
-                      <span className={row.hasMismatch ? "font-medium text-destructive" : ""}>
-                        {formatBahtWithUnit(row.submittedPaidAmountSatang)}
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap gap-1">
-                      <PaymentStatusBadge status={row.status} dueDate={row.dueDate} />
-                      {row.hasDuplicate && <Badge variant="destructive">สงสัยซ้ำ</Badge>}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Link href={`/admin/payments/${row.id}`} className={cn(buttonVariants({ size: "sm", variant: "outline" }))}>
-                      ดูรายละเอียด
-                    </Link>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+      <BulkApproveBar rows={rows} />
     </main>
   );
 }

@@ -4,6 +4,7 @@ import { PaymentStatusBadge } from "@/components/ui/status-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PaymentReviewActions } from "@/components/admin/payment-review-actions";
+import { ManualResendButton } from "@/components/admin/manual-resend-button";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
 import { getDisplayPaymentStatus } from "@/lib/billing/overdue";
@@ -43,7 +44,10 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
             {member?.name ?? "-"} · {member?.studentId ?? "-"}
           </p>
         </div>
-        <PaymentStatusBadge status={payment.status as PaymentStatus} dueDate={collection.dueDate} />
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <ManualResendButton paymentId={String(payment._id)} />
+          <PaymentStatusBadge status={payment.status as PaymentStatus} dueDate={collection.dueDate} />
+        </div>
       </div>
 
       {(payment.duplicateWarning?.imageHash || payment.duplicateWarning?.referenceId) && (

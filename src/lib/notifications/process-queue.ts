@@ -9,6 +9,7 @@ import { sendEmail } from "@/lib/email/resend-client";
 import {
   renderAdminSlipSubmittedEmail,
   renderCollectionNoticeEmail,
+  renderManualResendEmail,
   renderCreditAvailableEmail,
   renderPaymentRejectedEmail,
 } from "@/lib/email/render-notification";
@@ -132,14 +133,14 @@ export async function processNotificationQueue({
 
     try {
       let templateData = job.templateData;
-      if (job.type === "collection_notice" && job.paymentId) {
+      if ((job.type === "collection_notice" || job.type === "manual_resend") && job.paymentId) {
         const payment = await PaymentModel.findById(
           job.paymentId,
           { status: 1, netAmountDueSatang: 1 }
         ).lean();
         if (
-          payment?.status === "paid" ||
-          payment?.status === "paid_by_credit"
+          job.type === "collection_notice" &&
+          (payment?.status === "paid" || payment?.status === "paid_by_credit")
         ) {
           job.status = "cancelled";
           job.leaseExpiresAt = null;
@@ -200,12 +201,14 @@ async function renderJobEmail(
   settings: { promptPayId: string; appDisplayName: string; emailTemplateSubject: string; emailTemplateBody: string }
 ) {
   switch (type) {
-    case "collection_notice": {
+    case "collection_notice":
+    case "manual_resend": {
       const data = templateData as CollectionNoticeTemplateData;
       const qrPng = settings.promptPayId
         ? await generatePromptPayQrBuffer(settings.promptPayId, data.netAmountDueSatang)
         : null;
-      return renderCollectionNoticeEmail(
+      const render = type === "manual_resend" ? renderManualResendEmail : renderCollectionNoticeEmail;
+      return render(
         { subject: settings.emailTemplateSubject, body: settings.emailTemplateBody },
         data,
         settings,

@@ -38,7 +38,9 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
   const settings = await getSettings();
 
   const status = payment.status as PaymentStatus;
-  const canSubmitSlip = status === "unpaid" || status === "rejected";
+  const canPay = status === "unpaid" || status === "rejected";
+  const canSubmitSlip = canPay || status === "pending_review";
+  const isReplacingPendingSlip = status === "pending_review";
   const { creditAppliedSatang, carriedDebtSatang } = splitBalanceApplied(payment.balanceAppliedSatang);
 
   // Credit is only offered while the payment is still open. It reaches a payment created
@@ -47,10 +49,10 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
   const dbUser = await UserModel.findById(user.id, { balanceSatang: 1 }).lean();
   const balanceSatang = dbUser?.balanceSatang ?? 0;
   const creditApplication = computeCreditApplication(payment.netAmountDueSatang, balanceSatang);
-  const canApplyCredit = canSubmitSlip && creditApplication.creditAppliedSatang > 0;
+  const canApplyCredit = canPay && creditApplication.creditAppliedSatang > 0;
 
   let qrDataUrl: string | null = null;
-  if (settings.promptPayId && canSubmitSlip && payment.netAmountDueSatang > 0) {
+  if (settings.promptPayId && canPay && payment.netAmountDueSatang > 0) {
     qrDataUrl = await generatePromptPayQrDataUrl(settings.promptPayId, payment.netAmountDueSatang);
   }
 
@@ -167,7 +169,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
         <FadeIn delay={0.1}>
           <Card>
             <CardHeader>
-              <CardTitle>ช่องทางชำระเงิน</CardTitle>
+              <CardTitle>{isReplacingPendingSlip ? "แทนที่สลิปที่ส่งไปแล้ว" : "ช่องทางชำระเงิน"}</CardTitle>
               <CardDescription>สแกน QR หรือโอนผ่าน PromptPay แล้วแนบสลิปด้านล่าง</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
@@ -202,15 +204,18 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
         <FadeIn delay={0.15}>
           <Card>
             <CardHeader>
-              <CardTitle>แนบสลิปโอนเงิน</CardTitle>
+              <CardTitle>{isReplacingPendingSlip ? "ส่งสลิปฉบับใหม่" : "แนบสลิปโอนเงิน"}</CardTitle>
               <CardDescription>
-                ระบบจะช่วยอ่านข้อมูลจากสลิปให้อัตโนมัติ แต่กรุณากรอกยอดที่จ่ายเองให้ถูกต้อง
+                {isReplacingPendingSlip
+                  ? "หากแนบผิดไฟล์ คุณสามารถส่งสลิปฉบับใหม่เพื่อแทนที่รายการเดิมได้"
+                  : "ระบบจะช่วยอ่านข้อมูลจากสลิปให้อัตโนมัติ แต่กรุณากรอกยอดที่จ่ายเองให้ถูกต้อง"}
               </CardDescription>
             </CardHeader>
             <CardContent>
               <SlipUploadForm
                 paymentId={String(payment._id)}
                 netAmountDueSatang={payment.netAmountDueSatang}
+                isReplacement={isReplacingPendingSlip}
               />
             </CardContent>
           </Card>
@@ -220,7 +225,9 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
       {status === "pending_review" && (
         <FadeIn delay={0.1}>
           <Alert>
-            <AlertDescription>สลิปของคุณอยู่ระหว่างการตรวจสอบโดยแอดมิน</AlertDescription>
+            <AlertDescription>
+              สลิปของคุณอยู่ระหว่างการตรวจสอบโดยแอดมิน หากแนบผิดไฟล์ สามารถส่งสลิปฉบับใหม่ด้านบนเพื่อแทนที่ได้
+            </AlertDescription>
           </Alert>
         </FadeIn>
       )}
@@ -244,7 +251,14 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
                     >
                       <span className="flex items-center gap-2 text-foreground">
                         <ExternalLinkIcon className="size-4 text-subtle-foreground" aria-hidden />
-                        {formatDateTime(slip.createdAt)}
+                        <span className="flex flex-wrap items-center gap-2">
+                          {formatDateTime(slip.createdAt)}
+                          {String(slip._id) === String(payment.activeSlipSubmissionId) ? (
+                            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-caption text-primary">ใช้งานอยู่</span>
+                          ) : slip.supersededAt ? (
+                            <span className="rounded-full bg-secondary px-2 py-0.5 text-caption text-subtle-foreground">ถูกแทนที่</span>
+                          ) : null}
+                        </span>
                       </span>
                       <span className="font-money font-medium text-foreground">
                         {formatBahtWithUnit(slip.submittedPaidAmountSatang)}
