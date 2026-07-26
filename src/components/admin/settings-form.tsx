@@ -30,6 +30,7 @@ import {
   validateEmailTemplate,
 } from "@/lib/email/template";
 import { maskPromptPayId, validatePromptPayId } from "@/lib/validation/promptpay-id";
+import { isValidAmountBaht } from "@/lib/validation/amount";
 
 export type SettingsFormValues = {
   promptPayId: string;
@@ -43,6 +44,7 @@ export type SettingsFormValues = {
   sendCycleNoticesInstantly: boolean;
   defaultCycleSendTime: string;
   appDisplayName: string;
+  treasuryOpeningBalanceBaht: number;
 };
 
 export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
@@ -66,7 +68,8 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
   // rejects it either way, so block the save here rather than after a round trip.
   const sendTimeValid =
     values.sendCycleNoticesInstantly || /^([01]\d|2[0-3]):[0-5]\d$/.test(values.defaultCycleSendTime);
-  const canSave = promptPayResult.valid && templateResult.valid && sendTimeValid;
+  const openingBalanceValid = isValidAmountBaht(values.treasuryOpeningBalanceBaht) && values.treasuryOpeningBalanceBaht >= 0;
+  const canSave = promptPayResult.valid && templateResult.valid && sendTimeValid && openingBalanceValid;
 
   function set<K extends keyof SettingsFormValues>(key: K, value: SettingsFormValues[K]) {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -209,6 +212,24 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
               value={values.appDisplayName}
               onChange={(e) => set("appDisplayName", e.target.value)}
             />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="treasuryOpeningBalanceBaht">ยอดยกมา (บาท)</Label>
+            <Input
+              id="treasuryOpeningBalanceBaht"
+              type="number"
+              min="0"
+              step="0.01"
+              inputMode="decimal"
+              value={values.treasuryOpeningBalanceBaht}
+              onChange={(e) => set("treasuryOpeningBalanceBaht", Number(e.target.value))}
+              className="font-money"
+              aria-invalid={!openingBalanceValid}
+            />
+            {!openingBalanceValid && (
+              <p className="text-body-sm text-destructive">ยอดยกมาต้องเป็นตัวเลขตั้งแต่ 0 บาทขึ้นไป และมีทศนิยมไม่เกิน 2 ตำแหน่ง</p>
+            )}
+            <p className="text-caption text-subtle-foreground">เงินคงเหลือจากก่อนเริ่มใช้ระบบกองกลาง</p>
           </div>
           <CycleNoticeTimingSetting
             instant={values.sendCycleNoticesInstantly}

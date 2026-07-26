@@ -1,0 +1,39 @@
+import { TreasuryEntryTable, type TreasuryEntryRow } from "@/components/treasury/treasury-entry-table";
+import { TreasurySummaryCards } from "@/components/treasury/treasury-summary-cards";
+import { listTreasuryEntries } from "@/lib/treasury/entries";
+import { getTreasurySummary } from "@/lib/treasury/summary";
+
+export default async function MemberBalancePage() {
+  const [summary, entries] = await Promise.all([
+    getTreasurySummary(),
+    listTreasuryEntries({ limit: 100, skip: 0 }),
+  ]);
+  const rows: TreasuryEntryRow[] = entries.map((entry) => ({
+    id: String(entry._id),
+    entryType: entry.entryType,
+    title: entry.title,
+    amountSatang: entry.amountSatang,
+    occurredOn: entry.occurredOn,
+    note: entry.note ?? null,
+    receiptFileId: entry.receiptFileId ? String(entry.receiptFileId) : null,
+    status: entry.status,
+    voidReason: entry.voidReason ?? null,
+  }));
+
+  return (
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
+      <div className="flex flex-col gap-1">
+        <h1 className="font-heading text-h2 text-foreground">ยอดเงินกลาง</h1>
+        <p className="text-body-sm text-subtle-foreground">ดูเงินกองกลางของกลุ่มและรายการรายรับรายจ่ายทั้งหมด</p>
+      </div>
+      <TreasurySummaryCards summary={summary} />
+      <section className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 className="font-heading text-h3 text-foreground">รายการกองกลาง</h2>
+          <p className="text-body-sm text-subtle-foreground">รายการที่ยกเลิกแล้วจะแสดงไว้เพื่อความโปร่งใส แต่ไม่รวมในยอดรวม</p>
+        </div>
+        <TreasuryEntryTable entries={rows} canManage={false} />
+      </section>
+    </main>
+  );
+}

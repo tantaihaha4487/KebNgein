@@ -1,6 +1,7 @@
 import { SettingsForm, type SettingsFormValues } from "@/components/admin/settings-form";
 import { getSettings } from "@/lib/settings/get-settings";
 import { DEFAULT_CYCLE_SEND_TIME } from "@/lib/constants";
+import { satangToBaht } from "@/lib/validation/amount";
 
 export default async function AdminSettingsPage() {
   const settings = await getSettings();
@@ -19,6 +20,7 @@ export default async function AdminSettingsPage() {
     sendCycleNoticesInstantly: settings.sendCycleNoticesInstantly !== false,
     defaultCycleSendTime: settings.defaultCycleSendTime ?? DEFAULT_CYCLE_SEND_TIME,
     appDisplayName: settings.appDisplayName ?? "KebNgein",
+    treasuryOpeningBalanceBaht: satangToBaht(settings.treasuryOpeningBalanceSatang ?? 0),
   };
 
   return (

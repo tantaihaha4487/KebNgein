@@ -11,6 +11,8 @@ import {
   SendIcon,
   UserCheckIcon,
   WalletIcon,
+  TrendingDownIcon,
+  TrendingUpIcon,
   XCircleIcon,
   type LucideIcon,
 } from "lucide-react"
@@ -24,6 +26,8 @@ import type {
   PaymentStatus,
   StudentRecordStatus,
   UserStatus,
+  TreasuryEntryStatus,
+  TreasuryEntryType,
 } from "@/lib/constants"
 
 /**
@@ -160,6 +164,31 @@ function NotificationStatusBadge({
   return <StatusChip spec={NOTIFICATION_STATUS[status]} className={className} />
 }
 
+function TreasuryEntryBadge({
+  entryType,
+  status,
+  className,
+}: {
+  entryType: TreasuryEntryType
+  status: TreasuryEntryStatus
+  className?: string
+}) {
+  if (status === "voided") {
+    return <StatusChip spec={{ label: "ยกเลิกแล้ว", variant: "secondary", icon: BanIcon }} className={className} />
+  }
+
+  return (
+    <StatusChip
+      spec={
+        entryType === "income"
+          ? { label: "รายรับ", variant: "success", icon: TrendingUpIcon }
+          : { label: "รายจ่าย", variant: "destructive", icon: TrendingDownIcon }
+      }
+      className={className}
+    />
+  )
+}
+
 /** Label lookups for places that need the text without the chip (CSV exports, emails). */
 const PAYMENT_STATUS_LABELS = Object.fromEntries(
   Object.entries(PAYMENT_STATUS).map(([key, spec]) => [key, spec.label])
@@ -171,5 +200,6 @@ export {
   PAYMENT_STATUS_LABELS,
   PaymentStatusBadge,
   StudentRecordStatusBadge,
+  TreasuryEntryBadge,
   UserStatusBadge,
 }

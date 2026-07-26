@@ -9,3 +9,4 @@ export * from "./member-balance-ledger.model";
 export * from "./notification-job.model";
 export * from "./notification-log.model";
 export * from "./audit-log.model";
+export * from "./treasury-entry.model";

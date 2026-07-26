@@ -39,6 +39,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: "/admin/students", label: "รายชื่อนักศึกษา" },
     { href: "/admin/payments", label: "ตรวจสอบสลิป" },
     { href: "/admin/collections", label: "รายการเก็บเงิน" },
+    { href: "/admin/balance", label: "ยอดเงินกลาง" },
     { href: "/admin/notifications", label: "การแจ้งเตือน" },
     { href: "/admin/settings", label: "ตั้งค่า" },
   ];

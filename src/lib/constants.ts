@@ -12,6 +12,8 @@ export const SLIP_ACCEPTED_MIME_TYPES = [
   "image/png",
   "image/webp",
 ] as const;
+export const RECEIPT_MAX_SIZE_BYTES = SLIP_MAX_SIZE_BYTES;
+export const RECEIPT_ACCEPTED_MIME_TYPES = SLIP_ACCEPTED_MIME_TYPES;
 
 export const NOTIFICATION_MAX_ATTEMPTS = 3;
 export const NOTIFICATION_LEASE_MS = 2 * 60 * 1000;
@@ -49,6 +51,12 @@ export const PAYMENT_STATUSES = [
   "overdue",
 ] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+export const TREASURY_ENTRY_TYPES = ["income", "expense"] as const;
+export type TreasuryEntryType = (typeof TREASURY_ENTRY_TYPES)[number];
+
+export const TREASURY_ENTRY_STATUSES = ["active", "voided"] as const;
+export type TreasuryEntryStatus = (typeof TREASURY_ENTRY_STATUSES)[number];
 
 export const BALANCE_SOURCE_TYPES = [
   "overpayment",
@@ -88,6 +96,7 @@ export const AUDIT_LOG_CATEGORIES = [
   "notification",
   "settings",
   "import_export",
+  "treasury",
 ] as const;
 export type AuditLogCategory = (typeof AUDIT_LOG_CATEGORIES)[number];
 

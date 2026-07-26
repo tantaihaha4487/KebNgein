@@ -1,0 +1,286 @@
+import { test, expect, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import mongoose from "mongoose";
+import { connectE2eDb } from "./helpers/db";
+import { loginAs } from "./helpers/login";
+
+/**
+ * The central fund is the one screen every member is invited to audit, so it has to survive a real
+ * round trip: an admin records a real expense with a real bill image, and a different person
+ * signing in as a plain member can see it and open the bill.
+ *
+ * These specs deliberately do NOT assert "the balance dropped by exactly N baht". The fund is a
+ * single global figure fed by every approved payment and every treasury entry in the database, and
+ * Playwright runs desktop and mobile projects concurrently against one shared test DB — a sibling
+ * worker approving a payment moves the number between any two reads. The exact arithmetic is
+ * pinned down deterministically in tests/unit/treasury-summary.test.ts; what only E2E can prove is
+ * that the entry round-trips through the UI and that the six figures on screen agree with each
+ * other. Every fixture uses a random title so concurrent workers never match each other's rows,
+ * and each test deletes only what it created.
+ */
+
+/** A tiny but genuinely valid PNG — the upload route sniffs magic bytes, so a fake buffer fails. */
+const PNG_BYTES = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64"
+);
+
+function parseBaht(text: string, label: string): number {
+  const match = /(-?[\d,]+\.\d{2})/.exec(text);
+  if (!match) throw new Error(`could not read a ฿ figure for "${label}" from: ${text}`);
+  return Number(match[1].replace(/,/g, ""));
+}
+
+/** Reads one summary card by its description text, which is unique per card. */
+async function readCard(page: Page, description: string): Promise<number> {
+  const card = page.getByText(description).locator("xpath=ancestor::div[@data-slot='card'][1]");
+  await expect(card).toBeVisible();
+
+  // `AnimatedNumber` counts the hero figure up from zero on mount, so a single read can catch a
+  // frame mid-count. Poll until two consecutive reads agree rather than hard-coding its duration.
+  let previous = parseBaht(await card.innerText(), description);
+  await expect(async () => {
+    const next = parseBaht(await card.innerText(), description);
+    const stable = next === previous;
+    previous = next;
+    expect(stable, "figure is still animating").toBe(true);
+  }).toPass({ timeout: 5000 });
+  return previous;
+}
+
+/**
+ * Asserts the identity the whole page rests on, using figures from a single render so a concurrent
+ * writer cannot make it disagree with itself.
+ */
+async function expectSummaryIsSelfConsistent(page: Page) {
+  const [opening, collected, manualIncome, totalIncome, totalExpense, central] = [
+    await readCard(page, "ยอดเริ่มต้นจากการตั้งค่าระบบ"),
+    await readCard(page, "ยอดชำระที่อนุมัติแล้วเท่านั้น"),
+    await readCard(page, "รายรับจาก TreasuryEntry ที่ยังมีผล"),
+    await readCard(page, "รวมยอดยกมา เงินที่จ่ายจริง และรายรับที่บันทึกเอง"),
+    await readCard(page, "รวมเฉพาะรายการรายจ่ายที่ยังมีผล"),
+    await readCard(page, "เงินกองกลางที่คำนวณจากยอดยกมา รายรับ และรายจ่ายที่ยังมีผล"),
+  ];
+
+  expect(totalIncome).toBeCloseTo(opening + collected + manualIncome, 2);
+  expect(central).toBeCloseTo(totalIncome - totalExpense, 2);
+}
+
+async function deleteEntryByTitle(title: string) {
+  const mongooseInstance = await connectE2eDb();
+  const db = mongooseInstance.connection.db;
+  if (db) await db.collection("treasuryentries").deleteMany({ title });
+}
+
+async function addExpense(
+  page: Page,
+  { title, amountBaht, withReceipt }: { title: string; amountBaht: string; withReceipt: boolean }
+) {
+  await page.getByRole("button", { name: "เพิ่มรายจ่าย" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel("ชื่อรายการ").fill(title);
+  await dialog.getByLabel("จำนวนเงิน (บาท)").fill(amountBaht);
+  if (withReceipt) {
+    await dialog.getByLabel("ใบเสร็จ (ถ้ามี)").setInputFiles({
+      name: "bill.png",
+      mimeType: "image/png",
+      buffer: PNG_BYTES,
+    });
+  }
+  await dialog.getByRole("button", { name: "เพิ่มรายจ่าย" }).click();
+  await expect(dialog).toBeHidden();
+}
+
+test.describe("central fund (ยอดเงินกลาง)", () => {
+  test("an admin records an expense with a bill, and it lands on the fund page", async ({
+    page,
+    context,
+  }) => {
+    const title = `ค่าอุปกรณ์ ${randomUUID().slice(0, 8)}`;
+
+    await loginAs(context, {
+      email: `treasury-admin-${randomUUID()}@ubu.ac.th`,
+      name: "Treasury Admin",
+      role: "admin",
+      status: "active",
+    });
+
+    try {
+      await page.goto("/admin/balance");
+      await expect(page.getByRole("heading", { name: "ยอดเงินกลาง", level: 1 })).toBeVisible();
+
+      await addExpense(page, { title, amountBaht: "1234.56", withReceipt: true });
+
+      const row = page.getByRole("row").filter({ hasText: title });
+      await expect(row).toBeVisible();
+      await expect(row).toContainText("รายจ่าย");
+      // Expenses are shown as a negative movement against the fund.
+      await expect(row).toContainText("-1,234.56");
+
+      // The bill itself must be retrievable, not merely recorded.
+      const receiptUrl = await row.getByRole("link", { name: "ดูใบเสร็จ" }).getAttribute("href");
+      const receipt = await context.request.get(receiptUrl!);
+      expect(receipt.status()).toBe(200);
+      expect(receipt.headers()["content-type"]).toContain("image/png");
+
+      await expectSummaryIsSelfConsistent(page);
+    } finally {
+      await deleteEntryByTitle(title);
+    }
+  });
+
+  test("an expense without a bill is allowed and shows no receipt link", async ({ page, context }) => {
+    const title = `ค่าเดินทาง ${randomUUID().slice(0, 8)}`;
+
+    await loginAs(context, {
+      email: `treasury-admin-${randomUUID()}@ubu.ac.th`,
+      role: "admin",
+      status: "active",
+    });
+
+    try {
+      await page.goto("/admin/balance");
+      await addExpense(page, { title, amountBaht: "80.00", withReceipt: false });
+
+      const row = page.getByRole("row").filter({ hasText: title });
+      await expect(row).toBeVisible();
+      await expect(row.getByRole("link", { name: "ดูใบเสร็จ" })).toHaveCount(0);
+    } finally {
+      await deleteEntryByTitle(title);
+    }
+  });
+
+  test("voiding an expense keeps the row, its reason, and drops it from the totals", async ({
+    page,
+    context,
+  }) => {
+    const title = `ค่าจัดงาน ${randomUUID().slice(0, 8)}`;
+
+    await loginAs(context, {
+      email: `treasury-admin-${randomUUID()}@ubu.ac.th`,
+      role: "admin",
+      status: "active",
+    });
+
+    try {
+      await page.goto("/admin/balance");
+      await addExpense(page, { title, amountBaht: "555.55", withReceipt: false });
+
+      const row = page.getByRole("row").filter({ hasText: title });
+      await expect(row).toBeVisible();
+
+      await row.getByRole("button", { name: "ยกเลิก" }).click();
+      const confirm = page.getByRole("alertdialog");
+      await expect(confirm).toBeVisible();
+      await confirm.getByLabel("เหตุผลที่ยกเลิก").fill("บันทึกยอดผิด");
+      await confirm.getByRole("button", { name: "ยืนยันยกเลิก" }).click();
+
+      // Voiding is not deleting: the row stays visible, with its reason, for transparency.
+      const voidedRow = page.getByRole("row").filter({ hasText: title });
+      await expect(voidedRow).toBeVisible();
+      await expect(voidedRow).toContainText("ยกเลิกแล้ว");
+      await expect(voidedRow).toContainText("บันทึกยอดผิด");
+      // The void control is gone — an entry cannot be voided twice from the UI.
+      await expect(voidedRow.getByRole("button", { name: "ยกเลิก" })).toHaveCount(0);
+
+      await expectSummaryIsSelfConsistent(page);
+    } finally {
+      await deleteEntryByTitle(title);
+    }
+  });
+
+  test("a member sees an expense and its bill without any admin controls", async ({ browser }) => {
+    const title = `ค่าถ่ายเอกสาร ${randomUUID().slice(0, 8)}`;
+    const adminContext = await browser.newContext();
+    const memberContext = await browser.newContext();
+
+    try {
+      await loginAs(adminContext, {
+        email: `treasury-admin-${randomUUID()}@ubu.ac.th`,
+        role: "admin",
+        status: "active",
+      });
+      const adminPage = await adminContext.newPage();
+      await adminPage.goto("/admin/balance");
+      await addExpense(adminPage, { title, amountBaht: "123.45", withReceipt: true });
+      await expect(adminPage.getByRole("row").filter({ hasText: title })).toBeVisible();
+
+      await loginAs(memberContext, {
+        email: `treasury-member-${randomUUID()}@ubu.ac.th`,
+        role: "member",
+        status: "active",
+      });
+      const memberPage = await memberContext.newPage();
+      await memberPage.goto("/balance");
+      await expect(memberPage.getByRole("heading", { name: "ยอดเงินกลาง", level: 1 })).toBeVisible();
+
+      const memberRow = memberPage.getByRole("row").filter({ hasText: title });
+      await expect(memberRow).toBeVisible();
+      await expect(memberRow).toContainText("123.45");
+
+      // Full transparency was a deliberate product decision — members can open the bill image.
+      const receiptUrl = await memberRow.getByRole("link", { name: "ดูใบเสร็จ" }).getAttribute("href");
+      const receipt = await memberContext.request.get(receiptUrl!);
+      expect(receipt.status()).toBe(200);
+      expect(receipt.headers()["content-type"]).toContain("image/png");
+
+      // ...but they must not be handed the admin controls.
+      await expect(memberRow.getByRole("button", { name: "ยกเลิก" })).toHaveCount(0);
+      await expect(memberPage.getByRole("button", { name: "เพิ่มรายจ่าย" })).toHaveCount(0);
+    } finally {
+      await deleteEntryByTitle(title);
+      await adminContext.close();
+      await memberContext.close();
+    }
+  });
+
+  test("the member fund page has no horizontal overflow at the test viewport", async ({
+    page,
+    context,
+  }) => {
+    // DESIGN.md: a layout that breaks at 412px breaks CI. The entry table must scroll inside its
+    // own container rather than pushing the page sideways.
+    await loginAs(context, {
+      email: `treasury-member-${randomUUID()}@ubu.ac.th`,
+      role: "member",
+      status: "active",
+    });
+    await page.goto("/balance");
+    await expect(page.getByRole("heading", { name: "ยอดเงินกลาง", level: 1 })).toBeVisible();
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
+
+  test("a non-admin member cannot create a treasury entry through the API", async ({ context }) => {
+    // The page hides the buttons, but the route is the actual boundary.
+    await loginAs(context, {
+      email: `treasury-member-${randomUUID()}@ubu.ac.th`,
+      role: "member",
+      status: "active",
+    });
+    const response = await context.request.post("/api/admin/treasury/entries", {
+      multipart: { entryType: "expense", title: "ไม่ควรสำเร็จ", amountBaht: "10", occurredOn: "2026-07-01" },
+      maxRedirects: 0,
+    });
+    expect(response.status()).not.toBe(201);
+    expect([302, 307, 401, 403, 404]).toContain(response.status());
+  });
+
+  test("the receipt route refuses anyone who is not a signed-in active member", async ({
+    request,
+  }) => {
+    // No session at all. Middleware bounces anonymous requests to sign-in before the handler runs,
+    // so assert on the un-followed response — following the redirect just lands on the 200 sign-in
+    // page and would hide whether any bytes were served.
+    const response = await request.get(
+      `/api/treasury/entries/${new mongoose.Types.ObjectId()}/receipt`,
+      { maxRedirects: 0 }
+    );
+    expect([307, 401, 403, 404]).toContain(response.status());
+    expect(response.headers()["content-type"] ?? "").not.toContain("image/");
+  });
+});

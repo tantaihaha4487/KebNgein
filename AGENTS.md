@@ -77,15 +77,16 @@ src/
   lib/auth/session.ts        requireUser / requireActiveMember / requireAdmin — THE real authz boundary
   lib/auth/mock-auth.ts      test-only mock-login guard (3 ANDed conditions, see below)
   lib/db/connect.ts          cached Mongoose connection singleton
-  lib/db/models/             all 10 Mongoose schemas (see requirement.md §27)
+  lib/db/models/             all 11 Mongoose schemas (see requirement.md §27)
   lib/validation/            student-id, amount(satang), promptpay-id, csv-import
   lib/settings/get-settings.ts   AppSettings singleton getter (auto-creates with defaults)
   lib/billing/               collection snapshot, balance apply, run-due-cycles, overdue.ts (shared isOverdue/getDisplayPaymentStatus)
+  lib/treasury/              central-fund summary, manual income/expense entries, and void semantics
   lib/balance/ledger.ts      MemberBalanceLedger writes + cached balance recompute
   lib/notifications/         enqueue (write) + process-queue (claim-then-process)
   lib/email/                 Resend client, template render, QR embedding
   lib/qr/promptpay.ts        PromptPay payload + QR image generation
-  lib/storage/gridfs.ts      slip file storage (GridFS bucket "slips")
+  lib/storage/gridfs.ts      slip file storage (GridFS bucket "slips") and receipt storage (bucket "receipts")
   lib/audit/log.ts           writeAuditLog() helper
   app/(public)/ (onboarding)/ (member)/ (admin)/   route groups by access level
   app/api/                   auth, cron/*, onboarding/*, admin/*, member/*, slips/[id]/file
@@ -159,9 +160,13 @@ scripts/
   index on `NotificationJob{paymentId, type:'collection_notice'}`. Don't add
   pre-check-then-insert logic as the *only* guard — the unique index is what actually
   prevents duplicates under concurrency.
-- GridFS bucket name is always `"slips"`. Slip retrieval
-  (`app/api/slips/[slipId]/file/route.ts`) must verify the requester is the payment's
-  owner or an admin — this is the slip-privacy boundary, get it right.
+- GridFS bucket name for slips is always `"slips"`; treasury receipts use the separate
+  `"receipts"` bucket. Slip retrieval (`app/api/slips/[slipId]/file/route.ts`) must verify
+  the requester is the payment's owner or an admin — this is the slip-privacy boundary, get it
+  right. Receipt retrieval is intentionally visible to every active member.
+- Central-fund income is derived from `Payment.paidAmountSatang` where `status: "paid"` at read
+  time and is never stored as a treasury row, so it cannot drift or require approval backfills
+  or compensating writes.
 - Timezone is always `Asia/Bangkok`, sourced from `lib/constants.ts` (`TIMEZONE`) —
   never hardcode a different zone or use the server's local zone.
 

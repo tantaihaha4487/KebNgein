@@ -13,6 +13,7 @@ import { CollectionModel, MemberBalanceLedgerModel, PaymentModel, UserModel } fr
 import { isOverdue } from "@/lib/billing/overdue";
 import { formatBahtWithUnit } from "@/lib/validation/amount";
 import { formatDateTime } from "@/lib/format-date";
+import { getTreasurySummary } from "@/lib/treasury/summary";
 import { cn } from "@/lib/utils";
 import type { BalanceSourceType, PaymentStatus } from "@/lib/constants";
 
@@ -28,10 +29,11 @@ export default async function MemberDashboardPage() {
   const user = session!.user;
 
   await dbConnect();
-  const [dbUser, payments, balanceHistory] = await Promise.all([
+  const [dbUser, payments, balanceHistory, treasurySummary] = await Promise.all([
     UserModel.findById(user.id, { balanceSatang: 1 }).lean(),
     PaymentModel.find({ userId: user.id }).lean(),
     MemberBalanceLedgerModel.find({ userId: user.id }).sort({ createdAt: -1 }).limit(20).lean(),
+    getTreasurySummary(),
   ]);
   const balanceSatang = dbUser?.balanceSatang ?? 0;
 
@@ -105,6 +107,28 @@ export default async function MemberDashboardPage() {
             )}
           </CardContent>
         </Card>
+      </FadeIn>
+
+      <FadeIn delay={0.1}>
+        <Link href="/balance" className="block rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/25">
+          <Card className="transition-colors hover:border-primary hover:shadow-sm">
+            <CardHeader>
+              <CardTitle>ยอดเงินกลางของกลุ่ม</CardTitle>
+              <CardDescription>ยอดรวมของกองกลางทั้งกลุ่ม ไม่ใช่เครดิตหรือยอดค้างของคุณ</CardDescription>
+            </CardHeader>
+            <CardContent className="flex items-center justify-between gap-3">
+              <span
+                className={cn(
+                  "font-money text-h2",
+                  treasurySummary.centralBalanceSatang < 0 ? "text-destructive" : "text-foreground"
+                )}
+              >
+                {formatBahtWithUnit(treasurySummary.centralBalanceSatang)}
+              </span>
+              <span className="text-body-sm text-accent">ดูรายละเอียด →</span>
+            </CardContent>
+          </Card>
+        </Link>
       </FadeIn>
 
       {actionable.length > 0 && (

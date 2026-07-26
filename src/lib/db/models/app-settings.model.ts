@@ -66,6 +66,7 @@ const appSettingsSchema = new Schema(
     defaultCycleSendTime: { type: String, default: DEFAULT_CYCLE_SEND_TIME },
     timezone: { type: String, default: TIMEZONE },
     appDisplayName: { type: String, default: "KebNgein" },
+    treasuryOpeningBalanceSatang: { type: Number, default: 0 },
     updatedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
   },
   { timestamps: true, _id: false }

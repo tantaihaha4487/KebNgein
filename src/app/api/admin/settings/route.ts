@@ -6,6 +6,7 @@ import { writeAuditLog } from "@/lib/audit/log";
 import { validatePromptPayId, maskPromptPayId } from "@/lib/validation/promptpay-id";
 import { validateEmailTemplate, formatEmailTemplateError } from "@/lib/email/template";
 import { getSettings } from "@/lib/settings/get-settings";
+import { bahtToSatang, isValidAmountBaht, satangToBaht } from "@/lib/validation/amount";
 
 type SettingsPayload = {
   promptPayId: string;
@@ -19,6 +20,7 @@ type SettingsPayload = {
   sendCycleNoticesInstantly: boolean;
   defaultCycleSendTime: string;
   appDisplayName: string;
+  treasuryOpeningBalanceBaht: number;
 };
 
 function isTimeOfDay(value: unknown): value is string {
@@ -66,6 +68,14 @@ export async function POST(request: Request) {
   await dbConnect();
   const before = await getSettings();
 
+  const openingBalanceBaht =
+    body.treasuryOpeningBalanceBaht === undefined
+      ? satangToBaht(before.treasuryOpeningBalanceSatang ?? 0)
+      : body.treasuryOpeningBalanceBaht;
+  if (!isValidAmountBaht(openingBalanceBaht) || openingBalanceBaht < 0) {
+    return NextResponse.json({ error: "ยอดยกมาต้องเป็นตัวเลขตั้งแต่ 0 บาทขึ้นไป และมีทศนิยมไม่เกิน 2 ตำแหน่ง" }, { status: 400 });
+  }
+
   const next = {
     promptPayId: promptPayResult.value,
     emailTemplateSubject: body.emailTemplateSubject ?? "",
@@ -78,6 +88,7 @@ export async function POST(request: Request) {
     sendCycleNoticesInstantly: Boolean(body.sendCycleNoticesInstantly),
     defaultCycleSendTime: body.defaultCycleSendTime,
     appDisplayName,
+    treasuryOpeningBalanceSatang: bahtToSatang(openingBalanceBaht),
     updatedBy: admin.id,
   };
 

@@ -89,7 +89,7 @@ Version 1 will not include:
 - Push notifications
 - Offline money actions
 - In-app chat
-- Complex accounting beyond member credit/debt carry-over
+- Complex accounting beyond member credit/debt carry-over (fund-level expense tracking is now in scope; full accounting remains out of scope)
 - Account deletion or PDPA data export workflows
 
 Account deletion/export is out of scope for v1 and must be revisited before real production use beyond a class/demo deployment.
@@ -1213,6 +1213,7 @@ Categories:
 - `notification`
 - `settings`
 - `import_export`
+- `treasury`
 
 AuditLog should not record every page view or click.
 
@@ -1243,6 +1244,7 @@ Required audited actions:
 - Notification job retried/failed/sent if useful
 - Settings changed
 - PromptPay ID changed
+- Treasury income/expense entry created or voided
 
 ## 25. CSV Export Requirements
 
@@ -1376,6 +1378,7 @@ Core models:
 - NotificationJob
 - NotificationLog
 - AuditLog
+- TreasuryEntry
 
 ### 27.1 User
 
@@ -1411,6 +1414,7 @@ Fields:
 - Automatic cycles enabled
 - Default cycle send time
 - Default timezone: Asia/Bangkok
+- Treasury opening balance in satang
 - Updated by
 - Updated timestamp
 
@@ -1745,3 +1749,39 @@ Before v1 is considered done:
 - Resend sender is fixed as `KebNgein <onboarding@resend.dev>` for v1.
 - Account deletion/export is intentionally out of scope for v1.
 - Bank API/payment gateway integration is intentionally out of scope for v1.
+
+## 34. Central Balance and Expenses
+
+KebNgein maintains one transparent pooled group fund. The central balance is derived at read time;
+there is no treasury row for an approved payment:
+
+```
+centralBalance = openingBalance
+               + Σ Payment.paidAmountSatang where status = "paid"
+               + Σ TreasuryEntry.amountSatang where entryType = income and status = active
+               − Σ TreasuryEntry.amountSatang where entryType = expense and status = active
+```
+
+`openingBalance` is `AppSettings.treasuryOpeningBalanceSatang`. A `paid` payment contributes its
+full `paidAmountSatang`, including an overpayment. A `paid_by_credit` payment contributes zero
+because no new cash arrived. Pending, unpaid, and rejected payments contribute nothing.
+
+Admins can record manual income or expenses with a title, positive satang amount, occurred date,
+optional note, and optional JPEG/PNG/WebP receipt image. Receipts are stored in the separate
+GridFS `receipts` bucket and are visible to all active members. The receipt image is never stored
+in an AuditLog entry.
+
+Treasury entries are append-only from the UI: an admin may void an active entry, but may not delete
+it. Voiding records the actor, timestamp, and required reason, and removes the entry from both
+summary totals and the central balance while retaining it in the history with a `ยกเลิกแล้ว`
+status. The compare-and-set update permits only one concurrent void to succeed.
+
+The read-only `/balance` page is available to every active member and shows the summary and full
+entry history, including receipt links. `/admin/balance` provides the same view plus controls for
+adding income/expenses and voiding entries. Recording an expense larger than the current balance
+is allowed; the UI displays the resulting negative central balance in the destructive tint.
+
+The `TreasuryEntry` model contains `entryType` (`income` or `expense`), `title`, `amountSatang`,
+`occurredOn`, optional `note`, optional receipt metadata, `status` (`active` or `voided`),
+`createdBy`, and void actor/time/reason fields, with timestamps. The `treasury` AuditLog category
+records `entry_created` and `entry_voided` actions with entry type, amount, and title metadata.

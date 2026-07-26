@@ -60,3 +60,48 @@ export async function downloadSlipFile(fileId: ObjectId | string): Promise<SlipF
     contentType,
   };
 }
+
+/** Uploads a receipt file's bytes to the separate "receipts" GridFS bucket. */
+export async function uploadReceiptFile(
+  buffer: Buffer,
+  filename: string,
+  contentType: string
+): Promise<ObjectId> {
+  const bucket = await getBucket("receipts");
+  return new Promise((resolve, reject) => {
+    const uploadStream = bucket.openUploadStream(filename, { metadata: { contentType } });
+    uploadStream.once("error", reject);
+    uploadStream.once("finish", () => resolve(uploadStream.id as ObjectId));
+    uploadStream.end(buffer);
+  });
+}
+
+/** Reads a receipt file's full bytes back out of the separate "receipts" bucket. */
+export async function downloadReceiptFile(fileId: ObjectId | string): Promise<SlipFile | null> {
+  const bucket = await getBucket("receipts");
+  const id = typeof fileId === "string" ? new ObjectId(fileId) : fileId;
+
+  const files = await bucket.find({ _id: id }).toArray();
+  const file = files[0];
+  if (!file) return null;
+
+  const chunks: Buffer[] = [];
+  await new Promise<void>((resolve, reject) => {
+    const downloadStream = bucket.openDownloadStream(id);
+    downloadStream.on("data", (chunk) => chunks.push(chunk));
+    downloadStream.once("error", reject);
+    downloadStream.once("end", () => resolve());
+  });
+
+  const contentType =
+    typeof file.metadata?.contentType === "string" ? file.metadata.contentType : "application/octet-stream";
+
+  return { buffer: Buffer.concat(chunks), contentType };
+}
+
+/** Deletes a receipt file from the separate "receipts" bucket. */
+export async function deleteReceiptFile(fileId: ObjectId | string): Promise<void> {
+  const bucket = await getBucket("receipts");
+  const id = typeof fileId === "string" ? new ObjectId(fileId) : fileId;
+  await bucket.delete(id);
+}
