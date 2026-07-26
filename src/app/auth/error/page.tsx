@@ -6,10 +6,15 @@ import { FadeIn } from "@/components/motion/fade-in";
 import { AlertCircleIcon } from "lucide-react";
 import { SAFE_ERROR_MESSAGES_TH } from "@/lib/constants";
 
+// Only `InvalidDomain` may show the wrong-domain message. Auth.js emits
+// `AccessDenied` for several unrelated reasons (a cancelled consent screen, a
+// server-side failure it wrapped), so it gets a generic message instead.
 const ERROR_MESSAGES: Record<string, string> = {
   InvalidDomain: SAFE_ERROR_MESSAGES_TH.invalidDomain,
   EmailNotVerified: "อีเมล Google ของคุณยังไม่ได้ยืนยัน กรุณายืนยันอีเมลกับ Google ก่อน",
-  AccessDenied: SAFE_ERROR_MESSAGES_TH.invalidDomain,
+  AccessDenied: "ไม่สามารถเข้าสู่ระบบได้ กรุณาลองใหม่อีกครั้ง หรือติดต่อผู้ดูแลระบบ",
+  ServerError: "ระบบเข้าสู่ระบบขัดข้องชั่วคราว กรุณาลองใหม่ภายหลัง",
+  AccountEmailConflict: "อีเมลนี้ถูกใช้กับบัญชีอื่นในระบบแล้ว กรุณาติดต่อผู้ดูแลระบบ",
   Configuration: "ระบบเข้าสู่ระบบขัดข้องชั่วคราว กรุณาลองใหม่ภายหลัง",
   Verification: "ลิงก์ยืนยันตัวตนหมดอายุหรือไม่ถูกต้อง กรุณาลองเข้าสู่ระบบใหม่",
   Default: "เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",

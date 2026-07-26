@@ -6,6 +6,7 @@ import { dbConnect } from "@/lib/db/connect";
 import { UserModel } from "@/lib/db/models";
 import { UBU_EMAIL_DOMAIN } from "@/lib/constants";
 import { validateUbuGoogleSignIn } from "@/lib/auth/validate-ubu-email";
+import { classifySignInFailure } from "@/lib/auth/sign-in-failure";
 
 function getAdminEmails(): Set<string> {
   return new Set(
@@ -36,7 +37,8 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
       if (account?.provider !== "google") return false;
 
       const googleProfile = profile as GoogleProfile | undefined;
-      if (!googleProfile) return "/auth/error?error=InvalidDomain";
+      // A missing OAuth profile is our problem, not a wrong-domain account.
+      if (!googleProfile) return "/auth/error?error=ServerError";
 
       const validation = validateUbuGoogleSignIn({
         email: googleProfile.email,
@@ -49,28 +51,38 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
       }
 
       const email = googleProfile.email.toLowerCase();
-      await dbConnect();
-      const adminEmails = getAdminEmails();
-      const isBootstrapAdmin = adminEmails.has(email);
 
-      await UserModel.findOneAndUpdate(
-        { googleId: account.providerAccountId },
-        {
-          $set: {
-            email,
-            emailVerified: true,
-            name: googleProfile.name,
-            image: googleProfile.picture,
-            lastLoginAt: new Date(),
+      // Never let this callback throw: Auth.js turns any throw here into
+      // `AccessDenied`, which the error page cannot distinguish from a genuine
+      // wrong-domain rejection — a DB outage would tell a valid @ubu.ac.th user
+      // their email was wrong. Returning a redirect string keeps the real reason.
+      try {
+        await dbConnect();
+        const adminEmails = getAdminEmails();
+        const isBootstrapAdmin = adminEmails.has(email);
+
+        await UserModel.findOneAndUpdate(
+          { googleId: account.providerAccountId },
+          {
+            $set: {
+              email,
+              emailVerified: true,
+              name: googleProfile.name,
+              image: googleProfile.picture,
+              lastLoginAt: new Date(),
+            },
+            $setOnInsert: {
+              googleId: account.providerAccountId,
+              role: isBootstrapAdmin ? "admin" : "member",
+              status: "onboarding",
+            },
           },
-          $setOnInsert: {
-            googleId: account.providerAccountId,
-            role: isBootstrapAdmin ? "admin" : "member",
-            status: "onboarding",
-          },
-        },
-        { upsert: true, returnDocument: "after" }
-      );
+          { upsert: true, returnDocument: "after" }
+        );
+      } catch (err) {
+        console.error("[auth] sign-in user upsert failed", err);
+        return `/auth/error?error=${classifySignInFailure(err)}`;
+      }
 
       return true;
     },

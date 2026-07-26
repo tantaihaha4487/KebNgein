@@ -37,6 +37,15 @@ describe("UBU Google sign-in backend validation", () => {
     if (!result.ok) assert.equal(result.reason, "wrong-domain");
   });
 
+  test("rejects a subdomain of ubu.ac.th — only the bare domain is accepted", () => {
+    const result = validateUbuGoogleSignIn({
+      email: "student@stu.ubu.ac.th",
+      email_verified: true,
+    });
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.equal(result.reason, "wrong-domain");
+  });
+
   test("rejects an unverified email even on the right domain", () => {
     const result = validateUbuGoogleSignIn({
       email: "student@ubu.ac.th",
