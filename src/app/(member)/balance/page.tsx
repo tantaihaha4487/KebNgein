@@ -1,5 +1,8 @@
+import Link from "next/link";
 import { TreasuryEntryTable, type TreasuryEntryRow } from "@/components/treasury/treasury-entry-table";
 import { TreasurySummaryCards } from "@/components/treasury/treasury-summary-cards";
+import { FadeIn } from "@/components/motion/fade-in";
+import { ArrowLeftIcon, WalletCardsIcon } from "lucide-react";
 import { listTreasuryEntries } from "@/lib/treasury/entries";
 import { getTreasurySummary } from "@/lib/treasury/summary";
 
@@ -21,19 +24,42 @@ export default async function MemberBalancePage() {
   }));
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-h2 text-foreground">ยอดเงินกลาง</h1>
-        <p className="text-body-sm text-subtle-foreground">ดูเงินกองกลางของกลุ่มและรายการรายรับรายจ่ายทั้งหมด</p>
-      </div>
-      <TreasurySummaryCards summary={summary} />
-      <section className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <h2 className="font-heading text-h3 text-foreground">รายการกองกลาง</h2>
-          <p className="text-body-sm text-subtle-foreground">รายการที่ยกเลิกแล้วจะแสดงไว้เพื่อความโปร่งใส แต่ไม่รวมในยอดรวม</p>
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8">
+      <FadeIn>
+        <div className="flex flex-col gap-3">
+          <Link
+            href="/dashboard"
+            className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-body-sm font-medium text-accent outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/25"
+          >
+            <ArrowLeftIcon className="size-4" aria-hidden />
+            กลับแดชบอร์ด
+          </Link>
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-md bg-secondary text-primary">
+              <WalletCardsIcon className="size-5" aria-hidden />
+            </span>
+            <div className="flex min-w-0 flex-col gap-1">
+              <h1 className="font-heading text-h2 text-foreground">ยอดเงินกลาง</h1>
+              <p className="text-body-sm text-subtle-foreground">ดูเงินกองกลางของกลุ่มและรายการรายรับรายจ่ายทั้งหมด</p>
+            </div>
+          </div>
         </div>
-        <TreasuryEntryTable entries={rows} canManage={false} />
-      </section>
+      </FadeIn>
+      <FadeIn delay={0.05}>
+        <TreasurySummaryCards summary={summary} />
+      </FadeIn>
+      <FadeIn delay={0.1}>
+        <section className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+            <div className="flex flex-col gap-1">
+              <h2 className="font-heading text-h3 text-foreground">รายการกองกลาง</h2>
+              <p className="text-body-sm text-subtle-foreground">รายการที่ยกเลิกแล้วจะแสดงไว้เพื่อความโปร่งใส แต่ไม่รวมในยอดรวม</p>
+            </div>
+            <span className="text-caption text-subtle-foreground">แสดง {rows.length} รายการล่าสุด</span>
+          </div>
+          <TreasuryEntryTable entries={rows} canManage={false} />
+        </section>
+      </FadeIn>
     </main>
   );
 }

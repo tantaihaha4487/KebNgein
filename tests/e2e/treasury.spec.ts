@@ -26,9 +26,9 @@ const PNG_BYTES = Buffer.from(
 );
 
 function parseBaht(text: string, label: string): number {
-  const match = /(-?[\d,]+\.\d{2})/.exec(text);
+  const match = /([+-]?)\s*฿\s*([\d,]+\.\d{2})/.exec(text);
   if (!match) throw new Error(`could not read a ฿ figure for "${label}" from: ${text}`);
-  return Number(match[1].replace(/,/g, ""));
+  return Number(`${match[1] === "-" ? "-" : ""}${match[2].replace(/,/g, "")}`);
 }
 
 /** Reads one summary card by its description text, which is unique per card. */
@@ -56,10 +56,10 @@ async function expectSummaryIsSelfConsistent(page: Page) {
   const [opening, collected, manualIncome, totalIncome, totalExpense, central] = [
     await readCard(page, "ยอดเริ่มต้นจากการตั้งค่าระบบ"),
     await readCard(page, "ยอดชำระที่อนุมัติแล้วเท่านั้น"),
-    await readCard(page, "รายรับจาก TreasuryEntry ที่ยังมีผล"),
+    await readCard(page, "รายรับที่บันทึกเองและนับรวมในยอดปัจจุบัน"),
     await readCard(page, "รวมยอดยกมา เงินที่จ่ายจริง และรายรับที่บันทึกเอง"),
-    await readCard(page, "รวมเฉพาะรายการรายจ่ายที่ยังมีผล"),
-    await readCard(page, "เงินกองกลางที่คำนวณจากยอดยกมา รายรับ และรายจ่ายที่ยังมีผล"),
+    await readCard(page, "รวมเฉพาะรายจ่ายที่นับรวมในยอดปัจจุบัน"),
+    await readCard(page, "เงินกองกลางที่คำนวณจากยอดยกมา รายรับ และรายจ่ายที่นับรวมในยอดปัจจุบัน"),
   ];
 
   expect(totalIncome).toBeCloseTo(opening + collected + manualIncome, 2);
@@ -72,6 +72,10 @@ async function deleteEntryByTitle(title: string) {
   if (db) await db.collection("treasuryentries").deleteMany({ title });
 }
 
+function treasuryEntry(page: Page, title: string) {
+  return page.locator('[data-testid="treasury-entry"]:visible').filter({ hasText: title });
+}
+
 async function addExpense(
   page: Page,
   { title, amountBaht, withReceipt }: { title: string; amountBaht: string; withReceipt: boolean }
@@ -80,7 +84,7 @@ async function addExpense(
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("ชื่อรายการ").fill(title);
-  await dialog.getByLabel("จำนวนเงิน (บาท)").fill(amountBaht);
+  await dialog.getByLabel("จำนวนเงิน (฿)").fill(amountBaht);
   if (withReceipt) {
     await dialog.getByLabel("ใบเสร็จ (ถ้ามี)").setInputFiles({
       name: "bill.png",
@@ -112,11 +116,14 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
 
       await addExpense(page, { title, amountBaht: "1234.56", withReceipt: true });
 
-      const row = page.getByRole("row").filter({ hasText: title });
+      const row = treasuryEntry(page, title);
       await expect(row).toBeVisible();
       await expect(row).toContainText("รายจ่าย");
       // Expenses are shown as a negative movement against the fund.
-      await expect(row).toContainText("-1,234.56");
+      await expect(row).toContainText("-฿1,234.56");
+      // The form captures a calendar date, so the member should not see an invented midnight
+      // time caused by storing that date at UTC midnight.
+      await expect(row).not.toContainText("07:00");
 
       // The bill itself must be retrievable, not merely recorded.
       const receiptUrl = await row.getByRole("link", { name: "ดูใบเสร็จ" }).getAttribute("href");
@@ -143,7 +150,7 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
       await page.goto("/admin/balance");
       await addExpense(page, { title, amountBaht: "80.00", withReceipt: false });
 
-      const row = page.getByRole("row").filter({ hasText: title });
+      const row = treasuryEntry(page, title);
       await expect(row).toBeVisible();
       await expect(row.getByRole("link", { name: "ดูใบเสร็จ" })).toHaveCount(0);
     } finally {
@@ -167,7 +174,7 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
       await page.goto("/admin/balance");
       await addExpense(page, { title, amountBaht: "555.55", withReceipt: false });
 
-      const row = page.getByRole("row").filter({ hasText: title });
+      const row = treasuryEntry(page, title);
       await expect(row).toBeVisible();
 
       await row.getByRole("button", { name: "ยกเลิก" }).click();
@@ -177,7 +184,7 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
       await confirm.getByRole("button", { name: "ยืนยันยกเลิก" }).click();
 
       // Voiding is not deleting: the row stays visible, with its reason, for transparency.
-      const voidedRow = page.getByRole("row").filter({ hasText: title });
+      const voidedRow = treasuryEntry(page, title);
       await expect(voidedRow).toBeVisible();
       await expect(voidedRow).toContainText("ยกเลิกแล้ว");
       await expect(voidedRow).toContainText("บันทึกยอดผิด");
@@ -204,7 +211,7 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
       const adminPage = await adminContext.newPage();
       await adminPage.goto("/admin/balance");
       await addExpense(adminPage, { title, amountBaht: "123.45", withReceipt: true });
-      await expect(adminPage.getByRole("row").filter({ hasText: title })).toBeVisible();
+      await expect(treasuryEntry(adminPage, title)).toBeVisible();
 
       await loginAs(memberContext, {
         email: `treasury-member-${randomUUID()}@ubu.ac.th`,
@@ -215,7 +222,7 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
       await memberPage.goto("/balance");
       await expect(memberPage.getByRole("heading", { name: "ยอดเงินกลาง", level: 1 })).toBeVisible();
 
-      const memberRow = memberPage.getByRole("row").filter({ hasText: title });
+      const memberRow = treasuryEntry(memberPage, title);
       await expect(memberRow).toBeVisible();
       await expect(memberRow).toContainText("123.45");
 
@@ -239,8 +246,8 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
     page,
     context,
   }) => {
-    // DESIGN.md: a layout that breaks at 412px breaks CI. The entry table must scroll inside its
-    // own container rather than pushing the page sideways.
+    // DESIGN.md: a layout that breaks at 412px breaks CI. Entries use an in-flow card layout on
+    // phones, so the page stays readable without forcing the member to discover a sideways table.
     await loginAs(context, {
       email: `treasury-member-${randomUUID()}@ubu.ac.th`,
       role: "member",

@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { FileImageIcon, Loader2Icon, UploadCloudIcon, XIcon } from "lucide-react";
+import { ArrowDownLeftIcon, ArrowUpRightIcon, FileImageIcon, Loader2Icon, UploadCloudIcon, XIcon } from "lucide-react";
 import { RECEIPT_ACCEPTED_MIME_TYPES, RECEIPT_MAX_SIZE_BYTES, SLIP_MAX_SIZE_MB, TIMEZONE, type TreasuryEntryType } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -103,7 +103,8 @@ export function AddTreasuryEntryDialog({ entryType }: { entryType: TreasuryEntry
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant={entryType === "expense" ? "destructive" : "accent"} />}>
+      <DialogTrigger render={<Button variant={entryType === "expense" ? "default" : "accent"} />}>
+        {entryType === "expense" ? <ArrowDownLeftIcon aria-hidden /> : <ArrowUpRightIcon aria-hidden />}
         {heading}
       </DialogTrigger>
       <DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-lg">
@@ -118,7 +119,7 @@ export function AddTreasuryEntryDialog({ entryType }: { entryType: TreasuryEntry
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
-              <Label htmlFor={`treasury-amount-${entryType}`}>จำนวนเงิน (บาท)</Label>
+              <Label htmlFor={`treasury-amount-${entryType}`}>จำนวนเงิน (฿)</Label>
               <Input id={`treasury-amount-${entryType}`} type="number" min="0.01" step="0.01" inputMode="decimal" value={amountBaht} onChange={(event) => setAmountBaht(event.target.value)} className="font-money" required />
             </div>
             <div className="flex flex-col gap-2">

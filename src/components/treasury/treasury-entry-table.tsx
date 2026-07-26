@@ -1,10 +1,10 @@
-import { FileImageIcon, ReceiptTextIcon, XCircleIcon } from "lucide-react";
+import { CalendarDaysIcon, FileImageIcon, ReceiptTextIcon, XCircleIcon } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
+import { MoneyAmount } from "@/components/ui/money-amount";
 import { TreasuryEntryBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { VoidTreasuryEntryDialog } from "@/components/treasury/void-treasury-entry-dialog";
-import { formatDateTime } from "@/lib/format-date";
-import { formatBahtWithUnit } from "@/lib/validation/amount";
+import { formatDate } from "@/lib/format-date";
 import type { TreasuryEntryStatus, TreasuryEntryType } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +20,54 @@ export type TreasuryEntryRow = {
   voidReason: string | null;
 };
 
+function EntryAmount({ entry }: { entry: TreasuryEntryRow }) {
+  const voided = entry.status === "voided";
+  return (
+    <MoneyAmount
+      satang={entry.entryType === "expense" ? -entry.amountSatang : entry.amountSatang}
+      showPlus={entry.entryType === "income"}
+      className={cn(
+        "text-body-sm font-medium",
+        entry.entryType === "expense" ? "text-destructive" : "text-success-foreground",
+        voided && "text-subtle-foreground line-through"
+      )}
+    />
+  );
+}
+
+function ReceiptLink({ entry }: { entry: TreasuryEntryRow }) {
+  if (!entry.receiptFileId) {
+    return <span className="text-subtle-foreground" aria-label="ไม่มีใบเสร็จ">—</span>;
+  }
+
+  return (
+    <a
+      href={`/api/treasury/entries/${entry.id}/receipt`}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex min-h-11 items-center gap-1.5 text-body-sm font-medium text-accent underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/25"
+    >
+      <FileImageIcon className="size-4" aria-hidden />
+      ดูใบเสร็จ
+    </a>
+  );
+}
+
+function EntryTitle({ entry }: { entry: TreasuryEntryRow }) {
+  const voided = entry.status === "voided";
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <span className={cn("text-body-sm font-medium", voided && "text-subtle-foreground line-through")}>
+        {entry.title}
+      </span>
+      {entry.note && <span className="text-caption text-subtle-foreground">{entry.note}</span>}
+      {voided && entry.voidReason && (
+        <span className="text-caption text-destructive">เหตุผล: {entry.voidReason}</span>
+      )}
+    </div>
+  );
+}
+
 export function TreasuryEntryTable({
   entries,
   canManage,
@@ -29,11 +77,13 @@ export function TreasuryEntryTable({
 }) {
   if (entries.length === 0) {
     return (
-      <EmptyState
-        icon={ReceiptTextIcon}
-        title="ยังไม่มีรายการกองกลาง"
-        description="รายรับและรายจ่ายของกลุ่มจะแสดงที่นี่"
-      />
+      <div className="rounded-lg border border-border bg-card">
+        <EmptyState
+          icon={ReceiptTextIcon}
+          title="ยังไม่มีรายการกองกลาง"
+          description="รายรับและรายจ่ายของกลุ่มจะแสดงที่นี่"
+        />
+      </div>
     );
   }
 
@@ -45,75 +95,131 @@ export function TreasuryEntryTable({
     .reduce((sum, entry) => sum + entry.amountSatang, 0);
 
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>วันที่</TableHead>
-          <TableHead>รายการ</TableHead>
-          <TableHead>ประเภท</TableHead>
-          <TableHead className="text-right">จำนวนเงิน</TableHead>
-          <TableHead>ใบเสร็จ</TableHead>
-          {canManage && <TableHead className="text-right">จัดการ</TableHead>}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
+    <div className="overflow-hidden rounded-lg border border-border bg-card">
+      <div className="flex flex-col gap-3 p-3 sm:hidden" aria-label="รายการกองกลาง">
         {entries.map((entry) => {
           const voided = entry.status === "voided";
           return (
-            <TableRow key={entry.id} className={cn(voided && "text-subtle-foreground line-through")}>
-              <TableCell className={cn("text-body-sm", voided && "line-through")}>{formatDateTime(entry.occurredOn)}</TableCell>
-              <TableCell className={cn("min-w-48 whitespace-normal", voided && "line-through")}>
-                <div className="flex flex-col gap-1">
-                  <span className="text-body-sm font-medium">{entry.title}</span>
-                  {entry.note && <span className="text-caption text-subtle-foreground">{entry.note}</span>}
-                  {voided && entry.voidReason && (
-                    <span className="text-caption text-destructive">เหตุผล: {entry.voidReason}</span>
-                  )}
-                </div>
-              </TableCell>
-              <TableCell>
-                <TreasuryEntryBadge entryType={entry.entryType} status={entry.status} />
-              </TableCell>
-              <TableCell className={cn("text-right font-money text-body-sm font-medium", voided && "line-through")}>
-                {entry.entryType === "expense" ? "-" : "+"}{formatBahtWithUnit(entry.amountSatang)}
-              </TableCell>
-              <TableCell>
-                {entry.receiptFileId ? (
-                  <a
-                    href={`/api/treasury/entries/${entry.id}/receipt`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-body-sm text-accent underline-offset-4 hover:underline"
+            <article
+              key={entry.id}
+              data-testid="treasury-entry"
+              className={cn(
+                "flex flex-col gap-3 rounded-md border border-border bg-card p-4",
+                voided && "bg-secondary/50"
+              )}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-start gap-3">
+                  <span
+                    className={cn(
+                      "flex size-9 shrink-0 items-center justify-center rounded-md",
+                      entry.entryType === "income"
+                        ? "bg-success/[0.12] text-success-foreground"
+                        : "bg-destructive/[0.08] text-destructive-hover",
+                      voided && "bg-secondary text-subtle-foreground"
+                    )}
                   >
-                    <FileImageIcon className="size-4" aria-hidden />
-                    ดูใบเสร็จ
-                  </a>
-                ) : (
-                  <span className="text-subtle-foreground" aria-label="ไม่มีใบเสร็จ">—</span>
-                )}
-              </TableCell>
-              {canManage && (
-                <TableCell className="text-right">
-                  {voided ? (
-                    <XCircleIcon className="ml-auto size-4 text-subtle-foreground" aria-label="ยกเลิกแล้ว" />
+                    <CalendarDaysIcon className="size-4" aria-hidden />
+                  </span>
+                  <div className="min-w-0">
+                    <EntryTitle entry={entry} />
+                    <p className="mt-1 text-caption text-subtle-foreground">วันที่รายการ {formatDate(entry.occurredOn)}</p>
+                  </div>
+                </div>
+                <TreasuryEntryBadge entryType={entry.entryType} status={entry.status} />
+              </div>
+              <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+                <span className="text-caption text-subtle-foreground">จำนวนเงิน</span>
+                <EntryAmount entry={entry} />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
+                <ReceiptLink entry={entry} />
+                {canManage && (
+                  voided ? (
+                    <span className="inline-flex min-h-11 items-center gap-1.5 text-body-sm text-subtle-foreground">
+                      <XCircleIcon className="size-4" aria-hidden />
+                      ยกเลิกแล้ว
+                    </span>
                   ) : (
                     <VoidTreasuryEntryDialog entryId={entry.id} title={entry.title} />
-                  )}
-                </TableCell>
-              )}
-            </TableRow>
+                  )
+                )}
+              </div>
+            </article>
           );
         })}
-      </TableBody>
-      <TableFooter>
-        <TableRow>
-          <TableCell colSpan={3}>รวมรายการที่มีผล</TableCell>
-          <TableCell className="text-right font-money text-body-sm">
-            +{formatBahtWithUnit(activeIncome)} / -{formatBahtWithUnit(activeExpense)}
-          </TableCell>
-          <TableCell colSpan={canManage ? 2 : 1} />
-        </TableRow>
-      </TableFooter>
-    </Table>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-md bg-secondary px-4 py-3 text-body-sm">
+          <span className="font-medium">รวมรายการที่มีผล</span>
+          <span className="inline-flex items-baseline gap-1 font-money text-body-sm">
+            <MoneyAmount satang={activeIncome} showPlus /> / <MoneyAmount satang={-activeExpense} />
+          </span>
+        </div>
+      </div>
+
+      <div className="hidden sm:block">
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-secondary/50 hover:bg-secondary/50">
+              <TableHead>วันที่</TableHead>
+              <TableHead>รายการ</TableHead>
+              <TableHead>ประเภท</TableHead>
+              <TableHead className="text-right">จำนวนเงิน</TableHead>
+              <TableHead>ใบเสร็จ</TableHead>
+              {canManage && <TableHead className="text-right">จัดการ</TableHead>}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {entries.map((entry) => {
+              const voided = entry.status === "voided";
+              return (
+                <TableRow key={entry.id} data-testid="treasury-entry" className={cn("h-16", voided && "bg-secondary/40")}>
+                  <TableCell className={cn("text-body-sm text-subtle-foreground", voided && "line-through")}>
+                    <span className="inline-flex items-center gap-2">
+                      <CalendarDaysIcon className="size-4 text-subtle-foreground" aria-hidden />
+                      {formatDate(entry.occurredOn)}
+                    </span>
+                  </TableCell>
+                  <TableCell className="min-w-48 whitespace-normal">
+                    <EntryTitle entry={entry} />
+                  </TableCell>
+                  <TableCell>
+                    <TreasuryEntryBadge entryType={entry.entryType} status={entry.status} />
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <EntryAmount entry={entry} />
+                  </TableCell>
+                  <TableCell>
+                    <ReceiptLink entry={entry} />
+                  </TableCell>
+                  {canManage && (
+                    <TableCell className="text-right">
+                      {voided ? (
+                        <span className="inline-flex items-center gap-1.5 text-body-sm text-subtle-foreground">
+                          <XCircleIcon className="size-4" aria-hidden />
+                          ยกเลิกแล้ว
+                        </span>
+                      ) : (
+                        <VoidTreasuryEntryDialog entryId={entry.id} title={entry.title} />
+                      )}
+                    </TableCell>
+                  )}
+                </TableRow>
+              );
+            })}
+          </TableBody>
+          <TableFooter>
+            <TableRow>
+              <TableCell colSpan={3}>รวมรายการที่มีผล</TableCell>
+              <TableCell className="text-right text-body-sm">
+                <span className="inline-flex items-baseline gap-1">
+                  <MoneyAmount satang={activeIncome} showPlus /> / <MoneyAmount satang={-activeExpense} />
+                </span>
+              </TableCell>
+              <TableCell colSpan={canManage ? 2 : 1} />
+            </TableRow>
+          </TableFooter>
+        </Table>
+      </div>
+    </div>
   );
 }
