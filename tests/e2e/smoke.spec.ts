@@ -73,7 +73,7 @@ test.describe("smoke", () => {
         await page.waitForLoadState("networkidle");
         await page.getByLabel("หัวข้อรายการ").fill(collectionTitle);
         await page.getByLabel("เหตุผล").fill("E2E smoke test reason");
-        await page.getByLabel("จำนวนเงินต่อคน (บาท)").fill("100");
+        await page.getByLabel("จำนวนเงินต่อคน (฿)").fill("100");
         const confirmDialog = page.getByRole("alertdialog");
         await clickUntilVisible(page.getByRole("button", { name: "ตรวจสอบก่อนสร้างรายการ" }), confirmDialog);
         /*
@@ -130,7 +130,7 @@ test.describe("smoke", () => {
         await submitButton.click();
 
         await expect(page.getByText("สลิปของคุณอยู่ระหว่างการตรวจสอบโดยแอดมิน")).toBeVisible();
-        const slipLink = page.getByRole("link", { name: /100\.00 บาท/ });
+        const slipLink = page.getByRole("link", { name: /฿\s*100\.00/ });
         await expect(slipLink).toBeVisible();
         const slipHref = await slipLink.getAttribute("href");
         expect(slipHref).toMatch(/^\/api\/slips\/[a-f0-9]+\/file$/);

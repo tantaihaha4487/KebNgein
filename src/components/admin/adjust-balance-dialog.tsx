@@ -25,7 +25,7 @@ export function AdjustBalanceDialog({ userId, userName }: { userId: string; user
         </DialogHeader>
         <form action={`/api/admin/members/${userId}/adjust-balance`} method="POST" className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor={`amount-${userId}`}>จำนวนเงิน (บาท)</Label>
+            <Label htmlFor={`amount-${userId}`}>จำนวนเงิน (฿)</Label>
             <Input id={`amount-${userId}`} name="amountBaht" type="number" step="0.01" required placeholder="เช่น 50 หรือ -50" />
           </div>
           <div className="flex flex-col gap-2">

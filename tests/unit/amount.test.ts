@@ -6,6 +6,7 @@ import {
   isValidAmountBaht,
   isValidPositiveAmountBaht,
   formatBaht,
+  formatBahtWithUnit,
 } from "@/lib/validation/amount";
 
 describe("satang/baht amount handling", () => {
@@ -39,6 +40,11 @@ describe("satang/baht amount handling", () => {
 
   test("formats satang as Thai baht string with 2 decimals", () => {
     assert.equal(formatBaht(150050), "1,500.50");
+  });
+
+  test("formats signed amounts with a prefix Baht sign", () => {
+    assert.equal(formatBahtWithUnit(25050), "฿250.50");
+    assert.equal(formatBahtWithUnit(-25050), "-฿250.50");
   });
 });
 

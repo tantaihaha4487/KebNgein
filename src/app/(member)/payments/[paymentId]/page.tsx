@@ -5,6 +5,7 @@ import { ArrowLeftIcon, ExternalLinkIcon, QrCodeIcon } from "lucide-react";
 import { auth } from "@/auth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { MoneyAmount } from "@/components/ui/money-amount";
 import { PaymentStatusBadge } from "@/components/ui/status-badge";
 import { FadeIn } from "@/components/motion/fade-in";
 import { StaggerItem, StaggerList } from "@/components/motion/stagger";
@@ -16,7 +17,6 @@ import { computeCreditApplication } from "@/lib/billing/apply-balance";
 import { splitBalanceApplied } from "@/lib/billing/balance-breakdown";
 import { getSettings } from "@/lib/settings/get-settings";
 import { generatePromptPayQrDataUrl } from "@/lib/qr/promptpay";
-import { formatBahtWithUnit } from "@/lib/validation/amount";
 import { formatDateTime } from "@/lib/format-date";
 import type { PaymentStatus } from "@/lib/constants";
 
@@ -88,15 +88,16 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
           <CardContent className="flex flex-col gap-5">
             <div className="flex flex-col gap-1">
               <p className="text-caption text-subtle-foreground">ยอดที่ต้องจ่าย</p>
-              <p className="font-money text-display text-foreground">
-                {formatBahtWithUnit(payment.netAmountDueSatang)}
-              </p>
+              <MoneyAmount
+                satang={payment.netAmountDueSatang}
+                className="text-display text-foreground"
+              />
             </div>
             <dl className="grid grid-cols-1 gap-x-6 gap-y-3 border-t border-border pt-4 text-body-sm sm:grid-cols-3">
               <div className="flex justify-between gap-2 sm:flex-col sm:justify-start">
                 <dt className="text-subtle-foreground">ยอดตั้งต้น</dt>
-                <dd className="font-money font-medium text-foreground">
-                  {formatBahtWithUnit(payment.originalAmountSatang)}
+                <dd className="font-medium text-foreground">
+                  <MoneyAmount satang={payment.originalAmountSatang} />
                 </dd>
               </div>
               {/*
@@ -108,16 +109,16 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
               {creditAppliedSatang > 0 && (
                 <div className="flex justify-between gap-2 sm:flex-col sm:justify-start">
                   <dt className="text-subtle-foreground">หักเครดิตคงเหลือ</dt>
-                  <dd className="font-money font-medium text-success-foreground">
-                    -{formatBahtWithUnit(creditAppliedSatang)}
+                  <dd className="font-medium text-success-foreground">
+                    <MoneyAmount satang={-creditAppliedSatang} />
                   </dd>
                 </div>
               )}
               {carriedDebtSatang > 0 && (
                 <div className="flex justify-between gap-2 sm:flex-col sm:justify-start">
                   <dt className="text-subtle-foreground">ยอดค้างชำระยกมา</dt>
-                  <dd className="font-money font-medium text-destructive">
-                    +{formatBahtWithUnit(carriedDebtSatang)}
+                  <dd className="font-medium text-destructive">
+                    <MoneyAmount satang={carriedDebtSatang} showPlus />
                   </dd>
                 </div>
               )}
@@ -260,9 +261,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
                           ) : null}
                         </span>
                       </span>
-                      <span className="font-money font-medium text-foreground">
-                        {formatBahtWithUnit(slip.submittedPaidAmountSatang)}
-                      </span>
+                      <MoneyAmount satang={slip.submittedPaidAmountSatang} className="font-medium text-foreground" />
                     </a>
                   </StaggerItem>
                 ))}

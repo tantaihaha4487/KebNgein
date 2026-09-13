@@ -1,227 +1,519 @@
-# DesignMD Skill
+# KebNgein Design System
 
-You have access to the DesignMD catalog — a library of brand design systems and motion systems formatted as machine-readable markdown files.
+The visual and motion system for KebNgein (เก็บเงิน) — a Thai-first, phone-first
+money-collection app for student groups.
 
-## What DesignMD Is
+This file is the **source of truth for how the app looks and moves**, the way
+`requirement.md` is the source of truth for what it does. It is written to be applied
+directly: every value here exists as a real token in `src/app/globals.css` or
+`src/lib/motion.ts`, and every rule below is already followed by shipped code you can copy.
 
-DesignMD is a catalog of DESIGN.md files. Each file documents a brand's complete visual design system: colors with their roles, typography scale and font choices, spacing and layout rules, component patterns, and the design rationale behind each decision. MOTION.md files document animation systems: duration scales, easing curves, spring physics configs, stagger patterns, and enter/exit transitions.
-
-These files are not style guides written for humans to browse. They are context files written for AI to read and apply directly to code. When you have a DESIGN.md in context, you know exactly what hex values to use, what font weights apply to which hierarchy levels, how much radius to put on a button, and why.
-
-## How to Use Design Context
-
-When a DESIGN.md is in your context:
-
-1. **Use the exact tokens. Do not invent values.** If the design says `primary: "#5E6AD2"`, every primary button, link, and accent uses `#5E6AD2`. Do not round it, approximate it, or substitute a "similar" color.
-
-2. **Apply typography as a system.** A type scale is not a suggestion. If `H1` is `32px / 700 / -0.03em`, every page-level heading uses those values. If body is `16px / 400 / 1.6 line-height`, all prose uses those values.
-
-3. **Check spacing before writing CSS.** Most design systems use a 4px or 8px base unit. If the spacing scale is `4, 8, 12, 16, 24, 32, 48, 64`, do not use `20px` or `28px`. Stay on the scale.
-
-4. **Read the rationale.** The philosophy section of a DESIGN.md explains what the design is trying to achieve. If it says "trust comes from restraint, never use more than 2 colors on a surface," that is a constraint you must apply to every component you build.
-
-5. **Respect the dark/light split.** If the design documents dark mode and light mode tokens separately, apply them using CSS custom properties or Tailwind's dark: variant — not separate stylesheets.
-
-## How to Use Motion Context
-
-When a MOTION.md is in your context:
-
-1. **Use the duration tokens.** `fast`, `default`, `slow` are named for a reason. Hover states use `fast`. Modal entrances use `default`. Page transitions use `slow`.
-
-2. **Use the easing curves exactly.** `cubic-bezier(0.16, 1, 0.3, 1)` is not the same as `ease-out`. Copy the curve verbatim.
-
-3. **Use spring configs for interactive elements.** If the motion system documents Framer Motion spring configs, use them for any element the user directly drags, taps, or interacts with. Use easing curves for state changes the user triggers but does not directly manipulate.
-
-4. **Apply stagger patterns to lists.** If the motion system says list items stagger at 30ms, add `delay: index * 0.03` in Framer Motion or `animation-delay: calc(var(--i) * 30ms)` in CSS.
-
-5. **Respect enter/exit patterns.** Elements should enter by fading in and moving toward their resting position (e.g., `translateY: 8px → 0`). They should exit by moving away (e.g., `translateY: 0 → -4px`). Never exit in the same direction you entered.
-
-## MCP Tools Available
-
-If the DesignMD MCP server is connected:
-
-- **`plan_build(brief)`** — **start here** for conversational builds. Turns “build me a fintech landing page” into design candidates, section→block picks, and an ordered tool plan.
-- `search_designs(query)` — find designs by brand name, aesthetic, or mood
-- `get_design(slug)` — retrieve the full DESIGN.md for a brand
-- `get_motion(slug)` — retrieve the full MOTION.md for a brand
-- `get_full_system(slug)` — retrieve DESIGN.md + MOTION.md in one call
-- `list_motion_systems()` — see which brands have motion systems
-- `list_categories()` — browse by category
-- `compare_designs(slug_a, slug_b)` — compare two brands side by side
-- `search_blocks(query)` / `get_block(slug)` / `install_block(slug)` — block catalog
-- `generate_css_variables` / `generate_tailwind_config` / `generate_shadcn_theme` — token export
-- `certify_conformance` — grade a build against a design system
-
-## Common Workflows
-
-**"Build a dark fintech landing page with pricing"** (conversational — preferred)
-1. Call `plan_build("Build a dark fintech landing page with pricing")`
-2. If mode is `clarify`, ask the clarifying questions (or proceed with defaults)
-3. Execute the returned `toolPlan` in order — typically `get_skill` → `get_full_system` → `generate_css_variables` → `get_block` / `install_block` per section
-4. Theme every block with the chosen DESIGN.md tokens only — never mix brands
-
-**"Build a dashboard that looks like Linear"**
-1. Call `plan_build("dashboard like Linear")` or `get_full_system("linear.app")`
-2. Apply the color tokens to your CSS variables or Tailwind config
-3. Use the typography scale for all heading and body text
-4. Apply motion tokens to any transitions or animations
-
-**"I want a dark fintech look"**
-1. Call `search_designs("dark fintech")` — returns Stripe, Brex, Plaid, etc.
-2. Pick the one that matches the project's personality
-3. Call `get_design(slug)` for the full system
-
-**"Make this component animate like Vercel"**
-1. Call `get_motion("vercel")` 
-2. Apply the duration, easing, and enter/exit patterns to the component
-
-## Planning frameworks (SuperPowers, OpenSpecs, etc.)
-
-If the user already runs a product/planning skill (specs, PRDs, clarifying interviews):
-- Let that framework own **what** to build (audience, features, IA).
-- Call DesignMD `plan_build` with the **resolved brief** for **how it should look** (design system + blocks).
-- Do not replace product planning with DesignMD — DesignMD is the design execution layer.
-
-## Rules for Applying Design Systems
-
-- Never combine tokens from two different design systems in the same component. Pick one and stay consistent.
-- When a design system documents "do not use X" (e.g., "never use more than one saturated color"), treat that as a hard constraint.
-- When in doubt about spacing, round down to the next step on the scale.
-- When in doubt about color, use the muted or neutral variant rather than the primary.
-- Motion should be invisible when it works — if you notice the animation, it is probably too slow or too large.
-
-# Verdana Health Design System
-
-## Overview
-
-Verdana Health is a calm, trustworthy design system built for digital health platforms, telehealth dashboards, and patient-facing wellness applications. Its foundation of deep navy and soft sage greens evokes clinical precision tempered by warmth. The system prioritizes readability, accessibility, and a sense of reassurance across every touchpoint.
+**Lineage:** the palette, type scale, spacing, radius and elevation come from the *Verdana
+Health* design system (calm, clinical, trustworthy). Everything else — Thai typography
+handling, the money treatment, status semantics, the page shells, the motion budget — is
+KebNgein's own adaptation and is documented here because it is not derivable from the
+parent system.
 
 ---
 
-## Colors
+## 1. How to use this file
 
-- **Primary Navy** (#0F172A): Primary actions, strong headers
-- **Secondary Slate** (#64748B): Secondary text, borders
-- **Tertiary Sage** (#059669): Links, CTAs, highlights
-- **Background** (#F8FAFC): Page background
-- **Surface Default** (#FFFFFF): Card backgrounds
-- **Success** (#22C55E): Confirmed, healthy range
-- **Warning** (#EAB308): Pending results, caution
-- **Error** (#EF4444): Critical, out of range
-- **Info** (#0EA5E9): Informational, new feature
+1. **Use the tokens, never raw values.** Write `bg-primary`, not `bg-[#0F172A]`. The hex
+   values in this document are documentation of what the token resolves to, not something
+   to paste into a component. The one deliberate exception in the codebase is the
+   checkbox's `border-[#CBD5E1]` (no token exists for that hairline weight).
+2. **Stay on the scales.** Spacing is 4/8/16/24/32/48/64. Radius is 4/8/12/16. Type is the
+   ten named steps in §3. If a value you want is not on a scale, you are almost certainly
+   solving the wrong problem — round down to the next step.
+3. **Read §9 (philosophy) before adding anything new.** The constraints there — scarce
+   elevation, one green, motion you shouldn't notice — are what make the system cohere.
+   They are hard constraints, not preferences.
+4. **When in doubt:** use the muted/neutral variant over the accent, the flat surface over
+   the elevated one, and the shorter duration over the longer one.
 
-## Typography
+### Quick reference for a new screen
 
-- **Headline Font**: Plus Jakarta Sans
-- **Body Font**: DM Sans
-- **Mono Font**: Fira Code
+```tsx
+<main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8">
+  <FadeIn>
+    <div className="flex flex-col gap-1">
+      <h1 className="font-heading text-h2 text-foreground">หัวข้อหน้า</h1>
+      <p className="text-body-sm text-subtle-foreground">คำอธิบายสั้น ๆ</p>
+    </div>
+  </FadeIn>
 
-- **Display**: Plus Jakarta Sans 40px bold, 1.15 line height
-- **H1**: Plus Jakarta Sans 32px bold, 1.2 line height
-- **H2**: Plus Jakarta Sans 24px semibold, 1.25 line height
-- **H3**: Plus Jakarta Sans 20px semibold, 1.3 line height
-- **H4**: Plus Jakarta Sans 16px medium, 1.35 line height
-- **Body LG**: DM Sans 18px regular, 1.6 line height
-- **Body**: DM Sans 16px regular, 1.6 line height
-- **Body SM**: DM Sans 14px regular, 1.5 line height
-- **Caption**: DM Sans 12px medium, 1.4 line height
-- **Code**: Fira Code 14px regular, 1.6 line height
+  <FadeIn delay={0.05}>
+    <Card variant="elevated">…the answer the user came for…</Card>
+  </FadeIn>
+
+  <FadeIn delay={0.1}>
+    <Card>…everything else, flat…</Card>
+  </FadeIn>
+</main>
+```
 
 ---
 
-## Spacing
+## 2. Colour
 
-Base unit: **8px**
-- **xs**: 4px — Inline icon gaps
-- **sm**: 8px — Tight component padding
-- **md**: 16px — Default padding
-- **lg**: 24px — Card padding
-- **xl**: 32px — Section gaps
-- **2xl**: 48px — Layout sections
-- **3xl**: 64px — Page-level spacing
+All colours are CSS custom properties on `:root` in `src/app/globals.css`, exposed to
+Tailwind through `@theme inline`. Use the Tailwind class; the hex is for reference.
 
-## Border Radius
+### Core surfaces and text
 
-- **sm** (4px): Badges, small tags
-- **DEFAULT** (8px): Buttons, cards, inputs
-- **md** (12px): Modals, dropdown panels
-- **lg** (16px): Large containers, hero sections
-- **full** (9999px): Avatars, status indicators
+| Token | Class | Light | Role |
+|---|---|---|---|
+| `--background` | `bg-background` | `#F8FAFC` | Page background. Never white. |
+| `--foreground` | `text-foreground` | `#0F172A` | Primary text, headings. |
+| `--card` / `--popover` | `bg-card` / `bg-popover` | `#FFFFFF` | Every raised surface: cards, inputs, nav bar, dialogs. |
+| `--muted` / `--secondary` | `bg-muted` / `bg-secondary` | `#F1F5F9` | Subtle fills: skeletons, ghost hover, icon wells. |
+| `--muted-foreground` | `text-muted-foreground` | `#475569` | Body text that isn't primary; ghost button label. |
+| `--subtle-foreground` | `text-subtle-foreground` | `#64748B` | Captions, descriptions, timestamps, placeholder. |
+| `--border` / `--input` | `border-border` | `#E2E8F0` | The single hairline weight in the app. |
+| `--ring` | `ring-ring` | `#0F172A` | Focus ring hue. Always used at low alpha (§6). |
 
-## Elevation
+The **page/surface rhythm is `#F8FAFC` behind `#FFFFFF`** — a card is visible because the
+page behind it is faintly grey, not because it has a shadow. Preserve that contrast; a
+white page background collapses the whole system.
 
-Gentle, diffused shadows — clinical yet approachable.
-- **sm**: 1px offset, 3px blur, #0F172A at 3%. Buttons, chips.
-- **DEFAULT**: 2px offset, 6px blur, #0F172A at 5%. Cards, dropdowns.
-- **md**: 4px offset, 16px blur, #0F172A at 7%. Elevated cards.
-- **lg**: 8px offset, 32px blur, #0F172A at 10%. Modals, panels.
+### Brand and action
 
-## Components
+| Token | Class | Light | Role |
+|---|---|---|---|
+| `--primary` | `bg-primary` / `text-primary` | `#0F172A` | Primary buttons, brand mark, active nav underline, tooltip fill, checked controls. |
+| `--primary-hover` | `hover:bg-primary-hover` | `#020617` | The only hover fill for primary. |
+| `--primary-foreground` | `text-primary-foreground` | `#FFFFFF` | Text on navy. |
+| `--accent` (Sage) | `bg-accent` / `text-accent` | `#059669` | **Links and CTA-accent only.** Never a surface, never a status. |
+| `--destructive` | `bg-destructive` | `#EF4444` | Destructive actions and error state. |
+| `--destructive-hover` | `hover:bg-destructive-hover` | `#DC2626` | Also the *text* hue on red tints. |
 
-### Buttons
-#### Variants
-- **Primary**: #0F172A fill, #FFFFFF text, no border, #020617 hover fill.
-- **Secondary**: transparent fill, #0F172A text, 1px #0F172A border, #0F172A0A hover fill.
-- **Ghost**: transparent fill, #475569 text, no border, #F1F5F9 hover fill.
-- **Destructive**: #EF4444 fill, #FFFFFF text, no border, #DC2626 hover fill.
-#### Sizes
-Sizes: sm (6px 14px, 14px, 32px), md (10px 22px, 14px, 42px), lg (12px 28px, 16px, 48px).
-#### Disabled State
-0.4 opacity.
-- disabled cursor
-- All hover and focus states suppressed
+> **Navy is the primary, not the sage.** The primary button, the brand mark and the active
+> nav indicator are all navy. Sage appears on links and the `accent` button variant and
+> nowhere else — that scarcity is what makes a link legible as a link.
+
+### Semantic status pairs
+
+Each semantic colour is a **pair**: `--x` is the fill hue (used at 8–15% alpha as a tint),
+`--x-foreground` is the darker text hue that sits on that tint.
+
+| Token | Fill | Text | Meaning |
+|---|---|---|---|
+| `--success` | `#22C55E` | `#16A34A` | Paid, confirmed, active, linked. |
+| `--warning` | `#EAB308` | `#CA8A04` | Pending review, awaiting approval, queued work. |
+| `--info` | `#0EA5E9` | `#0284C7` | In progress, informational. |
+| `--destructive` | `#EF4444` | `#DC2626` | Rejected, overdue, failed, negative balance. |
+
+Never fill a status chip solid — a solid chip competes with a button for attention, and
+status is information, not an action. Use `bg-<hue>/[0.12]` + `text-<hue>-foreground`, which
+is what the `Badge` variants already do.
+
+### Charts
+
+`--chart-1..5` = navy, sage, slate, sky, light-slate. Ordered so the first two series carry
+the brand and any series beyond three is deliberately quiet.
+
+### Dark mode
+
+`.dark` in `globals.css` defines a coherent navy-derived inversion (`#020617` page,
+`#0F172A` cards, foreground/primary swapped, brighter semantic hues). **Nothing currently
+sets the `.dark` class and no theme toggle is wired.** It exists so the `dark:` variants
+scattered through the shadcn primitives don't fall back to stale neutrals. If you add a
+toggle, audit §6 component states first — several were tuned for light only.
+
 ---
 
-### Cards
-- **Default**: #FFFFFF fill, 1px #E2E8F0 border, no shadow, 8px radius.
-- **Elevated**: #FFFFFF fill, no border, md shadow, 8px radius.
-** 24px **padding, ** top slot, border-radius 8px 8px 0 0 **image area, ** optional tinted header strip (#0F172A) with white text for category labels **header bar.
+## 3. Typography
+
+### Font stacks
+
+Loaded via `next/font/google` in `src/app/layout.tsx`, exposed as
+`--font-sans` / `--font-heading` / `--font-mono`.
+
+| Class | Stack | Use |
+|---|---|---|
+| `font-sans` (default on `html`) | DM Sans → **Noto Sans Thai** → system | All body text. |
+| `font-heading` | Plus Jakarta Sans → **Noto Sans Thai** → system | All headings, card titles, brand, units. |
+| `font-mono` | Fira Code → system mono | Code, digests, reference IDs. |
+
+**Thai is the fallback face in every stack, on purpose.** ~95% of this UI is Thai. The
+browser resolves fonts per glyph, so Latin and brand text pick up the Verdana identity
+(Jakarta/DM Sans) while Thai glyphs — which those faces do not contain — land on Noto Sans
+Thai instead of a random system font. Never remove `var(--font-thai)` from a stack, and
+never put a Latin-only face last.
+
+Weights actually loaded: Jakarta 500/600/700, DM Sans 400/500, Fira Code 400/500, Noto Sans
+Thai 400/500/600/700. Anything else silently synthesises — don't use it.
+
+### Scale
+
+Registered as Tailwind text sizes, so `text-h2` applies size, line-height and weight in one
+class. Do **not** hand-assemble `text-2xl font-semibold`.
+
+| Class | Size | Line-height | Weight | Use |
+|---|---|---|---|---|
+| `text-display` | 40px | 1.15 | 700 | The one number a screen exists for (balance). |
+| `text-h1` | 32px | 1.2 | 700 | Landing / standalone page title. |
+| `text-h2` | 24px | 1.25 | 600 | **The normal page heading** — most-used step. |
+| `text-h3` | 20px | 1.3 | 600 | Card titles (`CardTitle`). |
+| `text-h4` | 16px | 1.35 | 500 | Sub-headings, brand text in the nav, empty-state titles. |
+| `text-body-lg` | 18px | 1.6 | 400 | Lead paragraphs. |
+| `text-body` | 16px | 1.6 | 400 | Prose. Also the `body` default. |
+| `text-body-sm` | 14px | 1.5 | 400 | **The workhorse** — list rows, descriptions, form text. |
+| `text-caption` | 12px | 1.4 | 500 | Timestamps, helper text, legal text, tooltips. |
+| `text-code` | 14px | 1.6 | 400 | Monospace runs. |
+
+**Line-heights are Thai-safe: never tighten below 1.15.** Thai stacks vowels and tone marks
+above and below the baseline; a 1.0 line-height clips them.
+
+`h1`–`h6` get `font-heading` automatically from the base layer, but the *size* is never
+automatic — always pass a scale class.
+
+### Thai typography rules
+
+- **Never apply `letter-spacing` / `tracking-*` to Thai text.** It breaks glyph clustering
+  and mark positioning. The Verdana Health "uppercase + 0.5px tracking" chip style is
+  therefore *opt-in only*, via `<Badge latin>` — and only for Latin-only content.
+- **Never `uppercase`** — Thai has no letter case, so it silently does nothing for Thai and
+  looks inconsistent next to it.
+- Avoid `text-balance` on long Thai strings; it is used only on short Latin-ish blurbs.
+
+### Money: `.font-money`
+
+Every ฿ figure in the app uses the `.font-money` utility (mono + `tabular-nums` +
+`-0.01em`). Stacked amounts then align on the decimal and can be compared by shape without
+being read. 19 call sites depend on this — use it for *every* amount, including inside
+tables, badges and email-adjacent previews.
+
+```tsx
+<span className="font-money text-body-sm font-medium">{formatBahtWithUnit(satang)}</span>
+```
+
+Format through `formatBaht` / `formatBahtWithUnit` (`src/lib/validation/amount.ts`) — never
+`toFixed`. Money is integer satang everywhere else; baht exists only at this boundary.
+The unit ("บาท") sits **outside** the mono run when at display size — Fira Code's space is
+much wider than DM Sans's and opens a visible gap (see `AnimatedNumber`).
+
+Dates always go through `formatDateTime` (`src/lib/format-date.ts`), which is pinned to
+`Asia/Bangkok`.
+
 ---
 
-### Inputs
-- **Default**: 1px #E2E8F0 border, #FFFFFF fill, no shadow.
-- **Hover**: 1px #0F172A border, #FFFFFF fill, no shadow.
-- **Focus**: 2px #0F172A border, #FFFFFF fill, 3px ring #0F172A18 shadow.
-- **Error**: 2px #EF4444 border, #FFFFFF fill, 3px ring #EF444418 shadow.
-- **Disabled**: 1px #E2E8F0 border, #F1F5F9 fill, no shadow.
-** 42px | **Padding:** 10px 14px | **Radius:** 8px **height, ** DM Sans 14px/500, color #0F172A, bottom margin 6px **label, ** DM Sans 12px/400, color #475569, top margin 4px **helper text, ** DM Sans 12px/400, color #EF4444, top margin 4px **error text.
+## 4. Spacing and layout
+
+Base unit **8px**, Tailwind's default scale. Steps in use: `1` (4px), `2` (8px), `3` (12px),
+`4` (16px), `6` (24px), `8` (32px), `12` (48px), `16` (64px).
+
+| Step | Use |
+|---|---|
+| `gap-1` 4px | Icon↔label, label↔helper text. |
+| `gap-2` 8px | Items inside a row; list rows inside a card. |
+| `gap-3` 12px | Row content columns; button groups. |
+| `p-4` / `px-4` 16px | Page gutter; list-row padding (`px-4 py-3`). |
+| `gap-6` / `p-6` 24px | **Card padding and the gap between page sections.** |
+| `py-8` 32px | Page vertical padding. |
+| `py-12` 48px | Centred single-card pages (landing, error, 404). |
+
+### Page shell
+
+Two shells, used consistently:
+
+```tsx
+// Member — reading width, one column
+<main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8">
+
+// Admin — table/dense width
+<main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
+
+// Centred single-card (landing, every onboarding step, error, not-found, auth error)
+<main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-12">
+  <Card variant="elevated" className="w-full max-w-sm">…</Card>
+</main>
+```
+
+`max-w-6xl` also fixes the nav container width, so the brand mark lines up with the page
+content beneath it. `max-w-sm` is the standard single-card width; `max-w-xs` caps
+empty-state description text.
+
+### Phone-first rules
+
+- **44px minimum touch target.** The default `Button` is 42px tall on purpose (not
+  shadcn's 36px), and icon-only controls that collapse on mobile get an explicit
+  `size-11` → `sm:size-auto` (see the sign-out button in `TopNav`). A mis-tap on a payment
+  screen costs trust.
+- Inputs are `text-base` below `md` and `text-sm` above — 16px is what stops iOS Safari
+  from zooming on focus. Don't "fix" that inconsistency.
+- Tables scroll inside their own container (`Table` already wraps in
+  `overflow-x-auto`); the page body must never scroll horizontally.
+- Playwright runs a `mobile-chromium` (Pixel 7) project — a layout that breaks at 412px
+  breaks CI.
+
 ---
 
-### Chips
-- **Filter**: #F8FAFC fill, #0F172A text, 1px #E2E8F0 border.
-- **Filter Active**: #0F172A fill, #FFFFFF text, no border.
-- **Status Success**: #22C55E15 fill, #16A34A text, no border.
-- **Status Warning**: #EAB30815 fill, #CA8A04 text, no border.
-- **Status Error**: #EF444415 fill, #DC2626 text, no border.
-** 4px 12px | **Radius:** 4px | **Font:** 12px/500, uppercase, tracking 0.5px **padding.
+## 5. Radius, elevation, borders
+
+### Radius
+
+Explicit steps, not a multiplicative scale. Note the **Tailwind class names are shifted one
+step** from the design-system names — always go by the class:
+
+| Class | Value | Use |
+|---|---|---|
+| `rounded-sm` | 4px | Badges, chips, checkboxes, xs buttons. |
+| `rounded-md` | 8px | **Default** — buttons, cards, inputs, list rows, tooltips. |
+| `rounded-lg` | 12px | Dialogs, dropdown panels, alerts, tab lists. |
+| `rounded-xl` | 16px | Large containers, hero mark. |
+| `rounded-full` | — | Avatars, status dots, icon wells. |
+
+`--radius` is `8px`; when a primitive computes from it, that is the anchor.
+
+### Elevation
+
+Gentle and diffused — `#0F172A` at 3–10%. Never heavier.
+
+| Class | Shadow | Use |
+|---|---|---|
+| `shadow-sm` | `0 1px 3px / 3%` | Hover lift on a row or card. |
+| `shadow-md` | `0 4px 16px / 7%` | The one elevated card per screen; tooltips. |
+| `shadow-lg` | `0 8px 32px / 10%` | Modals and floating panels. |
+
+**Elevation is scarce by rule.** A screen has at most **one** `variant="elevated"` card —
+the one carrying the answer the user came for (the balance on the dashboard, the sign-in
+card on the landing page). Everything else is flat with a hairline border. Elevation only
+reads as hierarchy while it stays rare; a page of floating cards has no hierarchy at all.
+
+`Card` enforces the either/or: `elevated` drops the border for `shadow-md`, `default` keeps
+`border border-border` and no shadow. `overflow-hidden` is deliberately **not** on the card
+root (it would clip the hover-lift shadow and the focus ring) — image corners are rounded
+per slot instead.
+
 ---
 
-### Lists
-** 48px **row height, ** 8px 16px **padding, ** 1px #F1F5F9 **divider, ** #F8FAFC **hover background, ** #0F172A06 **active background, ** DM Sans 16px/400 for label, 14px/400 #475569 for description **font.
+## 6. Components
+
+These are the shipped specs in `src/components/ui/`. Prefer extending a primitive over
+writing a bespoke one.
+
+### Button (`button.tsx`)
+
+Sizes — `sm` 32px, `default` **42px**, `lg` 48px, plus `xs`/`icon*`.
+
+| Variant | Spec |
+|---|---|
+| `default` | Navy fill, white text, `hover:bg-primary-hover`. |
+| `secondary` | Transparent fill, navy text, 1px navy border, `hover:bg-primary/5`. |
+| `outline` | Card fill, hairline border → navy border on hover. |
+| `ghost` | Transparent, muted text, `hover:bg-secondary`. |
+| `destructive` | **Solid** red. A destructive action must not look optional. |
+| `accent` | Sage fill — the only sage surface in the app. |
+| `link` | Sage text, underline on hover. |
+
+Shared behaviour: `active:translate-y-px` press, `focus-visible:ring-3 ring-ring/25`,
+disabled = `opacity-40` + `cursor-not-allowed` + all hover/focus suppressed.
+
+Polymorphism uses Base UI's **`render` prop**, not Radix's `asChild`:
+`<Button render={<Link href="/x" />}>` (see AGENTS.md). For a bare link that must look like
+a button, `cn(buttonVariants({ size: "lg" }), "w-full")` is the established pattern.
+
+### Card (`card.tsx`)
+
+24px padding (`--card-spacing`, 16px at `size="sm"`), 8px radius, hairline border, no
+shadow. `CardTitle` renders at `text-h3` (`text-h4` when `size="sm"`); `CardDescription` is
+`text-body-sm text-subtle-foreground`. `CardFooter` gets a top border and a
+`bg-secondary/60` tint and pins to the card edge.
+
+### Input (`input.tsx`) and form fields
+
+42px tall, `px-3.5 py-2.5`, 8px radius, card fill, hairline border.
+States: hover → 1px navy · focus → 2px navy + 3px `ring-ring/10` · invalid
+(`aria-invalid`) → 2px red + red ring · disabled → secondary fill at 40%.
+
+Field anatomy: `Label` (`text-body-sm`/500, 6px below) → control → helper `text-caption
+text-subtle-foreground` (4px above) or error `text-caption text-destructive`.
+
+Checkbox/radio: 18px box, 1.5px `#CBD5E1` border, navy fill when checked, 8px from its
+label, and an invisible `after:-inset-3` pseudo-element widening the tap target well past
+the visual box.
+
+### Badge / chip (`badge.tsx`)
+
+4px radius, `px-3 py-1`, `text-xs`/500, icon at `size-3`. Variants: `default` (navy solid),
+`secondary`, `outline`, plus the tinted semantics `success` / `warning` / `info` /
+`destructive` described in §2. `latin` adds uppercase + 0.5px tracking — **Latin-only**.
+
+### StatusBadge (`status-badge.tsx`) — use this, never a raw Badge, for status
+
+The single source of truth for how every status looks: payments, collections, student
+records, users, notification jobs. Each entry pairs a Thai label, a variant and a Lucide
+icon.
+
+Colour assignment is chosen so status is *preattentive* — recognised as hue + shape before
+the label is read:
+
+| Payment status | Look | Reasoning |
+|---|---|---|
+| `unpaid` | neutral outline | Nothing is wrong yet, so nothing shouts. |
+| `pending_review` | amber | In motion, but not the user's turn to act. |
+| `paid` / `paid_by_credit` | green | The only green on the screen now that primary is navy. |
+| `rejected` | red | Needs action. |
+| `overdue` | red + triangle | Needs action, and the deadline has passed. |
+
+Two hard rules:
+
+- **Every chip pairs an icon with its label**, so the distinction survives colour-blindness
+  and greyscale printing.
+- **Payment status must be rendered by `<PaymentStatusBadge status dueDate />`**, which
+  derives overdue through the shared `getDisplayPaymentStatus()`. Reading
+  `payment.status` directly has silently hidden "เกินกำหนด" before — see AGENTS.md.
+
+### EmptyState (`empty-state.tsx`)
+
+Muted circular icon well → `text-h4` title → `text-body-sm` description (max `max-w-xs`) →
+optional action. Use it for **every** empty list. An empty list without one is ambiguous:
+the user can't tell "nothing here yet" from "something broke".
+
+### Skeletons (`page-skeleton.tsx`, `skeleton.tsx`)
+
+`PageSkeleton` is the shared `loading.tsx` body for each route group, with the group's own
+`maxWidth`. The silhouette deliberately mirrors the real page — heading, then cards of
+roughly the right height — so it reads as "loading" rather than "broken", and the real
+content swaps in without a reflow. It carries `aria-busy` + an sr-only "กำลังโหลดข้อมูล".
+
+### Dialog (`dialog.tsx`)
+
+`max-w-sm` at `sm+`, 12px radius, `p-4`, `ring-1 ring-foreground/10`, backdrop
+`bg-black/10` + `backdrop-blur-xs`, fade + `zoom-95` at 100ms. Long previews scroll inside
+the dialog, never the page. Ghost icon close button top-right.
+
+### Nav (`top-nav.tsx`, `nav-links.tsx`)
+
+Sticky, `z-40`, hairline bottom border, `bg-card/95` with `backdrop-blur`. Brand = a 36px
+navy `rounded-md` tile with `฿` + the app title at `text-h4`.
+
+Admin sub-nav: horizontally scrollable tab row where the active item is marked by a shared
+`layoutId="nav-active-underline"` element that **slides** between items — the eye tracks
+the move instead of hunting for which link changed colour.
+
+Nav badges are **for work waiting on the admin, not inventory**. They carry the amber of
+the `pending` chip, disappear entirely at 0 (never render "0"), and put the count in an
+`aria-label` with its noun so the digit means something to a screen reader.
+
+### Tooltip, Alert, Table, Tabs
+
+Tooltip: navy fill, `text-caption` on `--background`, 8px radius, 8px offset, `max-w-60`,
+matching arrow, 150ms in / 0ms out. Alert: `rounded-lg`, card fill, icon in a leading
+column. Table: hairline row borders, `hover:bg-muted/50`, wrapped in `overflow-x-auto`.
+Tabs: `line` variant for in-page section switching (matches the nav's underline language).
+
+### Toasts
+
+`<Toaster richColors position="top-center" />` in the root layout. `FormFeedbackToast`
+turns `?ok=` / `?error=` redirects into Thai toasts, so the ten no-JS server-action dialogs
+get real feedback without becoming client components. **Add new codes to its message maps**
+rather than rendering a bespoke banner — and never surface a raw English error string to a
+Thai-speaking student.
+
 ---
 
-### Checkboxes
-** 18px x 18px | **Radius:** 4px **size, ** border 1.5px #CBD5E1, background #FFFFFF **unchecked, ** background #0F172A, border none, checkmark #FFFFFF **checked, ** background #0F172A, dash #FFFFFF **indeterminate, ** 40% opacity, disabled cursor **disabled, ** 8px left of label text **label spacing.
+## 7. Motion
+
+Tokens live in `src/lib/motion.ts`; the easing curve and the check-draw keyframe are
+mirrored into CSS in `globals.css` so both sides stay in step.
+
+| Token | Value | Use |
+|---|---|---|
+| `DURATION.fast` | 0.15s | Hover, press, exits. |
+| `DURATION.default` | 0.25s | Enters, page transitions. |
+| `DURATION.slow` | 0.4s | Number count-up, check draw. |
+| `EASE_OUT` | `cubic-bezier(0.16, 1, 0.3, 1)` | Everything not spring-driven. Copy verbatim — it is not `ease-out`. |
+| `SPRING` | stiffness 400, damping 30, mass 0.8 | Anything the user directly taps or drags. |
+| `STAGGER` | 0.03s | Between list children. |
+
+**Enter toward the resting position, exit away from it.** `fadeInUp`: in from `y: 8` → `0`,
+out to `y: -4`. Never exit the way you entered — it reads as re-entering backwards.
+
+Shipped wrappers (`src/components/motion/`):
+
+| Component | What it does |
+|---|---|
+| `<FadeIn delay>` | Section entrance. Takes server-rendered children as a prop, so wrapping a section never turns the page into a client component. Stagger sections by `0.05` increments. |
+| `<StaggerList>` / `<StaggerItem>` | List children arriving 30ms apart — the eye gets an order to follow instead of a wall to parse. |
+| `<Pressable>` | Hover `y: -2`, tap `scale: 0.98`, spring. For rows/cards that behave like buttons; gives touch users the confirmation a hover state can't. |
+| `<PageTransition>` | Route entrance keyed on pathname. **No exit** — the App Router unmounts the old tree first, so an exit would only delay the thing the user asked for. |
+| `<AnimatedNumber satang>` | Count-up for the balance figure. |
+
+`AnimatedNumber` is **the one place motion is allowed to be noticed**: on a money screen the
+balance is the number the user came for, and a brief count-up anchors the eye to it. It
+seeds state with the final value so the correct figure server-renders (no flash of "0.00"),
+and routes the interpolated value through React state rather than writing `textContent`
+React owns.
+
+### Accessibility and budget
+
+- `MotionProvider` wraps the app in `LazyMotion features={domAnimation} strict` +
+  `MotionConfig reducedMotion="user"`. **Every component below it must use `m.*`, not
+  `motion.*`**, or `strict` throws and the tree-shaking is defeated.
+- A `prefers-reduced-motion` block in `globals.css` neutralises CSS animations/transitions
+  for anything Framer doesn't own.
+- **Nothing on this app moves at rest.** An earlier pulsing overdue badge was removed
+  (commit `6e653da`) — a permanent animation on a money screen reads as alarm, not
+  information, and it never stops.
+- If you notice the animation, it is too slow or too large.
+
 ---
 
-### Radio Buttons
-** 18px x 18px | **Radius:** full (circle) **size, ** border 1.5px #CBD5E1, background #FFFFFF **unchecked, ** border 2px #0F172A, inner dot 8px #0F172A **selected, ** 40% opacity, disabled cursor **disabled, ** 8px left of label text **label spacing.
+## 8. Content and language
+
+- **Thai first, always.** Every user-facing string is Thai, including empty states, errors,
+  toasts and aria-labels. Latin appears only in the brand, email addresses, IDs and code.
+- Voice: plain, calm, and specific about what happens next. "แอดมินกำลังตรวจสลิปของคุณ
+  ไม่ต้องดำเนินการเพิ่ม" — say who is acting and whether the user must do anything.
+- Never surface internal detail (stack traces, DB messages) to a member. The global error
+  boundary shows only the digest as a quotable reference code — the one actionable thing a
+  student has.
+- Icons accompany text labels rather than replacing them (§6, and DESIGN rule 8). An
+  icon-only control needs an `sr-only` label.
+- **Never display `balanceAppliedSatang` as one signed figure** — split it into
+  credit-applied vs carried-debt with `splitBalanceApplied()`, each with its own label.
+  This is a design rule as much as a data one: one number with two opposite meanings is
+  unreadable. See AGENTS.md.
+
 ---
 
-### Tooltips
-** #0F172A **background, ** #F8FAFC, DM Sans 12px/400 **text, ** 6px 12px | **Radius:** 8px **padding, ** 6px triangle matching background **arrow, ** 240px **max width, ** 150ms show, 0ms hide **delay.
+## 9. Philosophy — the ten rules
+
+1. **Navy + white is the visual rhythm.** Sage green is reserved for links and interactive
+   accents; green as *colour* otherwise means "paid".
+2. **Whitespace is not decoration.** 24px card padding and 24px section gaps stay, even
+   when a screen feels sparse. A money screen should never feel cramped.
+3. **One radius (8px) everywhere it can be.** Rounded corners carry the calm.
+4. **No neons, no saturated accents.** Calm and clinical. The semantic hues are the only
+   saturation, and they appear as 12–15% tints.
+5. **No decorative or condensed faces.** Legibility at 12px in Thai is the bar.
+6. **Uppercase + tracking is Latin-only.** Thai forbids both (§3).
+7. **Progressive disclosure over dense dashboards.** Tabs, dialogs and detail pages instead
+   of one screen showing everything — the admin members page folding in the approval queue
+   is the pattern to copy.
+8. **Icon + label, always.** Status must survive colour-blindness and a greyscale print.
+9. **Shadows stay diffused and scarce.** One elevated surface per screen (§5).
+10. **Money is mono and tabular.** Every ฿ figure uses `.font-money` (§3).
+
 ---
 
-## Do's and Don'ts
+## 10. Applying this to new work — checklist
 
-1. **Do** use the Navy + White contrast as the primary visual rhythm; Sage green is reserved for interactive elements and positive states only.
-2. **Do** lean on generous whitespace and breathing room — health interfaces should never feel cramped.
-3. **Do** use softer radius (8px) consistently; rounded corners convey approachability and calm.
-4. **Don't** introduce harsh neons or saturated accent colors — Verdana Health is calming and clinical.
-5. **Don't** use condensed or decorative fonts; Plus Jakarta Sans and DM Sans are chosen for legibility at all sizes.
-6. **Do** use uppercase chip labels with tracking for a polished, medical-grade feel.
-7. **Don't** overload dashboards with dense data; use progressive disclosure, collapsible sections, and guided flows.
-8. **Do** include clear iconography alongside text labels for accessibility.
-9. **Don't** use heavy drop shadows; the diffused elevation system maintains the clean, clinical aesthetic.
-10. **Do** ensure lab results and vitals use Fira Code for clear tabular numeral alignment.
+Before you call a screen done:
 
+- [ ] Page uses one of the three shells in §4, with `gap-6` between sections.
+- [ ] Heading is `font-heading text-h2`, description is `text-body-sm text-subtle-foreground`.
+- [ ] At most one `variant="elevated"` card, and it holds the screen's answer.
+- [ ] Every amount uses `.font-money` + `formatBaht*`; every date uses `formatDateTime`.
+- [ ] Every status renders through a `*StatusBadge`, payments with `dueDate`.
+- [ ] Every empty list has an `<EmptyState>`; the route group has `loading.tsx` and
+      `error.tsx`.
+- [ ] Interactive rows are wrapped in `<Pressable>` and have a visible
+      `focus-visible:ring-3 ring-ring/25`.
+- [ ] Sections enter with `<FadeIn>`; lists with `<StaggerList>`/`<StaggerItem>`; all
+      motion components use `m.*`.
+- [ ] All copy is Thai; icon-only controls carry an `sr-only` label.
+- [ ] Touch targets ≥ 44px; checked at the Pixel 7 viewport.
+- [ ] No raw hex, no off-scale spacing, no `tracking-*` on Thai.

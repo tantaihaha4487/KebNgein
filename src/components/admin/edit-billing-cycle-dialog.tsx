@@ -57,7 +57,7 @@ export function EditBillingCycleDialog({
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor={`edit-cycle-amount-${billingCycleId}`}>จำนวนเงินต่อคน (บาท)</Label>
+            <Label htmlFor={`edit-cycle-amount-${billingCycleId}`}>จำนวนเงินต่อคน (฿)</Label>
             <Input
               id={`edit-cycle-amount-${billingCycleId}`}
               name="amountBaht"

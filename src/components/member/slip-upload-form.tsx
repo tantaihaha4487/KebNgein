@@ -18,8 +18,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { MoneyAmount } from "@/components/ui/money-amount";
 import { parseSlipOcrText } from "@/lib/ocr/parse-slip-text";
-import { bahtToSatang, formatBahtWithUnit, satangToBaht } from "@/lib/validation/amount";
+import { bahtToSatang, satangToBaht } from "@/lib/validation/amount";
 import { DURATION, EASE_OUT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import {
@@ -401,9 +402,11 @@ export function SlipUploadForm({
               <ImageIcon aria-hidden />
               <AlertDescription>
                 อ่านข้อมูลจากสลิปได้:{" "}
-                {ocrFields.amountSatang != null
-                  ? formatBahtWithUnit(ocrFields.amountSatang)
-                  : "ไม่พบยอดเงิน"}
+                {ocrFields.amountSatang != null ? (
+                  <MoneyAmount satang={ocrFields.amountSatang} />
+                ) : (
+                  "ไม่พบยอดเงิน"
+                )}
                 {ocrFields.referenceId ? ` · เลขที่รายการ ${ocrFields.referenceId}` : ""} —
                 กรุณาตรวจสอบยอดที่จ่ายด้านล่างอีกครั้ง
                 {ocrAmountSuggestionSatang != null && (
@@ -424,7 +427,7 @@ export function SlipUploadForm({
       </AnimatePresence>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="paid-amount">ยอดที่จ่ายจริง (บาท)</Label>
+        <Label htmlFor="paid-amount">ยอดที่จ่ายจริง (฿)</Label>
         <Input
           id="paid-amount"
           type="number"
@@ -440,7 +443,7 @@ export function SlipUploadForm({
           className="font-money"
         />
         <p className="text-caption text-subtle-foreground">
-          ยอดที่ต้องจ่าย <span className="font-money">{formatBahtWithUnit(netAmountDueSatang)}</span>
+          ยอดที่ต้องจ่าย <MoneyAmount satang={netAmountDueSatang} />
         </p>
         <AnimatePresence>
           {mismatchSatang !== 0 && (
@@ -453,9 +456,11 @@ export function SlipUploadForm({
             >
               <TriangleAlertIcon className="mt-px size-3.5 shrink-0" aria-hidden />
               <span>
-                {mismatchSatang > 0
-                  ? `จ่ายเกิน ${formatBahtWithUnit(mismatchSatang)} — ส่วนต่างจะถูกเก็บเป็นเครดิตในบัญชีของคุณ`
-                  : `จ่ายขาด ${formatBahtWithUnit(Math.abs(mismatchSatang))} — ส่วนต่างจะถูกบันทึกเป็นยอดค้าง`}
+                {mismatchSatang > 0 ? (
+                  <>จ่ายเกิน <MoneyAmount satang={mismatchSatang} /> — ส่วนต่างจะถูกเก็บเป็นเครดิตในบัญชีของคุณ</>
+                ) : (
+                  <>จ่ายขาด <MoneyAmount satang={Math.abs(mismatchSatang)} /> — ส่วนต่างจะถูกบันทึกเป็นยอดค้าง</>
+                )}
               </span>
             </m.p>
           )}

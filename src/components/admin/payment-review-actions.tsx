@@ -24,10 +24,11 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { MoneyAmount } from "@/components/ui/money-amount";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { bahtToSatang, formatBahtWithUnit, satangToBaht } from "@/lib/validation/amount";
+import { bahtToSatang, satangToBaht } from "@/lib/validation/amount";
 import { CheckIcon, Loader2Icon, TriangleAlertIcon, XIcon } from "lucide-react";
 
 export function PaymentReviewActions({
@@ -112,12 +113,12 @@ export function PaymentReviewActions({
           <DialogHeader>
             <DialogTitle>อนุมัติการชำระเงิน</DialogTitle>
             <DialogDescription>
-              ยอดที่ต้องจ่าย <span className="font-money">{formatBahtWithUnit(netAmountDueSatang)}</span>
+              ยอดที่ต้องจ่าย <MoneyAmount satang={netAmountDueSatang} />
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="approve-amount">ยอดที่จ่ายจริง (บาท)</Label>
+              <Label htmlFor="approve-amount">ยอดที่จ่ายจริง (฿)</Label>
               <Input
                 id="approve-amount"
                 type="number"
@@ -132,9 +133,11 @@ export function PaymentReviewActions({
                 <p className="flex items-start gap-1.5 rounded-md bg-warning/[0.12] px-3 py-2 text-caption text-warning-foreground">
                   <TriangleAlertIcon className="mt-px size-3.5 shrink-0" aria-hidden />
                   <span>
-                    {mismatchSatang > 0
-                      ? `จ่ายเกิน ${formatBahtWithUnit(mismatchSatang)} — ระบบจะบันทึกเป็นเครดิตให้สมาชิก`
-                      : `จ่ายขาด ${formatBahtWithUnit(Math.abs(mismatchSatang))} — ระบบจะบันทึกเป็นยอดค้างของสมาชิก`}
+                    {mismatchSatang > 0 ? (
+                      <>จ่ายเกิน <MoneyAmount satang={mismatchSatang} /> — ระบบจะบันทึกเป็นเครดิตให้สมาชิก</>
+                    ) : (
+                      <>จ่ายขาด <MoneyAmount satang={Math.abs(mismatchSatang)} /> — ระบบจะบันทึกเป็นยอดค้างของสมาชิก</>
+                    )}
                   </span>
                 </p>
               )}

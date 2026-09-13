@@ -62,5 +62,5 @@ export function formatBaht(satang: number): string {
 }
 
 export function formatBahtWithUnit(satang: number): string {
-  return `${formatBaht(satang)} บาท`;
+  return `${satang < 0 ? "-" : ""}฿${formatBaht(Math.abs(satang))}`;
 }

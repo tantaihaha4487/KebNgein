@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
 import { CollectionStatusBadge, PaymentStatusBadge } from "@/components/ui/status-badge";
+import { MoneyAmount } from "@/components/ui/money-amount";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ExportCsvDialog } from "@/components/admin/export-csv-dialog";
@@ -8,7 +9,6 @@ import { ManualResendButton } from "@/components/admin/manual-resend-button";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel } from "@/lib/db/models";
 import { splitBalanceApplied } from "@/lib/billing/balance-breakdown";
-import { formatBahtWithUnit } from "@/lib/validation/amount";
 import { formatDateTime } from "@/lib/format-date";
 import type { CollectionStatus, PaymentStatus } from "@/lib/constants";
 
@@ -42,7 +42,7 @@ export default async function AdminCollectionDetailPage({
         <CardContent className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
           <div>
             <p className="text-muted-foreground">จำนวนเงิน/คน</p>
-            <p className="font-medium">{formatBahtWithUnit(collection.amountPerMemberSatang)}</p>
+            <p className="font-medium"><MoneyAmount satang={collection.amountPerMemberSatang} /></p>
           </div>
           <div>
             <p className="text-muted-foreground">ครบกำหนด</p>
@@ -89,14 +89,14 @@ export default async function AdminCollectionDetailPage({
                   <TableRow key={String(payment._id)}>
                     <TableCell>{member?.name ?? "-"}</TableCell>
                     <TableCell>{member?.studentId ?? "-"}</TableCell>
-                    <TableCell>{formatBahtWithUnit(payment.originalAmountSatang)}</TableCell>
+                    <TableCell><MoneyAmount satang={payment.originalAmountSatang} /></TableCell>
                     <TableCell className={creditAppliedSatang > 0 ? "text-success-foreground" : undefined}>
-                      {creditAppliedSatang === 0 ? "-" : `-${formatBahtWithUnit(creditAppliedSatang)}`}
+                      {creditAppliedSatang === 0 ? "-" : <MoneyAmount satang={-creditAppliedSatang} />}
                     </TableCell>
                     <TableCell className={carriedDebtSatang > 0 ? "text-destructive" : undefined}>
-                      {carriedDebtSatang === 0 ? "-" : `+${formatBahtWithUnit(carriedDebtSatang)}`}
+                      {carriedDebtSatang === 0 ? "-" : <MoneyAmount satang={carriedDebtSatang} showPlus />}
                     </TableCell>
-                    <TableCell>{formatBahtWithUnit(payment.netAmountDueSatang)}</TableCell>
+                    <TableCell><MoneyAmount satang={payment.netAmountDueSatang} /></TableCell>
                     <TableCell>
                       <PaymentStatusBadge
                         status={payment.status as PaymentStatus}

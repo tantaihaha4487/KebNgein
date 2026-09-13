@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
 import { PaymentStatusBadge } from "@/components/ui/status-badge";
+import { MoneyAmount } from "@/components/ui/money-amount";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PaymentReviewActions } from "@/components/admin/payment-review-actions";
@@ -8,7 +9,6 @@ import { ManualResendButton } from "@/components/admin/manual-resend-button";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
 import { getDisplayPaymentStatus } from "@/lib/billing/overdue";
-import { formatBahtWithUnit, satangToBaht } from "@/lib/validation/amount";
 import { formatDateTime } from "@/lib/format-date";
 import type { PaymentStatus } from "@/lib/constants";
 
@@ -67,21 +67,21 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
         <CardContent className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
           <div>
             <p className="text-muted-foreground">ยอดตั้งต้น</p>
-            <p className="font-medium">{formatBahtWithUnit(payment.originalAmountSatang)}</p>
+            <p className="font-medium"><MoneyAmount satang={payment.originalAmountSatang} /></p>
           </div>
           <div>
             <p className="text-muted-foreground">ยอดที่ต้องจ่าย</p>
-            <p className="font-medium">{formatBahtWithUnit(payment.netAmountDueSatang)}</p>
+            <p className="font-medium"><MoneyAmount satang={payment.netAmountDueSatang} /></p>
           </div>
           <div>
             <p className="text-muted-foreground">ยอดที่แจ้งโอน</p>
             <p className="font-medium">
-              {activeSlip ? formatBahtWithUnit(activeSlip.submittedPaidAmountSatang) : "-"}
+              {activeSlip ? <MoneyAmount satang={activeSlip.submittedPaidAmountSatang} /> : "-"}
             </p>
           </div>
           <div>
             <p className="text-muted-foreground">ยอดที่อนุมัติจริง</p>
-            <p className="font-medium">{payment.paidAmountSatang > 0 ? formatBahtWithUnit(payment.paidAmountSatang) : "-"}</p>
+            <p className="font-medium">{payment.paidAmountSatang > 0 ? <MoneyAmount satang={payment.paidAmountSatang} /> : "-"}</p>
           </div>
         </CardContent>
       </Card>
@@ -106,9 +106,11 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
               </p>
               <p>
                 <span className="text-muted-foreground">ยอดเงินที่ OCR อ่านได้: </span>
-                {activeSlip.ocrExtractedAmountSatang != null
-                  ? `${satangToBaht(activeSlip.ocrExtractedAmountSatang)} บาท`
-                  : "-"}
+                {activeSlip.ocrExtractedAmountSatang != null ? (
+                  <MoneyAmount satang={activeSlip.ocrExtractedAmountSatang} />
+                ) : (
+                  "-"
+                )}
               </p>
               <p>
                 <span className="text-muted-foreground">วันเวลาที่ OCR อ่านได้: </span>
@@ -170,7 +172,7 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
                 className="flex items-center justify-between rounded-md border px-3 py-2 text-sm hover:bg-secondary"
               >
                 <span>{formatDateTime(slip.createdAt)}</span>
-                <span>{formatBahtWithUnit(slip.submittedPaidAmountSatang)}</span>
+                <MoneyAmount satang={slip.submittedPaidAmountSatang} />
               </a>
             ))}
           </CardContent>

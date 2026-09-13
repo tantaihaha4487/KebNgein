@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { MoneyAmount } from "@/components/ui/money-amount";
 import { buttonVariants } from "@/components/ui/button";
 import { FadeIn } from "@/components/motion/fade-in";
 import { StaggerItem, StaggerList } from "@/components/motion/stagger";
@@ -21,7 +22,6 @@ import { CollectionModel, NotificationJobModel, PaymentModel, UserModel } from "
 import { cn } from "@/lib/utils";
 import { findBalanceDrift } from "@/lib/balance/detect-balance-drift";
 import { getAdminDashboardSummary } from "@/lib/billing/dashboard-summary";
-import { formatBahtWithUnit } from "@/lib/validation/amount";
 
 export default async function AdminDashboardPage() {
   await dbConnect();
@@ -131,21 +131,15 @@ export default async function AdminDashboardPage() {
           <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <p className="text-body-sm text-subtle-foreground">ยอดที่คาดว่าจะได้รับ</p>
-              <p className="font-money text-h3 text-foreground">
-                {formatBahtWithUnit(dashboardSummary.totalExpectedSatang)}
-              </p>
+              <MoneyAmount satang={dashboardSummary.totalExpectedSatang} className="text-h3 text-foreground" />
             </div>
             <div>
               <p className="text-body-sm text-subtle-foreground">ยอดที่ได้รับแล้ว</p>
-              <p className="font-money text-h3 text-success-foreground">
-                {formatBahtWithUnit(dashboardSummary.totalPaidSatang)}
-              </p>
+              <MoneyAmount satang={dashboardSummary.totalPaidSatang} className="text-h3 text-success-foreground" />
             </div>
             <div>
               <p className="text-body-sm text-subtle-foreground">ยอดคงค้างสุทธิ</p>
-              <p className="font-money text-h3 text-warning-foreground">
-                {formatBahtWithUnit(dashboardSummary.totalOutstandingSatang)}
-              </p>
+              <MoneyAmount satang={dashboardSummary.totalOutstandingSatang} className="text-h3 text-warning-foreground" />
             </div>
             <div>
               <p className="text-body-sm text-subtle-foreground">รายการเกินกำหนด</p>

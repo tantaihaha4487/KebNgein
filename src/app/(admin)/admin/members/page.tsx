@@ -5,6 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { MoneyAmount } from "@/components/ui/money-amount";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MemberTabs, type MemberTab } from "@/components/admin/member-tabs";
 import { ApproveUserDialog } from "@/components/admin/approve-user-dialog";
@@ -15,7 +16,6 @@ import { dbConnect } from "@/lib/db/connect";
 import { StudentRecordModel, UserModel } from "@/lib/db/models";
 import { getSettings } from "@/lib/settings/get-settings";
 import { formatDateTime } from "@/lib/format-date";
-import { formatBahtWithUnit } from "@/lib/validation/amount";
 import type { UserRole } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -234,7 +234,7 @@ function MembersTable({
               </Badge>
             </TableCell>
             <TableCell className={user.balanceSatang < 0 ? "text-destructive" : ""}>
-              {formatBahtWithUnit(user.balanceSatang)}
+              <MoneyAmount satang={user.balanceSatang} />
             </TableCell>
             <TableCell>
               <div className="flex justify-end gap-2">

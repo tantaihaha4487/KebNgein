@@ -3,6 +3,7 @@ import { ChevronRightIcon, HistoryIcon, InboxIcon, WalletIcon } from "lucide-rea
 import { auth } from "@/auth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { MoneyAmount } from "@/components/ui/money-amount";
 import { PaymentStatusBadge } from "@/components/ui/status-badge";
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import { FadeIn } from "@/components/motion/fade-in";
@@ -11,7 +12,6 @@ import { Pressable } from "@/components/motion/pressable";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, MemberBalanceLedgerModel, PaymentModel, UserModel } from "@/lib/db/models";
 import { isOverdue } from "@/lib/billing/overdue";
-import { formatBahtWithUnit } from "@/lib/validation/amount";
 import { formatDateTime } from "@/lib/format-date";
 import { getTreasurySummary } from "@/lib/treasury/summary";
 import { cn } from "@/lib/utils";
@@ -97,7 +97,7 @@ export default async function MemberDashboardPage() {
             {totalOwedSatang > 0 && (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-destructive/[0.06] px-3 py-2 text-body-sm text-destructive-hover">
                 <span className="font-medium">
-                  ค้างจ่าย <span className="font-money">{formatBahtWithUnit(totalOwedSatang)}</span>
+                  ค้างจ่าย <MoneyAmount satang={totalOwedSatang} />
                 </span>
                 <span className="text-destructive-hover/80">
                   จาก {actionable.length} รายการ
@@ -107,28 +107,6 @@ export default async function MemberDashboardPage() {
             )}
           </CardContent>
         </Card>
-      </FadeIn>
-
-      <FadeIn delay={0.1}>
-        <Link href="/balance" className="block rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/25">
-          <Card className="transition-colors hover:border-primary hover:shadow-sm">
-            <CardHeader>
-              <CardTitle>ยอดเงินกลางของกลุ่ม</CardTitle>
-              <CardDescription>ยอดรวมของกองกลางทั้งกลุ่ม ไม่ใช่เครดิตหรือยอดค้างของคุณ</CardDescription>
-            </CardHeader>
-            <CardContent className="flex items-center justify-between gap-3">
-              <span
-                className={cn(
-                  "font-money text-h2",
-                  treasurySummary.centralBalanceSatang < 0 ? "text-destructive" : "text-foreground"
-                )}
-              >
-                {formatBahtWithUnit(treasurySummary.centralBalanceSatang)}
-              </span>
-              <span className="text-body-sm text-accent">ดูรายละเอียด →</span>
-            </CardContent>
-          </Card>
-        </Link>
       </FadeIn>
 
       {actionable.length > 0 && (
@@ -172,6 +150,27 @@ export default async function MemberDashboardPage() {
       )}
 
       <FadeIn delay={0.2}>
+        <Link href="/balance" className="block rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/25">
+          <Card className="transition-colors hover:border-primary hover:shadow-sm">
+            <CardHeader>
+              <CardTitle>ยอดเงินกลางของกลุ่ม</CardTitle>
+              <CardDescription>ยอดรวมของกองกลางทั้งกลุ่ม ไม่ใช่เครดิตหรือยอดค้างของคุณ</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-wrap items-center justify-between gap-3">
+              <MoneyAmount
+                satang={treasurySummary.centralBalanceSatang}
+                className={cn(
+                  "text-h2",
+                  treasurySummary.centralBalanceSatang < 0 ? "text-destructive" : "text-foreground"
+                )}
+              />
+              <span className="text-body-sm font-medium text-accent">ดูรายละเอียด →</span>
+            </CardContent>
+          </Card>
+        </Link>
+      </FadeIn>
+
+      <FadeIn delay={0.25}>
         <Card>
           <CardHeader>
             <CardTitle>ประวัติยอดคงเหลือ</CardTitle>
@@ -198,15 +197,14 @@ export default async function MemberDashboardPage() {
                             {formatDateTime(entry.createdAt)}
                           </span>
                         </span>
-                        <span
+                        <MoneyAmount
+                          satang={delta}
+                          showPlus
                           className={cn(
-                            "font-money text-body-sm font-medium",
+                            "text-body-sm font-medium",
                             delta < 0 ? "text-destructive" : "text-success-foreground"
                           )}
-                        >
-                          {delta > 0 ? "+" : ""}
-                          {formatBahtWithUnit(delta)}
-                        </span>
+                        />
                       </div>
                     </StaggerItem>
                   );
@@ -280,9 +278,7 @@ function PaymentRow({
         </span>
         <span className="flex shrink-0 items-center gap-3">
           <span className="flex flex-col items-end gap-1">
-            <span className="font-money text-body-sm font-medium text-foreground">
-              {formatBahtWithUnit(row.netAmountDueSatang)}
-            </span>
+            <MoneyAmount satang={row.netAmountDueSatang} className="text-body-sm font-medium text-foreground" />
             <PaymentStatusBadge status={row.status} dueDate={row.dueDate} />
           </span>
           <ChevronRightIcon className="size-4 text-subtle-foreground" aria-hidden />

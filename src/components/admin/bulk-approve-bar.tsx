@@ -10,8 +10,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PaymentStatusBadge } from "@/components/ui/status-badge";
+import { MoneyAmount } from "@/components/ui/money-amount";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatBahtWithUnit } from "@/lib/validation/amount";
 import { cn } from "@/lib/utils";
 import type { PaymentStatus } from "@/lib/constants";
 
@@ -147,14 +147,15 @@ export function BulkApproveBar({ rows }: { rows: BulkPaymentRow[] }) {
                     <TableCell>{row.collectionTitle}</TableCell>
                     <TableCell>{row.memberName}</TableCell>
                     <TableCell>{row.studentId}</TableCell>
-                    <TableCell>{formatBahtWithUnit(row.netAmountDueSatang)}</TableCell>
+                    <TableCell><MoneyAmount satang={row.netAmountDueSatang} /></TableCell>
                     <TableCell>
                       {row.submittedPaidAmountSatang == null ? (
                         "-"
                       ) : (
-                        <span className={row.hasMismatch ? "font-medium text-destructive" : ""}>
-                          {formatBahtWithUnit(row.submittedPaidAmountSatang)}
-                        </span>
+                        <MoneyAmount
+                          satang={row.submittedPaidAmountSatang}
+                          className={row.hasMismatch ? "font-medium text-destructive" : undefined}
+                        />
                       )}
                     </TableCell>
                     <TableCell>

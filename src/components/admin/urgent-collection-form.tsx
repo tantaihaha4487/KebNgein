@@ -17,8 +17,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MoneyAmount } from "@/components/ui/money-amount";
 import { Textarea } from "@/components/ui/textarea";
-import { formatBahtWithUnit } from "@/lib/validation/amount";
 
 type PreviewResult = {
   memberCount: number;
@@ -104,7 +104,7 @@ export function UrgentCollectionForm() {
               <Textarea id="urgent-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} required />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="urgent-amount">จำนวนเงินต่อคน (บาท)</Label>
+              <Label htmlFor="urgent-amount">จำนวนเงินต่อคน (฿)</Label>
               <Input
                 id="urgent-amount"
                 type="number"
@@ -151,7 +151,9 @@ export function UrgentCollectionForm() {
                 <span className="text-muted-foreground">จำนวนสมาชิก</span>
                 <span className="text-right font-medium">{preview.memberCount} คน</span>
                 <span className="text-muted-foreground">ยอดรวมตั้งต้น (ก่อนหักเครดิตและบวกยอดค้าง)</span>
-                <span className="text-right font-medium">{formatBahtWithUnit(preview.totalAmountSatang)}</span>
+                <span className="text-right font-medium">
+                  <MoneyAmount satang={preview.totalAmountSatang} />
+                </span>
                 <span className="text-muted-foreground">วันครบกำหนด</span>
                 <span className="text-right font-medium">{dueDate}</span>
               </div>

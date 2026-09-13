@@ -36,7 +36,7 @@ export function BillingCycleForm() {
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="cycle-amount">จำนวนเงินต่อคน (บาท)</Label>
+            <Label htmlFor="cycle-amount">จำนวนเงินต่อคน (฿)</Label>
             <Input id="cycle-amount" name="amountBaht" type="number" step="0.01" min="0.01" required />
           </div>
           <div className="grid grid-cols-2 gap-3">

@@ -24,7 +24,7 @@ export default async function LandingPage() {
             ฿
           </div>
           <h1 className="font-heading text-h1 text-foreground">KebNgein เก็บเงิน</h1>
-          <p className="max-w-sm text-balance text-body text-subtle-foreground">
+          <p className="max-w-sm text-body text-subtle-foreground">
             ระบบเก็บเงินกลุ่มนักศึกษา จัดการเรียกเงิน ติดตามการจ่าย
             และหลักฐานสลิปในที่เดียว
           </p>
@@ -56,7 +56,7 @@ export default async function LandingPage() {
       </FadeIn>
 
       <FadeIn delay={0.16}>
-        <p className="max-w-sm text-balance text-center text-caption text-subtle-foreground">
+        <p className="max-w-sm text-center text-caption text-subtle-foreground">
           การเข้าสู่ระบบถือว่าคุณรับทราบว่าระบบจะขอให้ยืนยันตัวตนและยินยอมนโยบายความเป็นส่วนตัว
           (PDPA) ในขั้นตอนถัดไป
         </p>

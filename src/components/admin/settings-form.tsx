@@ -214,7 +214,7 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="treasuryOpeningBalanceBaht">ยอดยกมา (บาท)</Label>
+            <Label htmlFor="treasuryOpeningBalanceBaht">ยอดยกมา (฿)</Label>
             <Input
               id="treasuryOpeningBalanceBaht"
               type="number"

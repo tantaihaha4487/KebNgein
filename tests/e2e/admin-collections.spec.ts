@@ -62,7 +62,7 @@ test.describe("admin billing cycle CRUD", () => {
       await page.goto("/admin/collections/new?type=recurring");
       await page.getByLabel("ชื่อรอบ").fill(name);
       await page.getByLabel("หัวข้อรายการเก็บเงิน").fill("E2E Cycle Title");
-      await page.getByLabel("จำนวนเงินต่อคน (บาท)").fill("50");
+      await page.getByLabel("จำนวนเงินต่อคน (฿)").fill("50");
       await page.getByRole("button", { name: "สร้างรอบเก็บเงิน" }).click();
 
       await expect(page).toHaveURL(/\/admin\/collections$/);
@@ -72,7 +72,7 @@ test.describe("admin billing cycle CRUD", () => {
 
       const editDialog = page.getByRole("dialog");
       await clickUntilVisible(row.getByRole("button", { name: "แก้ไข" }), editDialog);
-      await editDialog.getByLabel("จำนวนเงินต่อคน (บาท)").fill("75");
+      await editDialog.getByLabel("จำนวนเงินต่อคน (฿)").fill("75");
       await editDialog.getByRole("button", { name: "บันทึกการแก้ไข" }).click();
 
       await expect(page.locator("tbody tr").filter({ hasText: name })).toContainText("75.00");
@@ -121,7 +121,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
       await page.goto("/admin/collections/new?type=recurring");
       await page.getByLabel("ชื่อรอบ").fill(cycleName);
       await page.getByLabel("หัวข้อรายการเก็บเงิน").fill(collectionTitle);
-      await page.getByLabel("จำนวนเงินต่อคน (บาท)").fill("20");
+      await page.getByLabel("จำนวนเงินต่อคน (฿)").fill("20");
       const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
       await page.getByLabel("วันที่เริ่มรอบแรก").fill(yesterday);
       await page.getByRole("button", { name: "สร้างรอบเก็บเงิน" }).click();
@@ -150,7 +150,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
       await page.waitForLoadState("networkidle");
       await page.getByLabel("หัวข้อรายการ").fill(title);
       await page.getByLabel("เหตุผล").fill("E2E test reason");
-      await page.getByLabel("จำนวนเงินต่อคน (บาท)").fill("100");
+      await page.getByLabel("จำนวนเงินต่อคน (฿)").fill("100");
       // The form defaults the due date to *today*, which parses to midnight and is
       // therefore already past by any afternoon run — the row would render "เกินกำหนด"
       // instead of "ยังไม่จ่าย". Pin a future date so the assertion is time-independent.
@@ -194,7 +194,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
       await page.waitForLoadState("networkidle");
       await page.getByLabel("หัวข้อรายการ").fill(title);
       await page.getByLabel("เหตุผล").fill("E2E repeat-creation regression test");
-      await page.getByLabel("จำนวนเงินต่อคน (บาท)").fill("10");
+      await page.getByLabel("จำนวนเงินต่อคน (฿)").fill("10");
       const confirmDialog = page.getByRole("alertdialog");
       await clickUntilVisible(page.getByRole("button", { name: "ตรวจสอบก่อนสร้างรายการ" }), confirmDialog);
       await confirmDialog.getByRole("button", { name: "ยืนยันสร้างรายการ" }).click();
@@ -228,7 +228,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
       await page.waitForLoadState("networkidle");
       await page.getByLabel("หัวข้อรายการ").fill(title);
       await page.getByLabel("เหตุผล").fill("E2E credit test reason");
-      await page.getByLabel("จำนวนเงินต่อคน (บาท)").fill("100");
+      await page.getByLabel("จำนวนเงินต่อคน (฿)").fill("100");
       const confirmDialog = page.getByRole("alertdialog");
       await clickUntilVisible(page.getByRole("button", { name: "ตรวจสอบก่อนสร้างรายการ" }), confirmDialog);
       await confirmDialog.getByRole("button", { name: "ยืนยันสร้างรายการ" }).click();

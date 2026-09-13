@@ -1,12 +1,12 @@
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { MoneyAmount } from "@/components/ui/money-amount";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AdjustBalanceDialog } from "@/components/admin/adjust-balance-dialog";
 import { RecomputeBalanceDialog } from "@/components/admin/recompute-balance-dialog";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, MemberBalanceLedgerModel, UserModel } from "@/lib/db/models";
-import { formatBahtWithUnit } from "@/lib/validation/amount";
 import { formatDateTime } from "@/lib/format-date";
 import type { BalanceSourceType } from "@/lib/constants";
 
@@ -69,7 +69,7 @@ export default async function AdminMemberDetailPage({
           <CardDescription>ค่าบวกคือเครดิต ค่าลบคือยอดค้างชำระ</CardDescription>
         </CardHeader>
         <CardContent className="flex items-center justify-between gap-4">
-          <p className="text-3xl font-bold">{formatBahtWithUnit(user.balanceSatang)}</p>
+          <MoneyAmount satang={user.balanceSatang} className="text-h1 font-bold" />
           <div className="flex flex-wrap gap-2">
             <RecomputeBalanceDialog
               userId={String(user._id)}
@@ -105,10 +105,9 @@ export default async function AdminMemberDetailPage({
                     {entry.collectionId ? (collectionTitleById.get(String(entry.collectionId)) ?? "-") : "-"}
                   </TableCell>
                   <TableCell className={entry.amountDeltaSatang < 0 ? "text-destructive" : ""}>
-                    {entry.amountDeltaSatang > 0 ? "+" : ""}
-                    {formatBahtWithUnit(entry.amountDeltaSatang)}
+                    <MoneyAmount satang={entry.amountDeltaSatang} showPlus />
                   </TableCell>
-                  <TableCell>{formatBahtWithUnit(entry.balanceAfterSatang)}</TableCell>
+                  <TableCell><MoneyAmount satang={entry.balanceAfterSatang} /></TableCell>
                   <TableCell>{entry.reason ?? "-"}</TableCell>
                 </TableRow>
               ))}

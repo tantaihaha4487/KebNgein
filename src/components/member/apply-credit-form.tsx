@@ -6,7 +6,7 @@ import { AnimatePresence, m } from "motion/react";
 import { toast } from "sonner";
 import { CheckCircle2Icon, Loader2Icon, WalletIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { formatBahtWithUnit } from "@/lib/validation/amount";
+import { MoneyAmount } from "@/components/ui/money-amount";
 import { DURATION, EASE_OUT } from "@/lib/motion";
 
 export function ApplyCreditForm({
@@ -61,16 +61,16 @@ export function ApplyCreditForm({
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-body-sm">
         <div className="flex flex-col gap-1">
           <dt className="text-subtle-foreground">เครดิตคงเหลือ</dt>
-          <dd className="font-money font-medium text-success-foreground">
-            {formatBahtWithUnit(balanceSatang)}
+          <dd className="font-medium text-success-foreground">
+            <MoneyAmount satang={balanceSatang} />
           </dd>
         </div>
         <div className="flex flex-col gap-1">
           <dt className="text-subtle-foreground">
             {fullyCovered ? "หลังใช้เครดิต" : "ต้องโอนเพิ่ม"}
           </dt>
-          <dd className="font-money font-medium text-foreground">
-            {formatBahtWithUnit(Math.max(remainingSatang, 0))}
+          <dd className="font-medium text-foreground">
+            <MoneyAmount satang={Math.max(remainingSatang, 0)} />
           </dd>
         </div>
       </dl>
@@ -87,11 +87,13 @@ export function ApplyCreditForm({
           >
             <p className="text-body-sm text-foreground">
               ยืนยันใช้เครดิต{" "}
-              <span className="font-money font-medium">{formatBahtWithUnit(creditAppliedSatang)}</span>{" "}
+              <MoneyAmount satang={creditAppliedSatang} className="font-medium" />{" "}
               กับรายการนี้?{" "}
-              {fullyCovered
-                ? "รายการจะถูกทำเครื่องหมายว่าชำระแล้ว"
-                : `เหลือยอดที่ต้องโอนอีก ${formatBahtWithUnit(remainingSatang)}`}{" "}
+              {fullyCovered ? (
+                "รายการจะถูกทำเครื่องหมายว่าชำระแล้ว"
+              ) : (
+                <>เหลือยอดที่ต้องโอนอีก <MoneyAmount satang={remainingSatang} /></>
+              )}{" "}
               — ยกเลิกเองไม่ได้ ต้องติดต่อแอดมิน
             </p>
             <div className="flex flex-wrap gap-2">
@@ -132,7 +134,7 @@ export function ApplyCreditForm({
               ) : (
                 <>
                   <WalletIcon aria-hidden />
-                  ใช้เครดิต {formatBahtWithUnit(creditAppliedSatang)}
+                  ใช้เครดิต <MoneyAmount satang={creditAppliedSatang} />
                 </>
               )}
             </Button>

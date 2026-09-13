@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { animate, useReducedMotion } from "motion/react";
 import { DURATION, EASE_OUT } from "@/lib/motion";
-import { formatBaht } from "@/lib/validation/amount";
+import { MoneyAmount } from "@/components/ui/money-amount";
 import { cn } from "@/lib/utils";
 
 /**
@@ -28,11 +28,9 @@ import { cn } from "@/lib/utils";
  */
 export function AnimatedNumber({
   satang,
-  unit = "บาท",
   className,
 }: {
   satang: number;
-  unit?: string | null;
   className?: string;
 }) {
   const reduced = useReducedMotion();
@@ -51,12 +49,5 @@ export function AnimatedNumber({
     return () => controls.stop();
   }, [satang, reduced]);
 
-  // The unit sits outside the mono run: Fira Code's space is far wider than the sans one,
-  // which at display size opens a visible gap between the figure and "บาท".
-  return (
-    <span className={cn("inline-flex items-baseline gap-1.5", className)}>
-      <span className="font-money">{formatBaht(displaySatang)}</span>
-      {unit && <span className="font-heading text-h3">{unit}</span>}
-    </span>
-  );
+  return <MoneyAmount satang={displaySatang} className={cn("gap-2", className)} />;
 }

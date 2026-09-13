@@ -46,7 +46,7 @@ export function VoidTreasuryEntryDialog({ entryId, title }: { entryId: string; t
 
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger render={<Button variant="ghost" size="sm" />}>
+      <AlertDialogTrigger render={<Button variant="ghost" />}>
         <BanIcon aria-hidden />
         <span>ยกเลิก</span>
       </AlertDialogTrigger>

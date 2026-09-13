@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { CollectionStatusBadge } from "@/components/ui/status-badge";
+import { MoneyAmount } from "@/components/ui/money-amount";
 import {
   Card,
   CardAction,
@@ -15,7 +16,6 @@ import { EditBillingCycleDialog } from "@/components/admin/edit-billing-cycle-di
 import { ToggleBillingCycleDialog } from "@/components/admin/toggle-billing-cycle-dialog";
 import { dbConnect } from "@/lib/db/connect";
 import { BillingCycleModel, CollectionModel } from "@/lib/db/models";
-import { formatBahtWithUnit } from "@/lib/validation/amount";
 import { formatDateTime } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import type { CollectionStatus, CollectionType } from "@/lib/constants";
@@ -94,7 +94,7 @@ export default async function AdminCollectionsPage({
               {cycles.map((cycle) => (
                 <TableRow key={String(cycle._id)}>
                   <TableCell>{cycle.name}</TableCell>
-                  <TableCell>{formatBahtWithUnit(cycle.amountSatang)}</TableCell>
+                  <TableCell><MoneyAmount satang={cycle.amountSatang} /></TableCell>
                   <TableCell>{cycle.intervalDays}</TableCell>
                   <TableCell>{formatDateTime(cycle.nextRunAt)}</TableCell>
                   <TableCell>{cycle.lastRunAt ? formatDateTime(cycle.lastRunAt) : "-"}</TableCell>
@@ -154,7 +154,7 @@ export default async function AdminCollectionsPage({
                     </Link>
                   </TableCell>
                   <TableCell>{TYPE_LABELS[collection.type as CollectionType]}</TableCell>
-                  <TableCell>{formatBahtWithUnit(collection.amountPerMemberSatang)}</TableCell>
+                  <TableCell><MoneyAmount satang={collection.amountPerMemberSatang} /></TableCell>
                   <TableCell>{collection.memberSnapshot.length} คน</TableCell>
                   <TableCell>{formatDateTime(collection.dueDate)}</TableCell>
                   <TableCell>
