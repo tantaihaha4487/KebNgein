@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Noto_Sans_Thai, Plus_Jakarta_Sans, DM_Sans, Fira_Code } from "next/font/google";
+import { Noto_Sans_Thai, Plus_Jakarta_Sans, DM_Sans, Fira_Code, Manrope } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { SessionProvider } from "@/components/providers/session-provider";
 import { MotionProvider } from "@/components/motion/motion-provider";
@@ -36,6 +36,13 @@ const firaCode = Fira_Code({
   display: "swap",
 });
 
+const manrope = Manrope({
+  variable: "--font-money-manrope",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: {
     default: "KebNgein เก็บเงิน",
@@ -65,7 +72,7 @@ export default function RootLayout({
   return (
     <html
       lang="th"
-      className={`${notoSansThai.variable} ${plusJakartaSans.variable} ${dmSans.variable} ${firaCode.variable} h-full antialiased`}
+      className={`${notoSansThai.variable} ${plusJakartaSans.variable} ${dmSans.variable} ${firaCode.variable} ${manrope.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">
         <SessionProvider>

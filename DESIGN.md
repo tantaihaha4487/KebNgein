@@ -127,13 +127,14 @@ toggle, audit §6 component states first — several were tuned for light only.
 ### Font stacks
 
 Loaded via `next/font/google` in `src/app/layout.tsx`, exposed as
-`--font-sans` / `--font-heading` / `--font-mono`.
+`--font-sans` / `--font-heading` / `--font-mono`, plus `--font-money-manrope`.
 
 | Class | Stack | Use |
 |---|---|---|
 | `font-sans` (default on `html`) | DM Sans → **Noto Sans Thai** → system | All body text. |
 | `font-heading` | Plus Jakarta Sans → **Noto Sans Thai** → system | All headings, card titles, brand, units. |
 | `font-mono` | Fira Code → system mono | Code, digests, reference IDs. |
+| `font-money` | Manrope → **Noto Sans Thai** → system sans | Money numerals and signs, with tabular figures. |
 
 **Thai is the fallback face in every stack, on purpose.** ~95% of this UI is Thai. The
 browser resolves fonts per glyph, so Latin and brand text pick up the Verdana identity
@@ -141,8 +142,8 @@ browser resolves fonts per glyph, so Latin and brand text pick up the Verdana id
 Thai instead of a random system font. Never remove `var(--font-thai)` from a stack, and
 never put a Latin-only face last.
 
-Weights actually loaded: Jakarta 500/600/700, DM Sans 400/500, Fira Code 400/500, Noto Sans
-Thai 400/500/600/700. Anything else silently synthesises — don't use it.
+Weights actually loaded: Jakarta 500/600/700, DM Sans 400/500, Fira Code 400/500, Manrope
+400/500/600/700, Noto Sans Thai 400/500/600/700. Anything else silently synthesises — don't use it.
 
 ### Scale
 
@@ -179,7 +180,7 @@ automatic — always pass a scale class.
 
 ### Money: `.font-money`
 
-Every ฿ figure in the app uses the `.font-money` utility (mono + `tabular-nums` +
+Every ฿ figure in the app uses the `.font-money` utility (Manrope + `tabular-nums` +
 `-0.01em`). Stacked amounts then align on the decimal and can be compared by shape without
 being read. 19 call sites depend on this — use it for *every* amount, including inside
 tables, badges and email-adjacent previews.
@@ -190,8 +191,8 @@ tables, badges and email-adjacent previews.
 
 Format through `formatBaht` / `formatBahtWithUnit` (`src/lib/validation/amount.ts`) — never
 `toFixed`. Money is integer satang everywhere else; baht exists only at this boundary.
-The unit ("บาท") sits **outside** the mono run when at display size — Fira Code's space is
-much wider than DM Sans's and opens a visible gap (see `AnimatedNumber`).
+The currency symbol and unit sit **outside** the numeral run in `MoneyAmount`; they use
+the heading/Thai stack. Keep the shared component so spacing stays consistent.
 
 Dates always go through `formatDateTime` (`src/lib/format-date.ts`), which is pinned to
 `Asia/Bangkok`.
@@ -495,7 +496,7 @@ React owns.
    is the pattern to copy.
 8. **Icon + label, always.** Status must survive colour-blindness and a greyscale print.
 9. **Shadows stay diffused and scarce.** One elevated surface per screen (§5).
-10. **Money is mono and tabular.** Every ฿ figure uses `.font-money` (§3).
+10. **Money uses Manrope and tabular figures.** Every ฿ figure uses `.font-money` (§3).
 
 ---
 

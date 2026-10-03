@@ -253,10 +253,10 @@
 }
 
 @layer utilities {
-  /* Money. Mono + tabular so ฿ figures stacked in a list align on the decimal and can be
+  /* Money. Manrope + tabular so ฿ figures stacked in a list align on the decimal and can be
      compared by shape without being read. DESIGN.md rule 10. */
   .font-money {
-    font-family: var(--font-mono);
+    font-family: var(--font-money-manrope), var(--font-thai), ui-sans-serif, system-ui, sans-serif;
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum";
     letter-spacing: -0.01em;
