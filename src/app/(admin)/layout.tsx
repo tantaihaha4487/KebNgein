@@ -46,7 +46,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
-      <TopNav title="KebNgein แอดมิน" user={session.user} navItems={navItems} />
+      <TopNav title="KebNgein แอดมิน" user={session.user} navItems={navItems} mobilePrimaryHref="/admin/payments" homeHref="/admin" />
       <PageTransition>{children}</PageTransition>
       {/* useSearchParams needs a Suspense boundary to keep the layout statically shaped. */}
       <Suspense fallback={null}>

@@ -15,7 +15,7 @@ export default function NotFound() {
           >
             <CompassIcon className="size-6" />
           </span>
-          <CardTitle>ไม่พบหน้าที่ต้องการ</CardTitle>
+          <CardTitle as="h1">ไม่พบหน้าที่ต้องการ</CardTitle>
           <CardDescription>
             หน้านี้อาจถูกลบไปแล้ว หรือคุณไม่มีสิทธิ์เข้าถึง
           </CardDescription>

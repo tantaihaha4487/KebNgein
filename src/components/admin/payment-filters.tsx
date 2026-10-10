@@ -2,6 +2,7 @@
 
 import { useRouter, usePathname } from "next/navigation";
 import { useState } from "react";
+import { ChevronDownIcon, SlidersHorizontalIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -9,11 +10,11 @@ import { Button } from "@/components/ui/button";
 import type { PaymentStatus } from "@/lib/constants";
 
 // Native <select> kept (no JS-driven listbox needed here), but sized and stated to match
-// the Input primitive so the filter bar doesn't mix a 42px input with a 36px browser
+// the Input primitive so the filter bar doesn't mix a 44px input with a 36px browser
 // default. `appearance-none` plus an inlined chevron keeps the arrow consistent across
 // platforms, where the native one varies wildly.
 const SELECT_CLASS =
-  "h-[42px] min-w-40 appearance-none rounded-md border border-input bg-card bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat py-2.5 pr-9 pl-3.5 text-sm text-foreground transition-colors outline-none hover:border-primary focus-visible:border-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/10 bg-[url('data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 fill=%22none%22 stroke=%22%2364748b%22 stroke-width=%222%22 stroke-linecap=%22round%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22m6 9 6 6 6-6%22/%3E%3C/svg%3E')]";
+  "h-[44px] min-w-40 appearance-none rounded-md border border-input bg-card bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat py-2.5 pr-9 pl-3.5 text-base md:text-body-sm text-foreground transition-colors outline-none hover:border-primary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/10 bg-[url('data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 fill=%22none%22 stroke=%22%2364748b%22 stroke-width=%222%22 stroke-linecap=%22round%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22m6 9 6 6 6-6%22/%3E%3C/svg%3E')]";
 
 const STATUS_OPTIONS: { value: PaymentStatus | ""; label: string }[] = [
   { value: "", label: "ทุกสถานะ" },
@@ -43,6 +44,15 @@ export function PaymentFilters({
   const router = useRouter();
   const pathname = usePathname();
   const [values, setValues] = useState(initial);
+  const appliedFilterCount = [
+    initial.collectionId,
+    initial.status,
+    initial.q,
+    initial.duplicate,
+    initial.mismatch,
+    initial.overdue,
+  ].filter(Boolean).length;
+  const [filtersOpen, setFiltersOpen] = useState(appliedFilterCount > 0);
 
   function apply(next: PaymentFiltersValue) {
     setValues(next);
@@ -57,87 +67,112 @@ export function PaymentFilters({
   }
 
   return (
-    <div className="flex flex-col gap-4 rounded-md border border-border bg-card p-6">
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="filter-status">สถานะ</Label>
-          <select
-            id="filter-status"
-            className={SELECT_CLASS}
-            value={values.status}
-            onChange={(e) => apply({ ...values, status: e.target.value })}
+    <div className="flex flex-col gap-3">
+      <button
+        type="button"
+        className="flex min-h-11 items-center justify-between gap-3 rounded-md border border-border bg-card px-4 text-left text-body-sm font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 md:hidden"
+        aria-expanded={filtersOpen}
+        aria-controls="payment-filters-panel"
+        onClick={() => setFiltersOpen((open) => !open)}
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          <SlidersHorizontalIcon className="size-4 shrink-0 text-subtle-foreground" aria-hidden />
+          <span>ตัวกรอง</span>
+          <span className="truncate font-normal text-subtle-foreground">
+            {appliedFilterCount > 0 ? `กำลังใช้ ${appliedFilterCount} ตัวกรอง` : "ยังไม่ใช้ตัวกรอง"}
+          </span>
+        </span>
+        <ChevronDownIcon
+          className={`size-4 shrink-0 text-subtle-foreground transition-transform ${filtersOpen ? "rotate-180" : ""}`}
+          aria-hidden
+        />
+      </button>
+
+      <div
+        id="payment-filters-panel"
+        className={`flex flex-col gap-4 rounded-md border border-border bg-card p-4 md:p-6 ${filtersOpen ? "" : "hidden md:flex"}`}
+      >
+        <div className="flex flex-wrap items-end gap-4">
+          <div className="flex w-full flex-col gap-2 sm:w-auto">
+            <Label htmlFor="filter-status">สถานะ</Label>
+            <select
+              id="filter-status"
+              className={SELECT_CLASS}
+              value={values.status}
+              onChange={(e) => apply({ ...values, status: e.target.value })}
+            >
+              {STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex w-full flex-col gap-2 sm:w-auto">
+            <Label htmlFor="filter-collection">รายการเก็บเงิน</Label>
+            <select
+              id="filter-collection"
+              className={SELECT_CLASS}
+              value={values.collectionId}
+              onChange={(e) => apply({ ...values, collectionId: e.target.value })}
+            >
+              <option value="">ทั้งหมด</option>
+              {collections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex w-full flex-col gap-2 sm:w-auto">
+            <Label htmlFor="filter-q">ชื่อ / รหัสนักศึกษา</Label>
+            <Input
+              id="filter-q"
+              className="w-full sm:w-56"
+              value={values.q}
+              onChange={(e) => setValues((prev) => ({ ...prev, q: e.target.value }))}
+              onBlur={() => apply(values)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") apply(values);
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-body-sm">
+            <Checkbox
+              checked={values.duplicate}
+              onCheckedChange={(checked) => apply({ ...values, duplicate: checked === true })}
+            />
+            สงสัยว่าซ้ำ
+          </label>
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-body-sm">
+            <Checkbox
+              checked={values.mismatch}
+              onCheckedChange={(checked) => apply({ ...values, mismatch: checked === true })}
+            />
+            ยอดไม่ตรง
+          </label>
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-body-sm">
+            <Checkbox
+              checked={values.overdue}
+              onCheckedChange={(checked) => apply({ ...values, overdue: checked === true })}
+            />
+            เกินกำหนด
+          </label>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              apply({ collectionId: "", status: "", q: "", duplicate: false, mismatch: false, overdue: false })
+            }
           >
-            {STATUS_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+            ล้างตัวกรอง
+          </Button>
         </div>
-
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="filter-collection">รายการเก็บเงิน</Label>
-          <select
-            id="filter-collection"
-            className={SELECT_CLASS}
-            value={values.collectionId}
-            onChange={(e) => apply({ ...values, collectionId: e.target.value })}
-          >
-            <option value="">ทั้งหมด</option>
-            {collections.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.title}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="filter-q">ชื่อ / รหัสนักศึกษา</Label>
-          <Input
-            id="filter-q"
-            className="w-56"
-            value={values.q}
-            onChange={(e) => setValues((prev) => ({ ...prev, q: e.target.value }))}
-            onBlur={() => apply(values)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") apply(values);
-            }}
-          />
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-4">
-        <label className="flex cursor-pointer items-center gap-2 text-body-sm">
-          <Checkbox
-            checked={values.duplicate}
-            onCheckedChange={(checked) => apply({ ...values, duplicate: checked === true })}
-          />
-          สงสัยว่าซ้ำ
-        </label>
-        <label className="flex cursor-pointer items-center gap-2 text-body-sm">
-          <Checkbox
-            checked={values.mismatch}
-            onCheckedChange={(checked) => apply({ ...values, mismatch: checked === true })}
-          />
-          ยอดไม่ตรง
-        </label>
-        <label className="flex cursor-pointer items-center gap-2 text-body-sm">
-          <Checkbox
-            checked={values.overdue}
-            onCheckedChange={(checked) => apply({ ...values, overdue: checked === true })}
-          />
-          เกินกำหนด
-        </label>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() =>
-            apply({ collectionId: "", status: "", q: "", duplicate: false, mismatch: false, overdue: false })
-          }
-        >
-          ล้างตัวกรอง
-        </Button>
       </div>
     </div>
   );

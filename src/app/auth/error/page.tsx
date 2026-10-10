@@ -40,7 +40,7 @@ export default async function AuthErrorPage({
             <AlertCircleIcon className="size-6" />
           </span>
 
-          <CardTitle>เข้าสู่ระบบไม่สำเร็จ</CardTitle>
+          <CardTitle as="h1">เข้าสู่ระบบไม่สำเร็จ</CardTitle>
           <CardDescription>{message}</CardDescription>
         </CardHeader>
         <CardContent>

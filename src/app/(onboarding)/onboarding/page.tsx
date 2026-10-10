@@ -25,7 +25,7 @@ export default async function PdpaConsentPage() {
       <FadeIn className="w-full max-w-md">
       <Card variant="elevated" className="w-full">
         <CardHeader>
-          <CardTitle>ยินยอมนโยบายความเป็นส่วนตัว (PDPA)</CardTitle>
+          <CardTitle as="h1">ยินยอมนโยบายความเป็นส่วนตัว (PDPA)</CardTitle>
           <CardDescription>ก่อนใช้งานระบบ กรุณาอ่านและยินยอมข้อตกลงด้านล่าง</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">

@@ -37,7 +37,7 @@ export default async function OnboardingRejectedPage({
             <AlertCircleIcon className="size-6" />
           </span>
 
-          <CardTitle>คำขอไม่ผ่านการตรวจสอบ</CardTitle>
+          <CardTitle as="h1">คำขอไม่ผ่านการตรวจสอบ</CardTitle>
           <CardDescription>
             {fields?.rejectionReason
               ? `เหตุผล: ${fields.rejectionReason}`

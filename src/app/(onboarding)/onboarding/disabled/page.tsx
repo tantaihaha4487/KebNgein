@@ -26,7 +26,7 @@ export default async function OnboardingDisabledPage() {
             <BanIcon className="size-6" />
           </span>
 
-          <CardTitle>บัญชีถูกปิดใช้งาน</CardTitle>
+          <CardTitle as="h1">บัญชีถูกปิดใช้งาน</CardTitle>
           <CardDescription>
             บัญชีของคุณถูกปิดใช้งานโดยแอดมิน จึงไม่สามารถเข้าใช้งานระบบได้ในขณะนี้
             กรุณาติดต่อแอดมินหากคิดว่านี่เป็นข้อผิดพลาด

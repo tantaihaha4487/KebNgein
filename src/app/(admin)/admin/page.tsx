@@ -6,6 +6,7 @@ import {
   MailWarningIcon,
   PlayCircleIcon,
   ScaleIcon,
+  TriangleAlertIcon,
   UploadIcon,
   UserCheckIcon,
   UsersIcon,
@@ -22,6 +23,8 @@ import { CollectionModel, NotificationJobModel, PaymentModel, UserModel } from "
 import { cn } from "@/lib/utils";
 import { findBalanceDrift } from "@/lib/balance/detect-balance-drift";
 import { getAdminDashboardSummary } from "@/lib/billing/dashboard-summary";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { getSettings } from "@/lib/settings/get-settings";
 
 export default async function AdminDashboardPage() {
   await dbConnect();
@@ -34,6 +37,7 @@ export default async function AdminDashboardPage() {
     failedJobs,
     balanceDrift,
     dashboardSummary,
+    settings,
   ] =
     await Promise.all([
       UserModel.countDocuments({ status: "pending" }),
@@ -43,6 +47,7 @@ export default async function AdminDashboardPage() {
       NotificationJobModel.countDocuments({ status: "failed" }),
       findBalanceDrift(),
       getAdminDashboardSummary(),
+      getSettings(),
     ]);
 
   // Ordered by how much each demands of the admin, not alphabetically. A tile with a
@@ -116,11 +121,23 @@ export default async function AdminDashboardPage() {
           <h1 className="font-heading text-h2 text-foreground">แดชบอร์ดแอดมิน</h1>
           <p className="text-body-sm text-subtle-foreground">
             {needsAttention.length > 0
-              ? `มี ${needsAttention.length} เรื่องที่ต้องดำเนินการ`
+              ? `มีรายการค้างใน ${needsAttention.length} ประเภทงาน`
               : "ไม่มีรายการค้างที่ต้องดำเนินการ"}
           </p>
         </div>
       </FadeIn>
+
+      {!settings.promptPayId && (
+        <Alert className="border-warning/40 bg-warning/[0.08]">
+          <TriangleAlertIcon className="text-warning-foreground" aria-hidden />
+          <div className="flex flex-col gap-1">
+            <AlertTitle>ยังไม่ได้ตั้งค่า PromptPay</AlertTitle>
+            <AlertDescription>
+              สมาชิกจะยังไม่เห็น QR รับเงินในหน้าชำระรายการ — <Link href="/admin/settings#promptPayId">ตั้งค่า PromptPay</Link>
+            </AlertDescription>
+          </div>
+        </Alert>
+      )}
 
       <FadeIn delay={0.05}>
         <Card>
@@ -143,7 +160,7 @@ export default async function AdminDashboardPage() {
             </div>
             <div>
               <p className="text-body-sm text-subtle-foreground">รายการเกินกำหนด</p>
-              <p className="font-money text-h3 text-destructive-hover">
+              <p className={cn("font-money text-h3", dashboardSummary.overdueCount > 0 ? "text-destructive-hover" : "text-foreground")}>
                 {dashboardSummary.overdueCount.toLocaleString("th-TH")} รายการ
               </p>
             </div>
@@ -160,36 +177,34 @@ export default async function AdminDashboardPage() {
               <Pressable className="h-full">
                 <Link
                   href={tile.href}
-                  className="group flex h-full flex-col justify-between gap-4 rounded-md border border-border bg-card p-6 transition-colors outline-none hover:border-primary hover:shadow-md focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25"
+                  className="group grid h-full grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-md border border-border bg-card p-4 transition-colors outline-none hover:border-primary hover:shadow-md focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 sm:grid-cols-2 sm:items-start sm:gap-x-4 sm:gap-y-4 sm:p-6"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <span
-                      aria-hidden
-                      className={cn(
-                        "flex size-10 shrink-0 items-center justify-center rounded-md",
-                        isWaiting && tile.tone === "urgent"
-                          ? "bg-destructive/[0.10] text-destructive-hover"
-                          : isWaiting
-                            ? "bg-warning/[0.15] text-warning-foreground"
-                            : "bg-secondary text-subtle-foreground"
-                      )}
-                    >
-                      <Icon className="size-5" />
-                    </span>
-                    <span
-                      className={cn(
-                        "font-money text-h1 leading-none",
-                        isWaiting && tile.tone === "urgent"
-                          ? "text-destructive-hover"
-                          : isWaiting
-                            ? "text-warning-foreground"
-                            : "text-foreground"
-                      )}
-                    >
-                      {tile.count}
-                    </span>
-                  </div>
-                  <div className="flex flex-col gap-1">
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "col-start-1 row-start-1 flex size-10 shrink-0 items-center justify-center rounded-md",
+                      isWaiting && tile.tone === "urgent"
+                        ? "bg-destructive/[0.10] text-destructive-hover"
+                        : isWaiting
+                          ? "bg-warning/[0.15] text-warning-foreground"
+                          : "bg-secondary text-subtle-foreground"
+                    )}
+                  >
+                    <Icon className="size-5" />
+                  </span>
+                  <span
+                    className={cn(
+                      "col-start-3 row-start-1 justify-self-end font-money text-h2 leading-none sm:col-start-2 sm:row-start-1 sm:text-h1",
+                      isWaiting && tile.tone === "urgent"
+                        ? "text-destructive-hover"
+                        : isWaiting
+                          ? "text-warning-foreground"
+                          : "text-foreground"
+                    )}
+                  >
+                    {tile.count}
+                  </span>
+                  <div className="col-start-2 row-start-1 flex min-w-0 flex-col gap-1 sm:col-span-2 sm:col-start-1 sm:row-start-2">
                     <span className="font-heading text-h4 text-foreground">{tile.label}</span>
                     <span className="text-body-sm text-subtle-foreground">{tile.description}</span>
                     <span className="mt-1 inline-flex items-center gap-1 text-body-sm font-medium text-accent">

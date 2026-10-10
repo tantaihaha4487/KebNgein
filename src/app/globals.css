@@ -148,11 +148,11 @@
 
   /* Semantic pairs: --x is the fill hue, --x-foreground is the text on its 15% tint. */
   --success: #22c55e;
-  --success-foreground: #16a34a;
+  --success-foreground: #15803d;
   --warning: #eab308;
-  --warning-foreground: #ca8a04;
+  --warning-foreground: #a16207;
   --info: #0ea5e9;
-  --info-foreground: #0284c7;
+  --info-foreground: #0369a1;
 
   --border: #e2e8f0;
   --input: #e2e8f0;
@@ -240,6 +240,7 @@
     @apply bg-background font-sans text-body text-foreground;
   }
   html {
+    scroll-padding-top: 9rem;
     @apply font-sans;
   }
   h1,

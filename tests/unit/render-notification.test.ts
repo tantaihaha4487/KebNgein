@@ -54,12 +54,7 @@ describe("renderCollectionNoticeEmail", () => {
     const result = renderCollectionNoticeEmail(template, data, settings, png);
     assert.ok(result.html.includes(`<img src="cid:${PROMPTPAY_QR_CID}"`));
     assert.ok(!result.html.includes("data:image"));
-    // snake_case on purpose: these keys are forwarded verbatim to `resend.emails.send`, whose
-    // `EmailApiAttachment` is `content_type`/`content_id`. camelCase still type-checks but the
-    // API drops the unknown keys, so the QR arrives with no Content-ID and the `cid:` reference
-    // above resolves to a broken image. Asserting the wire names is the only thing that catches
-    // that here — an earlier version of this test asserted camelCase and passed while every
-    // real send was broken.
+    // Renderer contract; resend-client.test.ts also checks the serialized SDK request.
     assert.deepEqual(result.attachments, [
       { filename: "promptpay-qr.png", content: png, content_type: "image/png", content_id: PROMPTPAY_QR_CID },
     ]);
@@ -130,5 +125,30 @@ describe("renderAdminSlipSubmittedEmail", () => {
     });
     assert.match(result.text, /500\.00 บาท/);
     assert.match(result.text, /https:\/\/example\.com\/admin\/payments\/abc/);
+  });
+});
+
+describe("branded HTML safety", () => {
+  test("escapes the entire editable message, including admin-entered markup", () => {
+    const result = renderCollectionNoticeEmail(
+      { subject: "{collectionTitle}", body: '<script>alert(1)</script>\n{memberName}' },
+      { memberName: "A & B", collectionTitle: "<กิจกรรม>", reason: "", dueDate: "2026-10-31T00:00:00Z", originalAmountSatang: 50000, balanceAppliedSatang: -10000, netAmountDueSatang: 60000, studentId: "", paymentUrl: 'https://example.com/payments/1?a=1&b="x"' },
+      { promptPayId: "0812345678", appDisplayName: '<script>brand</script>' }, null
+    );
+    assert.ok(result.html.startsWith('<!doctype html><html lang="th">'));
+    assert.ok(!result.html.includes('<script>'));
+    assert.ok(result.html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+    assert.ok(result.html.includes('A &amp; B'));
+    assert.ok(result.html.includes('ยอดค้างยกมา'));
+    assert.ok(result.html.includes('100.00 บาท'));
+    assert.ok(result.html.includes('600.00'));
+    assert.ok(result.html.includes('href="https://example.com/payments/1?a=1&amp;b=&quot;x&quot;"'));
+    assert.ok(result.text.includes('<script>alert(1)</script>'));
+  });
+
+  test("does not turn unsafe payment URLs into active links", () => {
+    const result = renderPaymentRejectedEmail({ memberName: "สมาชิก", collectionTitle: "รายการ", rejectionReason: "ลองใหม่", paymentUrl: 'javascript:alert(1)' });
+    assert.ok(!result.html.includes('href="javascript:'));
+    assert.ok(result.html.includes('ลองใหม่'));
   });
 });

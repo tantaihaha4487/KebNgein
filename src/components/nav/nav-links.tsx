@@ -2,79 +2,124 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { m } from "motion/react";
+import { CheckIcon, ChevronDownIcon, MenuIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { SPRING } from "@/lib/motion";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
 export type NavItem = {
   href: string;
   label: string;
-  /** Count of items waiting on the admin at this route. Rendered as a chip; 0/undefined renders nothing. */
   badge?: number;
-  /** What the badge counts, e.g. "รายการรอตรวจสอบ" — announced to screen readers so the digit means something. */
   badgeLabel?: string;
+  activePathPrefixes?: string[];
 };
 
-/**
- * Admin nav with an active-route indicator.
- *
- * The nav previously had none — nine identical grey links in a horizontally scrolling row,
- * leaving the user to remember where they were. The `layoutId` underline is one shared
- * element that slides between items, so the eye tracks the move instead of hunting for
- * which link changed colour.
- *
- * A badge is for work waiting on the admin, not for inventory — the whole point is that it
- * is rare enough to be worth looking at. It carries the amber of the `pending` status chip
- * and disappears entirely at zero rather than rendering a "0".
- */
-export function NavLinks({ items }: { items: NavItem[] }) {
+export function NavLinks({
+  items,
+  label = "เมนูแอดมิน",
+  mobilePrimaryHref,
+}: {
+  items: NavItem[];
+  label?: string;
+  mobilePrimaryHref?: string;
+}) {
   const pathname = usePathname();
+  const activeItem = items
+    .map((item) => {
+      const matchingPathLength = [item.href, ...(item.activePathPrefixes ?? [])]
+        .filter((path) => pathname === path || pathname.startsWith(`${path}/`))
+        .reduce((longest, path) => Math.max(longest, path.length), 0);
+      return { item, matchingPathLength };
+    })
+    .filter(({ matchingPathLength }) => matchingPathLength > 0)
+    .sort((a, b) => b.matchingPathLength - a.matchingPathLength)[0]?.item;
+  const pendingCount = items.reduce((total, item) => total + (item.badge ?? 0), 0);
+  const mobilePrimaryItem = items.find((item) => item.href === mobilePrimaryHref);
 
-  // Longest matching prefix wins, so /admin/collections/new highlights "รายการเก็บเงิน"
-  // rather than also matching the /admin root.
-  const activeHref = items
-    .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
-    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  function itemLabel(item: NavItem) {
+    return item.badge && item.badge > 0
+      ? `${item.label} (${item.badge} ${item.badgeLabel ?? "รายการรอดำเนินการ"})`
+      : item.label;
+  }
 
   return (
-    <nav className="-mb-px flex gap-1 overflow-x-auto no-scrollbar" aria-label="เมนูแอดมิน">
-      {items.map((item) => {
-        const isActive = item.href === activeHref;
-        const showBadge = Boolean(item.badge && item.badge > 0);
-        return (
+    <nav aria-label={label}>
+      <div className={cn(
+        "pb-3 lg:hidden",
+        mobilePrimaryItem && activeItem?.href !== mobilePrimaryItem.href && "grid grid-cols-[minmax(0,1fr)_minmax(7rem,auto)] gap-2"
+      )}>
+        {mobilePrimaryItem && activeItem?.href !== mobilePrimaryItem.href && (
           <Link
-            key={item.href}
-            href={item.href}
-            aria-current={isActive ? "page" : undefined}
-            aria-label={
-              showBadge
-                ? `${item.label} (${item.badge} ${item.badgeLabel ?? "รายการรอดำเนินการ"})`
-                : undefined
-            }
-            className={cn(
-              "relative flex shrink-0 items-center gap-1.5 rounded-t-md px-3 py-3 text-body-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/25",
-              isActive
-                ? "font-medium text-foreground"
-                : "text-subtle-foreground hover:text-foreground"
-            )}
+            href={mobilePrimaryItem.href}
+            aria-label={itemLabel(mobilePrimaryItem)}
+            className={buttonVariants({
+              variant: "outline",
+              className: "w-full min-w-0 justify-between px-3",
+            })}
           >
-            {item.label}
-            {showBadge && (
-              <Badge variant="warning" className="px-2 tabular-nums" aria-hidden>
-                {item.badge}
-              </Badge>
-            )}
-            {isActive && (
-              <m.span
-                layoutId="nav-active-underline"
-                className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-primary"
-                transition={SPRING}
-              />
+            <span className="truncate">{mobilePrimaryItem.label}</span>
+            {Boolean(mobilePrimaryItem.badge && mobilePrimaryItem.badge > 0) && (
+              <Badge variant="warning" aria-hidden>{mobilePrimaryItem.badge}</Badge>
             )}
           </Link>
-        );
-      })}
+        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<Button variant="outline" className="w-full min-w-0 justify-between" />}
+            aria-label={`${label}: ${activeItem?.label ?? "เลือกหน้า"}${pendingCount > 0 ? ` (${pendingCount} รายการรอดำเนินการ)` : ""}`}
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <MenuIcon aria-hidden />
+              <span className="truncate">{activeItem?.label ?? "เลือกหน้า"}</span>
+              {pendingCount > 0 && <Badge variant="warning" aria-hidden>{pendingCount}</Badge>}
+            </span>
+            <ChevronDownIcon aria-hidden />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="min-w-64 p-2">
+            {items.map((item) => (
+              <DropdownMenuItem
+                key={item.href}
+                render={<Link href={item.href} />}
+                aria-current={item.href === activeItem?.href ? "page" : undefined}
+                aria-label={itemLabel(item)}
+                className={cn("min-h-11 gap-2 px-3 text-body-sm", item.href === activeItem?.href && "bg-secondary font-medium")}
+              >
+                <span className="flex-1">{item.label}</span>
+                {Boolean(item.badge && item.badge > 0) && <Badge variant="warning" aria-hidden>{item.badge}</Badge>}
+                {item.href === activeItem?.href && <CheckIcon aria-hidden />}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <div className="-mb-px hidden flex-wrap gap-1 lg:flex">
+        {items.map((item) => {
+          const isActive = item.href === activeItem?.href;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={isActive ? "page" : undefined}
+              aria-label={itemLabel(item)}
+              className={cn(
+                "relative flex min-h-11 items-center gap-1.5 rounded-t-md px-3 py-3 text-body-sm whitespace-nowrap transition-colors duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/25",
+                isActive ? "bg-secondary/60 font-medium text-foreground" : "text-subtle-foreground hover:bg-secondary/60 hover:text-foreground"
+              )}
+            >
+              {item.label}
+              {Boolean(item.badge && item.badge > 0) && <Badge variant="warning" className="px-2 tabular-nums" aria-hidden>{item.badge}</Badge>}
+              {isActive && <span aria-hidden className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-primary" />}
+            </Link>
+          );
+        })}
+      </div>
     </nav>
   );
 }

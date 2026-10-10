@@ -98,9 +98,9 @@ Each semantic colour is a **pair**: `--x` is the fill hue (used at 8–15% alpha
 
 | Token | Fill | Text | Meaning |
 |---|---|---|---|
-| `--success` | `#22C55E` | `#16A34A` | Paid, confirmed, active, linked. |
-| `--warning` | `#EAB308` | `#CA8A04` | Pending review, awaiting approval, queued work. |
-| `--info` | `#0EA5E9` | `#0284C7` | In progress, informational. |
+| `--success` | `#22C55E` | `#15803D` | Paid, confirmed, active, linked. |
+| `--warning` | `#EAB308` | `#A16207` | Pending review, awaiting approval, queued work. |
+| `--info` | `#0EA5E9` | `#0369A1` | In progress, informational. |
 | `--destructive` | `#EF4444` | `#DC2626` | Rejected, overdue, failed, negative balance. |
 
 Never fill a status chip solid — a solid chip competes with a button for attention, and
@@ -237,8 +237,8 @@ empty-state description text.
 
 ### Phone-first rules
 
-- **44px minimum touch target.** The default `Button` is 42px tall on purpose (not
-  shadcn's 36px), and icon-only controls that collapse on mobile get an explicit
+- **44px minimum touch target.** Default buttons, inputs, and selects are 44px tall; compact button variants
+  stay 44px on phones and shrink only at `sm`, and icon-only controls that collapse on mobile get an explicit
   `size-11` → `sm:size-auto` (see the sign-out button in `TopNav`). A mis-tap on a payment
   screen costs trust.
 - Inputs are `text-base` below `md` and `text-sm` above — 16px is what stops iOS Safari
@@ -296,7 +296,7 @@ writing a bespoke one.
 
 ### Button (`button.tsx`)
 
-Sizes — `sm` 32px, `default` **42px**, `lg` 48px, plus `xs`/`icon*`.
+Sizes — `default` **44px**, `lg` 48px; compact `sm`/`xs`/`icon*` are 44px on phones and shrink at `sm`.
 
 | Variant | Spec |
 |---|---|
@@ -324,9 +324,9 @@ shadow. `CardTitle` renders at `text-h3` (`text-h4` when `size="sm"`); `CardDesc
 
 ### Input (`input.tsx`) and form fields
 
-42px tall, `px-3.5 py-2.5`, 8px radius, card fill, hairline border.
-States: hover → 1px navy · focus → 2px navy + 3px `ring-ring/10` · invalid
-(`aria-invalid`) → 2px red + red ring · disabled → secondary fill at 40%.
+44px tall, `px-3.5 py-2.5`, 8px radius, card fill, hairline border.
+States: hover → 1px navy · focus → 1px navy + 3px `ring-ring/10` · invalid
+(`aria-invalid`) → 1px red + red ring · disabled → secondary fill at 40%.
 
 Field anatomy: `Label` (`text-body-sm`/500, 6px below) → control → helper `text-caption
 text-subtle-foreground` (4px above) or error `text-caption text-destructive`.
@@ -390,9 +390,9 @@ the dialog, never the page. Ghost icon close button top-right.
 Sticky, `z-40`, hairline bottom border, `bg-card/95` with `backdrop-blur`. Brand = a 36px
 navy `rounded-md` tile with `฿` + the app title at `text-h4`.
 
-Admin sub-nav: horizontally scrollable tab row where the active item is marked by a shared
-`layoutId="nav-active-underline"` element that **slides** between items — the eye tracks
-the move instead of hunting for which link changed colour.
+Navigation: below `lg`, a labelled Base UI dropdown shows the current page and every
+destination. At `lg`, links wrap with a quiet surface and navy underline on the active
+page. Members use the same pattern for their payments and the shared fund.
 
 Nav badges are **for work waiting on the admin, not inventory**. They carry the amber of
 the `pending` chip, disappear entirely at 0 (never render "0"), and put the count in an
@@ -439,7 +439,7 @@ Shipped wrappers (`src/components/motion/`):
 | `<FadeIn delay>` | Section entrance. Takes server-rendered children as a prop, so wrapping a section never turns the page into a client component. Stagger sections by `0.05` increments. |
 | `<StaggerList>` / `<StaggerItem>` | List children arriving 30ms apart — the eye gets an order to follow instead of a wall to parse. |
 | `<Pressable>` | Hover `y: -2`, tap `scale: 0.98`, spring. For rows/cards that behave like buttons; gives touch users the confirmation a hover state can't. |
-| `<PageTransition>` | Route entrance keyed on pathname. **No exit** — the App Router unmounts the old tree first, so an exit would only delay the thing the user asked for. |
+| `<PageTransition>` | Stable route shell and keyboard skip-link target. Section wrappers own entrance motion to avoid two overlapping page animations. |
 | `<AnimatedNumber satang>` | Count-up for the balance figure. |
 
 `AnimatedNumber` is **the one place motion is allowed to be noticed**: on a money screen the
@@ -518,3 +518,16 @@ Before you call a screen done:
 - [ ] All copy is Thai; icon-only controls carry an `sr-only` label.
 - [ ] Touch targets ≥ 44px; checked at the Pixel 7 viewport.
 - [ ] No raw hex, no off-scale spacing, no `tracking-*` on Thai.
+
+### UI consistency refinements
+
+- Below `lg`, navigation uses a Base UI menu with every destination, the current page,
+  and a total pending-work badge. At `lg`, links wrap rather than hide in a scroll strip.
+- Members have the same navigation pattern for personal payments and the shared fund.
+- The keyboard skip link targets the stable route shell. Section entrances own motion;
+  the shell does not replay an additional animation over the entire page.
+- Input focus changes the ring and border colour without changing border width.
+- Dialogs are bounded to `100dvh - 2rem` and scroll internally on short screens.
+- Tables use 16px horizontal / 12px vertical cell spacing and a keyboard-focusable
+  scrolling region. Payment filters fill narrow screens and keep 16px mobile text.
+- Success, warning, and info foreground colours use darker hues for legible tinted badges.

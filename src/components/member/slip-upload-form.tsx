@@ -274,7 +274,7 @@ export function SlipUploadForm({
             handleFileChange(e.dataTransfer.files?.[0] ?? null);
           }}
           className={cn(
-            "relative flex flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed px-4 py-8 text-center transition-colors",
+            "relative flex flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed px-4 py-8 text-center transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/40",
             dragging ? "border-accent bg-accent/5" : "border-border bg-secondary/40",
             previewUrl && "border-solid"
           )}

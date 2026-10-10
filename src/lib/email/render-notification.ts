@@ -9,20 +9,8 @@ import type {
   CreditAvailableTemplateData,
 } from "@/lib/notifications/enqueue";
 
-/** Escapes user/admin-entered text (collection titles, reasons, names) before it goes into HTML email. */
-export function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-/** Plain-text body -> minimal HTML body: escape, then turn newlines into <br>. */
-function textToHtml(text: string): string {
-  return escapeHtml(text).replace(/\n/g, "<br>\n");
-}
+import { escapeHtml, textToHtml, detailRows, amountPanel, emailLayout } from "@/lib/email/html-layout";
+export { escapeHtml } from "@/lib/email/html-layout";
 
 /**
  * Content-ID of the inline PromptPay QR attachment. Mail clients (Gmail, Outlook, Apple Mail)
@@ -32,11 +20,8 @@ function textToHtml(text: string): string {
 export const PROMPTPAY_QR_CID = "promptpay-qr";
 
 /**
- * Field names are Resend's wire format (`EmailApiAttachment`), which is snake_case — they are
- * forwarded to `resend.emails.send` verbatim. camelCase here type-checks fine (excess-property
- * checks don't apply once this is passed as a typed value rather than an object literal) but the
- * API silently drops the unrecognised keys, so the QR ships with no Content-ID and every
- * `cid:` reference in the HTML resolves to a broken image.
+ * Internal attachment format uses REST-style names. sendEmail() explicitly converts
+ * these to the Resend SDK's contentType/contentId options before sending.
  */
 export type EmailAttachment = {
   filename: string;
@@ -45,13 +30,6 @@ export type EmailAttachment = {
   /** Set => sent as an inline attachment, referenced from the HTML as `cid:<content_id>`. */
   content_id?: string;
 };
-
-function wrapEmailHtml(bodyHtml: string, hasQr = false): string {
-  const qrBlock = hasQr
-    ? `<p><img src="cid:${PROMPTPAY_QR_CID}" alt="PromptPay QR" width="240" height="240" style="display:block;margin:16px 0" /></p>`
-    : "";
-  return `<div style="font-family:sans-serif;font-size:14px;line-height:1.6;color:#111">${bodyHtml}${qrBlock}</div>`;
-}
 
 export type RenderedEmail = { subject: string; html: string; text: string; attachments?: EmailAttachment[] };
 
@@ -81,13 +59,20 @@ export function renderCollectionNoticeEmail(
   };
 
   const rendered = renderEmailTemplate(template.subject, template.body, values);
-  const escapedValues = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, escapeHtml(v)]));
-  const htmlBody = renderEmailTemplate(template.subject, template.body, escapedValues).body.replace(/\n/g, "<br>\n");
+  const qrBlock = qrPng
+    ? `<div style="text-align:center;margin:24px 0"><img src="cid:${PROMPTPAY_QR_CID}" alt="คิวอาร์โค้ดสำหรับชำระผ่าน PromptPay" width="240" height="240" style="display:block;width:240px;max-width:100%;height:auto;margin:0 auto" /></div>`
+    : "";
+  const htmlBody = `<p style="margin:0">มีรายการเก็บเงินใหม่ให้ตรวจสอบ</p>${amountPanel("ยอดที่ต้องจ่ายครั้งนี้", values.netAmountDue)}${detailRows([
+    ["ยอดเรียกเก็บรอบนี้", `${values.originalAmount} บาท`],
+    ["เครดิตที่ใช้", `${values.creditApplied} บาท`],
+    ["ยอดค้างยกมา", `${values.carriedDebt} บาท`],
+    ["กำหนดชำระ", values.dueDate],
+  ])}<p style="margin:24px 0 8px;font-weight:600">รายละเอียดจากผู้ดูแล</p><div style="font-size:14px;color:#475569">${textToHtml(rendered.body)}</div>${qrBlock}<p style="font-size:14px;margin:24px 0 0">ชำระผ่าน PromptPay: <strong>${escapeHtml(settings.promptPayId)}</strong><br>ตรวจสอบชื่อผู้รับและยอดเงินก่อนยืนยันการโอน แล้วอัปโหลดสลิปในระบบด้วย</p>`;
 
   return {
     subject: rendered.subject,
     text: rendered.body,
-    html: wrapEmailHtml(htmlBody, qrPng != null),
+    html: emailLayout({ appName: settings.appDisplayName, preheader: `${data.collectionTitle} · ${values.netAmountDue} บาท · ${values.dueDate}`, eyebrow: "รายการเก็บเงินใหม่", title: data.collectionTitle, bodyHtml: htmlBody, actionUrl: data.paymentUrl, actionLabel: "ดูรายการและอัปโหลดสลิป" }),
     attachments: qrPng
       ? [{ filename: "promptpay-qr.png", content: qrPng, content_type: "image/png", content_id: PROMPTPAY_QR_CID }]
       : undefined,
@@ -105,12 +90,12 @@ export function renderPaymentRejectedEmail(data: PaymentRejectedTemplateData): R
 
 เหตุผล: ${data.rejectionReason}
 
-กรุณาตรวจสอบและส่งสลิปใหม่ได้ที่: ${data.paymentUrl}`;
+ตรวจสอบและส่งสลิปใหม่ได้ที่: ${data.paymentUrl}`;
 
   return {
     subject: `เก็บเงิน: สลิปสำหรับ "${data.collectionTitle}" ถูกปฏิเสธ`,
     text,
-    html: wrapEmailHtml(textToHtml(text)),
+    html: emailLayout({ preheader: `กรุณาตรวจสอบสลิปสำหรับ ${data.collectionTitle}`, eyebrow: "! สลิปต้องแก้ไข", title: "ตรวจสอบอีกนิด แล้วส่งใหม่ได้เลย", bodyHtml: `<p style="margin:0 0 24px">สวัสดี ${escapeHtml(data.memberName)}</p>${detailRows([["รายการ", data.collectionTitle], ["เหตุผลที่ปฏิเสธ", data.rejectionReason]])}<p style="margin:24px 0 0">ตรวจสอบรายละเอียด แล้วส่งสลิปใหม่ได้ที่หน้ารายการ</p>`, actionUrl: data.paymentUrl, actionLabel: "ตรวจสอบและส่งสลิปใหม่" }),
   };
 }
 
@@ -132,18 +117,18 @@ export function renderCreditAvailableEmail(data: CreditAvailableTemplateData): R
 รายการที่ยังค้างชำระ:
 ${openList}
 
-สามารถใช้เครดิตแทนการโอนได้ที่หน้าเว็บ: ${data.paymentUrl}`;
+ใช้เครดิตจ่ายรายการค้างได้ที่: ${data.paymentUrl}`;
 
   return {
     subject: `เก็บเงิน: คุณมีเครดิตคงเหลือ ${formatBaht(data.balanceSatang)} บาท`,
     text,
-    html: wrapEmailHtml(textToHtml(text)),
+    html: emailLayout({ preheader: `เครดิตคงเหลือ ${formatBaht(data.balanceSatang)} บาท`, eyebrow: "เครดิตพร้อมใช้", title: "มีเครดิต ใช้จ่ายรายการที่ค้างอยู่ได้เลย", bodyHtml: `<p style="margin:0">สวัสดี ${escapeHtml(data.memberName)}</p>${amountPanel("เครดิตคงเหลือของคุณ", formatBaht(data.balanceSatang))}<p style="margin:0 0 8px;font-weight:600">รายการที่ยังค้างชำระ</p>${detailRows(data.openPayments.map((p) => [p.collectionTitle, `${formatBaht(p.netAmountDueSatang)} บาท`]))}<p style="margin:24px 0 0">กดปุ่มด้านล่างเพื่อเลือกใช้เครดิตกับรายการที่ต้องการ</p>`, actionUrl: data.paymentUrl, actionLabel: "ดูรายการและเลือกใช้เครดิต" }),
   };
 }
 
 /** Requirement §17.6: fixed (non-customizable) notice to admins when a member submits a slip. */
 export function renderAdminSlipSubmittedEmail(data: AdminSlipSubmittedTemplateData): RenderedEmail {
-  const text = `มีการส่งสลิปใหม่
+  const text = `สลิปใหม่รอตรวจสอบ
 
 สมาชิก: ${data.memberName}
 รายการ: ${data.collectionTitle}
@@ -154,6 +139,6 @@ export function renderAdminSlipSubmittedEmail(data: AdminSlipSubmittedTemplateDa
   return {
     subject: `เก็บเงิน: สลิปใหม่รอตรวจสอบ - ${data.collectionTitle}`,
     text,
-    html: wrapEmailHtml(textToHtml(text)),
+    html: emailLayout({ preheader: `${data.memberName} ส่งสลิปสำหรับ ${data.collectionTitle}`, eyebrow: "◷ รอตรวจสอบสลิป", title: "สลิปใหม่มาแล้ว", bodyHtml: `${amountPanel("ยอดที่สมาชิกแจ้งโอน", formatBaht(data.submittedPaidAmountSatang))}${detailRows([["สมาชิก", data.memberName], ["รายการ", data.collectionTitle]])}<p style="margin:24px 0 0">ตรวจสอบสลิปและยอดโอนก่อนอนุมัติในระบบ</p>`, actionUrl: data.reviewUrl, actionLabel: "เปิดหน้าตรวจสอบสลิป" }),
   };
 }

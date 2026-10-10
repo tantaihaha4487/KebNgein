@@ -61,10 +61,53 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
         const adminEmails = getAdminEmails();
         const isBootstrapAdmin = adminEmails.has(email);
 
-        await UserModel.findOneAndUpdate(
-          { googleId: account.providerAccountId },
+        // Prefer the Google subject as the durable identity, but adopt an
+        // unclaimed legacy row by its already-verified email. This is needed
+        // when a local database was created by the earlier prototype, which
+        // stored email/role/status but did not have googleId yet. A row that
+        // already belongs to another Google subject remains a hard conflict.
+        const [userByEmail, userByGoogleId] = await Promise.all([
+          UserModel.findOne({ email }).select("_id googleId").lean(),
+          UserModel.findOne({ googleId: account.providerAccountId }).select("_id email").lean(),
+        ]);
+
+        if (
+          userByEmail &&
+          typeof userByEmail.googleId === "string" &&
+          userByEmail.googleId !== account.providerAccountId
+        ) {
+          return "/auth/error?error=AccountEmailConflict";
+        }
+
+        if (
+          userByEmail &&
+          userByGoogleId &&
+          String(userByEmail._id) !== String(userByGoogleId._id)
+        ) {
+          return "/auth/error?error=AccountEmailConflict";
+        }
+
+        const existingUser = userByEmail ?? userByGoogleId;
+        const userFilter = existingUser
+          ? {
+              _id: existingUser._id,
+              ...(userByEmail && typeof userByEmail.googleId !== "string"
+                ? {
+                    $or: [
+                      { googleId: { $exists: false } },
+                      { googleId: null },
+                      { googleId: account.providerAccountId },
+                    ],
+                  }
+                : {}),
+            }
+          : { googleId: account.providerAccountId };
+
+        const updatedUser = await UserModel.findOneAndUpdate(
+          userFilter,
           {
             $set: {
+              googleId: account.providerAccountId,
               email,
               emailVerified: true,
               name: googleProfile.name,
@@ -72,16 +115,24 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
               lastLoginAt: new Date(),
             },
             $setOnInsert: {
-              googleId: account.providerAccountId,
               role: isBootstrapAdmin ? "admin" : "member",
               status: "onboarding",
             },
           },
-          { upsert: true, returnDocument: "after" }
+          { upsert: !existingUser, returnDocument: "after", runValidators: true }
         );
+
+        // A concurrent sign-in may have claimed an unclaimed legacy row
+        // between the read above and this conditional update.
+        if (!updatedUser) return "/auth/error?error=AccountEmailConflict";
       } catch (err) {
-        console.error("[auth] sign-in user upsert failed", err);
-        return `/auth/error?error=${classifySignInFailure(err)}`;
+        const failure = classifySignInFailure(err);
+        if (failure === "AccountEmailConflict") {
+          console.warn("[auth] sign-in account email conflict", { email });
+        } else {
+          console.error("[auth] sign-in user upsert failed", err);
+        }
+        return `/auth/error?error=${failure}`;
       }
 
       return true;

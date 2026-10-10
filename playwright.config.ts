@@ -52,6 +52,9 @@ export default defineConfig({
     timeout: 60_000,
     env: {
       ...testEnv,
+      // E2E fixture helpers and the spawned app must use the same isolated DB.
+      // Keep MONGODB_TEST_URI distinct in the Playwright process for unit-test safety.
+      MONGODB_URI: testEnv.MONGODB_TEST_URI ?? testEnv.MONGODB_URI,
     },
   },
 });

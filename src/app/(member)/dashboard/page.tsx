@@ -83,10 +83,13 @@ export default async function MemberDashboardPage() {
       <FadeIn delay={0.05}>
         <Card variant="elevated">
           <CardHeader>
-            <CardTitle>ยอดเครดิต/ค้างชำระ</CardTitle>
-            <CardDescription>ยอดสะสมของคุณในระบบ (ไม่รวมรายการที่ยังไม่จ่าย)</CardDescription>
+            <CardTitle>เครดิตและยอดยกมาของคุณ</CardTitle>
+            <CardDescription>เครดิตบวกใช้ลดรายการใหม่ ส่วนยอดติดลบคือยอดที่ยกมาจากรอบก่อน</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
+            <p className="text-caption text-subtle-foreground">
+              {balanceSatang < 0 ? "ยอดค้างที่ยกมา" : "เครดิตคงเหลือ"}
+            </p>
             <AnimatedNumber
               satang={balanceSatang}
               className={cn(
@@ -97,7 +100,7 @@ export default async function MemberDashboardPage() {
             {totalOwedSatang > 0 && (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-destructive/[0.06] px-3 py-2 text-body-sm text-destructive-hover">
                 <span className="font-medium">
-                  ค้างจ่าย <MoneyAmount satang={totalOwedSatang} />
+                  ยอดรวมที่ต้องจ่าย <MoneyAmount satang={totalOwedSatang} />
                 </span>
                 <span className="text-destructive-hover/80">
                   จาก {actionable.length} รายการ
@@ -149,6 +152,24 @@ export default async function MemberDashboardPage() {
         </FadeIn>
       )}
 
+      {rows.length === 0 && (
+        <FadeIn delay={0.2}>
+          <Card>
+            <CardHeader>
+              <CardTitle>รายการเก็บเงิน</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <EmptyState
+                icon={InboxIcon}
+                title="ยังไม่มีรายการที่ต้องชำระ"
+                description="ตอนนี้ยังไม่มีรายการเก็บเงิน เมื่อแอดมินเปิดรายการใหม่ ระบบจะแจ้งทางอีเมลและแสดงรายการไว้ที่นี่"
+                className="py-6"
+              />
+            </CardContent>
+          </Card>
+        </FadeIn>
+      )}
+
       <FadeIn delay={0.2}>
         <Link href="/balance" className="block rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/25">
           <Card className="transition-colors hover:border-primary hover:shadow-sm">
@@ -181,6 +202,7 @@ export default async function MemberDashboardPage() {
                 icon={WalletIcon}
                 title="ยังไม่มีรายการ"
                 description="เมื่อมีการจ่ายเกิน จ่ายขาด หรือแอดมินปรับยอด รายการจะแสดงที่นี่"
+                className="py-6"
               />
             ) : (
               <StaggerList className="gap-2">
@@ -226,6 +248,7 @@ export default async function MemberDashboardPage() {
                 icon={HistoryIcon}
                 title="ยังไม่มีรายการที่จ่ายแล้ว"
                 description="รายการที่ชำระเรียบร้อยจะถูกเก็บไว้ที่นี่"
+                className="py-6"
               />
             ) : (
               <StaggerList className="gap-2">
@@ -240,15 +263,6 @@ export default async function MemberDashboardPage() {
         </Card>
       </FadeIn>
 
-      {rows.length === 0 && (
-        <FadeIn delay={0.3}>
-          <EmptyState
-            icon={InboxIcon}
-            title="ยังไม่มีรายการเก็บเงิน"
-            description="เมื่อแอดมินเปิดรายการเก็บเงิน คุณจะได้รับอีเมลแจ้งเตือนและเห็นรายการที่นี่"
-          />
-        </FadeIn>
-      )}
     </main>
   );
 }
@@ -268,10 +282,10 @@ function PaymentRow({
     <Pressable>
       <Link
         href={`/payments/${row.id}`}
-        className="flex w-full items-center justify-between gap-3 rounded-md border border-border bg-card px-4 py-3 transition-colors outline-none hover:border-primary hover:shadow-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25"
+        className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md border border-border bg-card px-4 py-3 transition-colors outline-none hover:border-primary hover:shadow-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25"
       >
         <span className="flex min-w-0 flex-col items-start gap-1 text-left">
-          <span className="truncate text-body-sm font-medium text-foreground">{row.title}</span>
+          <span className="w-full min-w-0 truncate text-body-sm font-medium text-foreground">{row.title}</span>
           <span className="text-caption text-subtle-foreground">
             ครบกำหนด {formatDateTime(row.dueDate)}
           </span>

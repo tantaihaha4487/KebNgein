@@ -29,7 +29,7 @@ export default async function OnboardingPendingPage() {
             <HourglassIcon className="size-6" />
           </span>
 
-          <CardTitle>รอแอดมินตรวจสอบ</CardTitle>
+          <CardTitle as="h1">รอแอดมินตรวจสอบ</CardTitle>
           <CardDescription>
             บัญชีของคุณอยู่ระหว่างรอแอดมินตรวจสอบและอนุมัติ กรุณารอการติดต่อกลับ
             หรือกดตรวจสอบสถานะอีกครั้งภายหลัง

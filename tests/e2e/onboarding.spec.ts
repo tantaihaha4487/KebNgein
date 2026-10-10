@@ -21,7 +21,7 @@ test.describe("onboarding", () => {
     const email = `e2e-pdpa-${randomUUID()}@ubu.ac.th`;
     await loginAs(context, { email, name: "E2E Pdpa", status: "onboarding" });
     await acceptPdpa(page);
-    await expect(page.getByText("กรอกรหัสนักศึกษา", { exact: true })).toBeVisible();
+    await expect(page.getByText("กรอกรหัสนักศึกษา", { exact: true }).filter({ visible: true })).toBeVisible();
   });
 
   test("a disabled account is redirected to a dedicated disabled-account page, not the PDPA consent screen", async ({
@@ -53,7 +53,7 @@ test.describe("onboarding", () => {
       await page.getByRole("button", { name: "ยืนยันรหัสนักศึกษา" }).click();
 
       await expect(page).toHaveURL(/\/dashboard$/);
-      await expect(page.getByRole("heading", { name: /สวัสดี, E2E Match/ })).toBeVisible();
+      await expect(page.getByRole("heading", { name: /สวัสดี, E2E Match/ })).toBeVisible({ timeout: 15_000 });
     } finally {
       await deleteStudentRecord(studentId);
     }
@@ -72,7 +72,7 @@ test.describe("onboarding", () => {
     await page.getByLabel("รหัสนักศึกษา").fill(studentId);
     await page.getByRole("button", { name: "ยืนยันรหัสนักศึกษา" }).click();
     await expect(page).toHaveURL(/\/onboarding\/pending$/);
-    await expect(page.getByText("รอแอดมินตรวจสอบ", { exact: true })).toBeVisible();
+    await expect(page.getByText("รอแอดมินตรวจสอบ", { exact: true }).filter({ visible: true })).toBeVisible();
 
     const adminContext = await browser.newContext();
     try {

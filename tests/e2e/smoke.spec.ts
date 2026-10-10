@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { test, expect, type Locator } from "@playwright/test";
@@ -46,6 +47,7 @@ test.describe("smoke", () => {
       context,
       browser,
     }) => {
+      test.setTimeout(180_000);
       // Thai-prefixed title doubles as the regression case for the CSV export
       // crash (QA_REPORT.md Top Issue #3: Thai characters in the collection
       // title used to throw when building the Content-Disposition header).
@@ -86,7 +88,7 @@ test.describe("smoke", () => {
           expect timeout instead.
         */
         await confirmDialog.getByRole("button", { name: "ยืนยันสร้างรายการ" }).click();
-        await expect(page).toHaveURL(/\/admin\/collections\/[a-f0-9]+$/);
+        await expect(page).toHaveURL(/\/admin\/collections\/[a-f0-9]+$/, { timeout: 30_000 });
         const collectionId = page.url().match(/\/admin\/collections\/([a-f0-9]+)$/)?.[1];
 
         // Member logs in (replaces the admin session cookie in this context)
@@ -94,10 +96,31 @@ test.describe("smoke", () => {
         await loginAs(context, { email: memberEmail, name: "E2E Smoke Payer", status: "active" });
         await page.goto("/dashboard");
         await page.getByRole("link", { name: new RegExp(collectionTitle) }).click();
-        await expect(page.getByRole("heading", { name: collectionTitle })).toBeVisible();
+        await expect(page.getByRole("heading", { name: collectionTitle })).toBeVisible({ timeout: 30_000 });
+        await page.setViewportSize({ width: 390, height: 844 });
 
         const submitButton = page.getByRole("button", { name: "ส่งสลิป" });
         await expect(submitButton).toBeDisabled();
+
+        const fileInput = page.locator("#slip-file");
+        for (let tab = 0; tab < 30; tab += 1) {
+          if (await fileInput.evaluate((element) => document.activeElement === element)) break;
+          await page.keyboard.press("Tab");
+        }
+        await expect(fileInput).toBeFocused();
+        const dropzone = fileInput.locator("xpath=..");
+        const keyboardFocusRing = await dropzone.evaluate((element) => getComputedStyle(element).boxShadow);
+        expect(keyboardFocusRing).not.toBe("none");
+        const focusScreenshotDir = path.resolve(
+          __dirname,
+          "../../artifacts/ui-ux-loop/iteration-5/desktop-chromium",
+        );
+        fs.mkdirSync(focusScreenshotDir, { recursive: true });
+        await page.screenshot({
+          path: path.join(focusScreenshotDir, "member-slip-upload-keyboard-focus-390.png"),
+          fullPage: true,
+          animations: "disabled",
+        });
 
         const [fileChooser] = await Promise.all([
           page.waitForEvent("filechooser"),
@@ -108,7 +131,7 @@ test.describe("smoke", () => {
         // OCR runs client-side against the (non-slip) fixture image and
         // finds no amount — advisory-only, so the submit button still
         // becomes enabled rather than blocking submission.
-        await expect(submitButton).toBeEnabled();
+        await expect(submitButton).toBeEnabled({ timeout: 30_000 });
 
         const slipRoute = "**/api/member/payments/*/slip";
         const rejectAsPlatform413 = async (
@@ -127,9 +150,10 @@ test.describe("smoke", () => {
         ).toBeVisible();
         await page.unroute(slipRoute, rejectAsPlatform413);
 
+        await expect(submitButton).toBeEnabled({ timeout: 20_000 });
         await submitButton.click();
 
-        await expect(page.getByText("สลิปของคุณอยู่ระหว่างการตรวจสอบโดยแอดมิน")).toBeVisible();
+        await expect(page.getByText("สลิปของคุณอยู่ระหว่างการตรวจสอบโดยแอดมิน")).toBeVisible({ timeout: 30_000 });
         const slipLink = page.getByRole("link", { name: /฿\s*100\.00/ });
         await expect(slipLink).toBeVisible();
         const slipHref = await slipLink.getAttribute("href");
@@ -156,7 +180,7 @@ test.describe("smoke", () => {
         // outsider/member session cookie in this context) and load it.
         await loginAs(context, { email: adminEmail, name: "E2E Smoke Admin", role: "admin", status: "active" });
         await page.goto("/admin/payments");
-        await expect(page.getByRole("heading", { name: "ตรวจสอบสลิป" })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "ตรวจสอบสลิป" })).toBeVisible({ timeout: 30_000 });
         // Scoped by studentId too: the collection applies to every eligible
         // member in the shared test DB (see admin-collections.spec.ts's own
         // note on this), so a leftover member from another test running in

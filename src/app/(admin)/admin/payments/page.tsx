@@ -96,6 +96,7 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
       <h1 className="font-heading text-h2 text-foreground">ตรวจสอบสลิป</h1>
 
       <PaymentFilters
+        key={JSON.stringify(params)}
         collections={collections.map((c) => ({ id: String(c._id), title: c.title }))}
         initial={{
           collectionId: params.collectionId ?? "",

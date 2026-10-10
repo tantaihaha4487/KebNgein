@@ -1,4 +1,4 @@
-import { Resend } from "resend";
+import { Resend, type Attachment } from "resend";
 import type { EmailAttachment } from "@/lib/email/render-notification";
 
 export type SendEmailInput = {
@@ -37,7 +37,14 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
     subject: input.subject,
     html: input.html,
     text: input.text,
-    attachments: input.attachments,
+    // The SDK takes camelCase and serializes to REST snake_case itself.
+    // Passing content_id directly loses the CID, turning the QR into a regular attachment.
+    attachments: input.attachments?.map((attachment) => ({
+      filename: attachment.filename,
+      content: attachment.content.toString("base64"),
+      contentType: attachment.content_type,
+      contentId: attachment.content_id,
+    } satisfies Attachment)),
   });
 
   if (error || !data) {

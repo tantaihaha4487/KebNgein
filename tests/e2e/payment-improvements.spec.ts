@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import mongoose from "mongoose";
 import { loginAs } from "./helpers/login";
 import { connectE2eDb } from "./helpers/db";
@@ -16,14 +16,110 @@ function randomStudentId(): string {
   return Array.from({ length: 11 }, () => Math.floor(Math.random() * 10)).join("");
 }
 
+async function captureUiScreenshot(page: Page, filePath: string): Promise<void> {
+  await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
+  await page.screenshot({ path: filePath, fullPage: true, animations: "disabled" });
+}
+
 test.describe("payment workflow improvements", () => {
-  test("admin can bulk approve an exact, non-duplicate slip", async ({ page, context }) => {
-    const title = `E2E Bulk ${randomUUID()}`;
+  test("member dashboard empty states remain clear and compact across responsive widths", async ({ page, context }, testInfo) => {
+    test.setTimeout(90_000);
+    const email = `e2e-empty-dashboard-${randomUUID()}@ubu.ac.th`;
+    await loginAs(context, { email, name: "นักศึกษาทดสอบ", status: "active" });
+
+    const screenshotDir = path.resolve(
+      __dirname,
+      "../../artifacts/ui-ux-loop/iteration-6",
+      testInfo.project.name,
+    );
+    const captureScreenshots = testInfo.project.name === "desktop-chromium";
+    if (captureScreenshots) fs.mkdirSync(screenshotDir, { recursive: true });
+
+    try {
+      for (const width of [390, 820, 1440]) {
+        await page.setViewportSize({ width, height: width === 820 ? 1180 : width === 1440 ? 1000 : 844 });
+        if (width === 390) await page.goto("/dashboard", { waitUntil: "commit" });
+        await expect(page.getByRole("heading", { name: "สวัสดี, นักศึกษาทดสอบ" })).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByRole("heading", { name: "ประวัติยอดคงเหลือ", level: 2 })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "ประวัติการจ่ายเงิน", level: 2 })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "รายการเก็บเงิน", level: 2 })).toBeVisible();
+        await expect(page.getByText("ยังไม่มีรายการที่ต้องชำระ", { exact: true })).toBeVisible();
+        await expect(page.getByText("ตอนนี้ยังไม่มีรายการเก็บเงิน เมื่อแอดมินเปิดรายการใหม่ ระบบจะแจ้งทางอีเมลและแสดงรายการไว้ที่นี่")).toBeVisible();
+        await expect(page.getByText("เมื่อมีการจ่ายเกิน จ่ายขาด หรือแอดมินปรับยอด รายการจะแสดงที่นี่")).toBeVisible();
+        await expect(page.getByText("รายการที่ชำระเรียบร้อยจะถูกเก็บไว้ที่นี่")).toBeVisible();
+        await page.waitForTimeout(900);
+        if (captureScreenshots) {
+          await captureUiScreenshot(page, path.join(screenshotDir, `member-empty-dashboard-${width}.png`));
+        }
+      }
+    } finally {
+      await deleteMockUser(email);
+    }
+  });
+
+  test("admin dashboard task cards remain available across responsive widths", async ({ page, context }, testInfo) => {
+    test.setTimeout(90_000);
+    await loginAs(context, {
+      email: `e2e-dashboard-widths-${randomUUID()}@ubu.ac.th`,
+      name: "ผู้ดูแลระบบ",
+      role: "admin",
+      status: "active",
+    });
+
+    const screenshotDir = path.resolve(
+      __dirname,
+      "../../artifacts/ui-ux-loop/iteration-6",
+      testInfo.project.name,
+    );
+    const captureScreenshots = testInfo.project.name === "desktop-chromium";
+    if (captureScreenshots) fs.mkdirSync(screenshotDir, { recursive: true });
+
+    for (const width of [390, 820, 1440]) {
+      await page.setViewportSize({ width, height: width === 820 ? 1180 : width === 1440 ? 1000 : 844 });
+      if (width === 390) {
+        await page.goto("/admin", { waitUntil: "commit" });
+      }
+      await expect(page.getByRole("heading", { name: "แดชบอร์ดแอดมิน" })).toBeVisible({ timeout: 20_000 });
+      const mobileSlipReviewLink = page.getByRole("link", { name: "ตรวจสอบสลิป" });
+      await expect(mobileSlipReviewLink).toBeVisible();
+      await expect(mobileSlipReviewLink).toHaveAttribute("href", "/admin/payments");
+      await expect(page.getByRole("link", { name: /ผู้ใช้รอตรวจสอบ/ })).toBeVisible();
+      await expect(page.getByRole("link", { name: /สลิปรอตรวจสอบ/ })).toBeVisible();
+      await expect(page.getByRole("link", { name: /แจ้งเตือนล้มเหลว/ })).toBeVisible();
+      await expect(page.getByRole("link", { name: /ยอดคงเหลือไม่ตรงกัน/ })).toBeVisible();
+      await expect(page.getByRole("link", { name: /รายการเก็บเงินที่เปิดอยู่/ })).toBeVisible();
+      await expect(page.getByRole("link", { name: /สมาชิกที่ใช้งานอยู่/ })).toBeVisible();
+      await page.waitForTimeout(900);
+      if (captureScreenshots) {
+        await captureUiScreenshot(page, path.join(screenshotDir, `admin-dashboard-${width}.png`));
+      }
+      if (width === 390) {
+        for (let tab = 0; tab < 20; tab += 1) {
+          if (await mobileSlipReviewLink.evaluate((element) => document.activeElement === element)) break;
+          await page.keyboard.press("Tab");
+        }
+        await expect(mobileSlipReviewLink).toBeFocused();
+        const focusRing = await mobileSlipReviewLink.evaluate((element) => getComputedStyle(element).boxShadow);
+        expect(focusRing).not.toBe("none");
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/\/admin\/payments$/);
+        await expect(page.getByRole("heading", { name: "ตรวจสอบสลิป" })).toBeVisible({ timeout: 20_000 });
+        await page.goto("/admin", { waitUntil: "commit" });
+        await expect(page.getByRole("heading", { name: "แดชบอร์ดแอดมิน" })).toBeVisible({ timeout: 20_000 });
+      }
+    }
+  });
+
+  test("member summary and admin review stay clear across responsive widths", async ({ page, context }, testInfo) => {
+    test.setTimeout(120_000);
+    const title = "ค่ากิจกรรมภาคเรียนที่ 1/2569";
+    const longTitle = "ค่ากิจกรรมภาคเรียนที่ 2/2569 สำหรับนักศึกษาทุกชั้นปี";
+    const memberName = "นักศึกษาทดสอบ";
     const studentId = randomStudentId();
     const memberEmail = `e2e-bulk-member-${randomUUID()}@ubu.ac.th`;
     const adminEmail = `e2e-bulk-admin-${randomUUID()}@ubu.ac.th`;
-    const studentRecordId = await createAvailableStudentRecord({ studentId, fullName: "E2E Bulk Member" });
-    await createActiveLinkedMember({ email: memberEmail, name: "E2E Bulk Member", studentRecordId });
+    const studentRecordId = await createAvailableStudentRecord({ studentId, fullName: memberName });
+    await createActiveLinkedMember({ email: memberEmail, name: memberName, studentRecordId });
     await connectE2eDb();
     const member = await UserModel.findOne({ email: memberEmail }).lean();
     const collection = await CollectionModel.create({
@@ -37,9 +133,32 @@ test.describe("payment workflow improvements", () => {
           userId: member!._id,
           studentRecordId: new mongoose.Types.ObjectId(studentRecordId),
           studentId,
-          name: "E2E Bulk Member",
+          name: memberName,
         },
       ],
+    });
+    const openCollection = await CollectionModel.create({
+      type: "urgent",
+      title: longTitle,
+      amountPerMemberSatang: 8000,
+      dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      status: "active",
+      memberSnapshot: [
+        {
+          userId: member!._id,
+          studentRecordId: new mongoose.Types.ObjectId(studentRecordId),
+          studentId,
+          name: memberName,
+        },
+      ],
+    });
+    const openPayment = await PaymentModel.create({
+      collectionId: openCollection._id,
+      userId: member!._id,
+      studentRecordId: new mongoose.Types.ObjectId(studentRecordId),
+      originalAmountSatang: 8000,
+      netAmountDueSatang: 8000,
+      status: "unpaid",
     });
     const slip = await SlipSubmissionModel.create({
       paymentId: new mongoose.Types.ObjectId(),
@@ -62,22 +181,145 @@ test.describe("payment workflow improvements", () => {
     await SlipSubmissionModel.updateOne({ _id: slip._id }, { $set: { paymentId: payment._id } });
 
     try {
-      await loginAs(context, { email: adminEmail, name: "E2E Bulk Admin", role: "admin", status: "active" });
-      await page.goto(`/admin/payments?collectionId=${collection._id}`);
-      const row = page.locator("tbody tr").filter({ hasText: title });
-      await expect(row).toBeVisible();
-      await row.getByRole("checkbox").check();
+      const screenshotDir = path.resolve(
+        __dirname,
+        "../../artifacts/ui-ux-loop/iteration-4",
+        testInfo.project.name,
+      );
+      const captureScreenshots = testInfo.project.name === "desktop-chromium";
+      if (captureScreenshots) fs.mkdirSync(screenshotDir, { recursive: true });
+
+      await loginAs(context, { email: memberEmail, name: memberName, status: "active" });
+      for (const width of [390, 820, 1440]) {
+        await page.setViewportSize({ width, height: width === 820 ? 1180 : width === 1440 ? 1000 : 844 });
+        await page.goto("/dashboard", { waitUntil: "commit" });
+        await page.waitForTimeout(900);
+        await expect(page.getByText("เครดิตและยอดยกมาของคุณ")).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByText("เครดิตคงเหลือ", { exact: true })).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByText("ยอดรวมที่ต้องจ่าย", { exact: false })).toBeVisible();
+        if (width === 390) {
+          const paymentRowLayout = await page.locator('a[href^="/payments/"]').first().evaluate((link) => {
+            const title = link.querySelector<HTMLElement>(".truncate");
+            const right = link.children[1] as HTMLElement | undefined;
+            const titleRect = title?.getBoundingClientRect();
+            const rightRect = right?.getBoundingClientRect();
+            return {
+              display: getComputedStyle(link).display,
+              columns: getComputedStyle(link).gridTemplateColumns,
+              linkWidth: link.getBoundingClientRect().width,
+              titleWidth: title?.clientWidth,
+              titleScrollWidth: title?.scrollWidth,
+              titleRight: titleRect?.right,
+              rightLeft: rightRect?.left,
+            };
+          });
+          expect(paymentRowLayout.titleRight).toBeLessThanOrEqual(paymentRowLayout.rightLeft!);
+        }
+        if (captureScreenshots) {
+          await captureUiScreenshot(page, path.join(screenshotDir, `member-dashboard-${width}.png`));
+        }
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/payments/${openPayment._id}`, { waitUntil: "commit" });
+      await page.waitForTimeout(900);
+      await expect(page.getByRole("heading", { name: openCollection.title })).toBeVisible();
+      const memberNav = page.getByRole("navigation", { name: "เมนูสมาชิก" });
+      const memberNavTrigger = memberNav.getByRole("button", { name: "เมนูสมาชิก: รายการของฉัน" });
+      await expect(memberNavTrigger).toBeVisible();
+      await memberNavTrigger.click();
+      await expect(page.getByRole("menuitem", { name: "รายการของฉัน" })).toHaveAttribute("aria-current", "page");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toBeHidden();
+      if (captureScreenshots) {
+        await captureUiScreenshot(page, path.join(screenshotDir, "member-payment-detail-390.png"));
+      }
+
+      await loginAs(context, { email: adminEmail, name: "ผู้ดูแลระบบ", role: "admin", status: "active" });
+      for (const width of [390, 820, 1440]) {
+        await page.setViewportSize({ width, height: width === 820 ? 1180 : width === 1440 ? 1000 : 844 });
+        await page.goto("/admin", { waitUntil: "commit" });
+        await page.waitForTimeout(900);
+        await expect(page.getByRole("heading", { name: "แดชบอร์ดแอดมิน" })).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByText(/มีรายการค้างใน \d+ ประเภทงาน/)).toBeVisible();
+        await expect(page.getByRole("alert").getByText("ยังไม่ได้ตั้งค่า PromptPay")).toBeVisible();
+        await expect(page.getByRole("link", { name: "ตั้งค่า PromptPay" })).toHaveAttribute("href", "/admin/settings#promptPayId");
+        await expect(page.getByRole("link", { name: /ผู้ใช้รอตรวจสอบ/ })).toBeVisible();
+        await expect(page.getByRole("link", { name: /สลิปรอตรวจสอบ/ })).toBeVisible();
+        const overdueCount = page.getByText("0 รายการ", { exact: true });
+        await expect(overdueCount).toBeVisible();
+        if (captureScreenshots) {
+          await captureUiScreenshot(page, path.join(screenshotDir, `admin-dashboard-${width}.png`));
+        }
+      }
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto("/admin/payments", { waitUntil: "commit" });
+      await page.waitForTimeout(900);
+      const filterToggle = page.getByRole("button", { name: /^ตัวกรอง/ });
+      await expect(filterToggle).toHaveAttribute("aria-expanded", "false");
+      await expect(page.locator("#payment-filters-panel")).toBeHidden();
+      if (captureScreenshots) {
+        await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
+        await page.screenshot({ path: path.join(screenshotDir, "admin-payment-filters-collapsed-390.png") });
+      }
+      await filterToggle.focus();
+      await page.keyboard.press("Enter");
+      await expect(filterToggle).toHaveAttribute("aria-expanded", "true");
+      await expect(page.getByLabel("สถานะ")).toBeVisible();
+      await page.keyboard.press("Enter");
+      await expect(filterToggle).toHaveAttribute("aria-expanded", "false");
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/admin/payments?collectionId=${collection._id}`, { waitUntil: "commit" });
+      await page.waitForTimeout(900);
+      await expect(filterToggle).toHaveAttribute("aria-expanded", "true");
+      await expect(filterToggle).toContainText("กำลังใช้ 1 ตัวกรอง");
+      await expect(page.getByLabel("สถานะ")).toBeVisible();
+      const mobileList = page.getByRole("list", { name: "รายการชำระเงิน" });
+      const reviewCard = mobileList.getByRole("listitem").filter({ hasText: title });
+      await expect(mobileList).toBeVisible();
+      await expect(reviewCard).toContainText(studentId);
+      await expect(reviewCard.getByText("ยอดที่ต้องจ่าย", { exact: true })).toBeVisible();
+      await expect(reviewCard.getByText("ยอดที่แจ้ง", { exact: true })).toBeVisible();
+      await expect(reviewCard.getByRole("link", { name: "ดูรายละเอียดสลิป" })).toBeVisible();
+      if (captureScreenshots) {
+        await captureUiScreenshot(page, path.join(screenshotDir, "admin-payments-390.png"));
+      }
+      const mobileCheckbox = reviewCard.getByRole("checkbox", { name: `เลือกสลิปของ ${memberName}` });
+      await expect(mobileCheckbox).toBeEnabled();
+
+      await page.setViewportSize({ width: 820, height: 1180 });
+      await expect(mobileList).toBeVisible();
+      await expect(page.getByRole("table")).toBeHidden();
+      await expect(page.getByRole("button", { name: /^ตัวกรอง/ })).toBeHidden();
+      await expect(page.getByLabel("สถานะ")).toBeVisible();
+      if (captureScreenshots) {
+        await captureUiScreenshot(page, path.join(screenshotDir, "admin-payments-820.png"));
+      }
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      const tableRow = page.locator("tbody tr").filter({ hasText: title });
+      await expect(tableRow).toBeVisible();
+      await expect(page.getByRole("button", { name: /^ตัวกรอง/ })).toBeHidden();
+      await expect(page.getByLabel("สถานะ")).toBeVisible();
+      if (captureScreenshots) {
+        await captureUiScreenshot(page, path.join(screenshotDir, "admin-payments-1440.png"));
+      }
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await mobileCheckbox.check();
       await page.once("dialog", (dialog) => dialog.accept());
       await page.getByRole("button", { name: "อนุมัติที่เลือก" }).click();
       await expect(page.getByText("อนุมัติแล้ว 1 รายการ")).toBeVisible();
-      await expect(row).toContainText("จ่ายแล้ว");
+      await expect(reviewCard).toContainText("จ่ายแล้ว");
 
       const fresh = await PaymentModel.findById(payment._id).lean();
       expect(fresh?.status).toBe("paid");
     } finally {
       await PaymentModel.deleteOne({ _id: payment._id });
+      await PaymentModel.deleteOne({ _id: openPayment._id });
       await SlipSubmissionModel.deleteOne({ _id: slip._id });
       await CollectionModel.deleteOne({ _id: collection._id });
+      await CollectionModel.deleteOne({ _id: openCollection._id });
       await deleteMockUser(memberEmail);
       await deleteStudentRecord(studentId);
     }

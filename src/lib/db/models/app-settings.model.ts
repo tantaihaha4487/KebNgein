@@ -11,9 +11,9 @@ export const DEFAULT_EMAIL_BODY = `สวัสดี {memberName}
 มีรายการเก็บเงินใหม่: {collectionTitle}
 
 ยอดเรียกเก็บรอบนี้: {originalAmount} บาท
-หักด้วยเครดิตคงเหลือของคุณ: {creditApplied} บาท
-บวกด้วยยอดค้างชำระยกมาจากรอบก่อน: {carriedDebt} บาท
-รวมยอดที่ต้องจ่ายครั้งนี้: {netAmountDue} บาท
+ใช้เครดิต: {creditApplied} บาท
+ยอดค้างจากรอบก่อน: {carriedDebt} บาท
+ยอดที่ต้องจ่าย: {netAmountDue} บาท
 
 กำหนดจ่ายภายใน: {dueDate}
 เหตุผล: {reason}
@@ -28,10 +28,28 @@ export const DEFAULT_EMAIL_BODY = `สวัสดี {memberName}
  * Bodies shipped as the default in earlier versions. A settings doc still holding one
  * of these verbatim has never been edited by an admin, so `getSettings()` upgrades it
  * in place to `DEFAULT_EMAIL_BODY` — the schema `default` only ever applies at insert,
- * and every one of these packed credit and carried debt into a single ambiguous
- * "{balanceApplied}" line. An admin's own wording is never touched.
+ * and some of these packed credit and carried debt into a single ambiguous
+ * "{balanceApplied}" line. Others are earlier wording of the split breakdown.
+ * An admin's own wording is never touched.
  */
 export const LEGACY_DEFAULT_EMAIL_BODIES: readonly string[] = [
+  `สวัสดี {memberName}
+
+มีรายการเก็บเงินใหม่: {collectionTitle}
+
+ยอดเรียกเก็บรอบนี้: {originalAmount} บาท
+หักด้วยเครดิตคงเหลือของคุณ: {creditApplied} บาท
+บวกด้วยยอดค้างชำระยกมาจากรอบก่อน: {carriedDebt} บาท
+รวมยอดที่ต้องจ่ายครั้งนี้: {netAmountDue} บาท
+
+กำหนดจ่ายภายใน: {dueDate}
+เหตุผล: {reason}
+
+จ่ายผ่าน PromptPay: {promptPayId}
+เปิดหน้าจ่ายเงินและอัปโหลดสลิปได้ที่: {paymentUrl}
+
+จ่ายแล้วอย่าลืมอัปโหลดสลิปในระบบนะ
+ขอบคุณมาก`,
   `สวัสดี {memberName}
 
 มีรายการเก็บเงินใหม่: {collectionTitle}

@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CheckIcon, Loader2Icon } from "lucide-react";
+import { CheckIcon, InboxIcon, Loader2Icon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PaymentStatusBadge } from "@/components/ui/status-badge";
 import { MoneyAmount } from "@/components/ui/money-amount";
@@ -101,7 +102,7 @@ export function BulkApproveBar({ rows }: { rows: BulkPaymentRow[] }) {
               เลือกยอดตรงทั้งหมด ({selectableRows.length})
             </Button>
           </div>
-          <Button type="button" onClick={approveSelected} disabled={selectedIds.length === 0 || submitting}>
+          <Button className="ml-auto" type="button" onClick={approveSelected} disabled={selectedIds.length === 0 || submitting}>
             {submitting ? <Loader2Icon className="animate-spin" aria-hidden /> : <CheckIcon aria-hidden />}
             อนุมัติที่เลือก
           </Button>
@@ -114,66 +115,142 @@ export function BulkApproveBar({ rows }: { rows: BulkPaymentRow[] }) {
           <CardDescription>รายการที่รอตรวจสอบจะแสดงก่อนเสมอ เลือกได้เฉพาะยอดตรงและไม่พบสลิปซ้ำ</CardDescription>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-12 text-center">เลือก</TableHead>
-                <TableHead>รายการเก็บเงิน</TableHead>
-                <TableHead>ชื่อ</TableHead>
-                <TableHead>รหัสนักศึกษา</TableHead>
-                <TableHead>ยอดที่ต้องจ่าย</TableHead>
-                <TableHead>ยอดที่แจ้ง</TableHead>
-                <TableHead>สถานะ</TableHead>
-                <TableHead className="text-right">การดำเนินการ</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => {
-                const canSelect = selectableIds.includes(row.id);
-                return (
-                  <TableRow key={row.id}>
-                    <TableCell className="text-center">
-                      {row.status === "pending_review" ? (
-                        <Checkbox
-                          aria-label={`เลือกรายการ ${row.memberName}`}
-                          checked={selectedSet.has(row.id)}
-                          disabled={!canSelect || submitting}
-                          onCheckedChange={(checked) => toggle(row.id, checked === true)}
-                        />
-                      ) : (
-                        "-"
-                      )}
-                    </TableCell>
-                    <TableCell>{row.collectionTitle}</TableCell>
-                    <TableCell>{row.memberName}</TableCell>
-                    <TableCell>{row.studentId}</TableCell>
-                    <TableCell><MoneyAmount satang={row.netAmountDueSatang} /></TableCell>
-                    <TableCell>
-                      {row.submittedPaidAmountSatang == null ? (
-                        "-"
-                      ) : (
-                        <MoneyAmount
-                          satang={row.submittedPaidAmountSatang}
-                          className={row.hasMismatch ? "font-medium text-destructive" : undefined}
-                        />
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        <PaymentStatusBadge status={row.status} dueDate={new Date(row.dueDate)} />
-                        {row.hasDuplicate && <Badge variant="destructive">สงสัยซ้ำ</Badge>}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Link href={`/admin/payments/${row.id}`} className={cn(buttonVariants({ size: "sm", variant: "outline" }))}>
-                        ดูรายละเอียด
-                      </Link>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+          {rows.length === 0 ? (
+            <EmptyState
+              icon={InboxIcon}
+              title="ไม่พบรายการ"
+              description="ยังไม่มีรายการ หรือไม่มีรายการตรงกับตัวกรองที่เลือก"
+              action={<Link href="/admin/payments" className={buttonVariants({ variant: "outline" })}>ดูรายการทั้งหมด</Link>}
+            />
+          ) : (
+            <>
+              <ul aria-label="รายการชำระเงิน" className="flex flex-col gap-3 xl:hidden">
+                {rows.map((row) => {
+                  const canSelect = selectableIds.includes(row.id);
+                  return (
+                    <li key={row.id}>
+                      <article className="space-y-4 rounded-md border border-border bg-card p-4">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 space-y-1">
+                            <h3 className="break-words text-body font-semibold text-foreground">{row.memberName}</h3>
+                            <p className="break-words text-body-sm text-subtle-foreground">{row.collectionTitle}</p>
+                            <p className="text-caption text-subtle-foreground">รหัสนักศึกษา {row.studentId}</p>
+                          </div>
+                          <div className="flex shrink-0 flex-col items-end gap-2">
+                            <PaymentStatusBadge status={row.status} dueDate={new Date(row.dueDate)} />
+                            {row.status === "pending_review" && (
+                              <div className="flex min-h-11 items-center gap-2">
+                                <Checkbox
+                                  aria-label={`เลือกสลิปของ ${row.memberName}`}
+                                  checked={selectedSet.has(row.id)}
+                                  disabled={!canSelect || submitting}
+                                  onCheckedChange={(checked) => toggle(row.id, checked === true)}
+                                />
+                                <span className="text-caption text-subtle-foreground">เลือกสลิป</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <dl className="grid grid-cols-2 gap-x-3 gap-y-2 border-y border-border py-3 text-body-sm">
+                          <div className="min-w-0">
+                            <dt className="text-caption text-subtle-foreground">ยอดที่ต้องจ่าย</dt>
+                            <dd className="font-medium text-foreground"><MoneyAmount satang={row.netAmountDueSatang} /></dd>
+                          </div>
+                          <div className="min-w-0">
+                            <dt className="text-caption text-subtle-foreground">ยอดที่แจ้ง</dt>
+                            <dd className={cn("font-medium", row.hasMismatch ? "text-destructive" : "text-foreground")}>
+                              {row.submittedPaidAmountSatang == null ? "ยังไม่มีข้อมูล" : <MoneyAmount satang={row.submittedPaidAmountSatang} />}
+                            </dd>
+                          </div>
+                        </dl>
+
+                        {(row.hasMismatch || row.hasDuplicate || (row.status === "pending_review" && !canSelect)) && (
+                          <div className="flex flex-wrap gap-2">
+                            {row.hasMismatch && <Badge variant="destructive">ยอดที่แจ้งไม่ตรง</Badge>}
+                            {row.hasDuplicate && <Badge variant="destructive">สงสัยซ้ำ</Badge>}
+                            {row.status === "pending_review" && !canSelect && !row.hasMismatch && !row.hasDuplicate && (
+                              <p className="text-caption text-subtle-foreground">ตรวจข้อมูลก่อนอนุมัติ</p>
+                            )}
+                          </div>
+                        )}
+
+                        <Link
+                          href={`/admin/payments/${row.id}`}
+                          className={cn(buttonVariants({ variant: "outline" }), "min-h-11 w-full")}
+                        >
+                          ดูรายละเอียดสลิป
+                        </Link>
+                      </article>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <div className="hidden xl:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-12 text-center">เลือก</TableHead>
+                      <TableHead>รายการเก็บเงิน</TableHead>
+                      <TableHead>ชื่อ</TableHead>
+                      <TableHead>รหัสนักศึกษา</TableHead>
+                      <TableHead>ยอดที่ต้องจ่าย</TableHead>
+                      <TableHead>ยอดที่แจ้ง</TableHead>
+                      <TableHead>สถานะ</TableHead>
+                      <TableHead className="text-right">การดำเนินการ</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {rows.map((row) => {
+                      const canSelect = selectableIds.includes(row.id);
+                      return (
+                        <TableRow key={row.id}>
+                          <TableCell className="text-center">
+                            {row.status === "pending_review" ? (
+                              <Checkbox
+                                aria-label={`เลือกรายการ ${row.memberName}`}
+                                checked={selectedSet.has(row.id)}
+                                disabled={!canSelect || submitting}
+                                onCheckedChange={(checked) => toggle(row.id, checked === true)}
+                              />
+                            ) : (
+                              "-"
+                            )}
+                          </TableCell>
+                          <TableCell>{row.collectionTitle}</TableCell>
+                          <TableCell>{row.memberName}</TableCell>
+                          <TableCell>{row.studentId}</TableCell>
+                          <TableCell><MoneyAmount satang={row.netAmountDueSatang} /></TableCell>
+                          <TableCell>
+                            {row.submittedPaidAmountSatang == null ? (
+                              "-"
+                            ) : (
+                              <MoneyAmount
+                                satang={row.submittedPaidAmountSatang}
+                                className={row.hasMismatch ? "font-medium text-destructive" : undefined}
+                              />
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex flex-wrap gap-1">
+                              <PaymentStatusBadge status={row.status} dueDate={new Date(row.dueDate)} />
+                              {row.hasDuplicate && <Badge variant="destructive">สงสัยซ้ำ</Badge>}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Link href={`/admin/payments/${row.id}`} className={cn(buttonVariants({ size: "sm", variant: "outline" }))}>
+                              ดูรายละเอียด
+                            </Link>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
+          )}
         </CardContent>
       </Card>
 

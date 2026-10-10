@@ -148,7 +148,7 @@ test.describe("admin members — unlinked users", () => {
  * flight at any moment.
  */
 test.describe("admin members — approval queue tab", () => {
-  test("a waiting request shows a count on the สมาชิก nav item", async ({ page, context, browser }) => {
+test("a waiting request shows a count on the สมาชิก nav item", async ({ page, context, browser, isMobile }) => {
     const pendingEmail = `e2e-navbadge-pending-${randomUUID()}@ubu.ac.th`;
     const adminEmail = `e2e-navbadge-admin-${randomUUID()}@ubu.ac.th`;
 
@@ -159,9 +159,17 @@ test.describe("admin members — approval queue tab", () => {
 
       await page.goto("/admin");
 
-      const navLink = page.getByRole("navigation", { name: "เมนูแอดมิน" }).getByRole("link", {
-        name: /^สมาชิก \(\d+ คำขอรอตรวจสอบ\)$/,
-      });
+      const nav = page.getByRole("navigation", { name: "เมนูแอดมิน" });
+      let navLink: Locator;
+      if (isMobile) {
+        await clickUntilVisible(
+          nav.getByRole("button", { name: /^เมนูแอดมิน:/ }),
+          page.getByRole("menu"),
+        );
+        navLink = page.getByRole("menuitem", { name: /^สมาชิก \(\d+ คำขอรอตรวจสอบ\)$/ });
+      } else {
+        navLink = nav.getByRole("link", { name: /^สมาชิก \(\d+ คำขอรอตรวจสอบ\)$/ });
+      }
       await expect(navLink).toBeVisible();
 
       // The accessible name carries the number *and* what it counts — a bare digit next to

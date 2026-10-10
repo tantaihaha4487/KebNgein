@@ -33,7 +33,7 @@ export default async function StudentIdPage({
       <FadeIn className="w-full max-w-sm">
       <Card variant="elevated" className="w-full">
         <CardHeader>
-          <CardTitle>กรอกรหัสนักศึกษา</CardTitle>
+          <CardTitle as="h1">กรอกรหัสนักศึกษา</CardTitle>
           <CardDescription>กรอกรหัสนักศึกษา {STUDENT_ID_LENGTH} หลัก เพื่อเชื่อมบัญชีของคุณ</CardDescription>
         </CardHeader>
         <CardContent>

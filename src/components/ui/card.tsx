@@ -49,12 +49,12 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
+function CardTitle({ as: Heading = "h2", className, ...props }: React.ComponentProps<"h2"> & { as?: "h1" | "h2" }) {
   return (
-    <div
+    <Heading
       data-slot="card-title"
       className={cn(
-        // H3 in the DESIGN.md scale — a card title is a section heading, not body text.
+        // The default section heading follows the page H1 and uses the DESIGN.md H3 visual scale.
         "font-heading text-h3 text-foreground group-data-[size=sm]/card:text-h4",
         className
       )}

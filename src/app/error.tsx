@@ -34,7 +34,7 @@ export default function GlobalError({
           >
             <AlertCircleIcon className="size-6" />
           </span>
-          <CardTitle>เกิดข้อผิดพลาด</CardTitle>
+          <CardTitle as="h1">เกิดข้อผิดพลาด</CardTitle>
           <CardDescription>
             ระบบทำงานผิดพลาดชั่วคราว กรุณาลองใหม่อีกครั้ง
             หากยังไม่ได้กรุณาแจ้งแอดมิน

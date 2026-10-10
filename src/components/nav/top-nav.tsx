@@ -10,24 +10,31 @@ export function TopNav({
   title,
   user,
   navItems,
+  navLabel,
+  mobilePrimaryHref,
+  homeHref = "/dashboard",
 }: {
   title: string;
   user: Session["user"];
   navItems?: NavItem[];
+  navLabel?: string;
+  mobilePrimaryHref?: string;
+  homeHref?: string;
 }) {
   const displayName = user.name ?? user.email ?? "";
 
   return (
     <header className="sticky top-0 z-40 flex flex-col border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
+      <a href="#main-content" className="sr-only z-50 rounded-md bg-primary px-4 py-3 text-body-sm text-primary-foreground focus:not-sr-only focus:absolute focus:left-4 focus:top-3">ไปยังเนื้อหา</a>
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3">
         <Link
-          href={navItems ? "/admin" : "/dashboard"}
-          className="flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/25"
+          href={homeHref}
+          className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/25"
         >
-          <span className="flex size-9 items-center justify-center rounded-md bg-primary font-heading text-base font-bold text-primary-foreground">
+          <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-md bg-primary font-heading text-base font-bold text-primary-foreground">
             ฿
           </span>
-          <span className="font-heading text-h4 text-foreground">{title}</span>
+          <span className="truncate font-heading text-h4 text-foreground">{title}</span>
         </Link>
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-2">
@@ -62,7 +69,7 @@ export function TopNav({
       </div>
       {navItems && navItems.length > 0 && (
         <div className="mx-auto w-full max-w-6xl px-4">
-          <NavLinks items={navItems} />
+        <NavLinks items={navItems} label={navLabel} mobilePrimaryHref={mobilePrimaryHref} />
         </div>
       )}
     </header>
