@@ -3,6 +3,10 @@ import { dbConnect } from "@/lib/db/connect";
 import { MemberBalanceLedgerModel, PaymentModel, UserModel } from "@/lib/db/models";
 import type { BalanceSourceType } from "@/lib/constants";
 import { computeBalanceApplication } from "@/lib/billing/apply-balance";
+import { paymentRevisionFilter } from "@/lib/db/payment-revision";
+import { syncCollectionCompletion } from "@/lib/billing/collection-completion";
+import { writeAuditLog } from "@/lib/audit/log";
+import { createDeadline, type Deadline } from "@/lib/runtime/deadline";
 import { isDuplicateKeyError } from "@/lib/db/duplicate-key-error";
 
 export type WriteLedgerEntryInput = {
@@ -13,12 +17,19 @@ export type WriteLedgerEntryInput = {
   collectionId?: Types.ObjectId | string | null;
   paymentId?: Types.ObjectId | string | null;
   reason?: string | null;
+  actorEmail?: string;
   actorUserId?: Types.ObjectId | string | null;
   /** Stable id for a logical operation that may be retried after a crash. */
   operationId?: Types.ObjectId | string;
 };
 
-type BalanceGuard = { requireBalanceAtLeastSatang?: number; requireBalanceEqualsSatang?: number };
+export type CreditPaymentEffect = {
+  expectedNetAmountDueSatang: number;
+  expectedBalanceAppliedSatang: number;
+  expectedMutationRevision: number;
+};
+
+type BalanceGuard = { requireActiveMember?: boolean; requireBalanceAtLeastSatang?: number; requireBalanceEqualsSatang?: number };
 const MAX_ATTEMPTS = 64;
 
 function revisionFilter(revision: number) {
@@ -49,6 +60,43 @@ export async function recoverPendingBalanceEntry(userId: Types.ObjectId | string
     reason: pending.reason,
     actorUserId: pending.actorUserId,
   };
+  if (pending.creditPaymentEffect) {
+    const effect = pending.creditPaymentEffect;
+    const alreadyWritten = await MemberBalanceLedgerModel.exists({ _id: pending.ledgerId });
+    if (!alreadyWritten) {
+      let payment = await PaymentModel.findById(pending.paymentId).lean();
+      if (!payment || String(payment.lastBalanceOperationId) !== String(pending.ledgerId)) {
+        payment = await PaymentModel.findOneAndUpdate(
+          {
+            _id: pending.paymentId, userId: user._id,
+            status: { $in: ["unpaid", "rejected"] },
+            balanceInitializationPending: { $ne: true },
+            netAmountDueSatang: effect.expectedNetAmountDueSatang,
+            balanceAppliedSatang: effect.expectedBalanceAppliedSatang,
+            ...paymentRevisionFilter(effect.expectedMutationRevision),
+          },
+          {
+            $inc: { netAmountDueSatang: pending.amountDeltaSatang, balanceAppliedSatang: -pending.amountDeltaSatang, mutationRevision: 1 },
+            $set: {
+              lastBalanceOperationId: pending.ledgerId,
+              ...(effect.expectedNetAmountDueSatang + pending.amountDeltaSatang <= 0 ? { status: "paid_by_credit" } : {}),
+            },
+          }, { returnDocument: "after" }
+        ).lean();
+        if (!payment) payment = await PaymentModel.findById(pending.paymentId).lean();
+      }
+      if (!payment || String(payment.lastBalanceOperationId) !== String(pending.ledgerId)) {
+        // All payment mutations advance the revision, so a failed CAS cannot
+        // later become eligible again while another recovery undoes its reserve.
+        // A successful concurrent recovery clears this exact journal first.
+        await UserModel.updateOne(
+          { _id: user._id, "pendingBalanceEntry.ledgerId": pending.ledgerId },
+          { $inc: { balanceSatang: -pending.amountDeltaSatang, balanceRevision: 1 }, $set: { pendingBalanceEntry: null } }
+        );
+        return;
+      }
+    }
+  }
   // A zero-balance initialization still needs durable completion, but creates
   // no zero-value financial history row.
   if (!pending.initializationPaymentId || pending.amountDeltaSatang !== 0) {
@@ -78,13 +126,25 @@ export async function recoverPendingBalanceEntry(userId: Types.ObjectId | string
     if (payment.balanceInitializationPending) {
       await PaymentModel.updateOne(
         { _id: payment._id, userId: user._id, balanceInitializationPending: true },
-        { $set: {
+        { $inc: { mutationRevision: 1 }, $set: {
           balanceAppliedSatang, netAmountDueSatang,
           status: netAmountDueSatang <= 0 ? "paid_by_credit" : "unpaid",
           balanceInitializationPending: false,
         } }
       );
     }
+  }
+  if (pending.creditPaymentEffect) {
+    const netAmountDueSatang = pending.creditPaymentEffect.expectedNetAmountDueSatang + pending.amountDeltaSatang;
+    const fullyCovered = netAmountDueSatang <= 0;
+    if (fullyCovered && pending.collectionId) {
+      await syncCollectionCompletion(pending.collectionId, { userId: String(user._id), email: pending.actorEmail });
+    }
+    await writeAuditLog({
+      operationId: pending.ledgerId, actorUserId: String(user._id), actorEmail: pending.actorEmail,
+      category: "balance", action: "credit_applied", entityType: "Payment", entityId: pending.paymentId,
+      metadata: { creditAppliedSatang: -pending.amountDeltaSatang, netAmountDueSatang, balanceAfterSatang: user.balanceSatang, fullyCovered },
+    });
   }
   // Another recovery may already have cleared this journal. Never clear its successor.
   await UserModel.updateOne(
@@ -93,7 +153,7 @@ export async function recoverPendingBalanceEntry(userId: Types.ObjectId | string
   );
 }
 
-async function applyEntry(input: WriteLedgerEntryInput, guard: BalanceGuard, initialization?: { paymentId: Types.ObjectId; originalAmountSatang: number }): Promise<number | null> {
+async function applyEntry(input: WriteLedgerEntryInput, guard: BalanceGuard, initialization?: { paymentId: Types.ObjectId; originalAmountSatang: number }, creditPaymentEffect?: CreditPaymentEffect): Promise<number | null> {
   if (!Number.isSafeInteger(input.amountDeltaSatang)) throw new Error("Balance delta must be integer satang");
   for (const value of [guard.requireBalanceAtLeastSatang, guard.requireBalanceEqualsSatang]) {
     if (value !== undefined && !Number.isSafeInteger(value)) throw new Error("Balance guard must be integer satang");
@@ -103,7 +163,7 @@ async function applyEntry(input: WriteLedgerEntryInput, guard: BalanceGuard, ini
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     await recoverPendingBalanceEntry(input.userId);
     const snapshot = await UserModel.findById(input.userId, {
-      balanceSatang: 1, balanceRevision: 1, pendingBalanceEntry: 1,
+      balanceSatang: 1, balanceRevision: 1, pendingBalanceEntry: 1, status: 1, studentRecordId: 1,
     }).lean();
     if (!snapshot) throw new Error(`Balance user ${input.userId} not found`);
     if (snapshot.pendingBalanceEntry) continue;
@@ -126,6 +186,7 @@ async function applyEntry(input: WriteLedgerEntryInput, guard: BalanceGuard, ini
       }
       return existing.balanceAfterSatang;
     }
+    if (guard.requireActiveMember && (snapshot.status !== "active" || String(snapshot.studentRecordId) !== String(input.studentRecordId))) return null;
     if (guard.requireBalanceAtLeastSatang !== undefined && snapshot.balanceSatang < guard.requireBalanceAtLeastSatang) return null;
     if (guard.requireBalanceEqualsSatang !== undefined && snapshot.balanceSatang !== guard.requireBalanceEqualsSatang) return null;
     const application = initialization
@@ -136,13 +197,15 @@ async function applyEntry(input: WriteLedgerEntryInput, guard: BalanceGuard, ini
     if (!Number.isSafeInteger(snapshot.balanceSatang + amountDeltaSatang)) throw new Error("Balance exceeds safe integer satang");
 
     const reserved = await UserModel.findOneAndUpdate(
-      { _id: snapshot._id, pendingBalanceEntry: null, ...revisionFilter(snapshot.balanceRevision ?? 0) },
+      { _id: snapshot._id, pendingBalanceEntry: null, ...revisionFilter(snapshot.balanceRevision ?? 0),
+        ...(guard.requireActiveMember ? { status: "active", studentRecordId: input.studentRecordId } : {}) },
       {
         $inc: { balanceSatang: amountDeltaSatang, balanceRevision: 1 },
         $set: { pendingBalanceEntry: {
           ledgerId, studentRecordId: input.studentRecordId,
           sourceType: input.sourceType, amountDeltaSatang,
           initializationPaymentId: initialization?.paymentId ?? null,
+          creditPaymentEffect: creditPaymentEffect ?? null, actorEmail: input.actorEmail ?? "",
           collectionId: input.collectionId ?? null, paymentId: input.paymentId ?? null,
           reason: input.reason ?? null, actorUserId: input.actorUserId ?? null,
         } },
@@ -151,9 +214,42 @@ async function applyEntry(input: WriteLedgerEntryInput, guard: BalanceGuard, ini
     );
     if (!reserved) continue;
     await recoverPendingBalanceEntry(input.userId);
+    if (creditPaymentEffect && !await MemberBalanceLedgerModel.exists({ _id: ledgerId })) return null;
     return reserved.balanceSatang;
   }
   throw new Error("Balance is busy; retry the operation");
+}
+
+/** Bounded scheduled recovery of abandoned journals, including inactive owners. */
+export async function recoverPendingBalanceEntries(deadline: Deadline = createDeadline()) {
+  await dbConnect();
+  let attempted = 0;
+  let recovered = 0;
+  let failed = 0;
+  let afterId: Types.ObjectId | undefined;
+  while (!deadline.expired()) {
+    const users = await UserModel.find(
+      { pendingBalanceEntry: { $ne: null }, ...(afterId ? { _id: { $gt: afterId } } : {}) },
+      { pendingBalanceEntry: 1 }
+    ).sort({ _id: 1 }).limit(25).lean();
+    if (users.length === 0) break;
+    for (const user of users) {
+      if (deadline.expired()) break;
+      afterId = user._id;
+      attempted++;
+      try {
+        await recoverPendingBalanceEntry(user._id);
+        const current = await UserModel.findById(user._id, { pendingBalanceEntry: 1 }).lean();
+        if (String(current?.pendingBalanceEntry?.ledgerId) !== String(user.pendingBalanceEntry?.ledgerId)) recovered++;
+        else failed++;
+      } catch {
+        // Keep the durable journal for a future retry; don't expose database
+        // error text or prevent other owners' recovery in this batch.
+        failed++;
+      }
+    }
+  }
+  return { attempted, recovered, failed, skippedForBudget: deadline.expired() };
 }
 
 /** Atomic cache-first delta with a recoverable, idempotent ledger journal. */
@@ -168,6 +264,21 @@ export async function tryWriteLedgerEntry(
   input: WriteLedgerEntryInput & ({ requireBalanceAtLeastSatang: number; requireBalanceEqualsSatang?: number } | { requireBalanceEqualsSatang: number; requireBalanceAtLeastSatang?: number })
 ): Promise<number | null> {
   return applyEntry(input, input);
+}
+
+/** Reserve and apply a member's credit as one recoverable operation. */
+export async function applyCreditBalanceEntry(
+  input: WriteLedgerEntryInput & { requireBalanceAtLeastSatang: number },
+  effect: CreditPaymentEffect
+): Promise<number | null> {
+  if (input.amountDeltaSatang >= 0 || !input.paymentId ||
+      !Number.isSafeInteger(effect.expectedNetAmountDueSatang) ||
+      !Number.isSafeInteger(effect.expectedBalanceAppliedSatang) ||
+      !Number.isSafeInteger(effect.expectedMutationRevision) || effect.expectedMutationRevision < 0 ||
+      input.requireBalanceAtLeastSatang < -input.amountDeltaSatang ||
+      effect.expectedNetAmountDueSatang + input.amountDeltaSatang < 0 ||
+      !Number.isSafeInteger(effect.expectedBalanceAppliedSatang - input.amountDeltaSatang)) throw new Error("Invalid credit payment effect");
+  return applyEntry(input, { requireBalanceAtLeastSatang: input.requireBalanceAtLeastSatang, requireActiveMember: true }, undefined, effect);
 }
 
 /** Finish a newly created payment while the same journal serializes its credit/debt consumption. */

@@ -1,8 +1,11 @@
+import mongoose, { type Types } from "mongoose";
+import { isDuplicateKeyError } from "@/lib/db/duplicate-key-error";
 import { dbConnect } from "@/lib/db/connect";
 import { AuditLogModel } from "@/lib/db/models";
 import type { AuditLogCategory } from "@/lib/constants";
 
 export type AuditLogEntry = {
+  operationId?: Types.ObjectId | string;
   actorUserId: string | null;
   actorEmail: string;
   category: AuditLogCategory;
@@ -15,7 +18,7 @@ export type AuditLogEntry = {
 /** Never pass secrets, OAuth tokens, raw slip bytes, or API keys in `metadata`. */
 export async function writeAuditLog(entry: AuditLogEntry): Promise<void> {
   await dbConnect();
-  await AuditLogModel.create({
+  const row = {
     actorUserId: entry.actorUserId,
     actorEmail: entry.actorEmail,
     category: entry.category,
@@ -23,5 +26,21 @@ export async function writeAuditLog(entry: AuditLogEntry): Promise<void> {
     entityType: entry.entityType,
     entityId: entry.entityId ?? null,
     metadata: entry.metadata ?? {},
-  });
+  };
+  if (!entry.operationId) {
+    await AuditLogModel.create(row);
+    return;
+  }
+  const id = new mongoose.Types.ObjectId(String(entry.operationId));
+  try {
+    await AuditLogModel.updateOne({ _id: id }, { $setOnInsert: row }, { upsert: true });
+  } catch (error) {
+    if (!isDuplicateKeyError(error)) throw error;
+  }
+  const existing = await AuditLogModel.findById(id).lean();
+  if (!existing || existing.action !== row.action || existing.category !== row.category ||
+      existing.entityType !== row.entityType || String(existing.entityId) !== String(row.entityId) ||
+      String(existing.actorUserId) !== String(row.actorUserId) || existing.actorEmail !== row.actorEmail) {
+    throw new Error("Audit operation id was reused for different input");
+  }
 }

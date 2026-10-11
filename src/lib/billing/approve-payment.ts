@@ -67,6 +67,7 @@ export async function approvePayment(input: ApprovePaymentInput): Promise<Approv
       } : {}),
     },
     {
+      $inc: { mutationRevision: 1 },
       $set: {
         status: "paid",
         paidAmountSatang: input.paidAmountSatang,

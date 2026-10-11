@@ -8,6 +8,8 @@ const paymentSchema = new Schema(
     studentRecordId: { type: Schema.Types.ObjectId, ref: "StudentRecord", required: true },
     originalAmountSatang: { type: Number, required: true },
     balanceAppliedSatang: { type: Number, default: 0 },
+    mutationRevision: { type: Number, default: 0 },
+    lastBalanceOperationId: { type: Schema.Types.ObjectId, default: null },
     balanceInitializationPending: { type: Boolean, default: false },
     netAmountDueSatang: { type: Number, required: true },
     paidAmountSatang: { type: Number, default: 0 },

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { AuthorizationError, requireActiveMember } from "@/lib/auth/session";
+import { paymentRevisionFilter } from "@/lib/db/payment-revision";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { deleteSlipFile, uploadSlipFile } from "@/lib/storage/gridfs";
@@ -109,8 +110,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
       status: payment.status,
       balanceInitializationPending: { $ne: true },
       activeSlipSubmissionId: previousActiveSlipSubmissionId,
+      ...paymentRevisionFilter(payment.mutationRevision ?? 0),
     },
     {
+      $inc: { mutationRevision: 1 },
       $set: {
         activeSlipSubmissionId: slipSubmission._id,
         status: "pending_review",

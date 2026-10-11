@@ -3,8 +3,16 @@ import { BALANCE_SOURCE_TYPES, USER_ROLES, USER_STATUSES } from "@/lib/constants
 
 // Written atomically with the balance delta. A retry can finish the ledger insert
 // without guessing whether the cache update happened before a process stopped.
+const creditPaymentEffectSchema = new Schema({
+  expectedNetAmountDueSatang: { type: Number, required: true },
+  expectedBalanceAppliedSatang: { type: Number, required: true },
+  expectedMutationRevision: { type: Number, required: true },
+}, { _id: false });
+
 const pendingBalanceEntrySchema = new Schema({
   ledgerId: { type: Schema.Types.ObjectId, required: true },
+  creditPaymentEffect: { type: creditPaymentEffectSchema, default: null },
+  actorEmail: { type: String, default: "" },
   initializationPaymentId: { type: Schema.Types.ObjectId, default: null },
   studentRecordId: { type: Schema.Types.ObjectId, required: true },
   sourceType: { type: String, enum: BALANCE_SOURCE_TYPES, required: true },

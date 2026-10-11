@@ -49,6 +49,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   const rejected = await PaymentModel.findOneAndUpdate(
     { _id: payment._id, status: "pending_review", activeSlipSubmissionId: slipSubmissionId },
     {
+      $inc: { mutationRevision: 1 },
       $set: {
         status: "rejected",
         reviewedBy: new mongoose.Types.ObjectId(admin.id),
