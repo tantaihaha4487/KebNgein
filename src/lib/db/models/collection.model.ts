@@ -21,6 +21,17 @@ const collectionSchema = new Schema(
     amountPerMemberSatang: { type: Number, required: true, min: 1 },
     dueDate: { type: Date, required: true },
     status: { type: String, enum: COLLECTION_STATUSES, default: "active" },
+    pendingCompletionAudit: {
+      type: new Schema({
+        operationId: { type: Schema.Types.ObjectId, required: true },
+        action: { type: String, enum: ["completed", "reopened"], required: true },
+        actorUserId: { type: Schema.Types.ObjectId, default: null },
+        actorEmail: { type: String, default: "" },
+        totalPayments: { type: Number, required: true },
+        outstandingPayments: { type: Number, required: true },
+      }, { _id: false }),
+      default: null,
+    },
     createdBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
     memberSnapshot: { type: [memberSnapshotSchema], default: [] },
     notificationSummary: {

@@ -19,6 +19,54 @@ export type CollectionCompletionActor = { userId: string | null; email: string }
 
 const SYSTEM_ACTOR: CollectionCompletionActor = { userId: null, email: "system" };
 
+/** Replay the historical transition audit, even if payment state has since changed. */
+export async function recoverPendingCollectionCompletion(collectionId: Types.ObjectId | string): Promise<void> {
+  await dbConnect();
+  const collection = await CollectionModel.findById(collectionId, { pendingCompletionAudit: 1 }).lean();
+  const pending = collection?.pendingCompletionAudit;
+  if (!collection || !pending) return;
+  await writeAuditLog({
+    operationId: pending.operationId,
+    actorUserId: pending.actorUserId ? String(pending.actorUserId) : null,
+    actorEmail: pending.actorEmail,
+    category: "collection", action: pending.action,
+    entityType: "Collection", entityId: collection._id,
+    metadata: { totalPayments: pending.totalPayments, outstandingPayments: pending.outstandingPayments },
+  });
+  await CollectionModel.updateOne(
+    { _id: collection._id, "pendingCompletionAudit.operationId": pending.operationId },
+    { $set: { pendingCompletionAudit: null } }
+  );
+}
+
+/** Bounded recovery includes correctly derived collections that have only an audit pending. */
+export async function recoverPendingCollectionCompletions(deadline: Deadline = createDeadline()) {
+  await dbConnect();
+  let attempted = 0;
+  let recovered = 0;
+  let failed = 0;
+  let afterId: Types.ObjectId | undefined;
+  while (!deadline.expired()) {
+    const collections = await CollectionModel.find(
+      { pendingCompletionAudit: { $ne: null }, ...(afterId ? { _id: { $gt: afterId } } : {}) },
+      { pendingCompletionAudit: 1 }
+    ).sort({ _id: 1 }).limit(25).lean();
+    if (collections.length === 0) break;
+    for (const collection of collections) {
+      if (deadline.expired()) break;
+      afterId = collection._id;
+      attempted++;
+      try {
+        await recoverPendingCollectionCompletion(collection._id);
+        const current = await CollectionModel.findById(collection._id, { pendingCompletionAudit: 1 }).lean();
+        if (String(current?.pendingCompletionAudit?.operationId) !== String(collection.pendingCompletionAudit?.operationId)) recovered++;
+        else failed++;
+      } catch { failed++; }
+    }
+  }
+  return { attempted, recovered, failed, skippedForBudget: deadline.expired() };
+}
+
 /**
  * Requirement §11 + §24: a collection's `completed` status is derived from its
  * payments, not set by hand — every payment settled means the collection is done.
@@ -36,6 +84,7 @@ export async function syncCollectionCompletion(
   actor: CollectionCompletionActor = SYSTEM_ACTOR
 ): Promise<CollectionCompletionResult> {
   await dbConnect();
+  await recoverPendingCollectionCompletion(collectionId);
 
   const [meta] = await CollectionModel.aggregate<{ status: string; expected: number }>([
     { $match: { _id: new mongoose.Types.ObjectId(String(collectionId)) } },
@@ -56,21 +105,18 @@ export async function syncCollectionCompletion(
   const to = settled ? "completed" : "active";
 
   const updated = await CollectionModel.findOneAndUpdate(
-    { _id: collectionId, status: from },
-    { $set: { status: to } },
+    { _id: collectionId, status: from, pendingCompletionAudit: null },
+    { $set: { status: to, pendingCompletionAudit: {
+      operationId: new mongoose.Types.ObjectId(),
+      action: settled ? "completed" : "reopened",
+      actorUserId: actor.userId,
+      actorEmail: actor.email,
+      totalPayments, outstandingPayments,
+    } } },
     { returnDocument: "after" }
   );
+  await recoverPendingCollectionCompletion(collectionId);
   if (!updated) return "unchanged";
-
-  await writeAuditLog({
-    actorUserId: actor.userId,
-    actorEmail: actor.email,
-    category: "collection",
-    action: settled ? "completed" : "reopened",
-    entityType: "Collection",
-    entityId: updated._id,
-    metadata: { totalPayments, outstandingPayments },
-  });
 
   return settled ? "completed" : "reopened";
 }
@@ -81,6 +127,7 @@ export type ReconcileCollectionStatusesResult = {
   completed: number;
   reopened: number;
   skippedForBudget: boolean;
+  recoveredAudits: Awaited<ReturnType<typeof recoverPendingCollectionCompletions>>;
 };
 
 /**
@@ -94,6 +141,10 @@ export async function reconcileCollectionStatuses(
   { limit = 50, deadline = createDeadline() }: { limit?: number; deadline?: Deadline } = {}
 ): Promise<ReconcileCollectionStatusesResult> {
   await dbConnect();
+  const recoveredAudits = await recoverPendingCollectionCompletions(deadline);
+  if (deadline.expired()) {
+    return { evaluated: 0, drifted: 0, completed: 0, reopened: 0, skippedForBudget: true, recoveredAudits };
+  }
 
   const [perCollection, candidates] = await Promise.all([
     PaymentModel.aggregate<{ _id: Types.ObjectId; total: number; outstanding: number }>([
@@ -138,6 +189,7 @@ export async function reconcileCollectionStatuses(
     completed: 0,
     reopened: 0,
     skippedForBudget: false,
+    recoveredAudits,
   };
 
   for (const collection of drifted.slice(0, Math.max(0, limit))) {

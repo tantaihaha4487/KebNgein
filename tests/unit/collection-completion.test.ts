@@ -4,6 +4,8 @@ import mongoose from "mongoose";
 import { connectTestDb, disconnectTestDb, clearCollections } from "../setup/test-db";
 import {
   reconcileCollectionStatuses,
+  recoverPendingCollectionCompletion,
+  recoverPendingCollectionCompletions,
   syncCollectionCompletion,
 } from "@/lib/billing/collection-completion";
 import { AuditLogModel, CollectionModel, PaymentModel } from "@/lib/db/models";
@@ -177,6 +179,93 @@ describe("syncCollectionCompletion", () => {
     assert.equal(await statusOf(stale._id), "completed");
     assert.equal(await statusOf(open._id), "active");
     assert.equal(await statusOf(cancelled._id), "cancelled");
+  });
+
+  test("failed completion audit is recovered once with its original actor and counts", async (t) => {
+    const collection = await makeCollection();
+    await makePayment(collection._id, "paid");
+    const actor = { userId: new mongoose.Types.ObjectId().toString(), email: "original@ubu.ac.th" };
+    const fault = t.mock.method(AuditLogModel, "updateOne", () => { throw new Error("injected audit outage"); });
+    await assert.rejects(syncCollectionCompletion(collection._id, actor), /injected audit outage/);
+    assert.equal(await statusOf(collection._id), "completed");
+    assert.ok((await CollectionModel.findById(collection._id).lean())?.pendingCompletionAudit);
+    fault.mock.restore();
+    await Promise.all(Array.from({ length: 5 }, () => syncCollectionCompletion(collection._id)));
+    const audits = await AuditLogModel.find({ entityId: collection._id, action: "completed" }).lean();
+    assert.equal(audits.length, 1);
+    assert.equal(String(audits[0].actorUserId), actor.userId);
+    assert.equal(audits[0].actorEmail, actor.email);
+    assert.deepEqual(audits[0].metadata, { totalPayments: 1, outstandingPayments: 0 });
+    assert.equal((await CollectionModel.findById(collection._id).lean())?.pendingCompletionAudit, null);
+  });
+
+  test("an interrupted clear does not duplicate an already persisted transition audit", async (t) => {
+    const collection = await makeCollection();
+    await makePayment(collection._id, "paid");
+    const fault = t.mock.method(CollectionModel, "updateOne", () => { throw new Error("injected clear outage"); });
+    await assert.rejects(syncCollectionCompletion(collection._id), /injected clear outage/);
+    assert.equal(await AuditLogModel.countDocuments({ entityId: collection._id, action: "completed" }), 1);
+    fault.mock.restore();
+    await Promise.all(Array.from({ length: 5 }, () => recoverPendingCollectionCompletion(collection._id)));
+    assert.equal(await AuditLogModel.countDocuments({ entityId: collection._id, action: "completed" }), 1);
+    assert.equal((await CollectionModel.findById(collection._id).lean())?.pendingCompletionAudit, null);
+  });
+
+  test("a later reopening preserves the earlier completion audit and its own distinct intent", async (t) => {
+    const collection = await makeCollection();
+    const payment = await makePayment(collection._id, "paid");
+    const completeActor = { userId: new mongoose.Types.ObjectId().toString(), email: "complete@ubu.ac.th" };
+    const reopenActor = { userId: new mongoose.Types.ObjectId().toString(), email: "reopen@ubu.ac.th" };
+    const fault = t.mock.method(AuditLogModel, "updateOne", () => { throw new Error("injected audit outage"); });
+    await assert.rejects(syncCollectionCompletion(collection._id, completeActor), /injected audit outage/);
+    fault.mock.restore();
+    await PaymentModel.updateOne({ _id: payment._id }, { $set: { status: "rejected" } });
+    assert.equal(await syncCollectionCompletion(collection._id, reopenActor), "reopened");
+    const audits = await AuditLogModel.find({ entityId: collection._id }).lean();
+    assert.equal(audits.length, 2);
+    const completed = audits.find((row) => row.action === "completed")!;
+    const reopened = audits.find((row) => row.action === "reopened")!;
+    assert.equal(String(completed.actorUserId), completeActor.userId);
+    assert.equal(String(reopened.actorUserId), reopenActor.userId);
+    assert.notEqual(String(completed._id), String(reopened._id));
+    assert.deepEqual(completed.metadata, { totalPayments: 1, outstandingPayments: 0 });
+    assert.deepEqual(reopened.metadata, { totalPayments: 1, outstandingPayments: 1 });
+  });
+
+  test("reconcile recovers audit-only pending work even when status is already correct", async (t) => {
+    const collection = await makeCollection();
+    await makePayment(collection._id, "paid");
+    const fault = t.mock.method(AuditLogModel, "updateOne", () => { throw new Error("injected audit outage"); });
+    await assert.rejects(syncCollectionCompletion(collection._id), /injected audit outage/);
+    fault.mock.restore();
+    const skipped = await recoverPendingCollectionCompletions({ expired: () => true, remainingMs: () => 0 });
+    assert.equal(skipped.attempted, 0);
+    const result = await reconcileCollectionStatuses();
+    assert.equal(result.drifted, 0);
+    assert.equal(result.recoveredAudits.recovered, 1);
+    assert.equal(await AuditLogModel.countDocuments({ entityId: collection._id }), 1);
+  });
+
+  test("scheduled recovery retains one failed audit while continuing other collections", async (t) => {
+    const collections = [await makeCollection(), await makeCollection()];
+    for (const collection of collections) await makePayment(collection._id, "paid");
+    const failAll = t.mock.method(AuditLogModel, "updateOne", () => { throw new Error("injected audit outage"); });
+    for (const collection of collections) await assert.rejects(syncCollectionCompletion(collection._id), /injected audit outage/);
+    failAll.mock.restore();
+    const blocked = (await CollectionModel.findById(collections[0]._id).lean())!.pendingCompletionAudit!.operationId;
+    const original = AuditLogModel.updateOne.bind(AuditLogModel);
+    const failOne = t.mock.method(AuditLogModel, "updateOne", (...args: Parameters<typeof AuditLogModel.updateOne>) => {
+      if (String(args[0]?._id) === String(blocked)) throw new Error("injected one-record outage");
+      return original(...args);
+    });
+    const result = await recoverPendingCollectionCompletions();
+    assert.equal(result.attempted, 2);
+    assert.equal(result.recovered, 1);
+    assert.equal(result.failed, 1);
+    assert.ok((await CollectionModel.findById(collections[0]._id).lean())?.pendingCompletionAudit);
+    failOne.mock.restore();
+    await recoverPendingCollectionCompletions();
+    assert.equal(await AuditLogModel.countDocuments({ entityType: "Collection" }), 2);
   });
 
   test("reconcile makes no writes for 200 consistent collections", async () => {

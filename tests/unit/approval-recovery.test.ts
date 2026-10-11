@@ -65,6 +65,22 @@ describe("approval interruption recovery", () => {
     await assertRecovered(f, 0);
   });
 
+  test("approval recovery also restores a failed collection-transition audit without another credit", async (t) => {
+    const f = await fixture();
+    await PaymentModel.deleteMany({ collectionId: f.payment.collectionId, _id: { $ne: f.payment._id } });
+    const fault = t.mock.method(AuditLogModel, "updateOne", () => { throw new Error("injected completion audit outage"); });
+    await assert.rejects(approvePayment(f.input), /injected completion audit outage/);
+    assert.equal((await CollectionModel.findById(f.payment.collectionId).lean())?.status, "completed");
+    assert.ok((await CollectionModel.findById(f.payment.collectionId).lean())?.pendingCompletionAudit);
+    assert.ok((await PaymentModel.findById(f.payment._id).lean())?.pendingApproval);
+    fault.mock.restore();
+    await Promise.all(Array.from({ length: 5 }, () => recoverPendingApproval(f.payment._id)));
+    await assertRecovered(f);
+    assert.equal((await CollectionModel.findById(f.payment.collectionId).lean())?.pendingCompletionAudit, null);
+    assert.equal(await AuditLogModel.countDocuments({ entityId: f.payment.collectionId, action: "completed" }), 1);
+    assert.equal(await NotificationJobModel.countDocuments({ type: "credit_available" }), 1);
+  });
+
   test("credit notification failure leaves intent and concurrent retries enqueue once", async (t) => {
     const f = await fixture();
     const fault = t.mock.method(NotificationJobModel, "updateOne", () => { throw new Error("injected queue outage"); });
