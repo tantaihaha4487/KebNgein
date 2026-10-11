@@ -1,11 +1,16 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
+import { z } from "zod";
 import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
 import { PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { approvePayment } from "@/lib/billing/approve-payment";
 
-type BulkApproveBody = { paymentIds?: unknown };
+const objectId = z.string().regex(/^[a-f\d]{24}$/i);
+const bulkApproveBody = z.object({
+  paymentIds: z.array(objectId).min(1).max(100),
+  slipSubmissionIds: z.record(objectId, objectId),
+});
 
 /** Approves only the safe exact-amount, non-duplicate set; every item still uses the single CAS path. */
 export async function POST(request: Request) {
@@ -19,12 +24,12 @@ export async function POST(request: Request) {
     throw err;
   }
 
-  const body = (await request.json().catch(() => null)) as BulkApproveBody | null;
-  if (!body || !Array.isArray(body.paymentIds) || body.paymentIds.length === 0) {
+  const parsed = bulkApproveBody.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
     return NextResponse.json({ error: "กรุณาเลือกรายการที่ต้องการอนุมัติ" }, { status: 400 });
   }
-
-  const paymentIds = [...new Set(body.paymentIds.filter((id): id is string => typeof id === "string"))];
+  const body = parsed.data;
+  const paymentIds = [...new Set(body.paymentIds)];
   if (paymentIds.length === 0 || paymentIds.length > 100 || paymentIds.some((id) => !mongoose.isValidObjectId(id))) {
     return NextResponse.json({ error: "รายการที่เลือกไม่ถูกต้อง" }, { status: 400 });
   }
@@ -45,6 +50,11 @@ export async function POST(request: Request) {
   for (const paymentId of paymentIds) {
     const payment = paymentById.get(paymentId);
     const activeSlip = slipByPaymentId.get(paymentId);
+    const expectedSlipSubmissionId = body.slipSubmissionIds[paymentId];
+    if (!expectedSlipSubmissionId || String(payment?.activeSlipSubmissionId) !== expectedSlipSubmissionId) {
+      results.push({ paymentId, ok: false, error: "สลิปเปลี่ยนไปแล้ว กรุณารีเฟรชแล้วตรวจสอบอีกครั้ง" });
+      continue;
+    }
     if (!payment) {
       results.push({ paymentId, ok: false, error: "ไม่พบรายการที่ต้องตรวจสอบ" });
       continue;
@@ -72,6 +82,8 @@ export async function POST(request: Request) {
 
     const result = await approvePayment({
       paymentId,
+      expectedSlipSubmissionId,
+      requireExactAmount: true,
       paidAmountSatang: activeSlip.submittedPaidAmountSatang,
       note: null,
       admin,

@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth/page-session";
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
 import { PaymentStatusBadge } from "@/components/ui/status-badge";
@@ -13,6 +14,7 @@ import { formatDateTime } from "@/lib/format-date";
 import type { PaymentStatus } from "@/lib/constants";
 
 export default async function AdminPaymentDetailPage({ params }: { params: Promise<{ paymentId: string }> }) {
+  await requireAdminPage();
   const { paymentId } = await params;
   if (!mongoose.isValidObjectId(paymentId)) notFound();
 
@@ -135,6 +137,8 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
           {status === "pending_review" && (
             <CardContent>
               <PaymentReviewActions
+                key={String(activeSlip._id)}
+                slipSubmissionId={String(activeSlip._id)}
                 paymentId={String(payment._id)}
                 netAmountDueSatang={payment.netAmountDueSatang}
                 suggestedPaidAmountSatang={activeSlip.submittedPaidAmountSatang}

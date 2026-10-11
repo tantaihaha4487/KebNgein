@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
+import { z } from "zod";
 import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, UserModel } from "@/lib/db/models";
@@ -7,9 +8,10 @@ import { syncCollectionCompletion } from "@/lib/billing/collection-completion";
 import { writeAuditLog } from "@/lib/audit/log";
 import { enqueuePaymentRejectedNotice } from "@/lib/notifications/enqueue";
 
-type RejectBody = {
-  rejectionReason?: string;
-};
+const rejectBody = z.object({
+  slipSubmissionId: z.string().regex(/^[a-f\d]{24}$/i),
+  rejectionReason: z.string().trim().min(1).max(1000),
+});
 
 /** Requirement §17.5: admin rejects a pending_review payment with a reason the member will see. */
 export async function POST(request: Request, { params }: { params: Promise<{ paymentId: string }> }) {
@@ -37,17 +39,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
     return NextResponse.json({ error: "รายการนี้ไม่ได้อยู่ในสถานะรอตรวจสอบ" }, { status: 400 });
   }
 
-  const body = (await request.json()) as RejectBody;
-  const rejectionReason = body.rejectionReason?.trim() ?? "";
-  if (rejectionReason === "") {
-    return NextResponse.json({ error: "กรุณาระบุเหตุผลที่ปฏิเสธ" }, { status: 400 });
-  }
+  const parsed = rejectBody.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "ข้อมูลการตรวจสลิปไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่" }, { status: 400 });
+  const { rejectionReason, slipSubmissionId } = parsed.data;
 
   // Same conditional transition as approve: whichever of the two lands first owns the outcome, so
   // a concurrent approve/reject can't leave the ledger credit from one and the rejection email
   // from the other. See the comment in the approve route.
   const rejected = await PaymentModel.findOneAndUpdate(
-    { _id: payment._id, status: "pending_review" },
+    { _id: payment._id, status: "pending_review", activeSlipSubmissionId: slipSubmissionId },
     {
       $set: {
         status: "rejected",

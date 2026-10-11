@@ -23,6 +23,7 @@ export type BulkPaymentRow = {
   studentId: string;
   netAmountDueSatang: number;
   submittedPaidAmountSatang: number | null;
+  slipSubmissionId: string | null;
   status: PaymentStatus;
   displayStatus: PaymentStatus;
   dueDate: string;
@@ -62,7 +63,10 @@ export function BulkApproveBar({ rows }: { rows: BulkPaymentRow[] }) {
       const response = await fetch("/api/admin/payments/bulk-approve", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ paymentIds: selectedIds }),
+        body: JSON.stringify({
+          paymentIds: selectedIds,
+          slipSubmissionIds: Object.fromEntries(rows.filter(row => selectedSet.has(row.id)).map(row => [row.id, row.slipSubmissionId])),
+        }),
       });
       const data = (await response.json().catch(() => null)) as { results?: BulkApproveResult[]; error?: string } | null;
       if (!response.ok || !data?.results) {

@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth/page-session";
 import mongoose from "mongoose";
 import { PaymentFilters } from "@/components/admin/payment-filters";
 import { BulkApproveBar, type BulkPaymentRow } from "@/components/admin/bulk-approve-bar";
@@ -26,6 +27,7 @@ type SearchParams = {
 
 /** Requirement §17.2/§17.3: pending slip reviews first, with filters for collection/status/member/duplicate/mismatch/overdue. */
 export default async function AdminPaymentsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  await requireAdminPage();
   const params = await searchParams;
 
   await dbConnect();
@@ -68,6 +70,7 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
       studentId: member?.studentId ?? "-",
       netAmountDueSatang: payment.netAmountDueSatang,
       submittedPaidAmountSatang: activeSlip?.submittedPaidAmountSatang ?? null,
+      slipSubmissionId: activeSlip ? String(activeSlip._id) : null,
       status,
       displayStatus,
       dueDate: dueDate.toISOString(),
@@ -108,7 +111,10 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
         }}
       />
 
-      <BulkApproveBar rows={rows} />
+      <BulkApproveBar
+        key={rows.map((row) => `${row.id}:${row.slipSubmissionId}:${row.status}:${row.hasDuplicate}:${row.hasMismatch}`).join("|")}
+        rows={rows}
+      />
     </main>
   );
 }

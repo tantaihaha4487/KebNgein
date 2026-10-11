@@ -33,10 +33,12 @@ import { CheckIcon, Loader2Icon, TriangleAlertIcon, XIcon } from "lucide-react";
 
 export function PaymentReviewActions({
   paymentId,
+  slipSubmissionId,
   netAmountDueSatang,
   suggestedPaidAmountSatang,
 }: {
   paymentId: string;
+  slipSubmissionId: string;
   netAmountDueSatang: number;
   suggestedPaidAmountSatang: number | null;
 }) {
@@ -66,11 +68,12 @@ export function PaymentReviewActions({
       const res = await fetch(`/api/admin/payments/${paymentId}/approve`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ paidAmountBaht: amount, note: note.trim() || null }),
+        body: JSON.stringify({ slipSubmissionId, paidAmountBaht: amount, note: note.trim() || null }),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) {
         toast.error(data.error ?? "อนุมัติไม่สำเร็จ");
+        if (res.status === 409) router.refresh();
         return;
       }
       toast.success("อนุมัติการชำระเงินแล้ว");
@@ -91,11 +94,12 @@ export function PaymentReviewActions({
       const res = await fetch(`/api/admin/payments/${paymentId}/reject`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rejectionReason: rejectionReason.trim() }),
+        body: JSON.stringify({ slipSubmissionId, rejectionReason: rejectionReason.trim() }),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) {
         toast.error(data.error ?? "ปฏิเสธไม่สำเร็จ");
+        if (res.status === 409) router.refresh();
         return;
       }
       toast.success("ปฏิเสธรายการแล้ว");

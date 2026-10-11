@@ -1,18 +1,20 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
+import { z } from "zod";
 import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
 import { isValidPositiveAmountBaht, bahtToSatang } from "@/lib/validation/amount";
 import { approvePayment } from "@/lib/billing/approve-payment";
 
-type ApproveBody = {
-  paidAmountBaht?: number;
-  note?: string | null;
-  correctedOcr?: {
-    amountBaht?: number;
-    dateTime?: string;
-    referenceId?: string;
-  };
-};
+const approveBody = z.object({
+  slipSubmissionId: z.string().regex(/^[a-f\d]{24}$/i),
+  paidAmountBaht: z.number().refine(isValidPositiveAmountBaht),
+  note: z.string().trim().max(1000).nullish(),
+  correctedOcr: z.object({
+    amountBaht: z.number().optional(),
+    dateTime: z.string().max(80).optional(),
+    referenceId: z.string().max(200).optional(),
+  }).optional(),
+});
 
 /** Requirement §17.4: admin approves a pending_review payment. */
 export async function POST(request: Request, { params }: { params: Promise<{ paymentId: string }> }) {
@@ -31,12 +33,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
     return NextResponse.json({ error: "ไม่พบรายการที่ต้องตรวจสอบ" }, { status: 404 });
   }
 
-  const body = (await request.json()) as ApproveBody;
-  if (!isValidPositiveAmountBaht(body.paidAmountBaht)) {
-    return NextResponse.json({ error: "กรุณากรอกยอดที่จ่ายจริงให้ถูกต้อง" }, { status: 400 });
-  }
+  const parsed = approveBody.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "ข้อมูลการตรวจสลิปไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่" }, { status: 400 });
+  const body = parsed.data;
   const result = await approvePayment({
     paymentId,
+    expectedSlipSubmissionId: body.slipSubmissionId,
     paidAmountSatang: bahtToSatang(body.paidAmountBaht),
     note: body.note,
     correctedOcr: body.correctedOcr,

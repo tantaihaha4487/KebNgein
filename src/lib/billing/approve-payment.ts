@@ -21,7 +21,9 @@ export type CorrectedApprovalOcr = {
 
 export type ApprovePaymentInput = {
   paymentId: Types.ObjectId | string;
+  expectedSlipSubmissionId: Types.ObjectId | string | null;
   paidAmountSatang: number;
+  requireExactAmount?: boolean;
   note?: string | null;
   correctedOcr?: CorrectedApprovalOcr;
   admin: PaymentApprovalAdmin;
@@ -54,7 +56,16 @@ export async function approvePayment(input: ApprovePaymentInput): Promise<Approv
   }
 
   const approved = await PaymentModel.findOneAndUpdate(
-    { _id: payment._id, status: "pending_review" },
+    {
+      _id: payment._id,
+      status: "pending_review",
+      activeSlipSubmissionId: input.expectedSlipSubmissionId,
+      ...(input.requireExactAmount ? {
+        netAmountDueSatang: input.paidAmountSatang,
+        "duplicateWarning.imageHash": { $ne: true },
+        "duplicateWarning.referenceId": { $ne: true },
+      } : {}),
+    },
     {
       $set: {
         status: "paid",
@@ -71,7 +82,7 @@ export async function approvePayment(input: ApprovePaymentInput): Promise<Approv
     return {
       ok: false,
       status: 409,
-      error: "รายการนี้เพิ่งถูกตรวจสอบไปแล้ว กรุณารีเฟรชหน้า",
+      error: "สลิปหรือสถานะรายการเปลี่ยนไปแล้ว กรุณารีเฟรชแล้วตรวจสอบสลิปปัจจุบัน",
       paymentId,
     };
   }
