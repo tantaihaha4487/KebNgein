@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth/page-session";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -36,6 +37,7 @@ export default async function AdminCollectionsPage({
 }: {
   searchParams: Promise<{ ran?: string; evaluated?: string; incomplete?: string }>;
 }) {
+  await requireAdminPage();
   const { ran, evaluated, incomplete } = await searchParams;
 
   await dbConnect();

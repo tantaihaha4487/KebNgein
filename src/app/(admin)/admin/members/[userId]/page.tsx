@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth/page-session";
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,6 +33,7 @@ export default async function AdminMemberDetailPage({
   params: Promise<{ userId: string }>;
   searchParams: Promise<{ error?: string; success?: string }>;
 }) {
+  await requireAdminPage();
   const { userId } = await params;
   const { error, success } = await searchParams;
   if (!mongoose.isValidObjectId(userId)) notFound();

@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth/page-session";
 import Link from "next/link";
 import {
   BanknoteIcon,
@@ -27,6 +28,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { getSettings } from "@/lib/settings/get-settings";
 
 export default async function AdminDashboardPage() {
+  await requireAdminPage();
   await dbConnect();
 
   const [

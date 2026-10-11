@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth/page-session";
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
 import { CollectionStatusBadge, PaymentStatusBadge } from "@/components/ui/status-badge";
@@ -17,6 +18,7 @@ export default async function AdminCollectionDetailPage({
 }: {
   params: Promise<{ collectionId: string }>;
 }) {
+  await requireAdminPage();
   const { collectionId } = await params;
   if (!mongoose.isValidObjectId(collectionId)) notFound();
 

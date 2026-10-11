@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChevronRightIcon, HistoryIcon, InboxIcon, WalletIcon } from "lucide-react";
-import { auth } from "@/auth";
+import { requireActiveMemberPage } from "@/lib/auth/page-session";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MoneyAmount } from "@/components/ui/money-amount";
@@ -25,8 +25,7 @@ const SOURCE_TYPE_LABELS: Record<BalanceSourceType, string> = {
 };
 
 export default async function MemberDashboardPage() {
-  const session = await auth();
-  const user = session!.user;
+  const user = await requireActiveMemberPage();
 
   await dbConnect();
   const [dbUser, payments, balanceHistory, treasurySummary] = await Promise.all([

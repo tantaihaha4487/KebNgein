@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth/page-session";
 import { StudentRecordStatusBadge } from "@/components/ui/status-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -21,6 +22,7 @@ export default async function AdminStudentsPage({
 }: {
   searchParams: Promise<{ error?: string; import?: string }>;
 }) {
+  await requireAdminPage();
   const { error, import: importParam } = await searchParams;
 
   await dbConnect();

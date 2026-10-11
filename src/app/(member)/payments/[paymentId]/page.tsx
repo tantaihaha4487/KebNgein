@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
 import { ArrowLeftIcon, ExternalLinkIcon, QrCodeIcon } from "lucide-react";
-import { auth } from "@/auth";
+import { requireActiveMemberPage } from "@/lib/auth/page-session";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { MoneyAmount } from "@/components/ui/money-amount";
@@ -24,8 +24,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
   const { paymentId } = await params;
   if (!mongoose.isValidObjectId(paymentId)) notFound();
 
-  const session = await auth();
-  const user = session!.user;
+  const user = await requireActiveMemberPage();
 
   await dbConnect();
   const payment = await PaymentModel.findById(paymentId).lean();

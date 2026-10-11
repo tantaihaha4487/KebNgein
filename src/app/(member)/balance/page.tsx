@@ -1,3 +1,4 @@
+import { requireActiveMemberPage } from "@/lib/auth/page-session";
 import Link from "next/link";
 import { TreasuryEntryTable, type TreasuryEntryRow } from "@/components/treasury/treasury-entry-table";
 import { TreasurySummaryCards } from "@/components/treasury/treasury-summary-cards";
@@ -7,6 +8,7 @@ import { listTreasuryEntries } from "@/lib/treasury/entries";
 import { getTreasurySummary } from "@/lib/treasury/summary";
 
 export default async function MemberBalancePage() {
+  await requireActiveMemberPage();
   const [summary, entries] = await Promise.all([
     getTreasurySummary(),
     listTreasuryEntries({ limit: 100, skip: 0 }),

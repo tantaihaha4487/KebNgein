@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth/page-session";
 import Link from "next/link";
 import { UserCheckIcon, UsersIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -60,6 +61,7 @@ export default async function AdminMembersPage({
 }: {
   searchParams: Promise<{ tab?: string; error?: string }>;
 }) {
+  await requireAdminPage();
   const { tab: tabParam, error } = await searchParams;
 
   await dbConnect();

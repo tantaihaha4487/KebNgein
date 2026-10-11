@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth/page-session";
 import Link from "next/link";
 import { NotificationStatusBadge } from "@/components/ui/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -45,6 +46,7 @@ export default async function AdminNotificationsPage({
     budgetExhausted?: string;
   }>;
 }) {
+  await requireAdminPage();
   const {
     status,
     error,

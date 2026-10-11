@@ -1,0 +1,29 @@
+import { cache } from "react";
+import type { Session } from "next-auth";
+import { dbConnect } from "@/lib/db/connect";
+import { UserModel } from "@/lib/db/models";
+import { AuthorizationError } from "@/lib/auth/authorization-error";
+
+// React cache deduplicates a render, never authority across separate requests.
+export const getCurrentUser = cache(async (userId: string) => {
+  if (!/^[a-f\d]{24}$/i.test(userId)) return null;
+  await dbConnect();
+  return UserModel.findById(userId, {
+    role: 1, status: 1, studentRecordId: 1, name: 1, email: 1, image: 1,
+  }).lean();
+});
+
+/** JWT identity selects the user; current database fields determine authority. */
+export async function resolveCurrentSessionUser(user: Session["user"]): Promise<Session["user"]> {
+  const fresh = await getCurrentUser(user.id);
+  if (!fresh) throw new AuthorizationError("ต้องเข้าสู่ระบบก่อน", 401);
+  return {
+    ...user,
+    name: fresh.name,
+    email: fresh.email,
+    image: fresh.image,
+    role: fresh.role,
+    status: fresh.status,
+    studentRecordId: fresh.studentRecordId ? String(fresh.studentRecordId) : null,
+  };
+}

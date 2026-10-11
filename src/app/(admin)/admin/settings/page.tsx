@@ -1,9 +1,11 @@
+import { requireAdminPage } from "@/lib/auth/page-session";
 import { SettingsForm, type SettingsFormValues } from "@/components/admin/settings-form";
 import { getSettings } from "@/lib/settings/get-settings";
 import { DEFAULT_CYCLE_SEND_TIME } from "@/lib/constants";
 import { satangToBaht } from "@/lib/validation/amount";
 
 export default async function AdminSettingsPage() {
+  await requireAdminPage();
   const settings = await getSettings();
 
   const initial: SettingsFormValues = {
