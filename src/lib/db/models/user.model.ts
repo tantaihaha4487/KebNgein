@@ -1,5 +1,19 @@
 import { Schema, model, models, type InferSchemaType, type Model } from "mongoose";
-import { USER_ROLES, USER_STATUSES } from "@/lib/constants";
+import { BALANCE_SOURCE_TYPES, USER_ROLES, USER_STATUSES } from "@/lib/constants";
+
+// Written atomically with the balance delta. A retry can finish the ledger insert
+// without guessing whether the cache update happened before a process stopped.
+const pendingBalanceEntrySchema = new Schema({
+  ledgerId: { type: Schema.Types.ObjectId, required: true },
+  initializationPaymentId: { type: Schema.Types.ObjectId, default: null },
+  studentRecordId: { type: Schema.Types.ObjectId, required: true },
+  sourceType: { type: String, enum: BALANCE_SOURCE_TYPES, required: true },
+  amountDeltaSatang: { type: Number, required: true },
+  collectionId: { type: Schema.Types.ObjectId, default: null },
+  paymentId: { type: Schema.Types.ObjectId, default: null },
+  reason: { type: String, default: null },
+  actorUserId: { type: Schema.Types.ObjectId, default: null },
+}, { _id: false });
 
 const userSchema = new Schema(
   {
@@ -26,6 +40,8 @@ const userSchema = new Schema(
     submittedStudentId: { type: String, default: null },
     rejectionReason: { type: String, default: null },
     balanceSatang: { type: Number, default: 0 },
+    balanceRevision: { type: Number, default: 0 },
+    pendingBalanceEntry: { type: pendingBalanceEntrySchema, default: null },
     isMockUser: { type: Boolean, default: false },
     pdpaConsentAt: { type: Date, default: null },
     pdpaConsentVersion: { type: String, default: null },

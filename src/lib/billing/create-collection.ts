@@ -2,9 +2,8 @@ import type { HydratedDocument, Types } from "mongoose";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, UserModel } from "@/lib/db/models";
 import { getEligibleMembers } from "@/lib/billing/collection-snapshot";
-import { computeBalanceApplication } from "@/lib/billing/apply-balance";
 import { syncCollectionCompletion } from "@/lib/billing/collection-completion";
-import { writeLedgerEntry } from "@/lib/balance/ledger";
+import { initializePaymentBalance } from "@/lib/balance/ledger";
 import { enqueueCollectionNotice } from "@/lib/notifications/enqueue";
 import { nextSendTime } from "@/lib/notifications/send-window";
 import { getSettings } from "@/lib/settings/get-settings";
@@ -76,101 +75,74 @@ export async function ensurePaymentsForCollection(
 ): Promise<EnsurePaymentsResult> {
   await dbConnect();
 
-  const existing = await PaymentModel.find(
-    { collectionId: collection._id },
-    { userId: 1 }
-  ).lean();
-  const existingUserIds = new Set(existing.map((payment) => String(payment.userId)));
-  const missingSnapshot = collection.memberSnapshot.filter(
-    (member) => !existingUserIds.has(String(member.userId))
-  );
-  const missingIds = missingSnapshot.map((member) => member.userId);
+  const existing = await PaymentModel.find({ collectionId: collection._id }).lean();
+  const existingByUser = new Map(existing.map((payment) => [String(payment.userId), payment]));
   const liveUsers = await UserModel.find(
-    { _id: { $in: missingIds } },
-    { balanceSatang: 1, email: 1 }
+    { _id: { $in: collection.memberSnapshot.map((member) => member.userId) } },
+    { email: 1 }
   ).lean();
   const liveById = new Map(liveUsers.map((user) => [String(user._id), user]));
-  const billableMissing = missingSnapshot.filter((member) =>
-    liveById.has(String(member.userId))
-  );
-
+  const billable = collection.memberSnapshot.filter((member) => liveById.has(String(member.userId)));
   const result: EnsurePaymentsResult = {
-    created: 0,
-    paidByCredit: 0,
-    queued: 0,
-    missingRemaining: billableMissing.length,
+    created: 0, paidByCredit: 0, queued: 0,
+    missingRemaining: billable.filter((member) => {
+      const payment = existingByUser.get(String(member.userId));
+      return !payment || payment.balanceInitializationPending;
+    }).length,
   };
   const appUrl = process.env.APP_URL ?? "";
   const scheduledFor = await resolveNoticeSendTime(collection.type);
 
-  for (const member of billableMissing) {
+  for (const member of billable) {
     if (deadline.expired()) break;
     const user = liveById.get(String(member.userId))!;
-    const application = computeBalanceApplication(
-      collection.amountPerMemberSatang,
-      user.balanceSatang
-    );
-    const status = application.netAmountDueSatang <= 0 ? "paid_by_credit" : "unpaid";
-
-    let payment;
-    try {
-      payment = await PaymentModel.create({
-        collectionId: collection._id,
-        userId: member.userId,
-        studentRecordId: member.studentRecordId,
-        originalAmountSatang: application.originalAmountSatang,
-        balanceAppliedSatang: application.balanceAppliedSatang,
-        netAmountDueSatang: application.netAmountDueSatang,
-        status,
-      });
-    } catch (err) {
-      if (isDuplicateKeyError(err)) {
-        result.missingRemaining--;
-        continue;
+    let payment = existingByUser.get(String(member.userId));
+    const needsInitialization = !payment || payment.balanceInitializationPending;
+    if (!payment) {
+      try {
+        const created = await PaymentModel.create({
+          collectionId: collection._id, userId: member.userId,
+          studentRecordId: member.studentRecordId,
+          originalAmountSatang: collection.amountPerMemberSatang,
+          netAmountDueSatang: collection.amountPerMemberSatang,
+          balanceInitializationPending: true, status: "unpaid",
+        });
+        payment = created.toObject();
+        result.created++;
+      } catch (error) {
+        if (!isDuplicateKeyError(error)) throw error;
+        payment = await PaymentModel.findOne({ collectionId: collection._id, userId: member.userId }).lean() ?? undefined;
       }
-      throw err;
     }
-
-    result.created++;
-    result.missingRemaining--;
-    if (application.balanceAppliedSatang !== 0) {
-      await writeLedgerEntry({
-        userId: member.userId,
-        studentRecordId: member.studentRecordId,
-        sourceType: "credit_applied",
-        amountDeltaSatang: -application.balanceAppliedSatang,
-        collectionId: collection._id,
-        paymentId: payment._id,
-        reason: `นำยอดคงเหลือมาใช้กับรายการ "${collection.title}"`,
-      });
+    if (!payment) throw new Error("Collection payment could not be recovered");
+    // The journal computes the application from the balance it atomically
+    // reserves, and resumes both ledger and payment completion after a crash.
+    if (payment.balanceInitializationPending) await initializePaymentBalance(payment._id);
+    const finalized = await PaymentModel.findById(payment._id).lean();
+    if (!finalized || finalized.balanceInitializationPending) continue;
+    if (needsInitialization) {
+      result.missingRemaining--;
+      if (finalized.status === "paid_by_credit") result.paidByCredit++;
     }
+    if (finalized.status !== "unpaid" && finalized.status !== "rejected") continue;
 
-    if (status === "paid_by_credit") {
-      result.paidByCredit++;
-    } else {
-      await enqueueCollectionNotice({
-        paymentId: payment._id,
-        collectionId: collection._id,
-        recipientUserId: member.userId,
-        recipientEmail: user.email,
-        templateData: {
-          memberName: member.name,
-          collectionTitle: collection.title,
-          reason: collection.reason ?? "",
-          dueDate: collection.dueDate.toISOString(),
-          originalAmountSatang: application.originalAmountSatang,
-          balanceAppliedSatang: application.balanceAppliedSatang,
-          netAmountDueSatang: application.netAmountDueSatang,
-          studentId: member.studentId,
-          paymentUrl: `${appUrl}/payments/${payment._id}`,
-        },
-        scheduledFor,
-      });
+    // Revisit existing open payments too: a crash after finalization must not
+    // permanently omit its initial notice. The unique queue index is the guard.
+    const queued = await enqueueCollectionNotice({
+      paymentId: finalized._id, collectionId: collection._id,
+      recipientUserId: member.userId, recipientEmail: user.email,
+      templateData: {
+        memberName: member.name, collectionTitle: collection.title,
+        reason: collection.reason ?? "", dueDate: collection.dueDate.toISOString(),
+        originalAmountSatang: finalized.originalAmountSatang,
+        balanceAppliedSatang: finalized.balanceAppliedSatang,
+        netAmountDueSatang: finalized.netAmountDueSatang,
+        studentId: member.studentId, paymentUrl: `${appUrl}/payments/${finalized._id}`,
+      }, scheduledFor,
+    });
+    if (queued) {
       result.queued++;
-      await CollectionModel.updateOne(
-        { _id: collection._id },
-        { $inc: { "notificationSummary.queued": 1 } }
-      );
+      await CollectionModel.updateOne({ _id: collection._id }, { $inc: { "notificationSummary.queued": 1 } });
     }
   }
 

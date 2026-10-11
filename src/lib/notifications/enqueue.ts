@@ -40,7 +40,7 @@ export type EnqueueCollectionNoticeInput = {
  * real dedup guard — a duplicate-key error here just means a job already
  * exists for this payment, which is fine to swallow.
  */
-export async function enqueueCollectionNotice(input: EnqueueCollectionNoticeInput): Promise<void> {
+export async function enqueueCollectionNotice(input: EnqueueCollectionNoticeInput): Promise<boolean> {
   await dbConnect();
   try {
     await NotificationJobModel.create({
@@ -52,8 +52,9 @@ export async function enqueueCollectionNotice(input: EnqueueCollectionNoticeInpu
       templateData: input.templateData,
       scheduledFor: input.scheduledFor ?? new Date(),
     });
+    return true;
   } catch (err) {
-    if (isDuplicateKeyError(err)) return;
+    if (isDuplicateKeyError(err)) return false;
     throw err;
   }
 }

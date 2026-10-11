@@ -34,6 +34,10 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pa
     return NextResponse.json({ error: "ไม่พบรายการที่ต้องชำระ" }, { status: 404 });
   }
 
+  if (payment.balanceInitializationPending) {
+    return NextResponse.json({ error: "กำลังตั้งยอดเรียกเก็บเงิน กรุณารีเฟรชแล้วลองใหม่" }, { status: 409 });
+  }
+
   if (payment.status === "pending_review") {
     return NextResponse.json({ error: "มีสลิปที่รอตรวจสอบอยู่แล้ว กรุณารอผลการตรวจสอบ" }, { status: 400 });
   }
@@ -47,9 +51,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pa
   if (!dbUser?.studentRecordId) {
     return NextResponse.json({ error: "ไม่พบข้อมูลนักศึกษาของคุณ" }, { status: 400 });
   }
-  // requireActiveMember() trusts the JWT, which can be up to 12h stale. This row is already
-  // loaded for the balance, so re-checking status here costs nothing and stops a member disabled
-  // mid-session from still spending credit.
+  // Recheck alongside the balance in case authority changed after the initial guard.
   if (dbUser.status !== "active") {
     return NextResponse.json({ error: "บัญชีของคุณไม่สามารถทำรายการได้" }, { status: 403 });
   }
@@ -104,6 +106,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pa
       userId: payment.userId,
       status: { $in: ["unpaid", "rejected"] },
       netAmountDueSatang: expectedNetAmountDueSatang,
+      balanceInitializationPending: { $ne: true },
     },
     {
       $inc: {

@@ -34,6 +34,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
     return NextResponse.json({ error: "ไม่พบรายการที่ต้องชำระ" }, { status: 404 });
   }
 
+  if (payment.balanceInitializationPending) {
+    return NextResponse.json({ error: "กำลังตั้งยอดเรียกเก็บเงิน กรุณารีเฟรชแล้วลองใหม่" }, { status: 409 });
+  }
+
   if (payment.status === "paid" || payment.status === "paid_by_credit") {
     return NextResponse.json({ error: "รายการนี้ชำระเงินแล้ว" }, { status: 400 });
   }
@@ -103,6 +107,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
       _id: payment._id,
       userId: user.id,
       status: payment.status,
+      balanceInitializationPending: { $ne: true },
       activeSlipSubmissionId: previousActiveSlipSubmissionId,
     },
     {
