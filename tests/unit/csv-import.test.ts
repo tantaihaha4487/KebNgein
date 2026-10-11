@@ -1,11 +1,35 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { validateCsvImport } from "@/lib/validation/csv-import";
+import { CSV_IMPORT_MAX_BYTES, CSV_IMPORT_MAX_ROWS, validateCsvImport } from "@/lib/validation/csv-import";
 
 const VALID_ID_1 = "65010012345";
 const VALID_ID_2 = "65010012346";
 
 describe("CSV student import validation", () => {
+  test("rejects oversized CSV by UTF-8 bytes before parsing", () => {
+    const ascii = validateCsvImport("x".repeat(CSV_IMPORT_MAX_BYTES + 1));
+    const thai = validateCsvImport("ก".repeat(Math.floor(CSV_IMPORT_MAX_BYTES / 2)));
+    assert.equal(ascii.ok, false);
+    assert.equal(thai.ok, false);
+    if (!thai.ok) assert.equal(thai.errors[0].row, 0);
+  });
+
+  test("accepts the row limit and rejects an extra row without partial results", () => {
+    const rows = Array.from({ length: CSV_IMPORT_MAX_ROWS }, (_, index) => `${10000000000 + index},fixture`);
+    const accepted = validateCsvImport(`studentId,fullName\n${rows.join("\n")}\n`);
+    assert.equal(accepted.ok, true);
+    if (accepted.ok) assert.equal(accepted.rows.length, CSV_IMPORT_MAX_ROWS);
+    const rejected = validateCsvImport(`studentId,fullName\n${rows.join("\n")}\n10000100000,extra`);
+    assert.equal(rejected.ok, false);
+    if (!rejected.ok) assert.equal(rejected.errors[0].row, 0);
+  });
+
+  test("blank lines do not hide later rows or consume the data-row limit", () => {
+    const result = validateCsvImport(`studentId,fullName\n${"\n".repeat(CSV_IMPORT_MAX_ROWS + 2)}${VALID_ID_1},fixture\n`);
+    assert.equal(result.ok, true);
+    if (result.ok) assert.equal(result.rows.length, 1);
+  });
+
   test("accepts a valid file with required columns only", () => {
     const csv = `studentId,fullName\n${VALID_ID_1},Somchai Jaidee\n${VALID_ID_2},Somsri Jaidee`;
     const result = validateCsvImport(csv);

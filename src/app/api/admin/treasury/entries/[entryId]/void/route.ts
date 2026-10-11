@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/lib/http/request-body";
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
@@ -23,12 +24,9 @@ export async function POST(
     return NextResponse.json({ error: "รหัสรายการไม่ถูกต้อง" }, { status: 400 });
   }
 
-  let body: { voidReason?: unknown };
-  try {
-    body = (await request.json()) as { voidReason?: unknown };
-  } catch {
-    return NextResponse.json({ error: "ข้อมูลไม่ถูกต้อง" }, { status: 400 });
-  }
+  const bodyRead = await readJsonBody(request);
+  if (!bodyRead.ok) return bodyRead.response;
+  const body = bodyRead.value;
 
   const voidReason = typeof body.voidReason === "string" ? body.voidReason.trim() : "";
   if (!voidReason) {

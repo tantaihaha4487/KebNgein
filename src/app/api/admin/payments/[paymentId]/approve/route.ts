@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { z } from "zod";
@@ -33,7 +34,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
     return NextResponse.json({ error: "ไม่พบรายการที่ต้องตรวจสอบ" }, { status: 404 });
   }
 
-  const parsed = approveBody.safeParse(await request.json().catch(() => null));
+  const bodyRead = await readJsonBody(request);
+  if (!bodyRead.ok) return bodyRead.response;
+  const parsed = approveBody.safeParse(bodyRead.value);
   if (!parsed.success) return NextResponse.json({ error: "ข้อมูลการตรวจสลิปไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่" }, { status: 400 });
   const body = parsed.data;
   const result = await approvePayment({

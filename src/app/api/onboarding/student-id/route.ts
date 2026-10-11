@@ -1,3 +1,4 @@
+import { readFormBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import { unstable_update } from "@/auth";
 import { AuthorizationError, requireUser } from "@/lib/auth/session";
@@ -28,7 +29,9 @@ export async function POST(request: Request) {
     throw err;
   }
 
-  const formData = await request.formData();
+  const bodyRead = await readFormBody(request);
+  if (!bodyRead.ok) return bodyRead.response;
+  const formData = bodyRead.value;
   const validation = validateStudentId(String(formData.get("studentId") ?? ""));
   if (!validation.valid) {
     const url = new URL("/onboarding/student-id", request.url);

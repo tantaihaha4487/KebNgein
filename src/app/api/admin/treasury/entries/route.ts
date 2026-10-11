@@ -1,3 +1,4 @@
+import { readFormBody, UPLOAD_FORM_OVERHEAD_BYTES } from "@/lib/http/request-body";
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
@@ -19,7 +20,9 @@ export async function POST(request: Request) {
     throw err;
   }
 
-  const formData = await request.formData();
+  const bodyRead = await readFormBody(request, RECEIPT_MAX_SIZE_BYTES + UPLOAD_FORM_OVERHEAD_BYTES);
+  if (!bodyRead.ok) return bodyRead.response;
+  const formData = bodyRead.value;
   const receiptValue = formData.get("receipt");
   if (receiptValue !== null && !(receiptValue instanceof File)) {
     return NextResponse.json({ error: "ไฟล์ใบเสร็จไม่ถูกต้อง" }, { status: 400 });
@@ -41,6 +44,7 @@ export async function POST(request: Request) {
   let receiptFileSize: number | null = null;
 
   if (receiptValue instanceof File) {
+    if (receiptValue.size > RECEIPT_MAX_SIZE_BYTES) return NextResponse.json({ error: "ไฟล์ใบเสร็จต้องมีขนาดไม่เกิน 4 MB" }, { status: 413 });
     const buffer = Buffer.from(await receiptValue.arrayBuffer());
     const receiptValidation = await validateReceiptFile(buffer);
     if (!receiptValidation.valid) {

@@ -1,3 +1,4 @@
+import { readFormBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
@@ -17,7 +18,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   }
 
   const { userId } = await params;
-  const formData = await request.formData();
+  const bodyRead = await readFormBody(request);
+  if (!bodyRead.ok) return bodyRead.response;
+  const formData = bodyRead.value;
   const reason = String(formData.get("reason") ?? "").trim();
 
   const errorRedirect = (error: string) => {

@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
 import { getEligibleMembers } from "@/lib/billing/collection-snapshot";
@@ -19,7 +20,9 @@ export async function POST(request: Request) {
     throw err;
   }
 
-  const body = await request.json();
+  const bodyRead = await readJsonBody(request);
+  if (!bodyRead.ok) return bodyRead.response;
+  const body = bodyRead.value;
   const parsed = validateUrgentCollectionInput(body);
   if (!parsed.valid) {
     return NextResponse.json({ error: parsed.error }, { status: 400 });

@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
@@ -38,7 +39,17 @@ export async function POST(request: Request) {
     throw err;
   }
 
-  const body = (await request.json()) as Partial<SettingsPayload>;
+  const bodyRead = await readJsonBody(request);
+  if (!bodyRead.ok) return bodyRead.response;
+  const body = bodyRead.value as Partial<SettingsPayload>;
+
+  const stringFields = ["promptPayId", "emailTemplateSubject", "emailTemplateBody", "defaultCycleSendTime", "appDisplayName"] as const;
+  const booleanFields = ["includeAdminsInCollections", "adminSlipEmailsEnabled", "emailSendingEnabled", "ocrEnabled", "autoCyclesEnabled", "sendCycleNoticesInstantly"] as const;
+  if (stringFields.some((key) => body[key] !== undefined && typeof body[key] !== "string") ||
+      booleanFields.some((key) => body[key] !== undefined && typeof body[key] !== "boolean") ||
+      (body.treasuryOpeningBalanceBaht !== undefined && typeof body.treasuryOpeningBalanceBaht !== "number")) {
+    return NextResponse.json({ error: "ข้อมูลการตั้งค่าไม่ถูกต้อง" }, { status: 400 });
+  }
 
   const promptPayResult = validatePromptPayId(body.promptPayId ?? "");
   if (!promptPayResult.valid) {

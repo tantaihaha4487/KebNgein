@@ -1,3 +1,4 @@
+import { readFormBody, UPLOAD_FORM_OVERHEAD_BYTES } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { AuthorizationError, requireActiveMember } from "@/lib/auth/session";
@@ -43,7 +44,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
     return NextResponse.json({ error: "รายการนี้ชำระเงินแล้ว" }, { status: 400 });
   }
 
-  const formData = await request.formData();
+  const bodyRead = await readFormBody(request, SLIP_MAX_SIZE_BYTES + UPLOAD_FORM_OVERHEAD_BYTES);
+  if (!bodyRead.ok) return bodyRead.response;
+  const formData = bodyRead.value;
   const file = formData.get("file");
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "กรุณาแนบไฟล์สลิป" }, { status: 400 });

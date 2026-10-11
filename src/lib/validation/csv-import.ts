@@ -1,5 +1,8 @@
 import { isValidStudentId, normalizeStudentId } from "@/lib/validation/student-id";
 
+export const CSV_IMPORT_MAX_BYTES = 2 * 1024 * 1024;
+export const CSV_IMPORT_MAX_ROWS = 10_000;
+
 const REQUIRED_COLUMNS = ["studentId", "fullName"] as const;
 const KNOWN_COLUMNS = new Set(["studentId", "fullName", "nickname", "email"]);
 
@@ -57,7 +60,21 @@ function parseCsvLine(line: string): string[] {
  * DB round trip and belongs in the API route calling this function.
  */
 export function validateCsvImport(csvText: string): CsvImportResult {
-  const lines = csvText.split(/\r\n|\r|\n/).filter((line) => line.trim() !== "");
+  if (csvText.length > CSV_IMPORT_MAX_BYTES || new TextEncoder().encode(csvText).byteLength > CSV_IMPORT_MAX_BYTES) {
+    return { ok: false, errors: [{ row: 0, message: "ไฟล์ CSV ต้องมีขนาดไม่เกิน 2 MB" }] };
+  }
+  const lines: string[] = [];
+  let start = 0;
+  for (let i = 0; i <= csvText.length; i++) {
+    if (i !== csvText.length && csvText[i] !== "\r" && csvText[i] !== "\n") continue;
+    const line = csvText.slice(start, i);
+    if (csvText[i] === "\r" && csvText[i + 1] === "\n") i++;
+    start = i + 1;
+    if (line.trim() !== "") lines.push(line);
+    if (lines.length > CSV_IMPORT_MAX_ROWS + 1) {
+      return { ok: false, errors: [{ row: 0, message: "นำเข้า CSV ได้ไม่เกิน 10,000 รายการต่อครั้ง" }] };
+    }
+  }
 
   if (lines.length === 0) {
     return { ok: false, errors: [{ row: 0, message: "ไฟล์ CSV ว่างเปล่า" }] };

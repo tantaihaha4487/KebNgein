@@ -1,9 +1,10 @@
+import { readFormBody, UPLOAD_FORM_OVERHEAD_BYTES } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
 import { StudentRecordModel } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
-import { validateCsvImport, type CsvImportRowError } from "@/lib/validation/csv-import";
+import { CSV_IMPORT_MAX_BYTES, validateCsvImport, type CsvImportRowError } from "@/lib/validation/csv-import";
 
 /**
  * Requirement §11.3: CSV import is all-or-nothing — every row (including
@@ -20,12 +21,20 @@ export async function POST(request: Request) {
     throw err;
   }
 
-  const formData = await request.formData();
+  const bodyRead = await readFormBody(request, CSV_IMPORT_MAX_BYTES + UPLOAD_FORM_OVERHEAD_BYTES);
+  if (!bodyRead.ok) {
+    const error = await bodyRead.response.json() as { error: string };
+    return NextResponse.json({ errors: [{ row: 0, message: error.error }] }, { status: bodyRead.response.status });
+  }
+  const formData = bodyRead.value;
   const file = formData.get("file");
   if (!(file instanceof File)) {
     return NextResponse.json({ errors: [{ row: 0, message: "กรุณาเลือกไฟล์ CSV" }] }, { status: 400 });
   }
 
+  if (file.size > CSV_IMPORT_MAX_BYTES) {
+    return NextResponse.json({ errors: [{ row: 0, message: "ไฟล์ CSV ต้องมีขนาดไม่เกิน 2 MB" }] }, { status: 413 });
+  }
   const csvText = await file.text();
   const parsed = validateCsvImport(csvText);
   if (!parsed.ok) {

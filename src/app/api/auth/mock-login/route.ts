@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import { encode } from "next-auth/jwt";
 import { z } from "zod";
@@ -25,7 +26,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const json = await request.json().catch(() => null);
+  const bodyRead = await readJsonBody(request);
+  if (!bodyRead.ok) return bodyRead.response;
+  const json = bodyRead.value;
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });

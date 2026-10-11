@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { z } from "zod";
@@ -24,7 +25,9 @@ export async function POST(request: Request) {
     throw err;
   }
 
-  const parsed = bulkApproveBody.safeParse(await request.json().catch(() => null));
+  const bodyRead = await readJsonBody(request);
+  if (!bodyRead.ok) return bodyRead.response;
+  const parsed = bulkApproveBody.safeParse(bodyRead.value);
   if (!parsed.success) {
     return NextResponse.json({ error: "กรุณาเลือกรายการที่ต้องการอนุมัติ" }, { status: 400 });
   }
