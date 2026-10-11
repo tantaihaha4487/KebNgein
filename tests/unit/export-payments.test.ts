@@ -69,6 +69,13 @@ describe("buildPaymentsCsv", () => {
     assert.equal(dataLine, `"สมชาย, ""ใจดี"""`);
   });
 
+  test("neutralizes formula-like text, including leading whitespace, while preserving negative money", () => {
+    for (const value of ["=1+1", "+1+1", "-1+1", "@SUM(A1)", "\t=1+1", " \uFEFF=1+1"]) {
+      const csv = buildPaymentsCsv([makeRow({ memberNote: value, resultingBalanceSatang: -10000 })], ["memberNote", "resultingBalance"]);
+      assert.equal(csv.split("\r\n")[1], `-100.00,'${value}`);
+    }
+  });
+
   test("unknown/tampered field keys are silently ignored", () => {
     const csv = buildPaymentsCsv([makeRow()], ["studentId", "not-a-real-field"]);
     const [header] = csv.split("\r\n");

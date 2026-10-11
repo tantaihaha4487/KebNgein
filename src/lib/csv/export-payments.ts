@@ -94,11 +94,14 @@ export const EXPORT_FIELD_DEFINITIONS: ExportFieldDefinition[] = [
 export const DEFAULT_EXPORT_FIELD_KEYS = EXPORT_FIELD_DEFINITIONS.filter((f) => f.defaultSelected).map((f) => f.key);
 
 /** RFC4180 field escaping: quote and double-up embedded quotes whenever the value needs it. */
-function escapeCsvField(value: string): string {
-  if (/[",\n\r]/.test(value)) {
-    return `"${value.replace(/"/g, '""')}"`;
+function escapeCsvField(value: string, isText = true): string {
+  // Quoting is CSV syntax, not spreadsheet formula neutralization. Preserve
+  // numeric money columns while forcing lower-trust text to remain literal.
+  const literal = isText && /^[\s\uFEFF]*[=+\-@]/u.test(value) ? `'${value}` : value;
+  if (/[",\n\r]/.test(literal)) {
+    return `"${literal.replace(/"/g, '""')}"`;
   }
-  return value;
+  return literal;
 }
 
 /**
@@ -110,9 +113,10 @@ export function buildPaymentsCsv(rows: PaymentExportRow[], selectedKeys: string[
   const selected = new Set(selectedKeys);
   const fields = EXPORT_FIELD_DEFINITIONS.filter((f) => selected.has(f.key));
 
+  const moneyKeys = new Set(["originalAmount", "creditApplied", "carriedDebt", "netAmountDue", "paidAmount", "resultingBalance", "ocrAmount"]);
   const lines = [fields.map((f) => escapeCsvField(f.label)).join(",")];
   for (const row of rows) {
-    lines.push(fields.map((f) => escapeCsvField(f.getValue(row))).join(","));
+    lines.push(fields.map((f) => escapeCsvField(f.getValue(row), !moneyKeys.has(f.key))).join(","));
   }
   return lines.join("\r\n");
 }
