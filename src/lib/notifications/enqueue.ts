@@ -1,4 +1,4 @@
-import type { Types } from "mongoose";
+import mongoose, { type Types } from "mongoose";
 import { dbConnect } from "@/lib/db/connect";
 import { NotificationJobModel, UserModel } from "@/lib/db/models";
 import { isDuplicateKeyError } from "@/lib/db/duplicate-key-error";
@@ -118,6 +118,7 @@ export type CreditAvailableTemplateData = {
 };
 
 export type EnqueueCreditAvailableNoticeInput = {
+  operationId?: Types.ObjectId | string;
   recipientUserId: Types.ObjectId | string;
   recipientEmail: string;
   templateData: CreditAvailableTemplateData;
@@ -129,20 +130,34 @@ export type EnqueueCreditAvailableNoticeInput = {
  * still open — never at collection creation, where §18.3 has already exhausted the credit
  * and the remaining spendable amount is always zero.
  *
- * Unlike collection notices there's no unique index backing this: credit can legitimately
- * arrive more than once for the same member, and each arrival is worth a fresh notice.
+ * Credit can arrive more than once for a member. Durable callers supply a distinct
+ * logical operation id per arrival, backed by the job's unique primary key.
  */
 export async function enqueueCreditAvailableNotice(
   input: EnqueueCreditAvailableNoticeInput
 ): Promise<void> {
   await dbConnect();
-  await NotificationJobModel.create({
-    type: "credit_available",
+  const row = {
+    type: "credit_available" as const,
     recipientEmail: input.recipientEmail,
     recipientUserId: input.recipientUserId,
     templateData: input.templateData,
     scheduledFor: new Date(),
-  });
+  };
+  if (!input.operationId) {
+    await NotificationJobModel.create(row);
+    return;
+  }
+  const id = new mongoose.Types.ObjectId(String(input.operationId));
+  try {
+    await NotificationJobModel.updateOne({ _id: id }, { $setOnInsert: row }, { upsert: true });
+  } catch (error) {
+    if (!isDuplicateKeyError(error)) throw error;
+  }
+  const stored = await NotificationJobModel.findById(id, { type: 1, recipientUserId: 1 }).lean();
+  if (!stored || stored.type !== "credit_available" || String(stored.recipientUserId) !== String(input.recipientUserId)) {
+    throw new Error("Notification operation id was reused for different input");
+  }
 }
 
 export type AdminSlipSubmittedTemplateData = {

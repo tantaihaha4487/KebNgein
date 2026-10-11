@@ -1,6 +1,20 @@
 import { Schema, model, models, type InferSchemaType, type Model } from "mongoose";
 import { PAYMENT_STATUSES } from "@/lib/constants";
 
+const pendingApprovalSchema = new Schema({
+  operationId: { type: Schema.Types.ObjectId, required: true },
+  actorUserId: { type: Schema.Types.ObjectId, required: true },
+  actorEmail: { type: String, default: "" },
+  slipSubmissionId: { type: Schema.Types.ObjectId, default: null },
+  paidAmountSatang: { type: Number, required: true },
+  netAmountDueSatang: { type: Number, required: true },
+  correctedOcr: { type: new Schema({
+    amountSatang: { type: Number, default: null },
+    dateTime: { type: Date, default: null },
+    referenceId: { type: String, default: null },
+  }, { _id: false }), default: null },
+}, { _id: false });
+
 const paymentSchema = new Schema(
   {
     collectionId: { type: Schema.Types.ObjectId, ref: "Collection", required: true, index: true },
@@ -11,6 +25,7 @@ const paymentSchema = new Schema(
     mutationRevision: { type: Number, default: 0 },
     lastBalanceOperationId: { type: Schema.Types.ObjectId, default: null },
     balanceInitializationPending: { type: Boolean, default: false },
+    pendingApproval: { type: pendingApprovalSchema, default: null },
     netAmountDueSatang: { type: Number, required: true },
     paidAmountSatang: { type: Number, default: 0 },
     status: { type: String, enum: PAYMENT_STATUSES, default: "unpaid" },

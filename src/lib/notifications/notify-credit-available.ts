@@ -8,12 +8,11 @@ import { enqueueCreditAvailableNotice } from "@/lib/notifications/enqueue";
  * admin adjustment), tell them it can be spent on whatever is still outstanding.
  *
  * Called only from the credit-increasing paths, and silently does nothing when there's no
- * usable credit or nothing open — so callers don't have to pre-check. Never throws into the
- * caller: an email that fails to enqueue must not roll back the balance change that already
- * committed, so failures are swallowed the same way the rest of the notification layer
- * treats enqueue as best-effort.
+ * usable credit or nothing open — so callers don't have to pre-check. Ordinary callers
+ * use best-effort enqueue. Durable callers pass an operationId, propagate failures and
+ * retain their own recovery journal without rolling back the committed balance.
  */
-export async function notifyCreditAvailable(userId: Types.ObjectId | string): Promise<void> {
+export async function notifyCreditAvailable(userId: Types.ObjectId | string, options: { operationId?: Types.ObjectId | string } = {}): Promise<void> {
   try {
     await dbConnect();
 
@@ -36,6 +35,7 @@ export async function notifyCreditAvailable(userId: Types.ObjectId | string): Pr
 
     const appUrl = process.env.APP_URL ?? "";
     await enqueueCreditAvailableNotice({
+      operationId: options.operationId,
       recipientUserId: user._id,
       recipientEmail: user.email,
       templateData: {
@@ -49,7 +49,9 @@ export async function notifyCreditAvailable(userId: Types.ObjectId | string): Pr
         paymentUrl: `${appUrl}/payments/${openPayments[0]._id}`,
       },
     });
-  } catch {
+  } catch (error) {
+    // Durable callers retain their journal and retry; existing callers remain best-effort.
+    if (options.operationId) throw error;
     // Best-effort: the balance change is already committed and must stand on its own.
   }
 }

@@ -6,6 +6,8 @@ import { writeLedgerEntry } from "@/lib/balance/ledger";
 import { writeAuditLog } from "@/lib/audit/log";
 import { notifyCreditAvailable } from "@/lib/notifications/notify-credit-available";
 import { dbConnect } from "@/lib/db/connect";
+import { createDeadline, type Deadline } from "@/lib/runtime/deadline";
+import { paymentRevisionFilter } from "@/lib/db/payment-revision";
 import { isValidPositiveAmountBaht, bahtToSatang } from "@/lib/validation/amount";
 
 export type PaymentApprovalAdmin = {
@@ -47,6 +49,7 @@ export async function approvePayment(input: ApprovePaymentInput): Promise<Approv
   }
 
   await dbConnect();
+  await recoverPendingApproval(paymentId);
   const payment = await PaymentModel.findById(paymentId);
   if (!payment) {
     return { ok: false, status: 404, error: "ไม่พบรายการที่ต้องตรวจสอบ", paymentId };
@@ -60,6 +63,9 @@ export async function approvePayment(input: ApprovePaymentInput): Promise<Approv
       _id: payment._id,
       status: "pending_review",
       activeSlipSubmissionId: input.expectedSlipSubmissionId,
+      pendingApproval: null,
+      netAmountDueSatang: payment.netAmountDueSatang,
+      ...paymentRevisionFilter(payment.mutationRevision ?? 0),
       ...(input.requireExactAmount ? {
         netAmountDueSatang: input.paidAmountSatang,
         "duplicateWarning.imageHash": { $ne: true },
@@ -74,6 +80,19 @@ export async function approvePayment(input: ApprovePaymentInput): Promise<Approv
         reviewedBy: new mongoose.Types.ObjectId(input.admin.id),
         reviewedAt: new Date(),
         adminReviewNote: input.note?.trim() || null,
+        pendingApproval: {
+          operationId: new mongoose.Types.ObjectId(),
+          actorUserId: new mongoose.Types.ObjectId(input.admin.id),
+          actorEmail: input.admin.email ?? "",
+          slipSubmissionId: input.expectedSlipSubmissionId,
+          paidAmountSatang: input.paidAmountSatang,
+          netAmountDueSatang: payment.netAmountDueSatang,
+          correctedOcr: input.correctedOcr ? {
+            amountSatang: isValidPositiveAmountBaht(input.correctedOcr.amountBaht) ? bahtToSatang(input.correctedOcr.amountBaht) : null,
+            dateTime: input.correctedOcr.dateTime && !Number.isNaN(Date.parse(input.correctedOcr.dateTime)) ? new Date(input.correctedOcr.dateTime) : null,
+            referenceId: input.correctedOcr.referenceId?.trim() || null,
+          } : null,
+        },
       },
     },
     { returnDocument: "after" }
@@ -88,61 +107,90 @@ export async function approvePayment(input: ApprovePaymentInput): Promise<Approv
     };
   }
 
-  // Apply OCR corrections only after the CAS, so a losing request cannot alter the winner's slip.
-  if (approved.activeSlipSubmissionId && input.correctedOcr) {
-    const corrected = input.correctedOcr;
-    await SlipSubmissionModel.findByIdAndUpdate(approved.activeSlipSubmissionId, {
-      $set: {
-        "adminCorrectedFields.amountSatang": isValidPositiveAmountBaht(corrected.amountBaht)
-          ? bahtToSatang(corrected.amountBaht)
-          : null,
-        "adminCorrectedFields.dateTime":
-          corrected.dateTime && !Number.isNaN(Date.parse(corrected.dateTime)) ? new Date(corrected.dateTime) : null,
-        "adminCorrectedFields.referenceId": corrected.referenceId?.trim() || null,
-      },
-    });
+  await recoverPendingApproval(approved._id);
+  return { ok: true, paymentId };
+}
+
+/** Finish accepted approval effects using durable identities; concurrent recovery is safe. */
+export async function recoverPendingApproval(paymentId: Types.ObjectId | string): Promise<void> {
+  await dbConnect();
+  const payment = await PaymentModel.findById(paymentId).lean();
+  const pending = payment?.pendingApproval;
+  if (!payment || !pending) return;
+  if (payment.status !== "paid" || payment.paidAmountSatang !== pending.paidAmountSatang ||
+      payment.netAmountDueSatang !== pending.netAmountDueSatang ||
+      String(payment.activeSlipSubmissionId) !== String(pending.slipSubmissionId)) {
+    throw new Error("Pending approval conflicts with payment state");
   }
-
-  // Computed from the CAS winner, not the earlier read. Apply-credit cannot change a payment while
-  // it is pending_review, so this returned document is the authoritative amount for this approval.
-  const delta = computeReviewBalanceDelta(approved.netAmountDueSatang, input.paidAmountSatang);
-
-  await syncCollectionCompletion(approved.collectionId, {
-    userId: input.admin.id,
-    email: input.admin.email ?? "",
-  });
-
+  if (pending.slipSubmissionId && pending.correctedOcr) {
+    await SlipSubmissionModel.updateOne(
+      { _id: pending.slipSubmissionId, paymentId: payment._id },
+      { $set: {
+        "adminCorrectedFields.amountSatang": pending.correctedOcr.amountSatang,
+        "adminCorrectedFields.dateTime": pending.correctedOcr.dateTime,
+        "adminCorrectedFields.referenceId": pending.correctedOcr.referenceId,
+      } }
+    );
+  }
+  const delta = computeReviewBalanceDelta(pending.netAmountDueSatang, pending.paidAmountSatang);
+  // Replay the financial effect before messages and derived collection state.
   if (delta.sourceType) {
-    const collection = await CollectionModel.findById(approved.collectionId, { title: 1 }).lean();
+    const collection = await CollectionModel.findById(payment.collectionId, { title: 1 }).lean();
     await writeLedgerEntry({
-      userId: approved.userId,
-      studentRecordId: approved.studentRecordId,
-      sourceType: delta.sourceType,
-      amountDeltaSatang: delta.amountDeltaSatang,
-      collectionId: approved.collectionId,
-      paymentId: approved._id,
+      operationId: pending.operationId,
+      userId: payment.userId, studentRecordId: payment.studentRecordId,
+      sourceType: delta.sourceType, amountDeltaSatang: delta.amountDeltaSatang,
+      collectionId: payment.collectionId, paymentId: payment._id,
       reason: `ส่วนต่างจากการตรวจสอบสลิป: ${collection?.title ?? ""}`,
-      actorUserId: input.admin.id,
+      actorUserId: pending.actorUserId,
     });
-
-    if (delta.sourceType === "overpayment") {
-      await notifyCreditAvailable(approved.userId);
-    }
   }
-
+  await syncCollectionCompletion(payment.collectionId, {
+    userId: String(pending.actorUserId), email: pending.actorEmail,
+  });
   await writeAuditLog({
-    actorUserId: input.admin.id,
-    actorEmail: input.admin.email ?? "",
-    category: "payment",
-    action: "approved",
-    entityType: "Payment",
-    entityId: approved._id,
+    operationId: pending.operationId,
+    actorUserId: String(pending.actorUserId), actorEmail: pending.actorEmail,
+    category: "payment", action: "approved", entityType: "Payment", entityId: payment._id,
     metadata: {
-      paidAmountSatang: input.paidAmountSatang,
-      netAmountDueSatang: approved.netAmountDueSatang,
+      paidAmountSatang: pending.paidAmountSatang,
+      netAmountDueSatang: pending.netAmountDueSatang,
       balanceDeltaSatang: delta.amountDeltaSatang,
     },
   });
+  if (delta.sourceType === "overpayment") {
+    await notifyCreditAvailable(payment.userId, { operationId: pending.operationId });
+  }
+  await PaymentModel.updateOne(
+    { _id: payment._id, "pendingApproval.operationId": pending.operationId },
+    { $set: { pendingApproval: null } }
+  );
+}
 
-  return { ok: true, paymentId };
+/** Bounded daily recovery, independent of the original admin's current session. */
+export async function recoverPendingApprovals(deadline: Deadline = createDeadline()) {
+  await dbConnect();
+  let attempted = 0;
+  let recovered = 0;
+  let failed = 0;
+  let afterId: Types.ObjectId | undefined;
+  while (!deadline.expired()) {
+    const payments = await PaymentModel.find(
+      { pendingApproval: { $ne: null }, ...(afterId ? { _id: { $gt: afterId } } : {}) },
+      { pendingApproval: 1 }
+    ).sort({ _id: 1 }).limit(25).lean();
+    if (payments.length === 0) break;
+    for (const payment of payments) {
+      if (deadline.expired()) break;
+      afterId = payment._id;
+      attempted++;
+      try {
+        await recoverPendingApproval(payment._id);
+        const current = await PaymentModel.findById(payment._id, { pendingApproval: 1 }).lean();
+        if (String(current?.pendingApproval?.operationId) !== String(payment.pendingApproval?.operationId)) recovered++;
+        else failed++;
+      } catch { failed++; }
+    }
+  }
+  return { attempted, recovered, failed, skippedForBudget: deadline.expired() };
 }
