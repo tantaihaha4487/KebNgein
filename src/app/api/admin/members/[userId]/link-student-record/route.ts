@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { unstable_update } from "@/auth";
 import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
-import { dbConnect } from "@/lib/db/connect";
-import { StudentRecordModel, UserModel } from "@/lib/db/models";
+import { linkStudentRecord } from "@/lib/onboarding/link-student-record";
 import { writeAuditLog } from "@/lib/audit/log";
 
 /**
@@ -41,39 +40,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     return errorRedirect("invalid-student-record");
   }
 
-  await dbConnect();
-  const targetUser = await UserModel.findById(userId);
-  if (!targetUser || targetUser.status !== "active") return errorRedirect("not-active");
-  if (targetUser.studentRecordId) return errorRedirect("already-has-student-record");
-
-  // Atomic conditional claim (not check-then-write), same shape as the approve flow:
-  // a disabled record, or one another user already holds, matches nothing.
-  const claimed = await StudentRecordModel.findOneAndUpdate(
-    {
-      _id: studentRecordId,
-      status: { $ne: "disabled" },
-      $or: [{ linkedUserId: null }, { linkedUserId: targetUser._id }],
-    },
-    { $set: { status: "linked", linkedUserId: targetUser._id } },
-    { returnDocument: "after" }
-  );
-  if (!claimed) return errorRedirect("student-record-unavailable");
-
-  const linkedUser = await UserModel.findOneAndUpdate(
-    { _id: targetUser._id, status: "active", studentRecordId: null },
-    { $set: { studentRecordId: claimed._id, submittedStudentId: claimed.studentId } },
-    { returnDocument: "after" }
-  );
-
-  if (!linkedUser) {
-    // Lost a race with another link/approval — release the claim rather than leave the
-    // record linked to a user that never got the pointer back.
-    await StudentRecordModel.findOneAndUpdate(
-      { _id: claimed._id, linkedUserId: targetUser._id },
-      { $set: { status: "available", linkedUserId: null } }
-    );
-    return errorRedirect("already-has-student-record");
-  }
+  const result = await linkStudentRecord(userId, studentRecordId);
+  if (!result.ok) return errorRedirect(result.error);
+  const claimed = result.record;
 
   await writeAuditLog({
     actorUserId: admin.id,
@@ -82,12 +51,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     action: "linked",
     entityType: "StudentRecord",
     entityId: claimed._id,
-    metadata: { userId: String(targetUser._id), studentId: claimed.studentId, viaAdminLink: true },
+    metadata: { userId: userId, studentId: claimed.studentId, viaAdminLink: true },
   });
 
   // The session carries no studentRecordId today, but an admin linking their own record
   // changes their billable state — refresh so nothing downstream reads stale claims.
-  if (String(targetUser._id) === admin.id) {
+  if (userId === admin.id) {
     await unstable_update({});
   }
 
