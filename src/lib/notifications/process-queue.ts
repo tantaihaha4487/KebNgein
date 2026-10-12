@@ -3,6 +3,7 @@ import {
   NotificationJobModel,
   NotificationLogModel,
   PaymentModel,
+  UserModel,
 } from "@/lib/db/models";
 import { getSettings } from "@/lib/settings/get-settings";
 import { sendEmail } from "@/lib/email/resend-client";
@@ -157,8 +158,24 @@ export async function processNotificationQueue({
       }
 
       const email = await renderJobEmail(job.type, templateData, settings);
+      let recipientEmail = job.recipientEmail;
+      if (job.recipientUserId) {
+        const recipient = await UserModel.findById(job.recipientUserId, { email: 1 }).lean();
+        const currentEmail = recipient?.email?.trim();
+        if (!currentEmail) {
+          job.status = "cancelled";
+          job.leaseExpiresAt = null;
+          job.lastError = "Recipient account is unavailable";
+          await job.save();
+          result.cancelled++;
+          continue;
+        }
+        recipientEmail = currentEmail;
+        job.recipientEmail = currentEmail;
+      }
+
       const sent = await send({
-        to: job.recipientEmail,
+        to: recipientEmail,
         subject: email.subject,
         html: email.html,
         text: email.text,

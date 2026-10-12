@@ -7,6 +7,7 @@ import {
   NotificationJobModel,
   NotificationLogModel,
   PaymentModel,
+  UserModel,
 } from "@/lib/db/models";
 import { processNotificationQueue } from "@/lib/notifications/process-queue";
 import { createDeadline } from "@/lib/runtime/deadline";
@@ -28,7 +29,8 @@ describe("processNotificationQueue leases and live payment data", () => {
       "notificationjobs",
       "notificationlogs",
       "collections",
-      "payments"
+      "payments",
+      "users"
     );
     await AppSettingsModel.create({
       _id: "app-settings",
@@ -157,6 +159,17 @@ describe("processNotificationQueue leases and live payment data", () => {
       memberSnapshot: [],
     });
     const userId = new mongoose.Types.ObjectId();
+    await UserModel.create({
+      _id: userId,
+      googleId: String(new mongoose.Types.ObjectId()),
+      email: "member@ubu.ac.th",
+      name: "สมาชิก",
+      role: "member",
+      status: "active",
+      studentRecordId: new mongoose.Types.ObjectId(),
+      balanceSatang: 0,
+      pdpaAcceptedAt: new Date(),
+    });
     const payment = await PaymentModel.create({
       collectionId: collection._id,
       userId,
@@ -222,5 +235,24 @@ describe("processNotificationQueue leases and live payment data", () => {
     });
     assert.equal(result.sent, 1);
     assert.match(subject, /50\.00/);
+  });
+
+  test("sends a queued notice to the user's current email", async () => {
+    const { job, payment } = await makeCollectionNotice("unpaid");
+    const currentEmail = "updated-member@ubu.ac.th";
+    await UserModel.updateOne({ _id: payment.userId }, { $set: { email: currentEmail } });
+    let recipient = "";
+
+    const result = await processNotificationQueue({
+      send: async (input) => {
+        recipient = input.to;
+        return { providerMessageId: "current-recipient" };
+      },
+      now: () => now,
+    });
+
+    assert.equal(result.sent, 1);
+    assert.equal(recipient, currentEmail);
+    assert.equal((await NotificationJobModel.findById(job._id).lean())?.recipientEmail, currentEmail);
   });
 });
