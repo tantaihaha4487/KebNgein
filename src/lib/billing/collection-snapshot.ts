@@ -1,16 +1,18 @@
 import { dbConnect } from "@/lib/db/connect";
 import { UserModel } from "@/lib/db/models";
 import { getSettings } from "@/lib/settings/get-settings";
-import type { UserRole, UserStatus } from "@/lib/constants";
+import type { StudentRecordStatus, UserRole, UserStatus } from "@/lib/constants";
 
 export type EligibilityInput = {
   status: UserStatus;
   role: UserRole;
   studentRecordId: unknown;
+  studentRecordStatus: StudentRecordStatus | null;
 };
 
 /**
- * Requirement §12: every active member is included by default; admins are
+ * Requirement §11.5/§12: every active member with a non-disabled linked record
+ * is included by default; admins are
  * included only if the setting is on AND they have a linked Student Record
  * (a bootstrap admin auto-activated with no Student Record — see
  * match-student-id.ts's "bootstrap-active" outcome — is never billable).
@@ -21,6 +23,7 @@ export function isEligibleForCollection(
 ): boolean {
   if (user.status !== "active") return false;
   if (user.studentRecordId == null) return false;
+  if (user.studentRecordStatus === "disabled") return false;
   if (user.role === "admin") return settings.includeAdminsInCollections;
   return true;
 }
@@ -45,7 +48,7 @@ export async function getEligibleMembers(): Promise<MemberSnapshotEntry[]> {
     studentRecordId: { $ne: null },
     ...roleFilter,
   })
-    .populate("studentRecordId", "studentId")
+    .populate("studentRecordId", "studentId status")
     .lean();
 
   const snapshots: MemberSnapshotEntry[] = [];
@@ -53,8 +56,18 @@ export async function getEligibleMembers(): Promise<MemberSnapshotEntry[]> {
     // A dangling reference (linked StudentRecord deleted without clearing
     // User.studentRecordId) makes populate resolve to null — skip rather
     // than crash; such a user has no real studentId to bill against.
-    const studentRecord = user.studentRecordId as unknown as { _id: unknown; studentId: string } | null;
+    const studentRecord = user.studentRecordId as unknown as {
+      _id: unknown;
+      studentId: string;
+      status: StudentRecordStatus;
+    } | null;
     if (!studentRecord) continue;
+    if (!isEligibleForCollection({
+      status: user.status,
+      role: user.role,
+      studentRecordId: studentRecord._id,
+      studentRecordStatus: studentRecord.status,
+    }, settings)) continue;
 
     snapshots.push({
       userId: String(user._id),

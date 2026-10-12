@@ -127,6 +127,33 @@ describe("recurring collection notice scheduling", () => {
     );
   });
 
+  test("excludes an active user whose linked Student Record is disabled", async () => {
+    const userId = new mongoose.Types.ObjectId();
+    const disabledRecord = await StudentRecordModel.create({
+      studentId: "60123456780",
+      fullName: "ทดสอบ ปิดสถานะ",
+      status: "disabled",
+      linkedUserId: userId,
+    });
+    await UserModel.create({
+      _id: userId,
+      googleId: String(new mongoose.Types.ObjectId()),
+      email: `disabled-roster-${new mongoose.Types.ObjectId()}@ubu.ac.th`,
+      name: "ทดสอบ ปิดสถานะ",
+      role: "member",
+      status: "active",
+      studentRecordId: disabledRecord._id,
+      studentId: disabledRecord.studentId,
+      balanceSatang: 0,
+      pdpaAcceptedAt: new Date(),
+    });
+
+    const result = await create("urgent");
+
+    assert.equal(result.memberCount, 1);
+    assert.equal(result.totalOriginalAmountSatang, 10000);
+  });
+
   test("defaults to sending instantly when the field is missing (pre-existing settings doc)", async () => {
     await AppSettingsModel.findOneAndUpdate(
       { _id: APP_SETTINGS_ID },
