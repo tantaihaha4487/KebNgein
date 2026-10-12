@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
 import { NotificationJobModel } from "@/lib/db/models";
+import { retryNotificationJob } from "@/lib/notifications/retry-job";
 import { writeAuditLog } from "@/lib/audit/log";
 
 /** Requirement §20.4/§20.5: admin manually retries a terminally-failed (or setting-cancelled) notification job. */
@@ -25,25 +26,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ job
   };
 
   await dbConnect();
-  const job = await NotificationJobModel.findById(jobId);
-  if (!job) return errorRedirect("not-found");
-  const leaseExpired =
-    job.status === "processing" &&
-    (!job.leaseExpiresAt || job.leaseExpiresAt <= new Date());
-  if (
-    job.status !== "failed" &&
-    job.status !== "cancelled" &&
-    !leaseExpired
-  ) {
-    return errorRedirect("not-retryable");
+  const job = await retryNotificationJob(jobId);
+  if (!job) {
+    const exists = await NotificationJobModel.exists({ _id: jobId });
+    return errorRedirect(exists ? "not-retryable" : "not-found");
   }
-
-  job.status = "queued";
-  job.attempts = 0;
-  job.lastError = null;
-  job.leaseExpiresAt = null;
-  job.scheduledFor = new Date();
-  await job.save();
 
   await writeAuditLog({
     actorUserId: admin.id,
