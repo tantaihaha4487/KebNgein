@@ -1,21 +1,22 @@
 import mongoose from "mongoose";
+import { redactMongoUri } from "@/lib/db/mongo-uri";
 
 async function checkUri(label: string, uri: string | undefined) {
   if (!uri) {
     console.log(`  ${label}: NOT SET`);
     return false;
   }
+  const safeUri = redactMongoUri(uri);
   try {
     const conn = await mongoose.createConnection(uri, {
       serverSelectionTimeoutMS: 3000,
     }).asPromise();
     await conn.close();
-    console.log(`  ${label}: OK (${uri})`);
+    console.log(`  ${label}: OK (${safeUri})`);
     return true;
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.log(`  ${label}: FAILED (${uri})`);
-    console.log(`    ${message.split("\n")[0]}`);
+    console.log(`  ${label}: FAILED (${safeUri})`);
+    console.log("    Connection details omitted.");
     return false;
   }
 }
