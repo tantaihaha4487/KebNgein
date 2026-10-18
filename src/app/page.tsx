@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { ACTIVE_HOME_REDIRECT } from "@/lib/auth/home-path";
 import { auth, signIn } from "@/auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,9 +8,9 @@ import { FadeIn } from "@/components/motion/fade-in";
 export default async function LandingPage() {
   const session = await auth();
   if (session?.user) {
-    const { status, role } = session.user;
+    const { status } = session.user;
     if (status === "active") {
-      redirect(role === "admin" ? "/admin" : "/dashboard");
+      redirect(ACTIVE_HOME_REDIRECT);
     }
     if (status === "rejected") redirect("/onboarding/rejected");
     if (status === "pending") redirect("/onboarding/pending");

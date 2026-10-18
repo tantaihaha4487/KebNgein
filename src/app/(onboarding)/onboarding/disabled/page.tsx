@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { ACTIVE_HOME_REDIRECT } from "@/lib/auth/home-path";
 import { auth } from "@/auth";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FadeIn } from "@/components/motion/fade-in";
@@ -8,8 +9,8 @@ export default async function OnboardingDisabledPage() {
   const session = await auth();
   if (!session?.user) redirect("/");
 
-  const { status, role } = session.user;
-  if (status === "active") redirect(role === "admin" ? "/admin" : "/dashboard");
+  const { status } = session.user;
+  if (status === "active") redirect(ACTIVE_HOME_REDIRECT);
   if (status === "onboarding") redirect("/onboarding");
   if (status === "pending") redirect("/onboarding/pending");
   if (status === "rejected") redirect("/onboarding/rejected");

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { ACTIVE_HOME_REDIRECT } from "@/lib/auth/home-path";
 import { auth, signOut } from "@/auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,8 +12,8 @@ export default async function OnboardingPendingPage() {
   const session = await auth();
   if (!session?.user) redirect("/");
 
-  const { status, role } = session.user;
-  if (status === "active") redirect(role === "admin" ? "/admin" : "/dashboard");
+  const { status } = session.user;
+  if (status === "active") redirect(ACTIVE_HOME_REDIRECT);
   if (status === "onboarding") redirect("/onboarding");
   if (status === "rejected") redirect("/onboarding/rejected");
 

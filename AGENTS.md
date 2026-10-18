@@ -207,15 +207,23 @@ scripts/
   callbacks). `authConfig.callbacks.authorized` is spread into both.
 - Session strategy is **JWT with no database adapter** — we own the `User` model
   directly; an adapter would create a second parallel Auth.js-managed schema.
-- `jwt` callback only hits the DB on initial sign-in (`account` present) or an
-  explicit `trigger === 'update'` call. Call `useSession().update()` client-side after
-  onboarding transitions or admin approval to refresh a stale session without forcing
-  re-login. **Must pass an (even empty) object** — `update({})`, not `update()`. With
-  no argument at all, next-auth's client silently falls back to a plain GET session
-  refetch and never sets `trigger: "update"`, so the jwt callback's DB re-read never
-  runs and the stale claims are returned unchanged. Server-side call sites (e.g.
-  `unstable_update({})` in a Route Handler after mutating the current user's own row)
-  aren't affected — this gotcha is specific to the client `useSession().update` hook.
+- The `jwt` callback (`src/auth.ts`) re-reads role/status/studentRecordId from the DB
+  on **every** Node-side call — `auth()`, `GET`/`POST /api/auth/session`,
+  `unstable_update({})`. It used to read only on sign-in or `trigger === "update"`, but
+  Auth.js re-issues the cookie on every session GET and the last response to land wins:
+  `SessionProvider`'s mount-time refetch racing `POST /api/onboarding/student-id`'s
+  `unstable_update({})` put the pre-transition `onboarding` claim back into the cookie.
+  Now a stale cookie repairs itself on the next call. `useSession().update({})` still
+  works for forcing an immediate refresh (pass an object — bare `update()` is a plain
+  GET refetch, which now also refreshes, but `update({})` is the explicit form).
+- Middleware's edge instance has no jwt callback, so it still routes on the cookie
+  as-is, while server components see fresh DB claims but **cannot write cookies**. A
+  status page that finds the user newly active must not `redirect("/dashboard")`
+  directly — middleware, still reading `pending`, sends them straight back: a loop.
+  Redirect to `ACTIVE_HOME_REDIRECT` (`/api/auth/refresh`, `lib/auth/home-path.ts`)
+  instead; it rewrites the cookie from the DB, then redirects to `homePathFor()` the
+  fresh status. `tests/unit/home-path.test.ts` fails if a page redirects to
+  `/dashboard`/`/admin` directly.
 - `middleware.ts` is intentionally still used (not renamed to `proxy.ts`) — Next 16
   deprecated but did not remove it, and Auth.js v5's documented middleware pattern
   relies on it. Revisit if a future next-auth release requires `proxy.ts`.

@@ -137,11 +137,15 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
 
       return true;
     },
-    async jwt({ token, account, trigger }) {
-      // Only hit the DB on initial sign-in (account present) or an explicit
-      // session.update() call (used after onboarding/admin-approval transitions).
-      // Otherwise reuse the cached claims already on the token.
-      if (!account && trigger !== "update") return token;
+    async jwt({ token, account }) {
+      // Re-read role/status on every Node-side call, not just sign-in/update().
+      // Auth.js re-issues the cookie on every GET /api/auth/session and the last
+      // response to land wins — so a session refetch racing a route handler's
+      // unstable_update({}) used to put the pre-transition claims back. Reading
+      // the DB each time makes any stale cookie repair itself on the next call.
+      // Middleware's edge instance has no jwt callback and still sees the cookie
+      // as-is; see /api/auth/refresh for the redirect that bridges the two.
+      if (!account && !token.uid) return token;
 
       await dbConnect();
       const dbUser = await UserModel.findOne(

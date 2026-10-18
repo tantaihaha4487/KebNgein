@@ -7,10 +7,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
 /**
- * The session JWT only refreshes on sign-in or an explicit update() call
- * (see AGENTS.md Auth.js v5 gotchas), so a member whose admin approved/rejected
- * them while this page was open needs a manual nudge to pick up the new
- * status without signing out and back in.
+ * Middleware routes on the session cookie, which only picks up a new status when
+ * something re-issues it (see AGENTS.md Auth.js v5 gotchas). A member whose admin
+ * approved/rejected them while this page was open gets a manual nudge to rewrite it
+ * now, without signing out and back in.
  */
 export function PendingStatusRefresher() {
   const { update } = useSession();
@@ -21,9 +21,8 @@ export function PendingStatusRefresher() {
   async function handleCheck() {
     setChecking(true);
     try {
-      // update() must be called with an (even empty) object argument — with no
-      // arguments at all it silently degrades to a plain GET session refetch
-      // and never reaches the jwt callback's trigger==="update" DB re-read.
+      // Pass an (even empty) object: bare update() silently degrades to a plain
+      // GET session refetch instead of the explicit trigger==="update" POST.
       const session = await update({});
       const status = session?.user?.status;
       const role = session?.user?.role;
