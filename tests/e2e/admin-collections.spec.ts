@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, type BrowserContext, type Locator } from "@playwright/test";
+import { test, expect, type BrowserContext } from "@playwright/test";
 import { loginAs } from "./helpers/login";
+import { clickUntilVisible } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import {
   createActiveLinkedMember,
@@ -9,19 +10,6 @@ import {
   deleteBillingCycle,
   deleteCollectionsByTitle,
 } from "./helpers/billing";
-
-/**
- * Right after a fresh page load/navigation, a button can be present in the
- * SSR HTML before React finishes hydrating its click handler — Playwright's
- * click lands as a no-op in that narrow window. Retries the click until the
- * expected dialog actually opens, instead of failing on a hydration race.
- */
-async function clickUntilVisible(trigger: Locator, target: Locator): Promise<void> {
-  await expect(async () => {
-    await trigger.click();
-    await expect(target).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 10_000 });
-}
 
 function randomStudentId(): string {
   return Array.from({ length: 11 }, () => Math.floor(Math.random() * 10)).join("");
@@ -162,7 +150,8 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
 
       await confirmDialog.getByRole("button", { name: "ยืนยันสร้างรายการ" }).click();
 
-      await expect(page).toHaveURL(/\/admin\/collections\/[a-f0-9]+$/);
+      // Creating bills every eligible member, then dev-compiles the detail route — see smoke.spec.ts.
+      await expect(page).toHaveURL(/\/admin\/collections\/[a-f0-9]+$/, { timeout: 30_000 });
       await expect(page.getByRole("heading", { name: title })).toBeVisible();
       const memberRow = page.locator("tbody tr").filter({ hasText: member.studentId });
       await expect(memberRow).toContainText("ยังไม่จ่าย");
@@ -198,7 +187,8 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
       const confirmDialog = page.getByRole("alertdialog");
       await clickUntilVisible(page.getByRole("button", { name: "ตรวจสอบก่อนสร้างรายการ" }), confirmDialog);
       await confirmDialog.getByRole("button", { name: "ยืนยันสร้างรายการ" }).click();
-      await expect(page).toHaveURL(/\/admin\/collections\/[a-f0-9]+$/);
+      // Creating bills every eligible member, then dev-compiles the detail route — see smoke.spec.ts.
+      await expect(page).toHaveURL(/\/admin\/collections\/[a-f0-9]+$/, { timeout: 30_000 });
       await expect(page.getByRole("heading", { name: title })).toBeVisible();
     }
 
@@ -233,7 +223,8 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
       await clickUntilVisible(page.getByRole("button", { name: "ตรวจสอบก่อนสร้างรายการ" }), confirmDialog);
       await confirmDialog.getByRole("button", { name: "ยืนยันสร้างรายการ" }).click();
 
-      await expect(page).toHaveURL(/\/admin\/collections\/[a-f0-9]+$/);
+      // Creating bills every eligible member, then dev-compiles the detail route — see smoke.spec.ts.
+      await expect(page).toHaveURL(/\/admin\/collections\/[a-f0-9]+$/, { timeout: 30_000 });
       const memberRow = page.locator("tbody tr").filter({ hasText: member.studentId });
       await expect(memberRow).toContainText("จ่ายด้วยเครดิต");
     } finally {

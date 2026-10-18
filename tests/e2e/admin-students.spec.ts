@@ -1,7 +1,21 @@
 import { randomUUID } from "node:crypto";
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { loginAs } from "./helpers/login";
+import { clickUntilVisible } from "./helpers/ui";
 import { createAvailableStudentRecord, createLinkedStudentRecord, deleteStudentRecord } from "./helpers/student-record";
+
+/**
+ * The confirm button natively POSTs and the route 303s back to the same /admin/students URL,
+ * so there is no URL change to wait on. Asserting mid-reload can catch the outgoing and the
+ * incoming document's rows together; wait for the POST and the replacement page to load.
+ */
+async function submitToggle(page: Page, confirmButton: Locator): Promise<void> {
+  await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith("/toggle-status") && response.request().method() === "POST"),
+    confirmButton.click(),
+  ]);
+  await page.waitForLoadState("load");
+}
 
 function randomStudentId(): string {
   return Array.from({ length: 11 }, () => Math.floor(Math.random() * 10)).join("");
@@ -87,14 +101,15 @@ test.describe("admin student records", () => {
     try {
       await page.goto("/admin/students");
       let row = page.locator("tbody tr").filter({ hasText: studentId });
-      await row.getByRole("button", { name: "ปิดใช้งาน" }).click();
-      await page.getByRole("button", { name: "ยืนยัน" }).click();
+      const confirmButton = page.getByRole("button", { name: "ยืนยัน" });
+      await clickUntilVisible(row.getByRole("button", { name: "ปิดใช้งาน" }), confirmButton);
+      await submitToggle(page, confirmButton);
 
       row = page.locator("tbody tr").filter({ hasText: studentId });
       await expect(row).toContainText("ปิดใช้งาน");
 
-      await row.getByRole("button", { name: "เปิดใช้งาน" }).click();
-      await page.getByRole("button", { name: "ยืนยัน" }).click();
+      await clickUntilVisible(row.getByRole("button", { name: "เปิดใช้งาน" }), confirmButton);
+      await submitToggle(page, confirmButton);
 
       row = page.locator("tbody tr").filter({ hasText: studentId });
       await expect(row).toContainText("พร้อมเชื่อมบัญชี");

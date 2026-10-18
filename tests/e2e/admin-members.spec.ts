@@ -1,16 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Locator } from "@playwright/test";
 import { loginAs } from "./helpers/login";
+import { clickUntilVisible } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { deleteMockUser } from "./helpers/billing";
-
-/** Same hydration-race guard the collections spec uses. */
-async function clickUntilVisible(trigger: Locator, target: Locator): Promise<void> {
-  await expect(async () => {
-    await trigger.click();
-    await expect(target).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 10_000 });
-}
 
 function randomStudentId(): string {
   return Array.from({ length: 11 }, () => Math.floor(Math.random() * 10)).join("");
@@ -205,8 +198,11 @@ test("a waiting request shows a count on the สมาชิก nav item", async
       await expect(page.locator("tbody tr").filter({ hasText: pendingEmail })).toBeVisible();
 
       // And the members tab is still one click away, with the admin in it.
-      await tabs.getByRole("link", { name: /^สมาชิก/ }).click();
-      await expect(page).toHaveURL(/\/admin\/members\?tab=members$/);
+      // A link clicked mid-hydration can be swallowed; re-clicking a link is harmless.
+      await expect(async () => {
+        await tabs.getByRole("link", { name: /^สมาชิก/ }).click({ timeout: 2000 });
+        await expect(page).toHaveURL(/\/admin\/members\?tab=members$/, { timeout: 3000 });
+      }).toPass({ timeout: 20_000 });
       await expect(page.locator("tbody tr").filter({ hasText: adminEmail })).toBeVisible();
     } finally {
       await pendingContext.close();

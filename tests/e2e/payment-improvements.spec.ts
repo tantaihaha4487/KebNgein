@@ -245,8 +245,10 @@ test.describe("payment workflow improvements", () => {
         await expect(page.getByRole("link", { name: "ตั้งค่า PromptPay" })).toHaveAttribute("href", "/admin/settings#promptPayId");
         await expect(page.getByRole("link", { name: /ผู้ใช้รอตรวจสอบ/ })).toBeVisible();
         await expect(page.getByRole("link", { name: /สลิปรอตรวจสอบ/ })).toBeVisible();
-        const overdueCount = page.getByText("0 รายการ", { exact: true });
-        await expect(overdueCount).toBeVisible();
+        // Overdue is counted across every collection in the shared, parallel test DB, so
+        // other specs' fixtures move it — check the tile renders a count, not a specific one.
+        const overdueCount = page.getByText("รายการเกินกำหนด", { exact: true }).locator("xpath=following-sibling::p[1]");
+        await expect(overdueCount).toHaveText(/^[\d,]+ รายการ$/);
         if (captureScreenshots) {
           await captureUiScreenshot(page, path.join(screenshotDir, `admin-dashboard-${width}.png`));
         }

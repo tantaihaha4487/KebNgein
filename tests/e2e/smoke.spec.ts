@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { test, expect, type Locator } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers/login";
+import { clickUntilVisible } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteMockUser, deleteCollectionsByTitle } from "./helpers/billing";
 
@@ -14,14 +15,6 @@ import { createActiveLinkedMember, deleteMockUser, deleteCollectionsByTitle } fr
 // boundary, neither of which had prior e2e coverage.
 
 const SLIP_FIXTURE = path.join(__dirname, "..", "..", "public", "icons", "favicon-32.png");
-
-/** Same hydration-race guard used in admin-collections.spec.ts. */
-async function clickUntilVisible(trigger: Locator, target: Locator): Promise<void> {
-  await expect(async () => {
-    await trigger.click();
-    await expect(target).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 10_000 });
-}
 
 function randomStudentId(): string {
   return Array.from({ length: 11 }, () => Math.floor(Math.random() * 10)).join("");
@@ -97,6 +90,7 @@ test.describe("smoke", () => {
         await page.goto("/dashboard");
         await page.getByRole("link", { name: new RegExp(collectionTitle) }).click();
         await expect(page.getByRole("heading", { name: collectionTitle })).toBeVisible({ timeout: 30_000 });
+        const projectViewport = page.viewportSize();
         await page.setViewportSize({ width: 390, height: 844 });
 
         const submitButton = page.getByRole("button", { name: "ส่งสลิป" });
@@ -179,6 +173,9 @@ test.describe("smoke", () => {
         // Collection query. Log back in as the same admin (replaces the
         // outsider/member session cookie in this context) and load it.
         await loginAs(context, { email: adminEmail, name: "E2E Smoke Admin", role: "admin", status: "active" });
+        // The review table only renders at xl; below that it is a card list, so the 390px
+        // viewport from the slip-upload checks would leave every `tbody tr` hidden.
+        if (projectViewport) await page.setViewportSize(projectViewport);
         await page.goto("/admin/payments");
         await expect(page.getByRole("heading", { name: "ตรวจสอบสลิป" })).toBeVisible({ timeout: 30_000 });
         // Scoped by studentId too: the collection applies to every eligible

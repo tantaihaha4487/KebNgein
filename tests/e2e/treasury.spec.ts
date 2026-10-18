@@ -186,7 +186,8 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
       // Voiding is not deleting: the row stays visible, with its reason, for transparency.
       const voidedRow = treasuryEntry(page, title);
       await expect(voidedRow).toBeVisible();
-      await expect(voidedRow).toContainText("ยกเลิกแล้ว");
+      // First hit of the void route compiles it under `next dev`; give it room.
+      await expect(voidedRow).toContainText("ยกเลิกแล้ว", { timeout: 20_000 });
       await expect(voidedRow).toContainText("บันทึกยอดผิด");
       // The void control is gone — an entry cannot be voided twice from the UI.
       await expect(voidedRow.getByRole("button", { name: "ยกเลิก" })).toHaveCount(0);

@@ -10,7 +10,7 @@ import mongoose from "mongoose";
  */
 let connection: Promise<typeof mongoose> | null = null;
 
-function assertSafeTestUri(uri: string | undefined): asserts uri is string {
+export function assertSafeTestUri(uri: string | undefined): asserts uri is string {
   if (!uri) {
     throw new Error("MONGODB_TEST_URI is not set — required for E2E DB fixtures.");
   }
