@@ -5,9 +5,13 @@ import { dbConnect } from "@/lib/db/connect";
 import { StudentRecordModel } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
 import { isValidStudentId, normalizeStudentId } from "@/lib/validation/student-id";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 /** Requirement §11.2: admins can manually add a Student Record; studentId must be unique. */
 export async function POST(request: Request) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let admin;
   try {
     admin = await requireAdmin();

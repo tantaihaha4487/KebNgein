@@ -2,9 +2,13 @@ import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { AuthorizationError, requireActiveMember } from "@/lib/auth/session";
 import { applyMemberCredit } from "@/lib/billing/apply-member-credit";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 /** Requirement §18.6: member spends their own credit on an open payment, from the web only. */
-export async function POST(_request: Request, { params }: { params: Promise<{ paymentId: string }> }) {
+export async function POST(request: Request, { params }: { params: Promise<{ paymentId: string }> }) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let user;
   try {
     user = await requireActiveMember();

@@ -5,12 +5,16 @@ import { dbConnect } from "@/lib/db/connect";
 import { UserModel } from "@/lib/db/models";
 import { recomputeUserBalance } from "@/lib/balance/ledger";
 import { writeAuditLog } from "@/lib/audit/log";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 /** Deliberate admin repair of the balance cache from its ledger source of truth. */
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ userId: string }> }
 ) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let admin;
   try {
     admin = await requireAdmin();

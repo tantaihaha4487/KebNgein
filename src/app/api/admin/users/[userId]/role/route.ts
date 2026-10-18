@@ -6,6 +6,7 @@ import { dbConnect } from "@/lib/db/connect";
 import { UserModel } from "@/lib/db/models";
 import { USER_ROLES, type UserRole } from "@/lib/constants";
 import { writeAuditLog } from "@/lib/audit/log";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 function isUserRole(value: string): value is UserRole {
   return (USER_ROLES as readonly string[]).includes(value);
@@ -13,6 +14,9 @@ function isUserRole(value: string): value is UserRole {
 
 /** Requirement §8.1: grant/revoke admin role for active users, never removing the last admin. */
 export async function POST(request: Request, { params }: { params: Promise<{ userId: string }> }) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let admin;
   try {
     admin = await requireAdmin();

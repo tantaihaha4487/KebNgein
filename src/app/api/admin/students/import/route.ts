@@ -5,12 +5,16 @@ import { dbConnect } from "@/lib/db/connect";
 import { StudentRecordModel } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
 import { CSV_IMPORT_MAX_BYTES, validateCsvImport, type CsvImportRowError } from "@/lib/validation/csv-import";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 /**
  * Requirement §11.3: CSV import is all-or-nothing — every row (including
  * against existing DB studentIds) is validated before anything is written.
  */
 export async function POST(request: Request) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let admin;
   try {
     admin = await requireAdmin();

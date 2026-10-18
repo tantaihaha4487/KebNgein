@@ -6,9 +6,13 @@ import { BillingCycleModel } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
 import { bahtToSatang, isValidPositiveAmountBaht } from "@/lib/validation/amount";
 import { DEFAULT_DUE_IN_DAYS } from "@/lib/constants";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 /** Requirement §13.2: create a recurring billing cycle. */
 export async function POST(request: Request) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let admin;
   try {
     admin = await requireAdmin();

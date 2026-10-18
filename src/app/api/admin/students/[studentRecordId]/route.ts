@@ -5,6 +5,7 @@ import { dbConnect } from "@/lib/db/connect";
 import { StudentRecordModel } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
 import { isValidStudentId, normalizeStudentId } from "@/lib/validation/student-id";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 /**
  * Requirement §11.2: edit a Student Record. Linked records must not have
@@ -12,6 +13,9 @@ import { isValidStudentId, normalizeStudentId } from "@/lib/validation/student-i
  * ("available") records may have studentId edited.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ studentRecordId: string }> }) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let admin;
   try {
     admin = await requireAdmin();

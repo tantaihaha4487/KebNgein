@@ -5,9 +5,13 @@ import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, UserModel } from "@/lib/db/models";
 import { enqueueManualResend } from "@/lib/notifications/enqueue";
 import { writeAuditLog } from "@/lib/audit/log";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 /** Rebuilds and queues the editable collection notice from current payment/collection data. */
-export async function POST(_request: Request, { params }: { params: Promise<{ paymentId: string }> }) {
+export async function POST(request: Request, { params }: { params: Promise<{ paymentId: string }> }) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let admin;
   try {
     admin = await requireAdmin();

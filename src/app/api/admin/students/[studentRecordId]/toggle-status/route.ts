@@ -3,9 +3,13 @@ import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
 import { StudentRecordModel } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 /** Requirement §11.5: admins can archive/deactivate (and reactivate) a Student Record. */
 export async function POST(request: Request, { params }: { params: Promise<{ studentRecordId: string }> }) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let admin;
   try {
     admin = await requireAdmin();

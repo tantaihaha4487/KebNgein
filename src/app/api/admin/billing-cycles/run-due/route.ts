@@ -3,9 +3,13 @@ import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
 import { runDueCycles } from "@/lib/billing/run-due-cycles";
 import { reconcileCollectionStatuses } from "@/lib/billing/collection-completion";
 import { writeAuditLog } from "@/lib/audit/log";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 /** Requirement §13.4: manual fallback using the exact same logic as the cron route. */
 export async function POST(request: Request) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let admin;
   try {
     admin = await requireAdmin();

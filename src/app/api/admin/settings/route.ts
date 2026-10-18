@@ -8,6 +8,7 @@ import { validatePromptPayId, maskPromptPayId } from "@/lib/validation/promptpay
 import { validateEmailTemplate, formatEmailTemplateError } from "@/lib/email/template";
 import { getSettings } from "@/lib/settings/get-settings";
 import { bahtToSatang, isValidAmountBaht, satangToBaht } from "@/lib/validation/amount";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 type SettingsPayload = {
   promptPayId: string;
@@ -29,6 +30,9 @@ function isTimeOfDay(value: unknown): value is string {
 }
 
 export async function POST(request: Request) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let admin;
   try {
     admin = await requireAdmin();

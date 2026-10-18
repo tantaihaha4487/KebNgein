@@ -4,11 +4,15 @@ import { NextResponse } from "next/server";
 import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
 import { writeAuditLog } from "@/lib/audit/log";
 import { voidTreasuryEntry } from "@/lib/treasury/entries";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ entryId: string }> }
 ) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let admin;
   try {
     admin = await requireAdmin();

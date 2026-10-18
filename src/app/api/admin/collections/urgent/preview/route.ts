@@ -8,9 +8,13 @@ import { renderEmailTemplate } from "@/lib/email/template";
 import { satangToBaht } from "@/lib/validation/amount";
 import { maskPromptPayId } from "@/lib/validation/promptpay-id";
 import { formatDateTime } from "@/lib/format-date";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 /** Requirement §14.2: confirmation summary — member count, total, due date, reason, email preview. */
 export async function POST(request: Request) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   try {
     await requireAdmin();
   } catch (err) {

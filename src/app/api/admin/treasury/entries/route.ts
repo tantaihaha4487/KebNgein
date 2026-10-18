@@ -8,8 +8,12 @@ import { validateReceiptFile } from "@/lib/validation/slip-upload";
 import { validateTreasuryEntryInput } from "@/lib/validation/treasury-entry";
 import { RECEIPT_MAX_SIZE_BYTES } from "@/lib/constants";
 import { deleteReceiptFile, uploadReceiptFile } from "@/lib/storage/gridfs";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 export async function POST(request: Request) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let admin;
   try {
     admin = await requireAdmin();

@@ -8,6 +8,7 @@ import { CollectionModel, PaymentModel, UserModel } from "@/lib/db/models";
 import { syncCollectionCompletion } from "@/lib/billing/collection-completion";
 import { writeAuditLog } from "@/lib/audit/log";
 import { enqueuePaymentRejectedNotice } from "@/lib/notifications/enqueue";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 const rejectBody = z.object({
   slipSubmissionId: z.string().regex(/^[a-f\d]{24}$/i),
@@ -16,6 +17,9 @@ const rejectBody = z.object({
 
 /** Requirement §17.5: admin rejects a pending_review payment with a reason the member will see. */
 export async function POST(request: Request, { params }: { params: Promise<{ paymentId: string }> }) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let admin;
   try {
     admin = await requireAdmin();

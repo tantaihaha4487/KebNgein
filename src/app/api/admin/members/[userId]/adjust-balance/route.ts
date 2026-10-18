@@ -7,9 +7,13 @@ import { writeLedgerEntry } from "@/lib/balance/ledger";
 import { writeAuditLog } from "@/lib/audit/log";
 import { notifyCreditAvailable } from "@/lib/notifications/notify-credit-available";
 import { bahtToSatang, isValidAmountBaht } from "@/lib/validation/amount";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 /** Requirement §18.4: admin manually adjusts a member's balance, with a required reason. */
 export async function POST(request: Request, { params }: { params: Promise<{ userId: string }> }) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let admin;
   try {
     admin = await requireAdmin();

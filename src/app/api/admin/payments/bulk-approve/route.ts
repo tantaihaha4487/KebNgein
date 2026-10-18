@@ -6,6 +6,7 @@ import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
 import { PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { approvePayment } from "@/lib/billing/approve-payment";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 const objectId = z.string().regex(/^[a-f\d]{24}$/i);
 const bulkApproveBody = z.object({
@@ -15,6 +16,9 @@ const bulkApproveBody = z.object({
 
 /** Approves only the safe exact-amount, non-duplicate set; every item still uses the single CAS path. */
 export async function POST(request: Request) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let admin;
   try {
     admin = await requireAdmin();

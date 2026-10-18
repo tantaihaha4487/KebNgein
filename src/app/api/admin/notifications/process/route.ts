@@ -3,9 +3,13 @@ import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
 import { getSettings } from "@/lib/settings/get-settings";
 import { processNotificationQueue } from "@/lib/notifications/process-queue";
 import { writeAuditLog } from "@/lib/audit/log";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 /** Manual admin fallback using the exact same logic as the /api/cron/process-notifications route. */
 export async function POST(request: Request) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let admin;
   try {
     admin = await requireAdmin();

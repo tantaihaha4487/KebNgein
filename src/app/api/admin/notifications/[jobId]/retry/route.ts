@@ -4,9 +4,13 @@ import { dbConnect } from "@/lib/db/connect";
 import { NotificationJobModel } from "@/lib/db/models";
 import { retryNotificationJob } from "@/lib/notifications/retry-job";
 import { writeAuditLog } from "@/lib/audit/log";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 /** Requirement §20.4/§20.5: admin manually retries a terminally-failed (or setting-cancelled) notification job. */
 export async function POST(request: Request, { params }: { params: Promise<{ jobId: string }> }) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let admin;
   try {
     admin = await requireAdmin();

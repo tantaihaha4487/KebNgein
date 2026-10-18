@@ -5,6 +5,7 @@ import { z } from "zod";
 import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
 import { isValidPositiveAmountBaht, bahtToSatang } from "@/lib/validation/amount";
 import { approvePayment } from "@/lib/billing/approve-payment";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 const approveBody = z.object({
   slipSubmissionId: z.string().regex(/^[a-f\d]{24}$/i),
@@ -19,6 +20,9 @@ const approveBody = z.object({
 
 /** Requirement §17.4: admin approves a pending_review payment. */
 export async function POST(request: Request, { params }: { params: Promise<{ paymentId: string }> }) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let admin;
   try {
     admin = await requireAdmin();

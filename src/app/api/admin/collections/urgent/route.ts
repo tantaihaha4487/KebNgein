@@ -4,9 +4,13 @@ import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
 import { createCollectionWithPayments, NoEligibleMembersError } from "@/lib/billing/create-collection";
 import { validateUrgentCollectionInput } from "@/lib/billing/validate-urgent-collection-input";
 import { writeAuditLog } from "@/lib/audit/log";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 /** Requirement §14.3: create the urgent collection after admin confirmation. */
 export async function POST(request: Request) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let admin;
   try {
     admin = await requireAdmin();

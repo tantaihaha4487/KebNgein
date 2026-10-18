@@ -12,9 +12,13 @@ import { isValidPositiveAmountBaht, bahtToSatang } from "@/lib/validation/amount
 import { writeAuditLog } from "@/lib/audit/log";
 import { enqueueAdminSlipSubmittedNotice } from "@/lib/notifications/enqueue";
 import { SLIP_MAX_SIZE_BYTES, SLIP_MAX_SIZE_MB } from "@/lib/constants";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 /** Requirement §16.4/§16.5/§16.6: member submits a slip (image + paid amount + optional note + client-side OCR fields). */
 export async function POST(request: Request, { params }: { params: Promise<{ paymentId: string }> }) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let user;
   try {
     user = await requireActiveMember();

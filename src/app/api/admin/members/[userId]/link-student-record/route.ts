@@ -5,6 +5,7 @@ import { unstable_update } from "@/auth";
 import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
 import { linkStudentRecord } from "@/lib/onboarding/link-student-record";
 import { writeAuditLog } from "@/lib/audit/log";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 /**
  * Requirement §8.1: an active user with no linked Student Record — most often a
@@ -14,6 +15,9 @@ import { writeAuditLog } from "@/lib/audit/log";
  * nothing for them; this is the action that actually makes them payable.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ userId: string }> }) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let admin;
   try {
     admin = await requireAdmin();

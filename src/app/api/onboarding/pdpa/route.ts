@@ -3,9 +3,13 @@ import { AuthorizationError, requireUser } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
 import { UserModel } from "@/lib/db/models";
 import { PDPA_CONSENT_VERSION } from "@/lib/constants";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 /** Requirement §10.1-§10.2: PDPA consent must be recorded before student ID entry. */
 export async function POST(request: Request) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let sessionUser;
   try {
     sessionUser = await requireUser();

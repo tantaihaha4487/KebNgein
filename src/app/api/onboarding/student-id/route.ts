@@ -8,6 +8,7 @@ import { validateStudentId } from "@/lib/validation/student-id";
 import { determineStudentIdOutcome } from "@/lib/onboarding/match-student-id";
 import { claimOnboardingStudentRecord } from "@/lib/onboarding/claim-student-record";
 import { writeAuditLog } from "@/lib/audit/log";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 function getAdminEmails(): Set<string> {
   return new Set(
@@ -20,6 +21,9 @@ function getAdminEmails(): Set<string> {
 
 /** Requirement §10.3-§10.6 + §8.1 bootstrap-admin carve-out. */
 export async function POST(request: Request) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let sessionUser;
   try {
     sessionUser = await requireUser();

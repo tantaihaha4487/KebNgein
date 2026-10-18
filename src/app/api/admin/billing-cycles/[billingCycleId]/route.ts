@@ -5,6 +5,7 @@ import { dbConnect } from "@/lib/db/connect";
 import { BillingCycleModel } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
 import { bahtToSatang, isValidPositiveAmountBaht } from "@/lib/validation/amount";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 /**
  * Requirement §13.5: admins edit future cycle settings only — startDate,
@@ -13,6 +14,9 @@ import { bahtToSatang, isValidPositiveAmountBaht } from "@/lib/validation/amount
  * scheduling state.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ billingCycleId: string }> }) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let admin;
   try {
     admin = await requireAdmin();
