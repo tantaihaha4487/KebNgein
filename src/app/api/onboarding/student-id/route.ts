@@ -6,6 +6,7 @@ import { dbConnect } from "@/lib/db/connect";
 import { StudentRecordModel, UserModel } from "@/lib/db/models";
 import { validateStudentId } from "@/lib/validation/student-id";
 import { determineStudentIdOutcome } from "@/lib/onboarding/match-student-id";
+import { claimOnboardingStudentRecord } from "@/lib/onboarding/claim-student-record";
 import { writeAuditLog } from "@/lib/audit/log";
 
 function getAdminEmails(): Set<string> {
@@ -73,19 +74,10 @@ export async function POST(request: Request) {
   dbUser.rejectionReason = null;
 
   if (outcome.outcome === "matched") {
-    // Atomic conditional claim, not check-then-write: two concurrent
-    // submissions racing for the same record must not both "win" it.
-    const claimed = await StudentRecordModel.findOneAndUpdate(
-      {
-        _id: outcome.studentRecordId,
-        $or: [{ linkedUserId: null }, { linkedUserId: dbUser._id }],
-      },
-      { $set: { status: "linked", linkedUserId: dbUser._id } },
-      { returnDocument: "after" }
-    );
+    const claimed = await claimOnboardingStudentRecord(outcome.studentRecordId, dbUser._id);
 
     if (!claimed) {
-      // Lost the race — someone else linked it a moment ago.
+      // Lost the race — someone else linked it, or an admin disabled it, a moment ago.
       dbUser.status = "pending";
       await dbUser.save();
     } else {
