@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers/login";
+import { visibleRecord } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { deleteMockUser } from "./helpers/billing";
 import { connectE2eDb, ensureTestCohortForStudentId, randomTestStudentId } from "./helpers/db";
@@ -157,7 +158,7 @@ test.describe("admin student records", () => {
 
     try {
       await page.goto(`/admin/${studentId.slice(0, 2)}/students`);
-      const row = page.locator("tbody tr").filter({ hasText: studentId });
+      const row = visibleRecord(page, studentId);
       await expect(row).toContainText("E2E Read Only Student");
       await expect(page.locator("main").getByRole("button")).toHaveCount(0);
     } finally {

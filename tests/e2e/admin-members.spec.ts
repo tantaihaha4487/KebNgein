@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Locator } from "@playwright/test";
 import { loginAs } from "./helpers/login";
+import { visibleRecord } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { deleteMockUser } from "./helpers/billing";
 import { randomTestStudentId } from "./helpers/db";
@@ -43,7 +44,7 @@ test.describe("admin members — unlinked users", () => {
       expect(response.headers().location).toMatch(new RegExp(`/admin/${studentId.slice(0, 2)}/members$`));
 
       await page.goto(`/admin/${studentId.slice(0, 2)}/members`);
-      const linkedRow = page.locator("tbody tr").filter({ hasText: email });
+      const linkedRow = visibleRecord(page, email);
       await expect(linkedRow).toContainText(studentId);
     } finally {
       await deleteMockUser(email);
@@ -89,7 +90,7 @@ test.describe("admin members — unlinked users", () => {
       expect(second.headers()["location"]).toContain("error=already-has-student-record");
 
       await page.goto(`/admin/${firstStudentId.slice(0, 2)}/members`);
-      const row = page.locator("tbody tr").filter({ hasText: email });
+      const row = visibleRecord(page, email);
       await expect(row).toContainText(firstStudentId);
       await expect(row).not.toContainText(secondStudentId);
     } finally {
@@ -168,8 +169,8 @@ test.describe("admin members — system approval queue link", () => {
       await page.goto("/admin/65/members");
 
       await expect(page.getByRole("navigation", { name: "มุมมองสมาชิก" })).toHaveCount(0);
-      await expect(page.locator("tbody tr").filter({ hasText: pendingEmail })).toHaveCount(0);
-      await expect(page.locator("tbody tr").filter({ hasText: adminEmail })).toBeVisible();
+      await expect(visibleRecord(page, pendingEmail)).toHaveCount(0);
+      await expect(visibleRecord(page, adminEmail)).toBeVisible();
       await expect(page.getByRole("navigation", { name: "เมนูระบบ" })).toHaveCount(0);
     } finally {
       await pendingContext.close();

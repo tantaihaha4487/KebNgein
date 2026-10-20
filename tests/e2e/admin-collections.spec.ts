@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type BrowserContext } from "@playwright/test";
 import { loginAs } from "./helpers/login";
-import { clickUntilVisible } from "./helpers/ui";
+import { clickUntilVisible, visibleRecord } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import {
   createActiveLinkedMember,
@@ -57,7 +57,7 @@ test.describe("admin billing cycle CRUD", () => {
       await page.getByRole("button", { name: "สร้างรอบเก็บเงิน" }).click();
 
       await expect(page).toHaveURL(new RegExp(`/admin/${cohortCode}/collections$`));
-      const row = page.locator("tbody tr").filter({ hasText: name });
+      const row = visibleRecord(page, name);
       await expect(row).toContainText("50.00");
       await expect(row).toContainText("ใช้งานอยู่");
 
@@ -66,21 +66,21 @@ test.describe("admin billing cycle CRUD", () => {
       await editDialog.getByLabel("จำนวนเงินต่อคน (฿)").fill("75");
       await editDialog.getByRole("button", { name: "บันทึกการแก้ไข" }).click();
 
-      await expect(page.locator("tbody tr").filter({ hasText: name })).toContainText("75.00");
+      await expect(visibleRecord(page, name)).toContainText("75.00");
 
-      const updatedRow = page.locator("tbody tr").filter({ hasText: name });
+      const updatedRow = visibleRecord(page, name);
       const pauseConfirm = page.getByRole("alertdialog");
       await clickUntilVisible(updatedRow.getByRole("button", { name: "หยุดชั่วคราว" }), pauseConfirm);
       await pauseConfirm.getByRole("button", { name: "ยืนยัน" }).click();
-      await expect(page.locator("tbody tr").filter({ hasText: name })).toContainText("หยุดชั่วคราว");
+      await expect(visibleRecord(page, name)).toContainText("หยุดชั่วคราว");
 
       const resumeConfirm = page.getByRole("alertdialog");
       await clickUntilVisible(
-        page.locator("tbody tr").filter({ hasText: name }).getByRole("button", { name: "เปิดใช้งาน" }),
+        visibleRecord(page, name).getByRole("button", { name: "เปิดใช้งาน" }),
         resumeConfirm
       );
       await resumeConfirm.getByRole("button", { name: "ยืนยัน" }).click();
-      await expect(page.locator("tbody tr").filter({ hasText: name })).toContainText("ใช้งานอยู่");
+      await expect(visibleRecord(page, name)).toContainText("ใช้งานอยู่");
     } finally {
       await deleteBillingCycle(name);
     }
@@ -122,7 +122,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
       // The run-due redirect lands back on the merged page, whose lower table already
       // lists the collection it just generated — no second navigation needed.
       await expect(page).toHaveURL(/[?&]ran=/);
-      await expect(page.locator("tbody tr").filter({ hasText: collectionTitle })).toBeVisible();
+      await expect(visibleRecord(page, collectionTitle)).toBeVisible();
     } finally {
       await deleteCollectionsByTitle(collectionTitle);
       await deleteBillingCycle(cycleName);
@@ -156,7 +156,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
       // Creating bills every eligible member, then dev-compiles the detail route — see smoke.spec.ts.
       await expect(page).toHaveURL(new RegExp(`/admin/${member.cohortCode}/collections/[a-f0-9]+$`), { timeout: 30_000 });
       await expect(page.getByRole("heading", { name: title })).toBeVisible();
-      const memberRow = page.locator("tbody tr").filter({ hasText: member.studentId });
+      const memberRow = visibleRecord(page, member.studentId);
       await expect(memberRow).toContainText("ยังไม่จ่าย");
       await expect(memberRow).toContainText("100.00");
     } finally {
@@ -200,8 +200,8 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
       await createUrgentCollection(secondTitle);
 
       await page.goto(`/admin/${member.cohortCode}/collections`);
-      await expect(page.locator("tbody tr").filter({ hasText: firstTitle })).toBeVisible();
-      await expect(page.locator("tbody tr").filter({ hasText: secondTitle })).toBeVisible();
+      await expect(visibleRecord(page, firstTitle)).toBeVisible();
+      await expect(visibleRecord(page, secondTitle)).toBeVisible();
     } finally {
       await deleteCollectionsByTitle(firstTitle);
       await deleteCollectionsByTitle(secondTitle);
@@ -228,7 +228,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
 
       // Creating bills every eligible member, then dev-compiles the detail route — see smoke.spec.ts.
       await expect(page).toHaveURL(new RegExp(`/admin/${member.cohortCode}/collections/[a-f0-9]+$`), { timeout: 30_000 });
-      const memberRow = page.locator("tbody tr").filter({ hasText: member.studentId });
+      const memberRow = visibleRecord(page, member.studentId);
       await expect(memberRow).toContainText("จ่ายด้วยเครดิต");
     } finally {
       await deleteCollectionsByTitle(title);

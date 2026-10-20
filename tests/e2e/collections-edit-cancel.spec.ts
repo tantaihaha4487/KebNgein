@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type BrowserContext } from "@playwright/test";
 import { loginAs } from "./helpers/login";
+import { visibleRecord } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteMockUser, deleteCollectionsByTitle } from "./helpers/billing";
 import { connectE2eDb, createRandomTestCohort, randomTestStudentId } from "./helpers/db";
@@ -58,7 +59,7 @@ test.describe("collection edit and cancel", () => {
       await expect(editDialog).toContainText("ยอดของสมาชิกที่ยังไม่จ่ายจะเปลี่ยน 2 รายการ");
       await expect(editDialog).toContainText("ไม่มีการส่งอีเมลอัตโนมัติ");
       await editDialog.getByRole("button", { name: "ยืนยันบันทึก" }).click();
-      const memberRow = page.locator("tbody tr").filter({ hasText: studentId });
+      const memberRow = visibleRecord(page, studentId);
       await expect(memberRow).toContainText("150.00");
       await expect(page.getByRole("heading", { name: /สมาชิกที่ยอดเปลี่ยน \(2\)/ })).toBeVisible();
       await expect(page.getByRole("button", { name: "ส่งอีเมลแจ้งเตือนอีกครั้ง" }).first()).toBeVisible();

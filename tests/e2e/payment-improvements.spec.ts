@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import mongoose from "mongoose";
 import { loginAs } from "./helpers/login";
+import { visibleRecord } from "./helpers/ui";
 import { connectE2eDb, randomTestCohortCode, randomTestStudentId } from "./helpers/db";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteMockUser } from "./helpers/billing";
@@ -83,7 +84,8 @@ test.describe("payment workflow improvements", () => {
       }
       await expect(page.getByRole("heading", { name: "แดชบอร์ดแอดมิน" })).toBeVisible({ timeout: 20_000 });
       await expect(page.getByRole("heading", { name: "อัตราการชำระ" })).toBeVisible();
-      const mobileSlipReviewLink = page.getByRole("link", { name: "ตรวจสอบสลิป" });
+      const mobileSlipReviewLink = page.getByRole("link", { name: "ตรวจสอบสลิป", exact: true });
+      await expect(mobileSlipReviewLink).toHaveCount(1);
       await expect(mobileSlipReviewLink).toBeVisible();
       await expect(mobileSlipReviewLink).toHaveAttribute("href", `/admin/${cohortCode}/payments`);
       await expect(page.getByRole("link", { name: /สลิปรอตรวจสอบ/ })).toBeVisible();
@@ -255,7 +257,7 @@ test.describe("payment workflow improvements", () => {
           await expect(page.getByRole("link", { name: /สลิปรอตรวจสอบ/ })).toBeVisible();
         // Overdue is counted across every collection in the shared, parallel test DB, so
         // other specs' fixtures move it — check the tile renders a count, not a specific one.
-        const overdueCount = page.getByText("รายการเกินกำหนด", { exact: true }).locator("xpath=following-sibling::p[1]");
+        const overdueCount = page.getByText("รายการเกินกำหนด", { exact: true }).locator("xpath=following-sibling::*[1]");
         await expect(overdueCount).toHaveText(/^[\d,]+ รายการ$/);
         if (captureScreenshots) {
           await captureUiScreenshot(page, path.join(screenshotDir, `admin-dashboard-${width}.png`));
@@ -307,7 +309,7 @@ test.describe("payment workflow improvements", () => {
         await captureUiScreenshot(page, path.join(screenshotDir, "admin-payments-820.png"));
       }
       await page.setViewportSize({ width: 1440, height: 1000 });
-      const tableRow = page.locator("tbody tr").filter({ hasText: title });
+      const tableRow = visibleRecord(page, title);
       await expect(tableRow).toBeVisible();
       await expect(page.getByRole("button", { name: /^ตัวกรอง/ })).toBeHidden();
       await expect(page.getByLabel("สถานะ")).toBeVisible();
@@ -317,8 +319,10 @@ test.describe("payment workflow improvements", () => {
 
       await page.setViewportSize({ width: 390, height: 844 });
       await mobileCheckbox.check();
-      await page.once("dialog", (dialog) => dialog.accept());
       await page.getByRole("button", { name: "อนุมัติที่เลือก" }).click();
+      const bulkApprovalDialog = page.getByRole("alertdialog");
+      await expect(bulkApprovalDialog).toContainText("อนุมัติสลิป 1 รายการ?");
+      await bulkApprovalDialog.getByRole("button", { name: "อนุมัติ 1 รายการ" }).click();
       // Approval plus the router refresh can outrun 5s under `next dev` with parallel workers.
       await expect(page.getByText("อนุมัติแล้ว 1 รายการ")).toBeVisible({ timeout: 15_000 });
       await expect(reviewCard).toContainText("จ่ายแล้ว", { timeout: 15_000 });

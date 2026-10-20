@@ -1,4 +1,8 @@
-import { expect, type Locator } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+
+export function visibleRecord(scope: Page | Locator, text: string | RegExp): Locator {
+  return scope.locator('tbody tr:visible, [data-slot="row-card"]:visible').filter({ hasText: text });
+}
 
 /**
  * Clicks a dialog trigger until its dialog is visible, absorbing the hydration race where

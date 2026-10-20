@@ -3,7 +3,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers/login";
-import { clickUntilVisible } from "./helpers/ui";
+import { clickUntilVisible, visibleRecord } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteMockUser, deleteCollectionsByTitle } from "./helpers/billing";
 import { randomTestStudentId } from "./helpers/db";
@@ -186,7 +186,7 @@ test.describe("smoke", () => {
         // note on this), so a leftover member from another test running in
         // parallel can add a second row for the same collection title.
         await expect(
-          page.locator("tbody tr").filter({ hasText: collectionTitle }).filter({ hasText: studentId })
+          visibleRecord(page, collectionTitle).filter({ hasText: studentId })
         ).toBeVisible();
 
         // Regression for QA_REPORT.md Top Issue #3: exporting a Thai-titled

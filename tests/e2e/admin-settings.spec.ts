@@ -54,7 +54,7 @@ test.describe("admin settings", () => {
     await expect(qr).toBeVisible();
     await expect(qr).toHaveAttribute("alt", "ตัวอย่าง QR PromptPay สำหรับ 0812345678");
     // Flags that what's on screen isn't what the app is billing with yet.
-    await expect(page.getByText("ยังไม่บันทึก")).toBeVisible();
+    await expect(page.getByText("ยังไม่บันทึก", { exact: true })).toBeVisible();
 
     // 13-digit national IDs are the other accepted form.
     await promptPayInput.fill("1234567890123");

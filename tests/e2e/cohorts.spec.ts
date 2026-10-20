@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers/login";
+import { visibleRecord } from "./helpers/ui";
 import {
   connectE2eDb,
   createRandomTestCohort,
@@ -121,7 +122,7 @@ test.describe("multi-cohort authorization and workflows", () => {
 
       for (const cohort of [cohortA, cohortB]) {
         await page.goto(`/admin/${cohort.cohortCode}/collections`);
-        const row = page.locator("tbody tr").filter({ hasText: title });
+        const row = visibleRecord(page, title);
         await expect(row).toBeVisible();
         await expect(row.getByText("ข้ามรุ่น", { exact: true })).toBeVisible();
         await expect(row.getByRole("button", { name: /แก้ไข|ยกเลิก/ })).toHaveCount(0);
@@ -138,7 +139,7 @@ test.describe("multi-cohort authorization and workflows", () => {
         });
         const groupAdminPage = await groupAdminContext.newPage();
         await groupAdminPage.goto(`/admin/${cohortA.cohortCode}/collections`);
-        const row = groupAdminPage.locator("tbody tr").filter({ hasText: title });
+        const row = visibleRecord(groupAdminPage, title);
         await expect(row.getByText("ข้ามรุ่น", { exact: true })).toBeVisible();
         await expect(row.getByRole("button", { name: /แก้ไข|ยกเลิก/ })).toHaveCount(0);
         const detailHref = await row.getByRole("link", { name: title }).getAttribute("href");
@@ -201,7 +202,7 @@ test.describe("multi-cohort authorization and workflows", () => {
         status: "active",
       });
       await page.goto(`/admin/system/students?cohort=${cohortA.cohortCode}`);
-      const row = page.locator("tbody tr").filter({ hasText: memberFixture.studentId });
+      const row = visibleRecord(page, memberFixture.studentId);
       await expect(row).toBeVisible();
       await row.getByRole("button", { name: "ย้ายรุ่น" }).click();
 
