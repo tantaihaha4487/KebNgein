@@ -12,15 +12,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { resolveActiveItem, type NavItem } from "@/components/nav/nav-active";
 
-export type NavItem = {
-  href: string;
-  label: string;
-  badge?: number;
-  badgeLabel?: string;
-  activePathPrefixes?: string[];
-  exact?: boolean;
-};
+export type { NavItem } from "@/components/nav/nav-active";
 
 export function NavLinks({
   items,
@@ -32,19 +26,7 @@ export function NavLinks({
   mobilePrimaryHref?: string;
 }) {
   const pathname = usePathname();
-  const activeItem = items
-    .map((item) => {
-      const matchingPathLength = [
-        ...(item.exact ? [] : [item.href]),
-        ...(item.activePathPrefixes ?? []),
-      ]
-        .filter((path) => pathname === path || pathname.startsWith(`${path}/`))
-        .concat(item.exact && pathname === item.href ? [item.href] : [])
-        .reduce((longest, path) => Math.max(longest, path.length), 0);
-      return { item, matchingPathLength };
-    })
-    .filter(({ matchingPathLength }) => matchingPathLength > 0)
-    .sort((a, b) => b.matchingPathLength - a.matchingPathLength)[0]?.item;
+  const activeItem = resolveActiveItem(items, pathname);
   const pendingCount = items.reduce((total, item) => total + (item.badge ?? 0), 0);
   const mobilePrimaryItem = items.find((item) => item.href === mobilePrimaryHref);
 

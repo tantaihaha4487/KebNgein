@@ -2,6 +2,9 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* Saved previews, logs and test captures are not app source; scanning them yields invalid class candidates. */
+@source not "../../artifacts";
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -310,5 +313,16 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* The admin shell's sticky header: 56px brand row + nav row (60px phone menu row, 44px desktop tabs). */
+[data-admin-shell] {
+  --admin-topbar-h: 7.25rem;
+}
+
+@media (min-width: 64rem) {
+  [data-admin-shell] {
+    --admin-topbar-h: 6.25rem;
   }
 }

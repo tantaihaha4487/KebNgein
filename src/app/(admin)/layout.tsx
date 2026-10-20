@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import type { Session } from "next-auth";
-import { TopNav } from "@/components/nav/top-nav";
+import { signOut } from "@/auth";
+import { AdminShell } from "@/components/admin-shell/admin-shell";
 import type { CohortSwitcherOption } from "@/components/nav/cohort-switcher";
-import { PageTransition } from "@/components/motion/page-transition";
 import { FormFeedbackToast } from "@/components/providers/form-feedback-toast";
 import { requireAnyAdmin } from "@/lib/auth/session";
 import { AuthorizationError } from "@/lib/auth/authorization-error";
@@ -36,23 +36,36 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     label: formatCohortLabel(cohort, settings.currentAcademicYear),
     status: cohort.status,
   }));
+  const groupCohort: CohortSwitcherOption | null = memberCohort
+    ? {
+        cohortCode: memberCohort.cohortCode,
+        label: formatCohortLabel(memberCohort, settings.currentAcademicYear),
+        status: memberCohort.status,
+      }
+    : null;
+
+  async function signOutAction() {
+    "use server";
+    await signOut({ redirectTo: "/" });
+  }
 
   return (
-    <div className="flex min-h-full flex-1 flex-col">
-      <TopNav
-        title="KebNgein แอดมิน"
+    <>
+      <AdminShell
         user={user}
-        homeHref="/admin"
         isSuperAdmin={user.isSuperAdmin}
         groupAdminCohortCode={memberCohort?.cohortCode ?? null}
+        groupCohort={groupCohort}
         cohorts={cohorts}
         pendingUsers={pendingUsers}
-      />
-      <PageTransition>{children}</PageTransition>
+        signOutAction={signOutAction}
+      >
+        {children}
+      </AdminShell>
       {/* useSearchParams needs a Suspense boundary to keep the layout statically shaped. */}
       <Suspense fallback={null}>
         <FormFeedbackToast />
       </Suspense>
-    </div>
+    </>
   );
 }

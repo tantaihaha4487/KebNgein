@@ -1,5 +1,5 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { AdminSkeleton } from "@/components/admin-ui/admin-skeleton";
 
 export default function AdminLoading() {
-  return <PageSkeleton cards={2} maxWidth="max-w-6xl" />;
+  return <AdminSkeleton variant="overview" />;
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDownIcon, Layers3Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CohortMonogram } from "@/components/admin-ui/cohort-monogram";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,27 +22,42 @@ export type CohortSwitcherOption = {
   status: "active" | "archived";
 };
 
-export function CohortSwitcher({ cohorts }: { cohorts: CohortSwitcherOption[] }) {
+export function CohortSwitcher({
+  cohorts,
+}: {
+  cohorts: CohortSwitcherOption[];
+}) {
   const pathname = usePathname();
   const segments = pathname.split("/").filter(Boolean);
   const currentCode = segments[0] === "admin" && /^\d{2}$/.test(segments[1] ?? "")
     ? segments[1]
     : null;
   const currentLabel = cohorts.find((cohort) => cohort.cohortCode === currentCode)?.label ?? "ทุกรุ่น";
+  const currentCohort = cohorts.find((cohort) => cohort.cohortCode === currentCode);
   const activeCohorts = cohorts.filter((cohort) => cohort.status === "active");
   const archivedCohorts = cohorts.filter((cohort) => cohort.status === "archived");
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button variant="outline" className="min-h-11 min-w-11 gap-1 px-2 sm:px-3" />}
+        render={<Button variant="outline" className="min-h-11 min-w-0 gap-2 px-2 sm:px-3" />}
         aria-label={`เลือกรุ่นเรียน ปัจจุบัน ${currentLabel}`}
       >
-        <Layers3Icon aria-hidden className="size-4 shrink-0" />
-        <span className="hidden max-w-32 truncate text-body-sm sm:inline">{currentLabel}</span>
-        <ChevronDownIcon aria-hidden className="size-4 shrink-0" />
+        {currentCohort ? (
+          <CohortMonogram code={currentCohort.cohortCode} status={currentCohort.status} size="sm" />
+        ) : (
+          <span aria-hidden="true" className="inline-flex size-6 shrink-0 items-center justify-center rounded-sm bg-secondary text-foreground">
+            <Layers3Icon className="size-3.5" />
+          </span>
+        )}
+        <span className="hidden min-w-0 max-w-56 truncate text-body-sm font-medium sm:inline">
+          {currentLabel}
+          {currentCohort?.status === "archived" && <span className="text-subtle-foreground"> · เก็บถาวร</span>}
+        </span>
+        {!currentCohort && <span className="text-body-sm font-medium sm:hidden">ทุกรุ่น</span>}
+        <ChevronDownIcon aria-hidden className="size-4 shrink-0 text-subtle-foreground" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-72">
+      <DropdownMenuContent align="start" className="w-72 max-w-[calc(100vw-2rem)]">
         <DropdownMenuItem
           render={<Link href="/admin" />}
           aria-current={currentCode === null ? "page" : undefined}
@@ -59,9 +75,10 @@ export function CohortSwitcher({ cohorts }: { cohorts: CohortSwitcherOption[] })
                   key={cohort.cohortCode}
                   render={<Link href={rewriteCohortSwitchPath(pathname, cohort.cohortCode)} />}
                   aria-current={cohort.cohortCode === currentCode ? "page" : undefined}
-                  className="min-h-11 px-3 text-body-sm"
+                  className="min-h-11 gap-2 px-3 text-body-sm"
                 >
-                  {cohort.label}
+                  <CohortMonogram code={cohort.cohortCode} status={cohort.status} size="sm" />
+                  <span className="min-w-0 truncate">{cohort.label}</span>
                 </DropdownMenuItem>
               ))}
             </DropdownMenuGroup>
@@ -77,9 +94,10 @@ export function CohortSwitcher({ cohorts }: { cohorts: CohortSwitcherOption[] })
                   key={cohort.cohortCode}
                   render={<Link href={rewriteCohortSwitchPath(pathname, cohort.cohortCode)} />}
                   aria-current={cohort.cohortCode === currentCode ? "page" : undefined}
-                  className="min-h-11 px-3 text-body-sm text-subtle-foreground"
+                  className="min-h-11 gap-2 px-3 text-body-sm text-subtle-foreground"
                 >
-                  {cohort.label}
+                  <CohortMonogram code={cohort.cohortCode} status={cohort.status} size="sm" />
+                  <span className="min-w-0 truncate">{cohort.label}</span>
                 </DropdownMenuItem>
               ))}
             </DropdownMenuGroup>

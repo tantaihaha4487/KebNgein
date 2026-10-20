@@ -4,8 +4,6 @@ import { LogOutIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { NavLinks, type NavItem } from "@/components/nav/nav-links";
-import { AdminNavigation } from "@/components/nav/admin-navigation";
-import { CohortSwitcher, type CohortSwitcherOption } from "@/components/nav/cohort-switcher";
 import { signOut } from "@/auth";
 
 export function TopNav({
@@ -15,10 +13,6 @@ export function TopNav({
   navLabel,
   mobilePrimaryHref,
   homeHref = "/dashboard",
-  isSuperAdmin,
-  cohorts,
-  groupAdminCohortCode,
-  pendingUsers = 0,
 }: {
   title: string;
   user: Session["user"];
@@ -26,10 +20,6 @@ export function TopNav({
   navLabel?: string;
   mobilePrimaryHref?: string;
   homeHref?: string;
-  isSuperAdmin?: boolean;
-  cohorts?: CohortSwitcherOption[];
-  groupAdminCohortCode?: string | null;
-  pendingUsers?: number;
 }) {
   const displayName = user.name ?? user.email ?? "";
 
@@ -47,7 +37,6 @@ export function TopNav({
             </span>
             <span className="truncate font-heading text-h4 text-foreground">{title}</span>
           </Link>
-          {isSuperAdmin && <CohortSwitcher cohorts={cohorts ?? []} />}
         </div>
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-2">
@@ -80,13 +69,7 @@ export function TopNav({
           </form>
         </div>
       </div>
-      {isSuperAdmin !== undefined ? (
-        <AdminNavigation
-          isSuperAdmin={isSuperAdmin}
-          groupAdminCohortCode={groupAdminCohortCode ?? null}
-          pendingUsers={pendingUsers}
-        />
-      ) : navItems && navItems.length > 0 ? (
+      {navItems && navItems.length > 0 ? (
         <div className="mx-auto w-full max-w-6xl px-4">
           <NavLinks items={navItems} label={navLabel} mobilePrimaryHref={mobilePrimaryHref} />
         </div>

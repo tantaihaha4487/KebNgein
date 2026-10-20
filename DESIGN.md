@@ -537,3 +537,99 @@ Before you call a screen done:
 - Tables use 16px horizontal / 12px vertical cell spacing and a keyboard-focusable
   scrolling region. Payment filters fill narrow screens and keep 16px mobile text.
 - Success, warning, and info foreground colours use darker hues for legible tinted badges.
+
+---
+
+## 11. Admin shell and shared admin patterns
+
+The admin experience uses the same navy, white, sage, Thai type, and money rules above,
+with a denser layout for operational work. Screen plans from the redesign are in
+`artifacts/super-admin-redesign/opus-design-handoff.md`. The left navy rail described
+there was rejected: the admin shell is a top bar. This section is the durable summary.
+
+### Admin shell
+
+- One sticky light `<header>` inside `[data-admin-shell]`. Row 1 (3.5rem) has the brand
+  with a role caption (`ผู้ดูแลระบบ` / `แอดมินรุ่น`), the scope control, and the signed-in
+  admin with sign-out. Row 2 is the section navigation. Both rows align to the page's
+  `max-w-6xl` gutters. `--admin-topbar-h` matches the header height (7.25rem phone,
+  6.25rem at `lg`) so top-anchored sticky bars clear it.
+- Desktop navigation is a single row of tabs in model group order, separated by hairline
+  dividers. The active tab carries a 2px primary underline that moves with `SPRING`.
+  Icons appear from `xl`, because ten cohort tabs only fit 1024px without them. Below
+  `lg`, the same `<nav>` shows the mobile primary shortcut and a grouped menu. Only one
+  navigation landmark per scope exists in the DOM.
+- The keyboard skip link is the header's first focusable element and targets the stable
+  `#main-content` wrapper.
+- The pure `getAdminNav()` model is the source for desktop tabs and the mobile menu. It
+  preserves distinct system and cohort labels, route destinations, current-page states,
+  pending-count names, and the Group admin's eight cohort menu items. The member `TopNav`
+  stays separate.
+- Super admins switch cohorts or return to system scope with the outline `CohortSwitcher`.
+  Group admins see a static cohort chip and are limited to their linked cohort. A cohort
+  monogram is always decorative (`aria-hidden`); its adjacent label carries the scope.
+
+### Admin page kit
+
+Import shared pieces directly from `src/components/admin-ui/`:
+
+- `AdminPage` supplies a container-query page at `max-w-6xl`, or `max-w-3xl` for a form.
+  `AdminPageHeader` puts ancestor crumbs above the title (`ทุกรุ่น › [ScopeChip]` on cohort
+  pages, a back crumb such as `‹ รายการข้ามรุ่น` on system pages). System pages show no
+  scope chip, because the top bar already names the scope. Archived cohort notices sit
+  directly below the header.
+- `CohortMonogram` uses the cohort's two-digit code as a recurring scope mark. Active
+  marks use primary navy; archived marks use muted neutrals. A system-scope mark uses
+  `Layers3Icon` instead of a fabricated cohort code. In lists, use `CohortName`
+  (monogram, label, and quieter nickname line) rather than a bordered badge next to a
+  monogram, which repeats the code.
+- `StatStrip` groups related measures with one-pixel hairlines and accepts a specific
+  accessible `label` (default `สรุปตัวเลข`); `WorkQueue` makes each
+  pending task a labelled link with its count and optional cohort mark; `DataPanel`
+  groups tables, forms, or disclosures under a heading and optional footer. Each panel
+  stays flat by default. A screen may elevate only its single answer surface with
+  `shadow-md`.
+- Stat values default to the heading stack with tabular numerals. Apply `font-money` only
+  to numeric glyphs through `MoneyAmount` or a caller-specific span, so Thai units and
+  dates never inherit its negative tracking. A `DataPanel` count includes a literal
+  space after its title so the accessible heading reads as two words.
+- `RowCardList` and `RowCard` replace dense tables below the page-container breakpoint.
+  Keep action controls in the card's foreground layer, leave the title link as the row's
+  navigation target, and keep hidden table/card alternatives out of the accessibility
+  tree with `display: none` utilities.
+- `SettingRow` gives text inputs an explicit `htmlFor` association and makes a switch
+  row's text a larger label hit-area. Its `layout="stacked"` variant puts a full-width
+  control below the label and caps it at `max-w-sm` on wider page containers. `StepRail`
+  uses a labelled group rather than a navigation landmark. `StickyActionBar` defaults to
+  a top anchor; form save bars may use `anchor="bottom"` with safe-area padding. `AdminSkeleton`
+  provides shared loading shapes: `form` matches `max-w-3xl` form pages, while `wide-form`
+  uses the system batch creator's `max-w-6xl` two-column silhouette.
+
+### System overview and money scope
+
+`/admin` is a system-scope cohort ledger, and the ledger is the page's elevated surface.
+When nothing is pending, the queue collapses to one quiet success line. Otherwise a
+`WorkQueue` lists pending user requests and active cohorts with slips to review; each cohort task uses its full cohort
+label as the description beneath the concise task label. The active cohort ledger shows one row
+per cohort with member, collection, pending-slip, outstanding, and central-fund figures;
+the archived disclosure reuses that row pattern with muted scope marks. On narrow
+containers, rows become tappable `RowCard`s.
+
+Every financial value stays inside its cohort's own row and uses `MoneyAmount` from
+integer satang. The overview has no cross-cohort money total. Its panel footer states
+that values are separate by cohort; keep this scope statement when changing the table or
+responsive cards. Pending user requests are system-wide, while review counts, outstanding
+amounts, and central-fund balances are cohort-scoped.
+
+### Admin screen checks
+
+- Use container-query composition inside `AdminPage`, so page composition follows the
+  container rather than the window breakpoint. Side-by-side panels that hold a table
+  switch at `@5xl/page`, so the table column keeps its action cell visible.
+- Preserve `aria-label="เมนูรุ่น"` and `aria-label="เมนูระบบ"`, visible pending shortcuts,
+  `aria-current="page"`, the active mobile menu button, and the skip-link target.
+- Keep mobile controls at least 44px high, including the admin sign-out and brand hit
+  areas. Use the shared focus-ring tokens on every control.
+- Loading and error states render inside the persistent admin shell. Use
+  `AdminSkeleton` variants and `AdminPage width="form"`; never expose internal error
+  messages, only the digest reference.
