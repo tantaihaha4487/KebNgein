@@ -19,6 +19,11 @@ const statusMeta = [
   { key: "overdue", label: "เกินกำหนด", color: "var(--destructive-hover)" },
 ] as const;
 
+const START_KEY = "start";
+const NOW_KEY = "now";
+const formatTimelineTick = (value: unknown) =>
+  String(value) === START_KEY ? "เริ่มเก็บ" : String(value) === NOW_KEY ? "ตอนนี้" : formatThaiDay(String(value));
+
 const chartConfig = {
   cumulative: { label: "ยอดชำระสะสม", color: "var(--chart-1)" },
 };
@@ -74,6 +79,15 @@ export function CollectionPaymentTimeline({ data }: { data: CollectionChartData 
     .map((status) => status.label + " " + data.statusCounts[status.key].toLocaleString("th-TH") + " ราย")
     .join(", ");
   const hasTimeline = data.timeline.length > 0;
+  // Bracket the payment days with a zero "start" and a "now" carrying the latest total, so a
+  // step series has width on both sides — a collection paid on one day still reads as a step
+  // up from nothing instead of a lone dot on the right edge.
+  const latestPaid = data.timeline.at(-1)?.cumulativePaidSatang ?? 0;
+  const plotted = [
+    { date: START_KEY, cumulativePaidSatang: 0 },
+    ...data.timeline,
+    { date: NOW_KEY, cumulativePaidSatang: latestPaid },
+  ];
   const hasData = hasTimeline || statusTotal > 0;
   const maxValue = Math.max(
     1,
@@ -129,13 +143,13 @@ export function CollectionPaymentTimeline({ data }: { data: CollectionChartData 
               <div className="grid gap-3">
                 <ChartContainer config={chartConfig} className="h-64 w-full aspect-auto">
                   <AreaChart
-                    data={data.timeline}
-                    margin={{ left: 8, right: 12, top: 8, bottom: 0 }}
+                    data={plotted}
+                    margin={{ left: 8, right: 24, top: 8, bottom: 0 }}
                   >
                     <CartesianGrid vertical={false} stroke="var(--border)" />
                     <XAxis
                       dataKey="date"
-                      tickFormatter={(value) => formatThaiDay(String(value))}
+                      tickFormatter={formatTimelineTick}
                       tickLine={false}
                       axisLine={false}
                       minTickGap={12}
@@ -149,7 +163,7 @@ export function CollectionPaymentTimeline({ data }: { data: CollectionChartData 
                     />
                     <Tooltip
                       cursor={false}
-                      labelFormatter={(value) => formatThaiDay(String(value))}
+                      labelFormatter={formatTimelineTick}
                       content={
                         <ChartTooltipContent
                           formatter={(value) => (
@@ -176,7 +190,7 @@ export function CollectionPaymentTimeline({ data }: { data: CollectionChartData 
                       fill="var(--color-cumulative)"
                       fillOpacity={0.12}
                       strokeWidth={2}
-                      dot={data.timeline.length === 1}
+                      dot={false}
                       activeDot={{ r: 4 }}
                       {...animation}
                     />

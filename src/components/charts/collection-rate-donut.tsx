@@ -59,7 +59,7 @@ export function CollectionRateDonut({
         <CardTitle>อัตราการชำระ</CardTitle>
         <CardDescription>ยอดที่เก็บได้เทียบกับยอดที่คาดหวัง พร้อมจำนวนตามสถานะ</CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-4">
+      <CardContent className="@container grid gap-4">
         <ChartFigure
           label={
             "เก็บเงินได้ " +
@@ -72,7 +72,7 @@ export function CollectionRateDonut({
         >
           {hasData ? (
             <>
-              <div className="grid items-center gap-4 md:grid-cols-[minmax(14rem,0.9fr)_minmax(0,1.1fr)]">
+              <div className="grid items-center gap-4 @xl:grid-cols-[minmax(14rem,0.9fr)_minmax(0,1.1fr)]">
                 <div className="relative mx-auto w-full max-w-64">
                   <ChartContainer config={donutConfig} className="h-56 w-full aspect-auto">
                     <PieChart>
@@ -116,7 +116,7 @@ export function CollectionRateDonut({
                     <span className="text-caption text-subtle-foreground">เก็บได้</span>
                   </div>
                 </div>
-                <ul className="grid grid-cols-2 gap-x-3 gap-y-2">
+                <ul className="grid grid-cols-1 gap-x-3 gap-y-2 @sm:grid-cols-2">
                   {statusMeta.map((status) => (
                     <li key={status.key} className="flex min-w-0 items-center gap-2">
                       <span

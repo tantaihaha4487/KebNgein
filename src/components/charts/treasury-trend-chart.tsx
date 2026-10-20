@@ -106,7 +106,7 @@ export function TreasuryTrendChart({ points }: { points: TreasuryMonthPoint[] })
                     <Area
                       dataKey="balanceSatang"
                       name="balance"
-                      type="monotone"
+                      type="linear"
                       stroke="var(--color-balance)"
                       fill="var(--color-balance)"
                       fillOpacity={0.12}

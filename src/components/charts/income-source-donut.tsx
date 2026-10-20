@@ -46,7 +46,7 @@ export function IncomeSourceDonut({ breakdown }: { breakdown: IncomeSourceBreakd
         <CardTitle>ที่มาของรายรับ</CardTitle>
         <CardDescription>สัดส่วนจากยอดยกมา เงินสมาชิก และรายรับที่บันทึกเอง</CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-4">
+      <CardContent className="@container grid gap-4">
         <ChartFigure
           label={
             "ที่มาของรายรับ รวมยอดที่แสดง " +
@@ -57,7 +57,7 @@ export function IncomeSourceDonut({ breakdown }: { breakdown: IncomeSourceBreakd
           }
         >
           {plottedTotal > 0 ? (
-            <div className="grid items-center gap-4 md:grid-cols-[minmax(14rem,0.9fr)_minmax(0,1.1fr)]">
+            <div className="grid items-center gap-4 @xl:grid-cols-[minmax(14rem,0.9fr)_minmax(0,1.1fr)]">
               <div className="relative mx-auto w-full max-w-64">
                 <ChartContainer
                   config={sourceConfig}

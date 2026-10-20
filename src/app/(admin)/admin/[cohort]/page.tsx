@@ -184,61 +184,59 @@ export default async function AdminDashboardPage({
         </section>
       </FadeIn>
 
-      <FadeIn delay={0.15}>
-        <StaggerList className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {tiles.map((tile) => {
-            const Icon = tile.icon;
-            const isWaiting = tile.count > 0 && tile.tone !== "neutral";
-            return (
-              <StaggerItem key={tile.label}>
-                <Pressable className="h-full">
-                  <Link
-                    href={tile.href}
-                    className="group grid h-full grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-md border border-border bg-card p-4 transition-colors outline-none hover:border-primary hover:shadow-md focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 sm:grid-cols-2 sm:items-start sm:gap-x-4 sm:gap-y-4 sm:p-6"
+      <StaggerList className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {tiles.map((tile) => {
+          const Icon = tile.icon;
+          const isWaiting = tile.count > 0 && tile.tone !== "neutral";
+          return (
+            <StaggerItem key={tile.label}>
+              <Pressable className="h-full">
+                <Link
+                  href={tile.href}
+                  className="group grid h-full grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-md border border-border bg-card p-4 transition-colors outline-none hover:border-primary hover:shadow-md focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 sm:grid-cols-2 sm:items-start sm:gap-x-4 sm:gap-y-4 sm:p-6"
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "col-start-1 row-start-1 flex size-10 shrink-0 items-center justify-center rounded-md",
+                      isWaiting && tile.tone === "urgent"
+                        ? "bg-destructive/[0.10] text-destructive-hover"
+                        : isWaiting
+                          ? "bg-warning/[0.15] text-warning-foreground"
+                          : "bg-secondary text-subtle-foreground"
+                    )}
                   >
-                    <span
-                      aria-hidden
-                      className={cn(
-                        "col-start-1 row-start-1 flex size-10 shrink-0 items-center justify-center rounded-md",
-                        isWaiting && tile.tone === "urgent"
-                          ? "bg-destructive/[0.10] text-destructive-hover"
-                          : isWaiting
-                            ? "bg-warning/[0.15] text-warning-foreground"
-                            : "bg-secondary text-subtle-foreground"
-                      )}
-                    >
-                      <Icon className="size-5" />
+                    <Icon className="size-5" />
+                  </span>
+                  <span
+                    className={cn(
+                      "col-start-3 row-start-1 justify-self-end font-money text-h2 leading-none sm:col-start-2 sm:row-start-1 sm:text-h1",
+                      isWaiting && tile.tone === "urgent"
+                        ? "text-destructive-hover"
+                        : isWaiting
+                          ? "text-warning-foreground"
+                          : "text-foreground"
+                    )}
+                  >
+                    {tile.count}
+                  </span>
+                  <div className="col-start-2 row-start-1 flex min-w-0 flex-col gap-1 sm:col-span-2 sm:col-start-1 sm:row-start-2">
+                    <span className="font-heading text-h4 text-foreground">{tile.label}</span>
+                    <span className="text-body-sm text-subtle-foreground">{tile.description}</span>
+                    <span className="mt-1 inline-flex items-center gap-1 text-body-sm font-medium text-accent">
+                      เปิดดู
+                      <ChevronRightIcon
+                        className="size-4 transition-transform group-hover:translate-x-0.5"
+                        aria-hidden
+                      />
                     </span>
-                    <span
-                      className={cn(
-                        "col-start-3 row-start-1 justify-self-end font-money text-h2 leading-none sm:col-start-2 sm:row-start-1 sm:text-h1",
-                        isWaiting && tile.tone === "urgent"
-                          ? "text-destructive-hover"
-                          : isWaiting
-                            ? "text-warning-foreground"
-                            : "text-foreground"
-                      )}
-                    >
-                      {tile.count}
-                    </span>
-                    <div className="col-start-2 row-start-1 flex min-w-0 flex-col gap-1 sm:col-span-2 sm:col-start-1 sm:row-start-2">
-                      <span className="font-heading text-h4 text-foreground">{tile.label}</span>
-                      <span className="text-body-sm text-subtle-foreground">{tile.description}</span>
-                      <span className="mt-1 inline-flex items-center gap-1 text-body-sm font-medium text-accent">
-                        เปิดดู
-                        <ChevronRightIcon
-                          className="size-4 transition-transform group-hover:translate-x-0.5"
-                          aria-hidden
-                        />
-                      </span>
-                    </div>
-                  </Link>
-                </Pressable>
-              </StaggerItem>
-            );
-          })}
-        </StaggerList>
-      </FadeIn>
+                  </div>
+                </Link>
+              </Pressable>
+            </StaggerItem>
+          );
+        })}
+      </StaggerList>
 
       <FadeIn delay={0.2}>
         <Card>
