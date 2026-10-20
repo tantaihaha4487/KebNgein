@@ -21,7 +21,7 @@ export function AddStudentDialog() {
           <DialogTitle>เพิ่มรายชื่อนักศึกษา</DialogTitle>
           <DialogDescription>รหัสนักศึกษาต้องไม่ซ้ำกับที่มีอยู่ในระบบ</DialogDescription>
         </DialogHeader>
-        <form action="/api/admin/students" method="POST" className="flex flex-col gap-4">
+        <form action="/api/admin/system/students" method="POST" className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <Label htmlFor="add-studentId">รหัสนักศึกษา</Label>
             <Input id="add-studentId" name="studentId" inputMode="numeric" maxLength={STUDENT_ID_LENGTH} required />

@@ -47,7 +47,15 @@ export type SettingsFormValues = {
   treasuryOpeningBalanceBaht: number;
 };
 
-export function SettingsForm({ initial, isSuperAdmin }: { initial: SettingsFormValues; isSuperAdmin: boolean }) {
+export function SettingsForm({
+  initial,
+  isSuperAdmin,
+  cohortCode,
+}: {
+  initial: SettingsFormValues;
+  isSuperAdmin: boolean;
+  cohortCode: string;
+}) {
   const router = useRouter();
   const [values, setValues] = useState<SettingsFormValues>(initial);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -78,7 +86,7 @@ export function SettingsForm({ initial, isSuperAdmin }: { initial: SettingsFormV
   async function submit() {
     setSaving(true);
     try {
-      const res = await fetch("/api/admin/settings", {
+      const res = await fetch(`/api/admin/${cohortCode}/settings`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(values),

@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DEFAULT_EXPORT_FIELD_KEYS, EXPORT_FIELD_DEFINITIONS } from "@/lib/csv/export-payments";
 
-export function ExportCsvDialog({ collectionId }: { collectionId: string }) {
+export function ExportCsvDialog({ collectionId, cohortCode }: { collectionId: string; cohortCode: string }) {
   const [selected, setSelected] = useState<Set<string>>(new Set(DEFAULT_EXPORT_FIELD_KEYS));
 
   function toggle(key: string, checked: boolean) {
@@ -28,7 +28,7 @@ export function ExportCsvDialog({ collectionId }: { collectionId: string }) {
 
   const defaultFields = EXPORT_FIELD_DEFINITIONS.filter((f) => f.defaultSelected);
   const optionalFields = EXPORT_FIELD_DEFINITIONS.filter((f) => !f.defaultSelected);
-  const exportHref = `/api/admin/collections/${collectionId}/export?fields=${[...selected].join(",")}`;
+  const exportHref = `/api/admin/${cohortCode}/collections/${collectionId}/export?fields=${[...selected].join(",")}`;
 
   return (
     <Dialog>

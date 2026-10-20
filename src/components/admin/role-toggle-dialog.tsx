@@ -43,7 +43,7 @@ export function RoleToggleDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
-          <form action={`/api/admin/users/${userId}/role`} method="POST">
+          <form action={`/api/admin/system/users/${userId}/role`} method="POST">
             <input type="hidden" name="role" value={nextRole} />
             <AlertDialogAction type="submit" variant={isAdmin ? "destructive" : "default"}>
               ยืนยัน

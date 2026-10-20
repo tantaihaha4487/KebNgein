@@ -23,7 +23,7 @@ function todayInBangkok() {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
-export function AddTreasuryEntryDialog({ entryType }: { entryType: TreasuryEntryType }) {
+export function AddTreasuryEntryDialog({ entryType, cohortCode }: { entryType: TreasuryEntryType; cohortCode: string }) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
@@ -78,7 +78,7 @@ export function AddTreasuryEntryDialog({ entryType }: { entryType: TreasuryEntry
       if (note.trim()) formData.set("note", note);
       if (receipt) formData.set("receipt", receipt);
 
-      const response = await fetch("/api/admin/treasury/entries", { method: "POST", body: formData });
+      const response = await fetch(`/api/admin/${cohortCode}/treasury/entries`, { method: "POST", body: formData });
       const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
       if (!response.ok || !data?.ok) {
         toast.error(

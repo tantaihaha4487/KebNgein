@@ -31,7 +31,7 @@ export function ApproveUserDialog({
             ยืนยัน/แก้ไขรหัสนักศึกษาและชื่อ ระบบจะสร้างหรือเชื่อมข้อมูลนักศึกษาให้อัตโนมัติ
           </DialogDescription>
         </DialogHeader>
-        <form action={`/api/admin/users/${userId}/approve`} method="POST" className="flex flex-col gap-4">
+        <form action={`/api/admin/system/users/${userId}/approve`} method="POST" className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <Label htmlFor={`studentId-${userId}`}>รหัสนักศึกษา</Label>
             <Input

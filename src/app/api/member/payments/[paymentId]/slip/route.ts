@@ -11,6 +11,7 @@ import { detectDuplicateSlip } from "@/lib/validation/duplicate-slip";
 import { isValidPositiveAmountBaht, bahtToSatang } from "@/lib/validation/amount";
 import { writeAuditLog } from "@/lib/audit/log";
 import { enqueueAdminSlipSubmittedNotice } from "@/lib/notifications/enqueue";
+import { getCohortById } from "@/lib/cohorts";
 import { SLIP_MAX_SIZE_BYTES, SLIP_MAX_SIZE_MB } from "@/lib/constants";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
@@ -180,6 +181,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   });
 
   const collection = await CollectionModel.findOne({ _id: updatedPayment.collectionId, groupId: payment.groupId }, { title: 1 }).lean();
+  const cohort = await getCohortById(payment.groupId);
   const appUrl = process.env.APP_URL ?? "";
   await enqueueAdminSlipSubmittedNotice({
     groupId: payment.groupId,
@@ -189,7 +191,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
       memberName: user.name ?? "",
       collectionTitle: collection?.title ?? "",
       submittedPaidAmountSatang: slipSubmission.submittedPaidAmountSatang,
-      reviewUrl: `${appUrl}/admin/payments/${updatedPayment._id}`,
+      reviewUrl: `${appUrl}${cohort ? `/admin/${cohort.cohortCode}/payments/${updatedPayment._id}` : "/admin"}`,
     },
   });
 

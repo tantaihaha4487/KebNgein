@@ -13,10 +13,12 @@ import { Button } from "@/components/ui/button";
 
 export function ToggleBillingCycleDialog({
   billingCycleId,
+  cohortCode,
   name,
   active,
 }: {
   billingCycleId: string;
+  cohortCode: string;
   name: string;
   active: boolean;
 }) {
@@ -36,7 +38,7 @@ export function ToggleBillingCycleDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
-          <form action={`/api/admin/billing-cycles/${billingCycleId}/toggle-active`} method="POST">
+          <form action={`/api/admin/${cohortCode}/billing-cycles/${billingCycleId}/toggle-active`} method="POST">
             <AlertDialogAction type="submit" variant={active ? "destructive" : "default"}>
               ยืนยัน
             </AlertDialogAction>

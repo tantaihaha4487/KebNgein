@@ -30,7 +30,7 @@ function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-export function UrgentCollectionForm() {
+export function UrgentCollectionForm({ cohortCode }: { cohortCode: string }) {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [reason, setReason] = useState("");
@@ -45,7 +45,7 @@ export function UrgentCollectionForm() {
     e.preventDefault();
     setLoadingPreview(true);
     try {
-      const res = await fetch("/api/admin/collections/urgent/preview", {
+      const res = await fetch(`/api/admin/${cohortCode}/collections/urgent/preview`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title, reason, amountBaht, dueDate }),
@@ -67,7 +67,7 @@ export function UrgentCollectionForm() {
   async function handleConfirm() {
     setCreating(true);
     try {
-      const res = await fetch("/api/admin/collections/urgent", {
+      const res = await fetch(`/api/admin/${cohortCode}/collections/urgent`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title, reason, amountBaht, dueDate }),
@@ -79,7 +79,7 @@ export function UrgentCollectionForm() {
       }
       toast.success(`สร้างรายการเก็บเงินสำเร็จ (${data.memberCount} คน)`);
       setConfirmOpen(false);
-      router.push(`/admin/collections/${data.collectionId}`);
+      router.push(`/admin/${cohortCode}/collections/${data.collectionId}`);
     } catch {
       toast.error("เกิดข้อผิดพลาด กรุณาลองใหม่");
     } finally {

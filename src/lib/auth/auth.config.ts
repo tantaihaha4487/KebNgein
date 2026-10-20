@@ -3,7 +3,7 @@ import type { NextAuthConfig } from "next-auth";
 /**
  * Edge/middleware-safe subset of the Auth.js config: no Mongoose access here.
  * Used by middleware.ts for coarse UX redirects based on JWT claims only.
- * Real authorization always happens server-side via requireAdmin()/requireActiveMember()
+ * Real authorization always happens server-side via requireAnyAdmin()/requireActiveMember()
  * (src/lib/auth/session.ts) — this config never grants access by itself.
  */
 export const authConfig = {

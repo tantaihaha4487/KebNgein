@@ -42,7 +42,7 @@ export function EditStudentDialog({
               : "แก้ไขข้อมูลนักศึกษาที่ยังไม่ได้เชื่อมบัญชี"}
           </DialogDescription>
         </DialogHeader>
-        <form action={`/api/admin/students/${studentRecordId}`} method="POST" className="flex flex-col gap-4">
+        <form action={`/api/admin/system/students/${studentRecordId}`} method="POST" className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <Label htmlFor={`edit-studentId-${studentRecordId}`}>รหัสนักศึกษา</Label>
             <Input

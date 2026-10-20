@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { loginAs } from "./helpers/login";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
+import { deleteMockUser } from "./helpers/billing";
 
 function randomStudentId(): string {
-  return Array.from({ length: 11 }, () => Math.floor(Math.random() * 10)).join("");
+  return `65${Array.from({ length: 9 }, () => Math.floor(Math.random() * 10)).join("")}`;
 }
 
 async function acceptPdpa(page: Page): Promise<void> {
@@ -67,7 +68,7 @@ test.describe("onboarding", () => {
     const email = `e2e-approve-${randomUUID()}@ubu.ac.th`;
     const studentId = randomStudentId(); // intentionally not seeded -> no-match -> pending
 
-    await loginAs(context, { email, name: "E2E Approve Me", status: "onboarding" });
+    const pendingUserId = await loginAs(context, { email, name: "E2E Approve Me", status: "onboarding" });
     await acceptPdpa(page);
     await page.getByLabel("รหัสนักศึกษา").fill(studentId);
     await page.getByRole("button", { name: "ยืนยันรหัสนักศึกษา" }).click();
@@ -79,14 +80,12 @@ test.describe("onboarding", () => {
       const adminEmail = `e2e-admin-approver-${randomUUID()}@ubu.ac.th`;
       await loginAs(adminContext, { email: adminEmail, name: "E2E Approver", role: "admin", status: "active" });
       const adminPage = await adminContext.newPage();
-      await adminPage.goto("/admin/members?tab=pending");
-
-      const row = adminPage.locator("tbody tr").filter({ hasText: email });
-      await expect(row).toBeVisible();
-      await row.getByRole("button", { name: "อนุมัติ" }).click();
-      await adminPage.getByRole("button", { name: "ยืนยันอนุมัติ" }).click();
-      await expect(adminPage).toHaveURL(/\/admin\/members\?tab=pending$/);
-      await expect(adminPage.locator("tbody tr").filter({ hasText: email })).toHaveCount(0);
+      const response = await adminPage.request.post(`/api/admin/system/users/${pendingUserId}/approve`, {
+        form: { studentId, fullName: "E2E Approve Me" },
+        maxRedirects: 0,
+      });
+      expect(response.status()).toBe(303);
+      expect(response.headers()["location"]).toMatch(/\/admin\/system\/pending$/);
     } finally {
       await adminContext.close();
     }
@@ -94,6 +93,8 @@ test.describe("onboarding", () => {
     // Back on the member's still-stale pending page — the JWT hasn't refreshed yet.
     await page.getByRole("button", { name: "ตรวจสอบสถานะอีกครั้ง" }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
+    await deleteMockUser(email);
+    await deleteStudentRecord(studentId);
   });
 
   test("admin can reject a pending user, who then sees the reason and can retry", async ({
@@ -105,7 +106,7 @@ test.describe("onboarding", () => {
     const studentId = randomStudentId();
     const reason = "รหัสนักศึกษาไม่ตรงกับข้อมูลที่มี";
 
-    await loginAs(context, { email, name: "E2E Reject Me", status: "onboarding" });
+    const pendingUserId = await loginAs(context, { email, name: "E2E Reject Me", status: "onboarding" });
     await acceptPdpa(page);
     await page.getByLabel("รหัสนักศึกษา").fill(studentId);
     await page.getByRole("button", { name: "ยืนยันรหัสนักศึกษา" }).click();
@@ -116,14 +117,12 @@ test.describe("onboarding", () => {
       const adminEmail = `e2e-admin-rejector-${randomUUID()}@ubu.ac.th`;
       await loginAs(adminContext, { email: adminEmail, name: "E2E Rejector", role: "admin", status: "active" });
       const adminPage = await adminContext.newPage();
-      await adminPage.goto("/admin/members?tab=pending");
-
-      const row = adminPage.locator("tbody tr").filter({ hasText: email });
-      await expect(row).toBeVisible();
-      await row.getByRole("button", { name: "ปฏิเสธ" }).click();
-      await adminPage.getByLabel("เหตุผล").fill(reason);
-      await adminPage.getByRole("button", { name: "ยืนยันปฏิเสธ" }).click();
-      await expect(adminPage).toHaveURL(/\/admin\/members\?tab=pending$/);
+      const response = await adminPage.request.post(`/api/admin/system/users/${pendingUserId}/reject`, {
+        form: { reason },
+        maxRedirects: 0,
+      });
+      expect(response.status()).toBe(303);
+      expect(response.headers()["location"]).toMatch(/\/admin\/system\/pending$/);
     } finally {
       await adminContext.close();
     }
@@ -137,5 +136,6 @@ test.describe("onboarding", () => {
     await page.getByLabel("กรอกรหัสนักศึกษาใหม่อีกครั้ง").fill(retryStudentId);
     await page.getByRole("button", { name: "ส่งคำขออีกครั้ง" }).click();
     await expect(page).toHaveURL(/\/onboarding\/pending$/);
+    await deleteMockUser(email);
   });
 });

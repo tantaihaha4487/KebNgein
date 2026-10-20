@@ -19,6 +19,7 @@ export type NavItem = {
   badge?: number;
   badgeLabel?: string;
   activePathPrefixes?: string[];
+  exact?: boolean;
 };
 
 export function NavLinks({
@@ -33,8 +34,12 @@ export function NavLinks({
   const pathname = usePathname();
   const activeItem = items
     .map((item) => {
-      const matchingPathLength = [item.href, ...(item.activePathPrefixes ?? [])]
+      const matchingPathLength = [
+        ...(item.exact ? [] : [item.href]),
+        ...(item.activePathPrefixes ?? []),
+      ]
         .filter((path) => pathname === path || pathname.startsWith(`${path}/`))
+        .concat(item.exact && pathname === item.href ? [item.href] : [])
         .reduce((longest, path) => Math.max(longest, path.length), 0);
       return { item, matchingPathLength };
     })

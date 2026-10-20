@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
-const URL_BASE = "https://kebngein.example/api/admin/users/abc/role";
+const URL_BASE = "https://kebngein.example/api/admin/system/users/abc/role";
 
 function post(headers: Record<string, string>, method = "POST"): Request {
   return new Request(URL_BASE, { method, headers: { host: "kebngein.example", ...headers } });

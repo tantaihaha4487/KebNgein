@@ -6,16 +6,16 @@ test.describe("admin settings", () => {
   test("non-admin is redirected away from the settings page", async ({ page, context }) => {
     const email = `e2e-settings-member-${randomUUID()}@ubu.ac.th`;
     await loginAs(context, { email, name: "E2E Member", status: "active" });
-    await page.goto("/admin/settings");
+    await page.goto("/admin/65/settings");
     await expect(page).toHaveURL(/\/dashboard$/);
   });
 
   test("admin sees settings sections and client-side validation blocks bad input", async ({ page, context }) => {
     const email = `e2e-settings-admin-${randomUUID()}@ubu.ac.th`;
     await loginAs(context, { email, name: "E2E Settings Admin", role: "admin", status: "active" });
-    await page.goto("/admin/settings");
+    await page.goto("/admin/65/settings");
 
-    await expect(page.getByRole("heading", { name: "ตั้งค่าระบบ" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "ตั้งค่ารุ่น" })).toBeVisible();
     await expect(page.getByText("PromptPay", { exact: true })).toBeVisible();
     await expect(page.getByText("เทมเพลตอีเมล", { exact: true })).toBeVisible();
 
@@ -36,7 +36,7 @@ test.describe("admin settings", () => {
   test("the PromptPay QR preview tracks the ID being typed", async ({ page, context }) => {
     const email = `e2e-settings-qr-${randomUUID()}@ubu.ac.th`;
     await loginAs(context, { email, name: "E2E Settings QR", role: "admin", status: "active" });
-    await page.goto("/admin/settings");
+    await page.goto("/admin/65/settings");
 
     const promptPayInput = page.getByLabel("PromptPay ID");
     const qr = page.getByRole("img", { name: /^ตัวอย่าง QR PromptPay/ });
@@ -68,7 +68,7 @@ test.describe("admin settings", () => {
 
     const email = `e2e-settings-save-${randomUUID()}@ubu.ac.th`;
     await loginAs(context, { email, name: "E2E Settings Save", role: "admin", status: "active" });
-    await page.goto("/admin/settings");
+    await page.goto("/admin/65/settings");
 
     const appNameInput = page.getByLabel("ชื่อแอปที่แสดงผล");
     const original = await appNameInput.inputValue();

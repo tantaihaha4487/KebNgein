@@ -13,7 +13,7 @@ import { deleteSlipFile } from "@/lib/storage/gridfs";
 const SLIP_FIXTURE = path.join(__dirname, "..", "..", "public", "icons", "favicon-32.png");
 
 function randomStudentId(): string {
-  return Array.from({ length: 11 }, () => Math.floor(Math.random() * 10)).join("");
+  return `65${Array.from({ length: 9 }, () => Math.floor(Math.random() * 10)).join("")}`;
 }
 
 async function captureUiScreenshot(page: Page, filePath: string): Promise<void> {
@@ -82,7 +82,7 @@ test.describe("payment workflow improvements", () => {
       await expect(page.getByRole("heading", { name: "แดชบอร์ดแอดมิน" })).toBeVisible({ timeout: 20_000 });
       const mobileSlipReviewLink = page.getByRole("link", { name: "ตรวจสอบสลิป" });
       await expect(mobileSlipReviewLink).toBeVisible();
-      await expect(mobileSlipReviewLink).toHaveAttribute("href", "/admin/payments");
+      await expect(mobileSlipReviewLink).toHaveAttribute("href", "/admin/65/payments");
       await expect(page.getByRole("link", { name: /ผู้ใช้รอตรวจสอบ/ })).toBeVisible();
       await expect(page.getByRole("link", { name: /สลิปรอตรวจสอบ/ })).toBeVisible();
       await expect(page.getByRole("link", { name: /แจ้งเตือนล้มเหลว/ })).toBeVisible();
@@ -242,7 +242,7 @@ test.describe("payment workflow improvements", () => {
         await expect(page.getByRole("heading", { name: "แดชบอร์ดแอดมิน" })).toBeVisible({ timeout: 20_000 });
         await expect(page.getByText(/มีรายการค้างใน \d+ ประเภทงาน/)).toBeVisible();
         await expect(page.getByRole("alert").getByText("ยังไม่ได้ตั้งค่า PromptPay")).toBeVisible();
-        await expect(page.getByRole("link", { name: "ตั้งค่า PromptPay" })).toHaveAttribute("href", "/admin/settings#promptPayId");
+        await expect(page.getByRole("link", { name: "ตั้งค่า PromptPay" })).toHaveAttribute("href", "/admin/65/settings#promptPayId");
         await expect(page.getByRole("link", { name: /ผู้ใช้รอตรวจสอบ/ })).toBeVisible();
         await expect(page.getByRole("link", { name: /สลิปรอตรวจสอบ/ })).toBeVisible();
         // Overdue is counted across every collection in the shared, parallel test DB, so
@@ -255,7 +255,7 @@ test.describe("payment workflow improvements", () => {
       }
 
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto("/admin/payments", { waitUntil: "commit" });
+      await page.goto("/admin/65/payments", { waitUntil: "commit" });
       await page.waitForTimeout(900);
       const filterToggle = page.getByRole("button", { name: /^ตัวกรอง/ });
       await expect(filterToggle).toHaveAttribute("aria-expanded", "false");
@@ -272,7 +272,7 @@ test.describe("payment workflow improvements", () => {
       await expect(filterToggle).toHaveAttribute("aria-expanded", "false");
 
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto(`/admin/payments?collectionId=${collection._id}`, { waitUntil: "commit" });
+      await page.goto(`/admin/65/payments?collectionId=${collection._id}`, { waitUntil: "commit" });
       await page.waitForTimeout(900);
       await expect(filterToggle).toHaveAttribute("aria-expanded", "true");
       await expect(filterToggle).toContainText("กำลังใช้ 1 ตัวกรอง");

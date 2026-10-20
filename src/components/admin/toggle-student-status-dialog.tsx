@@ -39,7 +39,7 @@ export function ToggleStudentStatusDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
-          <form action={`/api/admin/students/${studentRecordId}/toggle-status`} method="POST">
+          <form action={`/api/admin/system/students/${studentRecordId}/toggle-status`} method="POST">
             <AlertDialogAction type="submit" variant={isDisabled ? "default" : "destructive"}>
               ยืนยัน
             </AlertDialogAction>

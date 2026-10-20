@@ -14,9 +14,11 @@ import { Button } from "@/components/ui/button";
 export function RecomputeBalanceDialog({
   userId,
   userName,
+  cohortCode,
 }: {
   userId: string;
   userName: string;
+  cohortCode: string;
 }) {
   return (
     <AlertDialog>
@@ -34,7 +36,7 @@ export function RecomputeBalanceDialog({
         <AlertDialogFooter>
           <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
           <form
-            action={`/api/admin/members/${userId}/recompute-balance`}
+            action={`/api/admin/${cohortCode}/members/${userId}/recompute-balance`}
             method="POST"
           >
             <AlertDialogAction type="submit">ยืนยันคำนวณใหม่</AlertDialogAction>

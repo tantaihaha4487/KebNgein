@@ -71,9 +71,11 @@ function EntryTitle({ entry }: { entry: TreasuryEntryRow }) {
 export function TreasuryEntryTable({
   entries,
   canManage,
+  cohortCode,
 }: {
   entries: TreasuryEntryRow[];
   canManage: boolean;
+  cohortCode?: string;
 }) {
   if (entries.length === 0) {
     return (
@@ -134,14 +136,14 @@ export function TreasuryEntryTable({
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
                 <ReceiptLink entry={entry} />
-                {canManage && (
+                {canManage && cohortCode && (
                   voided ? (
                     <span className="inline-flex min-h-11 items-center gap-1.5 text-body-sm text-subtle-foreground">
                       <XCircleIcon className="size-4" aria-hidden />
                       ยกเลิกแล้ว
                     </span>
                   ) : (
-                    <VoidTreasuryEntryDialog entryId={entry.id} title={entry.title} />
+                    <VoidTreasuryEntryDialog entryId={entry.id} title={entry.title} cohortCode={cohortCode} />
                   )
                 )}
               </div>
@@ -191,7 +193,7 @@ export function TreasuryEntryTable({
                   <TableCell>
                     <ReceiptLink entry={entry} />
                   </TableCell>
-                  {canManage && (
+                  {canManage && cohortCode && (
                     <TableCell className="text-right">
                       {voided ? (
                         <span className="inline-flex items-center gap-1.5 text-body-sm text-subtle-foreground">
@@ -199,7 +201,7 @@ export function TreasuryEntryTable({
                           ยกเลิกแล้ว
                         </span>
                       ) : (
-                        <VoidTreasuryEntryDialog entryId={entry.id} title={entry.title} />
+                        <VoidTreasuryEntryDialog entryId={entry.id} title={entry.title} cohortCode={cohortCode} />
                       )}
                     </TableCell>
                   )}

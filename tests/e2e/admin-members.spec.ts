@@ -1,29 +1,26 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Locator } from "@playwright/test";
 import { loginAs } from "./helpers/login";
-import { clickUntilVisible } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { deleteMockUser } from "./helpers/billing";
 
 function randomStudentId(): string {
-  return Array.from({ length: 11 }, () => Math.floor(Math.random() * 10)).join("");
+  return `65${Array.from({ length: 9 }, () => Math.floor(Math.random() * 10)).join("")}`;
 }
 
 /**
- * Requirement §8.1: an active user with no Student Record is silently skipped by every
- * collection, whatever "รวมแอดมินในรายการเก็บเงิน" is set to — which is exactly how a
- * bootstrap admin ends up wondering why they were never billed. These cover the surface
- * that makes that state visible and the action that resolves it.
+ * Cohort member pages only show users attached to that cohort. Linking a system-level
+ * account to a roster record assigns it to the record's cohort and makes it visible here.
  */
 test.describe("admin members — unlinked users", () => {
-  test("an unlinked admin is flagged as not billable and can be linked to a Student Record", async ({
+  test("linking a system-level admin assigns the roster cohort and makes the account visible", async ({
     page,
     context,
   }) => {
     const email = `e2e-unlinked-admin-${randomUUID()}@ubu.ac.th`;
     const studentId = randomStudentId();
 
-    await loginAs(context, {
+    const userId = await loginAs(context, {
       email,
       name: "E2E Unlinked Admin",
       role: "admin",
@@ -37,26 +34,16 @@ test.describe("admin members — unlinked users", () => {
     });
 
     try {
-      await page.goto("/admin/members?tab=members");
+      const response = await page.request.post(`/api/admin/system/members/${userId}/link-student-record`, {
+        form: { studentRecordId: recordId },
+        maxRedirects: 0,
+      });
+      expect(response.status()).toBe(303);
+      expect(response.headers().location).toMatch(/\/admin\/65\/members$/);
 
-      const row = page.locator("tbody tr").filter({ hasText: email });
-      await expect(row).toContainText("ยังไม่เชื่อม — ไม่ถูกเรียกเก็บเงิน");
-
-      const dialog = page.getByRole("dialog");
-      await clickUntilVisible(row.getByRole("button", { name: "เชื่อมรหัสนักศึกษา" }), dialog);
-
-      // The roster email matches this admin, so their own record is preselected.
-      const select = dialog.getByLabel("เลือกรหัสนักศึกษาที่ยังว่าง");
-      await expect(select).toHaveValue(recordId);
-      await expect(select.locator("option", { hasText: studentId })).toContainText("ตรงกับอีเมลในรายชื่อ");
-
-      await dialog.getByRole("button", { name: "ยืนยันการเชื่อม" }).click();
-
-      await expect(page).toHaveURL(/\/admin\/members\?tab=members$/);
+      await page.goto("/admin/65/members");
       const linkedRow = page.locator("tbody tr").filter({ hasText: email });
       await expect(linkedRow).toContainText(studentId);
-      await expect(linkedRow).not.toContainText("ยังไม่เชื่อม");
-      await expect(linkedRow.getByRole("button", { name: "เชื่อมรหัสนักศึกษา" })).toHaveCount(0);
     } finally {
       await deleteMockUser(email);
       await deleteStudentRecord(studentId);
@@ -85,7 +72,7 @@ test.describe("admin members — unlinked users", () => {
     });
 
     try {
-      const first = await page.request.post(`/api/admin/members/${userId}/link-student-record`, {
+      const first = await page.request.post(`/api/admin/system/members/${userId}/link-student-record`, {
         form: { studentRecordId: firstRecordId },
         maxRedirects: 0,
       });
@@ -93,14 +80,14 @@ test.describe("admin members — unlinked users", () => {
       expect(first.headers()["location"]).not.toContain("error=");
 
       // A second link attempt must not silently move the user to a different record.
-      const second = await page.request.post(`/api/admin/members/${userId}/link-student-record`, {
+      const second = await page.request.post(`/api/admin/system/members/${userId}/link-student-record`, {
         form: { studentRecordId: secondRecordId },
         maxRedirects: 0,
       });
       expect(second.status()).toBe(303);
       expect(second.headers()["location"]).toContain("error=already-has-student-record");
 
-      await page.goto("/admin/members?tab=members");
+      await page.goto("/admin/65/members");
       const row = page.locator("tbody tr").filter({ hasText: email });
       await expect(row).toContainText(firstStudentId);
       await expect(row).not.toContainText(secondStudentId);
@@ -119,7 +106,7 @@ test.describe("admin members — unlinked users", () => {
     const recordId = await createAvailableStudentRecord({ studentId, fullName: "E2E Member Roster" });
 
     try {
-      const response = await page.request.post(`/api/admin/members/${userId}/link-student-record`, {
+      const response = await page.request.post(`/api/admin/system/members/${userId}/link-student-record`, {
         form: { studentRecordId: recordId },
         maxRedirects: 0,
       });
@@ -131,17 +118,9 @@ test.describe("admin members — unlinked users", () => {
   });
 });
 
-/**
- * The approval queue used to be its own route. It is now a tab of this page, which only
- * works if an admin can still tell a request is waiting — hence the nav count and the
- * queue-first default tab.
- *
- * Counts are asserted as "at least one", never as an exact number: the desktop and mobile
- * projects run concurrently against one test DB, so another spec's pending user can be in
- * flight at any moment.
- */
-test.describe("admin members — approval queue tab", () => {
-test("a waiting request shows a count on the สมาชิก nav item", async ({ page, context, browser, isMobile }) => {
+/** Pending onboarding review is surfaced in the super-admin system navigation. */
+test.describe("admin members — system approval queue link", () => {
+  test("a waiting request shows a count on the system pending nav item", async ({ page, context, browser, isMobile }) => {
     const pendingEmail = `e2e-navbadge-pending-${randomUUID()}@ubu.ac.th`;
     const adminEmail = `e2e-navbadge-admin-${randomUUID()}@ubu.ac.th`;
 
@@ -150,18 +129,14 @@ test("a waiting request shows a count on the สมาชิก nav item", async
       await loginAs(pendingContext, { email: pendingEmail, name: "E2E Nav Badge", status: "pending" });
       await loginAs(context, { email: adminEmail, name: "E2E Nav Badge Admin", role: "admin", status: "active" });
 
-      await page.goto("/admin");
+      await page.goto("/admin/65/members");
 
-      const nav = page.getByRole("navigation", { name: "เมนูแอดมิน" });
+      const nav = page.getByRole("navigation", { name: "เมนูระบบ" });
       let navLink: Locator;
       if (isMobile) {
-        await clickUntilVisible(
-          nav.getByRole("button", { name: /^เมนูแอดมิน:/ }),
-          page.getByRole("menu"),
-        );
-        navLink = page.getByRole("menuitem", { name: /^สมาชิก \(\d+ คำขอรอตรวจสอบ\)$/ });
+        navLink = nav.getByRole("link", { name: /^คำขอรอตรวจสอบ \(\d+ คำขอรอตรวจสอบ\)$/ });
       } else {
-        navLink = nav.getByRole("link", { name: /^สมาชิก \(\d+ คำขอรอตรวจสอบ\)$/ });
+        navLink = nav.getByRole("link", { name: /^คำขอรอตรวจสอบ \(\d+ คำขอรอตรวจสอบ\)$/ });
       }
       await expect(navLink).toBeVisible();
 
@@ -176,7 +151,7 @@ test("a waiting request shows a count on the สมาชิก nav item", async
     }
   });
 
-  test("with a request waiting, /admin/members opens on the queue tab", async ({
+  test("cohort members page excludes pending users and the review tab", async ({
     page,
     context,
     browser,
@@ -189,21 +164,12 @@ test("a waiting request shows a count on the สมาชิก nav item", async
       await loginAs(pendingContext, { email: pendingEmail, name: "E2E Default Tab", status: "pending" });
       await loginAs(context, { email: adminEmail, name: "E2E Default Tab Admin", role: "admin", status: "active" });
 
-      // No ?tab= — the queue is non-empty, so it should surface itself.
-      await page.goto("/admin/members");
+      await page.goto("/admin/65/members");
 
-      const tabs = page.getByRole("navigation", { name: "มุมมองสมาชิก" });
-      await expect(tabs.getByRole("link", { name: /^รอตรวจสอบ/ })).toHaveAttribute("aria-current", "page");
-      await expect(tabs.getByRole("link", { name: /^สมาชิก/ })).not.toHaveAttribute("aria-current", "page");
-      await expect(page.locator("tbody tr").filter({ hasText: pendingEmail })).toBeVisible();
-
-      // And the members tab is still one click away, with the admin in it.
-      // A link clicked mid-hydration can be swallowed; re-clicking a link is harmless.
-      await expect(async () => {
-        await tabs.getByRole("link", { name: /^สมาชิก/ }).click({ timeout: 2000 });
-        await expect(page).toHaveURL(/\/admin\/members\?tab=members$/, { timeout: 3000 });
-      }).toPass({ timeout: 20_000 });
+      await expect(page.getByRole("navigation", { name: "มุมมองสมาชิก" })).toHaveCount(0);
+      await expect(page.locator("tbody tr").filter({ hasText: pendingEmail })).toHaveCount(0);
       await expect(page.locator("tbody tr").filter({ hasText: adminEmail })).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "เมนูระบบ" }).getByRole("link", { name: /คำขอรอตรวจสอบ/ })).toBeVisible();
     } finally {
       await pendingContext.close();
       await deleteMockUser(pendingEmail);

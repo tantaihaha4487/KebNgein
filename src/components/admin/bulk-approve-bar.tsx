@@ -33,7 +33,7 @@ export type BulkPaymentRow = {
 
 type BulkApproveResult = { paymentId: string; ok: boolean; error?: string };
 
-export function BulkApproveBar({ rows }: { rows: BulkPaymentRow[] }) {
+export function BulkApproveBar({ rows, cohortCode }: { rows: BulkPaymentRow[]; cohortCode: string }) {
   const router = useRouter();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -60,7 +60,7 @@ export function BulkApproveBar({ rows }: { rows: BulkPaymentRow[] }) {
 
     setSubmitting(true);
     try {
-      const response = await fetch("/api/admin/payments/bulk-approve", {
+      const response = await fetch(`/api/admin/${cohortCode}/payments/bulk-approve`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -124,7 +124,7 @@ export function BulkApproveBar({ rows }: { rows: BulkPaymentRow[] }) {
               icon={InboxIcon}
               title="ไม่พบรายการ"
               description="ยังไม่มีรายการ หรือไม่มีรายการตรงกับตัวกรองที่เลือก"
-              action={<Link href="/admin/payments" className={buttonVariants({ variant: "outline" })}>ดูรายการทั้งหมด</Link>}
+              action={<Link href={`/admin/${cohortCode}/payments`} className={buttonVariants({ variant: "outline" })}>ดูรายการทั้งหมด</Link>}
             />
           ) : (
             <>
@@ -185,7 +185,7 @@ export function BulkApproveBar({ rows }: { rows: BulkPaymentRow[] }) {
                         )}
 
                         <Link
-                          href={`/admin/payments/${row.id}`}
+                          href={`/admin/${cohortCode}/payments/${row.id}`}
                           className={cn(buttonVariants({ variant: "outline" }), "min-h-11 w-full")}
                         >
                           ดูรายละเอียดสลิป
@@ -258,7 +258,7 @@ export function BulkApproveBar({ rows }: { rows: BulkPaymentRow[] }) {
                             </div>
                           </TableCell>
                           <TableCell className="text-right">
-                            <Link href={`/admin/payments/${row.id}`} className={cn(buttonVariants({ size: "sm", variant: "outline" }))}>
+                            <Link href={`/admin/${cohortCode}/payments/${row.id}`} className={cn(buttonVariants({ size: "sm", variant: "outline" }))}>
                               ดูรายละเอียด
                             </Link>
                           </TableCell>

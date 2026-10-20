@@ -65,9 +65,3 @@ export async function requireCohortAdmin(
 
 /** Shared live-claim decision for cohort guards; denial intentionally looks like not-found. */
 export { assertCohortAdminAccess } from "@/lib/auth/cohort-authorization";
-
-/** @deprecated Transitional alias for legacy routes; remove in phase 1. */
-// TODO(phase1): remove
-export async function requireAdmin(): Promise<Session["user"]> {
-  return requireAnyAdmin();
-}

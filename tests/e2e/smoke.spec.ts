@@ -17,7 +17,7 @@ import { createActiveLinkedMember, deleteMockUser, deleteCollectionsByTitle } fr
 const SLIP_FIXTURE = path.join(__dirname, "..", "..", "public", "icons", "favicon-32.png");
 
 function randomStudentId(): string {
-  return Array.from({ length: 11 }, () => Math.floor(Math.random() * 10)).join("");
+  return `65${Array.from({ length: 9 }, () => Math.floor(Math.random() * 10)).join("")}`;
 }
 
 test.describe("smoke", () => {
@@ -64,7 +64,7 @@ test.describe("smoke", () => {
           role: "admin",
           status: "active",
         });
-        await page.goto("/admin/collections/new");
+        await page.goto("/admin/65/collections/new");
         await page.waitForLoadState("networkidle");
         await page.getByLabel("หัวข้อรายการ").fill(collectionTitle);
         await page.getByLabel("เหตุผล").fill("E2E smoke test reason");
@@ -168,7 +168,7 @@ test.describe("smoke", () => {
           await outsiderContext.close();
         }
 
-        // Regression for QA_REPORT.md Top Issue #2: /admin/payments used to
+        // Regression for QA_REPORT.md Top Issue #2: /admin/65/payments used to
         // 500 as soon as any payment existed, because of an under-projected
         // Collection query. Log back in as the same admin (replaces the
         // outsider/member session cookie in this context) and load it.
@@ -176,7 +176,7 @@ test.describe("smoke", () => {
         // The review table only renders at xl; below that it is a card list, so the 390px
         // viewport from the slip-upload checks would leave every `tbody tr` hidden.
         if (projectViewport) await page.setViewportSize(projectViewport);
-        await page.goto("/admin/payments");
+        await page.goto("/admin/65/payments");
         await expect(page.getByRole("heading", { name: "ตรวจสอบสลิป" })).toBeVisible({ timeout: 30_000 });
         // Scoped by studentId too: the collection applies to every eligible
         // member in the shared test DB (see admin-collections.spec.ts's own
@@ -189,7 +189,7 @@ test.describe("smoke", () => {
         // Regression for QA_REPORT.md Top Issue #3: exporting a Thai-titled
         // collection's CSV used to 500 building the Content-Disposition header.
         expect(collectionId).toBeTruthy();
-        const exportResponse = await context.request.get(`/api/admin/collections/${collectionId}/export`);
+        const exportResponse = await context.request.get(`/api/admin/65/collections/${collectionId}/export`);
         expect(exportResponse.status()).toBe(200);
         expect(exportResponse.headers()["content-disposition"]).toMatch(/filename\*=UTF-8''/);
       } finally {

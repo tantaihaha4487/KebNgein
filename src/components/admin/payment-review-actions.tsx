@@ -34,11 +34,13 @@ import { CheckIcon, Loader2Icon, TriangleAlertIcon, XIcon } from "lucide-react";
 export function PaymentReviewActions({
   paymentId,
   slipSubmissionId,
+  cohortCode,
   netAmountDueSatang,
   suggestedPaidAmountSatang,
 }: {
   paymentId: string;
   slipSubmissionId: string;
+  cohortCode: string;
   netAmountDueSatang: number;
   suggestedPaidAmountSatang: number | null;
 }) {
@@ -65,7 +67,7 @@ export function PaymentReviewActions({
     }
     setSubmitting(true);
     try {
-      const res = await fetch(`/api/admin/payments/${paymentId}/approve`, {
+      const res = await fetch(`/api/admin/${cohortCode}/payments/${paymentId}/approve`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ slipSubmissionId, paidAmountBaht: amount, note: note.trim() || null }),
@@ -91,7 +93,7 @@ export function PaymentReviewActions({
     }
     setSubmitting(true);
     try {
-      const res = await fetch(`/api/admin/payments/${paymentId}/reject`, {
+      const res = await fetch(`/api/admin/${cohortCode}/payments/${paymentId}/reject`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ slipSubmissionId, rejectionReason: rejectionReason.trim() }),

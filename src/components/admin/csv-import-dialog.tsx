@@ -39,7 +39,7 @@ export function CsvImportDialog({ initialOpen = false }: { initialOpen?: boolean
     try {
       const formData = new FormData();
       formData.set("file", file);
-      const res = await fetch("/api/admin/students/import", { method: "POST", body: formData });
+      const res = await fetch("/api/admin/system/students/import", { method: "POST", body: formData });
       const data = (await res.json()) as { ok?: boolean; count?: number; errors?: RowError[] };
 
       if (!res.ok || !data.ok) {

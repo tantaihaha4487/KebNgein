@@ -2,13 +2,12 @@ import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers/login";
 
-// Navigation and short-screen dialog behavior need a real browser, including Base UI focus handling.
-test("all admin destinations remain reachable and the current page stays identifiable", async ({ page, context, isMobile }) => {
+test("cohort destinations stay reachable and the active page stays identifiable", async ({ page, context, isMobile }) => {
   await loginAs(context, { email: `e2e-ui-admin-${randomUUID()}@ubu.ac.th`, role: "admin" });
-  await page.goto("/admin/settings");
-  const nav = page.getByRole("navigation", { name: "เมนูแอดมิน" });
+  await page.goto("/admin/65/settings");
+  const nav = page.getByRole("navigation", { name: "เมนูรุ่น" });
   if (isMobile) {
-    const trigger = nav.getByRole("button", { name: /เมนูแอดมิน: ตั้งค่า/ });
+    const trigger = nav.getByRole("button", { name: /เมนูรุ่น: ตั้งค่ารุ่น/ });
     await expect(async () => {
       await trigger.click();
       await expect(page.getByRole("menu")).toBeVisible({ timeout: 1000 });
@@ -16,10 +15,10 @@ test("all admin destinations remain reachable and the current page stays identif
     await expect(page.getByRole("menuitem")).toHaveCount(8);
     await page.getByRole("menuitem", { name: "รายชื่อนักศึกษา" }).click();
   } else {
-    await expect(nav.getByRole("link", { name: "ตั้งค่า" })).toHaveAttribute("aria-current", "page");
+    await expect(nav.getByRole("link", { name: "ตั้งค่ารุ่น" })).toHaveAttribute("aria-current", "page");
     await nav.getByRole("link", { name: "รายชื่อนักศึกษา" }).click();
   }
-  await expect(page).toHaveURL(/\/admin\/students$/);
+  await expect(page).toHaveURL(/\/admin\/65\/students$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.keyboard.press("Control+Home");
   await page.getByRole("link", { name: "ไปยังเนื้อหา" }).focus();
@@ -45,33 +44,35 @@ test("member navigation connects personal payments and the shared fund", async (
   await expect(page).toHaveURL(/\/dashboard$/);
 });
 
-test("a dialog fits a short viewport and restores focus after Escape", async ({ page, context }) => {
-  await loginAs(context, { email: `e2e-ui-dialog-${randomUUID()}@ubu.ac.th`, role: "admin" });
+test("cohort switcher fits a 390px phone viewport and restores focus after Escape", async ({ page, context }) => {
+  await loginAs(context, { email: `e2e-ui-switcher-${randomUUID()}@ubu.ac.th`, role: "admin" });
   await page.setViewportSize({ width: 390, height: 420 });
-  await page.goto("/admin/students");
-  const trigger = page.getByRole("button", { name: "เพิ่มนักศึกษา", exact: true });
+  await page.goto("/admin/65/students");
+  const trigger = page.getByRole("button", { name: /เลือกรุ่นเรียน ปัจจุบัน/ });
   await expect(async () => {
     await trigger.click();
-    await expect(page.getByRole("dialog")).toBeVisible({ timeout: 1000 });
+    await expect(page.getByRole("menu")).toBeVisible({ timeout: 1000 });
   }).toPass();
-  const dialog = page.getByRole("dialog");
-  const box = await dialog.boundingBox();
+  const menu = page.getByRole("menu");
+  const box = await menu.boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(390);
   expect(box!.y).toBeGreaterThanOrEqual(0);
   expect(box!.y + box!.height).toBeLessThanOrEqual(420);
-  await expect(dialog.getByRole("button", { name: "ปิด", exact: true })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "ทุกรุ่น" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(dialog).not.toBeVisible();
+  await expect(menu).not.toBeVisible();
   await expect(trigger).toBeFocused();
 });
 
 test("empty payment results explain the next step and reset the visible filters", async ({ page, context }) => {
   await loginAs(context, { email: `e2e-ui-empty-${randomUUID()}@ubu.ac.th`, role: "admin" });
   const query = `no-match-${randomUUID()}`;
-  await page.goto(`/admin/payments?q=${query}`);
+  await page.goto(`/admin/65/payments?q=${query}`);
   await expect(page.getByLabel("ชื่อ / รหัสนักศึกษา")).toHaveValue(query);
   await expect(page.getByText("ไม่พบรายการ", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "ดูรายการทั้งหมด" }).click();
-  await expect(page).toHaveURL(/\/admin\/payments$/);
+  await expect(page).toHaveURL(/\/admin\/65\/payments$/);
   const filterToggle = page.getByRole("button", { name: /^ตัวกรอง/ });
   if (await filterToggle.isVisible()) {
     await expect(filterToggle).toHaveAttribute("aria-expanded", "false");

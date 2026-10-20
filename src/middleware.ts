@@ -3,7 +3,7 @@ import { authConfig } from "@/lib/auth/auth.config";
 
 // Edge-safe (JWT-claims-only, no Mongoose). This is UX routing, NOT the security
 // boundary — every server component/route handler still calls
-// requireAdmin()/requireActiveMember() from src/lib/auth/session.ts.
+// requireAnyAdmin()/requireActiveMember() from src/lib/auth/session.ts.
 const { auth } = NextAuth(authConfig);
 
 export function middleware(request: Parameters<typeof auth>[0]) {

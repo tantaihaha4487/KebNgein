@@ -1,0 +1,62 @@
+import { NextResponse } from "next/server";
+import { AuthorizationError } from "@/lib/auth/session";
+import { requireCohortAdminForRoute } from "@/lib/auth/cohort-route";
+import { dbConnect } from "@/lib/db/connect";
+import { BillingCycleModel } from "@/lib/db/models";
+import { writeAuditLog } from "@/lib/audit/log";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+
+/** Requirement §13.5: pause/resume a billing cycle — always audited. */
+export async function POST(request: Request, { params }: { params: Promise<{ cohort: string; billingCycleId: string }> }) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
+  let admin;
+  let groupId: string;
+  let cohortCode: string;
+  let cohortStatus: "active" | "archived";
+  try {
+    const context = await requireCohortAdminForRoute(params);
+    cohortCode = context.cohortCode;
+    admin = context.user;
+    groupId = context.groupId;
+    cohortStatus = context.cohort.status;
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    throw err;
+  }
+
+  const { billingCycleId } = await params;
+
+  await dbConnect();
+  const cycle = await BillingCycleModel.findOne({ _id: billingCycleId, groupId });
+  if (!cycle) {
+    const url = new URL(`/admin/${cohortCode}/collections`, request.url);
+    url.searchParams.set("error", "not-found");
+    return NextResponse.redirect(url, 303);
+  }
+
+  if (cohortStatus === "archived" && !cycle.active) {
+    const url = new URL(`/admin/${cohortCode}/collections`, request.url);
+    url.searchParams.set("error", "cohort-closed");
+    return NextResponse.redirect(url, 303);
+  }
+
+  cycle.active = !cycle.active;
+  await cycle.save();
+
+  await writeAuditLog({
+    actorUserId: admin.id,
+    actorEmail: admin.email ?? "",
+    groupId,
+    category: "billing",
+    action: cycle.active ? "resumed" : "paused",
+    entityType: "BillingCycle",
+    entityId: cycle._id,
+    metadata: { name: cycle.name },
+  });
+
+  return NextResponse.redirect(new URL(`/admin/${cohortCode}/collections`, request.url), 303);
+}

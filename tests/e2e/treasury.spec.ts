@@ -111,7 +111,7 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
     });
 
     try {
-      await page.goto("/admin/balance");
+      await page.goto("/admin/65/balance");
       await expect(page.getByRole("heading", { name: "ยอดเงินกลาง", level: 1 })).toBeVisible();
 
       await addExpense(page, { title, amountBaht: "1234.56", withReceipt: true });
@@ -147,7 +147,7 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
     });
 
     try {
-      await page.goto("/admin/balance");
+      await page.goto("/admin/65/balance");
       await addExpense(page, { title, amountBaht: "80.00", withReceipt: false });
 
       const row = treasuryEntry(page, title);
@@ -171,7 +171,7 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
     });
 
     try {
-      await page.goto("/admin/balance");
+      await page.goto("/admin/65/balance");
       await addExpense(page, { title, amountBaht: "555.55", withReceipt: false });
 
       const row = treasuryEntry(page, title);
@@ -210,7 +210,7 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
         status: "active",
       });
       const adminPage = await adminContext.newPage();
-      await adminPage.goto("/admin/balance");
+      await adminPage.goto("/admin/65/balance");
       await addExpense(adminPage, { title, amountBaht: "123.45", withReceipt: true });
       await expect(treasuryEntry(adminPage, title)).toBeVisible();
 
@@ -270,7 +270,7 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
       role: "member",
       status: "active",
     });
-    const response = await context.request.post("/api/admin/treasury/entries", {
+    const response = await context.request.post("/api/admin/65/treasury/entries", {
       multipart: { entryType: "expense", title: "ไม่ควรสำเร็จ", amountBaht: "10", occurredOn: "2026-07-01" },
       maxRedirects: 0,
     });

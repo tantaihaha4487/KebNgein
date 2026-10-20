@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 
-export function ManualResendButton({ paymentId }: { paymentId: string }) {
+export function ManualResendButton({ paymentId, cohortCode }: { paymentId: string; cohortCode: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -25,7 +25,7 @@ export function ManualResendButton({ paymentId }: { paymentId: string }) {
   async function resend() {
     setSubmitting(true);
     try {
-      const response = await fetch(`/api/admin/payments/${paymentId}/resend-notice`, { method: "POST" });
+      const response = await fetch(`/api/admin/${cohortCode}/payments/${paymentId}/resend-notice`, { method: "POST" });
       const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
       if (!response.ok || !data?.ok) {
         toast.error(data?.error ?? "ส่งแจ้งเตือนซ้ำไม่สำเร็จ");

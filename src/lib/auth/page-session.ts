@@ -1,6 +1,6 @@
+import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
-import { AuthorizationError, requireActiveMember, requireAnyAdmin, requireCohortAdmin, requireSuperAdmin, requireUser } from "@/lib/auth/session";
-import { resolveLegacyAdminCohort } from "@/lib/auth/legacy-cohort";
+import { AuthorizationError, requireActiveMember, requireCohortAdmin, requireSuperAdmin, requireUser } from "@/lib/auth/session";
 
 export async function requireActiveMemberPage() {
   try {
@@ -18,17 +18,6 @@ export async function requireActiveMemberPage() {
   }
 }
 
-export async function requireAdminPage() {
-  // Every data-loading page calls this itself: a reused layout is not a guard.
-  const user = await requireActiveMemberPage();
-  try {
-    return await requireAnyAdmin();
-  } catch (error) {
-    if (!(error instanceof AuthorizationError)) throw error;
-    redirect(error.status === 401 ? "/" : user.status === "active" ? "/dashboard" : "/onboarding");
-  }
-}
-
 export async function requireSuperAdminPage() {
   const user = await requireActiveMemberPage();
   try {
@@ -39,19 +28,14 @@ export async function requireSuperAdminPage() {
   }
 }
 
-export async function requireCohortAdminPage(cohortCode: string) {
+export const requireCohortAdminPage = cache(async (cohortCode: string) => {
   await requireActiveMemberPage();
   try {
-    return await requireCohortAdmin(cohortCode);
+    const context = await requireCohortAdmin(cohortCode);
+    return { ...context, groupId: String(context.cohort._id) };
   } catch (error) {
     if (!(error instanceof AuthorizationError)) throw error;
     if (error.status === 401) redirect("/");
     notFound();
   }
-}
-
-export async function requireLegacyAdminCohortPage() {
-  const user = await requireAdminPage();
-  const cohort = await resolveLegacyAdminCohort(user);
-  return { user, cohort, groupId: String(cohort._id) };
-}
+});

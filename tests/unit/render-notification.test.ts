@@ -121,10 +121,10 @@ describe("renderAdminSlipSubmittedEmail", () => {
       memberName: "สมชาย ใจดี",
       collectionTitle: "ค่ากิจกรรม",
       submittedPaidAmountSatang: 50000,
-      reviewUrl: "https://example.com/admin/payments/abc",
+      reviewUrl: "https://example.com/admin/65/payments/abc",
     });
     assert.match(result.text, /500\.00 บาท/);
-    assert.match(result.text, /https:\/\/example\.com\/admin\/payments\/abc/);
+    assert.match(result.text, /https:\/\/example\.com\/admin\/65\/payments\/abc/);
   });
 });
 

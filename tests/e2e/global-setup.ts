@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { chromium, request, type FullConfig } from "@playwright/test";
 import mongoose from "mongoose";
+import { CohortGroupModel } from "@/lib/db/models";
 import { assertSafeTestUri } from "./helpers/db";
 
 const APP_DIR = path.join(__dirname, "..", "..", "src", "app");
@@ -11,7 +12,7 @@ const WARMUP_EMAIL = "e2e-warmup-admin@ubu.ac.th";
 /**
  * Specs only ever touch their own randomly-named fixtures, and several never delete
  * their mock users — so the shared E2E database grew by dozens of users per run until
- * /admin/members rendered hundreds of rows and its navigations outran Playwright's
+ * /admin/[cohort]/members rendered hundreds of rows and its navigations outran Playwright's
  * timeouts. This runs once, before any worker starts, so emptying it here can't race a
  * spec the way per-test collection clearing would.
  *
@@ -41,6 +42,15 @@ async function deleteWarmupUser(uri: string) {
   }
 }
 
+async function seedTestCohort(uri: string) {
+  await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 });
+  try {
+    await CohortGroupModel.create({ cohortCode: "65", status: "active" });
+  } finally {
+    await mongoose.disconnect();
+  }
+}
+
 /** Every page and route handler under src/app, as concrete URLs (dynamic segments → a dummy id). */
 function discoverRoutes() {
   const pages: string[] = [];
@@ -50,7 +60,11 @@ function discoverRoutes() {
       const full = path.join(dir, entry);
       if (statSync(full).isDirectory()) {
         // Route groups don't appear in the URL; dynamic and catch-all segments get a placeholder.
-        const segment = /^\(.*\)$/.test(entry) ? null : entry.replace(/^\[\.{0,3}.*\]$/, DUMMY_OBJECT_ID);
+        const segment = /^\(.*\)$/.test(entry)
+          ? null
+          : entry === "[cohort]"
+            ? "65"
+            : entry.replace(/^\[\.{0,3}.*\]$/, DUMMY_OBJECT_ID);
         walk(full, segment ? [...segments, segment] : segments);
       } else if (entry === "page.tsx" || entry === "route.ts") {
         const url = `/${segments.join("/")}`;
@@ -127,6 +141,7 @@ export default async function globalSetup(config: FullConfig) {
   const uri = process.env.MONGODB_TEST_URI;
   assertSafeTestUri(uri);
   await emptyTestDatabase(uri);
+  await seedTestCohort(uri);
 
   const baseURL = config.projects[0]?.use.baseURL;
   if (!baseURL) throw new Error("E2E warm-up: no baseURL configured");

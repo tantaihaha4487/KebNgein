@@ -20,7 +20,7 @@ export function RejectUserDialog({ userId, userName }: { userId: string; userNam
           <DialogTitle>ปฏิเสธ {userName}</DialogTitle>
           <DialogDescription>ผู้ใช้จะเห็นเหตุผลนี้และสามารถส่งรหัสนักศึกษาใหม่ได้</DialogDescription>
         </DialogHeader>
-        <form action={`/api/admin/users/${userId}/reject`} method="POST" className="flex flex-col gap-4">
+        <form action={`/api/admin/system/users/${userId}/reject`} method="POST" className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <Label htmlFor={`reason-${userId}`}>เหตุผล</Label>
             <Textarea id={`reason-${userId}`} name="reason" required placeholder="เช่น รหัสนักศึกษาไม่ตรงกับข้อมูล" />

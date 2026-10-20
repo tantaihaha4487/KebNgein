@@ -1,0 +1,72 @@
+import { readJsonBody } from "@/lib/http/request-body";
+import { NextResponse } from "next/server";
+import { AuthorizationError } from "@/lib/auth/session";
+import { requireCohortAdminForRoute } from "@/lib/auth/cohort-route";
+import { createCollectionWithPayments, NoEligibleMembersError } from "@/lib/billing/create-collection";
+import { validateUrgentCollectionInput } from "@/lib/billing/validate-urgent-collection-input";
+import { writeAuditLog } from "@/lib/audit/log";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+
+/** Requirement §14.3: create the urgent collection after admin confirmation. */
+export async function POST(request: Request, { params }: { params: Promise<{ cohort: string }> }) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
+  let admin;
+  let groupId: string;
+  try {
+    const context = await requireCohortAdminForRoute(params);
+    admin = context.user;
+    groupId = context.groupId;
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    throw err;
+  }
+
+  const bodyRead = await readJsonBody(request);
+  if (!bodyRead.ok) return bodyRead.response;
+  const body = bodyRead.value;
+  const parsed = validateUrgentCollectionInput(body);
+  if (!parsed.valid) {
+    return NextResponse.json({ error: parsed.error }, { status: 400 });
+  }
+
+  let result;
+  try {
+    result = await createCollectionWithPayments({
+      groupId,
+      type: "urgent",
+      title: parsed.value.title,
+      reason: parsed.value.reason,
+      amountPerMemberSatang: parsed.value.amountSatang,
+      dueDate: parsed.value.dueDate,
+      createdBy: admin.id,
+    });
+  } catch (err) {
+    if (err instanceof NoEligibleMembersError) {
+      return NextResponse.json({ error: err.message }, { status: 400 });
+    }
+    throw err;
+  }
+
+  await writeAuditLog({
+    actorUserId: admin.id,
+    actorEmail: admin.email ?? "",
+    groupId,
+    category: "collection",
+    action: "created",
+    entityType: "Collection",
+    entityId: result.collectionId,
+    metadata: {
+      type: "urgent",
+      memberCount: result.memberCount,
+      paidByCreditCount: result.paidByCreditCount,
+      notificationsQueued: result.notificationsQueued,
+      totalOriginalAmountSatang: result.totalOriginalAmountSatang,
+    },
+  });
+
+  return NextResponse.json({ ok: true, ...result });
+}

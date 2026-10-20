@@ -1,172 +1,180 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers/login";
-import { clickUntilVisible } from "./helpers/ui";
-import { createAvailableStudentRecord, createLinkedStudentRecord, deleteStudentRecord } from "./helpers/student-record";
-
-/**
- * The confirm button natively POSTs and the route 303s back to the same /admin/students URL,
- * so there is no URL change to wait on. Asserting mid-reload can catch the outgoing and the
- * incoming document's rows together; wait for the POST and the replacement page to load.
- */
-async function submitToggle(page: Page, confirmButton: Locator): Promise<void> {
-  await Promise.all([
-    page.waitForResponse((response) => response.url().endsWith("/toggle-status") && response.request().method() === "POST"),
-    confirmButton.click(),
-  ]);
-  await page.waitForLoadState("load");
-}
+import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
+import { deleteMockUser } from "./helpers/billing";
+import { connectE2eDb } from "./helpers/db";
+import { StudentRecordModel } from "@/lib/db/models";
 
 function randomStudentId(): string {
-  return Array.from({ length: 11 }, () => Math.floor(Math.random() * 10)).join("");
+  return `65${Array.from({ length: 9 }, () => Math.floor(Math.random() * 10)).join("")}`;
 }
 
-async function loginAsAdmin(context: import("@playwright/test").BrowserContext): Promise<void> {
-  await loginAs(context, {
-    email: `e2e-students-admin-${randomUUID()}@ubu.ac.th`,
-    name: "E2E Students Admin",
-    role: "admin",
-    status: "active",
-  });
+async function loginAsAdmin(context: import("@playwright/test").BrowserContext): Promise<string> {
+  const email = `e2e-students-admin-${randomUUID()}@ubu.ac.th`;
+  await loginAs(context, { email, name: "E2E Students Admin", role: "admin", status: "active" });
+  return email;
 }
 
 test.describe("admin student records", () => {
-  test("admin can add a student manually", async ({ page, context }) => {
-    await loginAsAdmin(context);
+  test("super admin can add a student through the system endpoint", async ({ page, context }) => {
+    const adminEmail = await loginAsAdmin(context);
     const studentId = randomStudentId();
 
     try {
-      await page.goto("/admin/students");
-      await page.getByRole("button", { name: "เพิ่มนักศึกษา" }).click();
-      const dialog = page.getByRole("dialog");
-      await dialog.getByLabel("รหัสนักศึกษา").fill(studentId);
-      await dialog.getByLabel("ชื่อ-นามสกุล").fill("E2E Manual Add");
-      await dialog.getByRole("button", { name: "เพิ่มนักศึกษา" }).click();
+      const response = await page.request.post("/api/admin/system/students", {
+        form: { studentId, fullName: "E2E Manual Add" },
+        maxRedirects: 0,
+      });
+      expect(response.status()).toBe(303);
+      expect(response.headers().location).toMatch(/\/admin\/system\/students$/);
 
-      await expect(page).toHaveURL(/\/admin\/students$/);
-      await expect(page.locator("tbody tr").filter({ hasText: studentId })).toContainText("E2E Manual Add");
+      await connectE2eDb();
+      const record = await StudentRecordModel.findOne({ studentId }).lean();
+      expect(record?.fullName).toBe("E2E Manual Add");
+      expect(record?.groupId).toBeTruthy();
     } finally {
       await deleteStudentRecord(studentId);
+      await deleteMockUser(adminEmail);
     }
   });
 
-  test("admin can edit an unlinked student's info, including studentId", async ({ page, context }) => {
-    await loginAsAdmin(context);
+  test("super admin can edit an unlinked student's details through the system endpoint", async ({ page, context }) => {
+    const adminEmail = await loginAsAdmin(context);
     const studentId = randomStudentId();
     const newStudentId = randomStudentId();
-    await createAvailableStudentRecord({ studentId, fullName: "E2E Original Name" });
+    const recordId = await createAvailableStudentRecord({ studentId, fullName: "E2E Original Name" });
 
     try {
-      await page.goto("/admin/students");
-      const row = page.locator("tbody tr").filter({ hasText: studentId });
-      await row.getByRole("button", { name: "แก้ไข" }).click();
+      const response = await page.request.post(`/api/admin/system/students/${recordId}`, {
+        form: { studentId: newStudentId, fullName: "E2E Updated Name" },
+        maxRedirects: 0,
+      });
+      expect(response.status()).toBe(303);
+      expect(response.headers().location).toMatch(/\/admin\/system\/students$/);
 
-      const studentIdInput = page.getByLabel("รหัสนักศึกษา");
-      await expect(studentIdInput).toBeEnabled();
-      await studentIdInput.fill(newStudentId);
-      await page.getByLabel("ชื่อ-นามสกุล").fill("E2E Updated Name");
-      await page.getByRole("button", { name: "บันทึกการแก้ไข" }).click();
-
-      await expect(page).toHaveURL(/\/admin\/students$/);
-      await expect(page.locator("tbody tr").filter({ hasText: newStudentId })).toContainText("E2E Updated Name");
-      await expect(page.locator("tbody tr").filter({ hasText: studentId })).toHaveCount(0);
+      await connectE2eDb();
+      const record = await StudentRecordModel.findById(recordId).lean();
+      expect(record?.studentId).toBe(newStudentId);
+      expect(record?.fullName).toBe("E2E Updated Name");
     } finally {
       await deleteStudentRecord(studentId);
       await deleteStudentRecord(newStudentId);
+      await deleteMockUser(adminEmail);
     }
   });
 
-  test("studentId field is locked for a linked record", async ({ page, context }) => {
-    await loginAsAdmin(context);
+  test("super admin can deactivate and reactivate a student through the system endpoint", async ({ page, context }) => {
+    const adminEmail = await loginAsAdmin(context);
     const studentId = randomStudentId();
-    await createLinkedStudentRecord({ studentId, fullName: "E2E Linked Student" });
+    const recordId = await createAvailableStudentRecord({ studentId, fullName: "E2E Toggle Student" });
 
     try {
-      await page.goto("/admin/students");
-      const row = page.locator("tbody tr").filter({ hasText: studentId });
-      await expect(row).toContainText("เชื่อมบัญชีแล้ว");
-      await row.getByRole("button", { name: "แก้ไข" }).click();
+      const disabled = await page.request.post(`/api/admin/system/students/${recordId}/toggle-status`, {
+        maxRedirects: 0,
+      });
+      expect(disabled.status()).toBe(303);
+      await connectE2eDb();
+      expect((await StudentRecordModel.findById(recordId).lean())?.status).toBe("disabled");
 
-      await expect(page.getByLabel("รหัสนักศึกษา")).toBeDisabled();
+      const reactivated = await page.request.post(`/api/admin/system/students/${recordId}/toggle-status`, {
+        maxRedirects: 0,
+      });
+      expect(reactivated.status()).toBe(303);
+      expect((await StudentRecordModel.findById(recordId).lean())?.status).toBe("available");
     } finally {
       await deleteStudentRecord(studentId);
+      await deleteMockUser(adminEmail);
     }
   });
 
-  test("admin can deactivate and reactivate a student", async ({ page, context }) => {
-    await loginAsAdmin(context);
-    const studentId = randomStudentId();
-    await createAvailableStudentRecord({ studentId, fullName: "E2E Toggle Student" });
-
-    try {
-      await page.goto("/admin/students");
-      let row = page.locator("tbody tr").filter({ hasText: studentId });
-      const confirmButton = page.getByRole("button", { name: "ยืนยัน" });
-      await clickUntilVisible(row.getByRole("button", { name: "ปิดใช้งาน" }), confirmButton);
-      await submitToggle(page, confirmButton);
-
-      row = page.locator("tbody tr").filter({ hasText: studentId });
-      await expect(row).toContainText("ปิดใช้งาน");
-
-      await clickUntilVisible(row.getByRole("button", { name: "เปิดใช้งาน" }), confirmButton);
-      await submitToggle(page, confirmButton);
-
-      row = page.locator("tbody tr").filter({ hasText: studentId });
-      await expect(row).toContainText("พร้อมเชื่อมบัญชี");
-    } finally {
-      await deleteStudentRecord(studentId);
-    }
-  });
-
-  test("CSV import: valid file imports all rows", async ({ page, context }) => {
-    await loginAsAdmin(context);
+  test("CSV import validates then creates all cohort-assigned rows", async ({ page, context }) => {
+    const adminEmail = await loginAsAdmin(context);
     const id1 = randomStudentId();
     const id2 = randomStudentId();
     const csv = `studentId,fullName\n${id1},E2E CSV One\n${id2},E2E CSV Two`;
 
     try {
-      await page.goto("/admin/students");
-      await page.getByRole("button", { name: "นำเข้า CSV" }).click();
-      await page.locator('#csv-file').setInputFiles({
-        name: "students.csv",
-        mimeType: "text/csv",
-        buffer: Buffer.from(csv, "utf-8"),
+      const response = await page.request.post("/api/admin/system/students/import", {
+        multipart: {
+          file: {
+            name: "students.csv",
+            mimeType: "text/csv",
+            buffer: Buffer.from(csv, "utf-8"),
+          },
+        },
       });
-      await page.getByRole("button", { name: "นำเข้าไฟล์" }).click();
+      expect(response.status()).toBe(200);
+      expect(await response.json()).toMatchObject({ ok: true, count: 2 });
 
-      await expect(page.getByText("นำเข้านักศึกษาสำเร็จ 2 รายการ")).toBeVisible();
-      await expect(page.locator("tbody tr").filter({ hasText: id1 })).toContainText("E2E CSV One");
-      await expect(page.locator("tbody tr").filter({ hasText: id2 })).toContainText("E2E CSV Two");
+      await connectE2eDb();
+      const records = await StudentRecordModel.find({ studentId: { $in: [id1, id2] } }).lean();
+      expect(records.map((record) => record.fullName).sort()).toEqual(["E2E CSV One", "E2E CSV Two"]);
     } finally {
       await deleteStudentRecord(id1);
       await deleteStudentRecord(id2);
+      await deleteMockUser(adminEmail);
     }
   });
 
-  test("CSV import: a row already in the database rejects the whole file", async ({ page, context }) => {
-    await loginAsAdmin(context);
+  test("CSV import rejects the whole file when a row already exists", async ({ page, context }) => {
+    const adminEmail = await loginAsAdmin(context);
     const existingId = randomStudentId();
     const newId = randomStudentId();
     await createAvailableStudentRecord({ studentId: existingId, fullName: "E2E Existing" });
     const csv = `studentId,fullName\n${existingId},E2E Existing Dup\n${newId},E2E Should Not Import`;
 
     try {
-      await page.goto("/admin/students");
-      await page.getByRole("button", { name: "นำเข้า CSV" }).click();
-      await page.locator('#csv-file').setInputFiles({
-        name: "students.csv",
-        mimeType: "text/csv",
-        buffer: Buffer.from(csv, "utf-8"),
+      const response = await page.request.post("/api/admin/system/students/import", {
+        multipart: {
+          file: {
+            name: "students.csv",
+            mimeType: "text/csv",
+            buffer: Buffer.from(csv, "utf-8"),
+          },
+        },
       });
-      await page.getByRole("button", { name: "นำเข้าไฟล์" }).click();
+      expect(response.status()).toBe(400);
+      expect(await response.json()).toMatchObject({ errors: [{ message: expect.stringContaining(existingId) }] });
 
-      await expect(page.getByText(/รหัสนักศึกษามีอยู่ในระบบแล้ว/)).toBeVisible();
-
-      await page.keyboard.press("Escape");
-      await expect(page.locator("tbody tr").filter({ hasText: newId })).toHaveCount(0);
+      await connectE2eDb();
+      expect(await StudentRecordModel.findOne({ studentId: newId }).lean()).toBeNull();
     } finally {
       await deleteStudentRecord(existingId);
       await deleteStudentRecord(newId);
+      await deleteMockUser(adminEmail);
+    }
+  });
+
+  test("cohort student list stays read-only while system mutations require super admin", async ({ page, context }) => {
+    const adminEmail = await loginAsAdmin(context);
+    const studentId = randomStudentId();
+    await createAvailableStudentRecord({ studentId, fullName: "E2E Read Only Student" });
+
+    try {
+      await page.goto("/admin/65/students");
+      const row = page.locator("tbody tr").filter({ hasText: studentId });
+      await expect(row).toContainText("E2E Read Only Student");
+      await expect(page.locator("main").getByRole("button")).toHaveCount(0);
+    } finally {
+      await deleteStudentRecord(studentId);
+      await deleteMockUser(adminEmail);
+    }
+  });
+
+  test("a regular member cannot create a system student record", async ({ page, context }) => {
+    const email = `e2e-students-member-${randomUUID()}@ubu.ac.th`;
+    const studentId = randomStudentId();
+    await loginAs(context, { email, name: "E2E Member", status: "active" });
+
+    try {
+      const response = await page.request.post("/api/admin/system/students", {
+        form: { studentId, fullName: "E2E Forbidden" },
+      });
+      expect(response.status()).toBe(403);
+    } finally {
+      await deleteStudentRecord(studentId);
+      await deleteMockUser(email);
     }
   });
 });

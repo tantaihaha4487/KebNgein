@@ -6,12 +6,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { DEFAULT_DUE_IN_DAYS } from "@/lib/constants";
 
 /**
- * The recurring half of `/admin/collections/new`. Deliberately a plain
+ * The recurring half of `/admin/{cohort}/collections/new`. Deliberately a plain
  * `<form method="POST">` server component — it needs no preview step, so it needs no client
- * JS; `/api/admin/billing-cycles` redirects back here with `?error=` on failure, which
+ * JS; `/api/admin/{cohort}/billing-cycles` redirects back here with `?error=` on failure, which
  * `FormFeedbackToast` turns into a toast.
  */
-export function BillingCycleForm() {
+export function BillingCycleForm({ cohortCode }: { cohortCode: string }) {
   const today = new Date().toISOString().slice(0, 10);
 
   return (
@@ -21,7 +21,7 @@ export function BillingCycleForm() {
         <CardDescription>ระบบจะสร้างรายการเก็บเงินอัตโนมัติตามรอบที่กำหนด</CardDescription>
       </CardHeader>
       <CardContent>
-        <form action="/api/admin/billing-cycles" method="POST" className="flex flex-col gap-4">
+        <form action={`/api/admin/${cohortCode}/billing-cycles`} method="POST" className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <Label htmlFor="cycle-name">ชื่อรอบ</Label>
             <Input id="cycle-name" name="name" placeholder="เช่น ค่าส่วนกลางรายเดือน" required />

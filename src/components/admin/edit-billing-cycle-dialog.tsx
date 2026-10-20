@@ -15,6 +15,7 @@ import { satangToBaht } from "@/lib/validation/amount";
 
 export function EditBillingCycleDialog({
   billingCycleId,
+  cohortCode,
   name,
   collectionTitleTemplate,
   amountSatang,
@@ -23,6 +24,7 @@ export function EditBillingCycleDialog({
   description,
 }: {
   billingCycleId: string;
+  cohortCode: string;
   name: string;
   collectionTitleTemplate: string;
   amountSatang: number;
@@ -39,7 +41,7 @@ export function EditBillingCycleDialog({
           <DialogDescription>การแก้ไขมีผลกับรอบถัดไปเท่านั้น ไม่กระทบรายการเก็บเงินที่สร้างไปแล้ว</DialogDescription>
         </DialogHeader>
         <form
-          action={`/api/admin/billing-cycles/${billingCycleId}`}
+          action={`/api/admin/${cohortCode}/billing-cycles/${billingCycleId}`}
           method="POST"
           className="flex flex-col gap-4"
         >

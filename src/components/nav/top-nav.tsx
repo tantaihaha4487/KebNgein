@@ -4,6 +4,8 @@ import { LogOutIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { NavLinks, type NavItem } from "@/components/nav/nav-links";
+import { AdminNavigation } from "@/components/nav/admin-navigation";
+import { CohortSwitcher, type CohortSwitcherOption } from "@/components/nav/cohort-switcher";
 import { signOut } from "@/auth";
 
 export function TopNav({
@@ -13,6 +15,10 @@ export function TopNav({
   navLabel,
   mobilePrimaryHref,
   homeHref = "/dashboard",
+  isSuperAdmin,
+  cohorts,
+  groupAdminCohortCode,
+  pendingUsers = 0,
 }: {
   title: string;
   user: Session["user"];
@@ -20,6 +26,10 @@ export function TopNav({
   navLabel?: string;
   mobilePrimaryHref?: string;
   homeHref?: string;
+  isSuperAdmin?: boolean;
+  cohorts?: CohortSwitcherOption[];
+  groupAdminCohortCode?: string | null;
+  pendingUsers?: number;
 }) {
   const displayName = user.name ?? user.email ?? "";
 
@@ -27,15 +37,18 @@ export function TopNav({
     <header className="sticky top-0 z-40 flex flex-col border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
       <a href="#main-content" className="sr-only z-50 rounded-md bg-primary px-4 py-3 text-body-sm text-primary-foreground focus:not-sr-only focus:absolute focus:left-4 focus:top-3">ไปยังเนื้อหา</a>
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3">
-        <Link
-          href={homeHref}
-          className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/25"
-        >
-          <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-md bg-primary font-heading text-base font-bold text-primary-foreground">
-            ฿
-          </span>
-          <span className="truncate font-heading text-h4 text-foreground">{title}</span>
-        </Link>
+        <div className="flex min-w-0 items-center gap-2">
+          <Link
+            href={homeHref}
+            className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/25"
+          >
+            <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-md bg-primary font-heading text-base font-bold text-primary-foreground">
+              ฿
+            </span>
+            <span className="truncate font-heading text-h4 text-foreground">{title}</span>
+          </Link>
+          {isSuperAdmin && <CohortSwitcher cohorts={cohorts ?? []} />}
+        </div>
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-2">
             <Avatar size="sm">
@@ -67,11 +80,17 @@ export function TopNav({
           </form>
         </div>
       </div>
-      {navItems && navItems.length > 0 && (
+      {isSuperAdmin !== undefined ? (
+        <AdminNavigation
+          isSuperAdmin={isSuperAdmin}
+          groupAdminCohortCode={groupAdminCohortCode ?? null}
+          pendingUsers={pendingUsers}
+        />
+      ) : navItems && navItems.length > 0 ? (
         <div className="mx-auto w-full max-w-6xl px-4">
-        <NavLinks items={navItems} label={navLabel} mobilePrimaryHref={mobilePrimaryHref} />
+          <NavLinks items={navItems} label={navLabel} mobilePrimaryHref={mobilePrimaryHref} />
         </div>
-      )}
+      ) : null}
     </header>
   );
 }

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-export function VoidTreasuryEntryDialog({ entryId, title }: { entryId: string; title: string }) {
+export function VoidTreasuryEntryDialog({ entryId, title, cohortCode }: { entryId: string; title: string; cohortCode: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -23,7 +23,7 @@ export function VoidTreasuryEntryDialog({ entryId, title }: { entryId: string; t
     }
     setSubmitting(true);
     try {
-      const response = await fetch(`/api/admin/treasury/entries/${entryId}/void`, {
+      const response = await fetch(`/api/admin/${cohortCode}/treasury/entries/${entryId}/void`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ voidReason: reason }),

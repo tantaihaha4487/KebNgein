@@ -12,7 +12,7 @@ import {
 } from "./helpers/billing";
 
 function randomStudentId(): string {
-  return Array.from({ length: 11 }, () => Math.floor(Math.random() * 10)).join("");
+  return `65${Array.from({ length: 9 }, () => Math.floor(Math.random() * 10)).join("")}`;
 }
 
 /** A due date comfortably in the future, so payments never render as overdue mid-test. */
@@ -47,7 +47,7 @@ test.describe("admin billing cycle CRUD", () => {
     const name = `E2E Cycle ${randomUUID()}`;
 
     try {
-      await page.goto("/admin/collections/new?type=recurring");
+      await page.goto("/admin/65/collections/new?type=recurring");
       await page.getByLabel("ชื่อรอบ").fill(name);
       await page.getByLabel("หัวข้อรายการเก็บเงิน").fill("E2E Cycle Title");
       await page.getByLabel("จำนวนเงินต่อคน (฿)").fill("50");
@@ -106,7 +106,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
     const member = await seedEligibleMember("E2E Due Cycle Member");
 
     try {
-      await page.goto("/admin/collections/new?type=recurring");
+      await page.goto("/admin/65/collections/new?type=recurring");
       await page.getByLabel("ชื่อรอบ").fill(cycleName);
       await page.getByLabel("หัวข้อรายการเก็บเงิน").fill(collectionTitle);
       await page.getByLabel("จำนวนเงินต่อคน (฿)").fill("20");
@@ -134,7 +134,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
     const member = await seedEligibleMember("E2E Urgent Unpaid Member");
 
     try {
-      await page.goto("/admin/collections/new");
+      await page.goto("/admin/65/collections/new");
       await page.waitForLoadState("networkidle");
       await page.getByLabel("หัวข้อรายการ").fill(title);
       await page.getByLabel("เหตุผล").fill("E2E test reason");
@@ -179,7 +179,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
     const member = await seedEligibleMember("E2E Urgent Repeat Member");
 
     async function createUrgentCollection(title: string): Promise<void> {
-      await page.goto("/admin/collections/new");
+      await page.goto("/admin/65/collections/new");
       await page.waitForLoadState("networkidle");
       await page.getByLabel("หัวข้อรายการ").fill(title);
       await page.getByLabel("เหตุผล").fill("E2E repeat-creation regression test");
@@ -196,7 +196,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
       await createUrgentCollection(firstTitle);
       await createUrgentCollection(secondTitle);
 
-      await page.goto("/admin/collections");
+      await page.goto("/admin/65/collections");
       await expect(page.locator("tbody tr").filter({ hasText: firstTitle })).toBeVisible();
       await expect(page.locator("tbody tr").filter({ hasText: secondTitle })).toBeVisible();
     } finally {
@@ -214,7 +214,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
     await setUserBalance(member.email, 10000); // 100.00 THB credit
 
     try {
-      await page.goto("/admin/collections/new");
+      await page.goto("/admin/65/collections/new");
       await page.waitForLoadState("networkidle");
       await page.getByLabel("หัวข้อรายการ").fill(title);
       await page.getByLabel("เหตุผล").fill("E2E credit test reason");

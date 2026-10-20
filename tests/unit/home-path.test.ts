@@ -30,9 +30,16 @@ describe("server components never redirect straight to an active home", () => {
   walk(path.join(process.cwd(), "src", "app"));
 
   test("no page redirects to /dashboard or /admin based on session status", () => {
+    const adminEntry = path.join(process.cwd(), "src", "app", "(admin)", "admin", "page.tsx");
     const offenders = pages.filter((file) =>
-      /redirect\([^)]*["']\/(dashboard|admin)["']/.test(readFileSync(file, "utf8"))
+      file !== adminEntry && /redirect\([^)]*["']\/(dashboard|admin)["']/.test(readFileSync(file, "utf8"))
     );
     assert.deepEqual(offenders, []);
+
+    // /admin redirects a signed-in non-admin away after a role check, while group admins
+    // enter their own cohort route. Neither path is a status transition that can loop.
+    const adminEntrySource = readFileSync(adminEntry, "utf8");
+    assert.match(adminEntrySource, /requireAnyAdmin/);
+    assert.match(adminEntrySource, /redirect\(`\/admin\/\$\{cohort\.cohortCode\}`\)/);
   });
 });

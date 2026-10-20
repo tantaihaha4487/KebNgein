@@ -16,7 +16,7 @@ const notification = {
     memberName: "สมาชิก",
     collectionTitle: "รายการทดสอบ",
     submittedPaidAmountSatang: 10000,
-    reviewUrl: "/admin/payments",
+    reviewUrl: "/admin/65/payments",
   },
 };
 

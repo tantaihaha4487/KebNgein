@@ -60,7 +60,7 @@ export function LinkStudentRecordDialog({
 
         {hasRecords ? (
           <form
-            action={`/api/admin/members/${userId}/link-student-record`}
+            action={`/api/admin/system/members/${userId}/link-student-record`}
             method="POST"
             className="flex flex-col gap-4"
           >
