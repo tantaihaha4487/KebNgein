@@ -8,13 +8,13 @@ Product type: Student money collection web app
 
 ## 1. Summary
 
-KebNgein (เก็บเงิน) is a web app for collecting money from students in one shared group/system.
+KebNgein (เก็บเงิน) is a web app for collecting money from students, organized into separate cohort groups (รุ่น, e.g. ปี 1–4) inside one deployment. See §35.
 
 The app supports:
 
 - Regular recurring money requests called `เรียกเงิน`
 - One-time urgent money requests called `เรียกเงินด่วน`
-- Global admin management
+- Multi-cohort groups with Super admins (system-wide) and Group admins (per cohort)
 - Ubon Ratchathani University Google account login only (`@ubu.ac.th`)
 - First-login onboarding with PDPA consent and 11-digit student ID verification
 - Admin-managed student records through manual entry and CSV import
@@ -46,9 +46,9 @@ KebNgein centralizes collection, notification, payment proof, review, and report
 
 ### 3.1 Product goals
 
-- Let global admins manage one shared student/member system
+- Let Super admins manage several cohort groups in one system, and Group admins manage their own cohort
 - Let admins create multiple recurring billing cycles
-- Let admins create urgent one-time collections for all active members
+- Let admins create urgent one-time collections for all active members of a cohort, and let Super admins create one request across cohorts
 - Let members see what they owe and how to pay
 - Generate PromptPay QR codes with amount support
 - Send friendly Thai-first email notifications
@@ -82,8 +82,6 @@ Version 1 will not include:
 - Automatic bank transfer verification
 - Payment gateway checkout
 - Wallet withdrawals
-- Multi-group support
-- Group CRUD
 - Multi-university support
 - Native mobile app
 - Push notifications
@@ -136,7 +134,7 @@ Secrets and provider credentials must never be editable from the admin UI.
 
 ### 5.3 Admin-configurable settings
 
-Global admins can configure business defaults in the app.
+Admins can configure business defaults in the app. Settings are split into system settings (Super admin) and per-cohort settings (Group admin of that cohort, or Super admin); see §35.5 for which setting lives where.
 
 Settings include:
 
@@ -208,9 +206,9 @@ V1 PWA scope:
 
 ## 8. Users and Roles
 
-### 8.1 Global Admin
+### 8.1 Admins
 
-Admin is global across the whole app.
+Admins are split into Super admins (every cohort) and Group admins (their own cohort only). §35.4 defines the exact split. The list below is the full admin capability set; Group admins hold it only inside their own cohort, and Student Record management, pending-queue resolution, and admin appointment are Super-admin only.
 
 Admins can:
 
@@ -227,12 +225,12 @@ Admins can:
 
 Rules:
 
-- The app must prevent removing the last admin.
+- The app must prevent removing the last Super admin.
 - Admins can also be payable members if they have a linked Student Record.
-- Including payable admins in collections is controlled by a setting.
+- Including payable admins in collections is controlled by a per-cohort setting.
 - Default setting: include admins in collections = enabled.
-- Bootstrap admins from `ADMIN_EMAILS` may auto-activate after PDPA/student ID entry to avoid first-admin lockout.
-- A bootstrap admin without a Student Record can manage the app but cannot be included as a payable member until linked to a Student Record.
+- Bootstrap Super admins from `ADMIN_EMAILS` may auto-activate after PDPA/student ID entry to avoid first-admin lockout.
+- A bootstrap Super admin without a Student Record can manage the app but belongs to no cohort and cannot be included as a payable member until linked to a Student Record.
 
 ### 8.2 Member / Student
 
@@ -388,7 +386,7 @@ If student ID is already linked to another active account:
 
 ### 10.7 Pending approval queue
 
-Admins must have a dedicated pending user queue.
+Super admins must have a dedicated pending user queue. It also shows the cohort implied by the submitted student ID prefix.
 
 Queue must show:
 
@@ -433,6 +431,7 @@ Required fields:
 - Optional nickname
 - Optional roster email
 - Status: available, linked, disabled
+- Effective cohort (derived from the student ID prefix, or a Super-admin override; see §35.3)
 - Linked user ID if linked
 - Created date
 - Updated date
@@ -444,7 +443,7 @@ Display rules:
 
 ### 11.2 Manual add/edit
 
-Admins can manually add/edit Student Records.
+Super admins can manually add/edit Student Records. Group admins can view their own cohort's records read-only.
 
 Rules:
 
@@ -454,7 +453,7 @@ Rules:
 
 ### 11.3 CSV import
 
-Admins can import Student Records from CSV.
+Super admins can import Student Records from CSV.
 
 Required CSV columns:
 
@@ -474,6 +473,7 @@ Rules:
 - Reject duplicate student IDs inside the CSV
 - Reject student IDs already existing in database
 - Do not partially import valid rows from an invalid file
+- Reject a row whose student ID prefix maps to a cohort that does not exist (§35.10)
 
 ### 11.4 Member activation
 
@@ -496,7 +496,7 @@ No account deletion workflow is required in v1.
 
 ## 12. Collection Model
 
-Collections are payment requests for all included active members.
+Collections are payment requests for all included active members of one cohort.
 
 Collection types:
 
@@ -527,9 +527,9 @@ Required fields:
 
 Rules:
 
-- No group field is needed in v1 because the whole app is one shared group/system.
-- Every active member is included by default.
-- Admins are included only if the setting is enabled and they have a linked Student Record.
+- Every collection belongs to exactly one cohort (`groupId`).
+- Every active member of that cohort is included by default.
+- Admins are included only if the cohort's setting is enabled and they have a linked Student Record.
 - Amount is the same for every included member before credit/debt adjustments.
 - Amounts must support decimals/satang.
 - Collection membership must be snapshotted at creation time.
@@ -615,8 +615,8 @@ Urgent collections are one-time manual requests outside regular cycles.
 
 Rules:
 
-- Created only by global admins
-- Applies to all active included members
+- Created by that cohort's admins (Super admins can also create a cross-cohort request; see §35.7)
+- Applies to all active included members of the cohort
 - Requires amount, title, reason, and due date
 - Due date is required and defaults to today
 - Does not repeat automatically
@@ -631,7 +631,7 @@ Summary must include:
 - Total expected amount before credit/debt adjustments
 - Due date
 - Reason
-- Email preview using global template
+- Email preview using the cohort's template
 - Notification send behavior
 
 Admin must confirm before collection creation and notification enqueue.
@@ -722,7 +722,7 @@ Payment detail must show:
 
 QR requirements:
 
-- Use global PromptPay ID from admin settings
+- Use the PromptPay ID of the payment's cohort
 - Include net amount due when supported
 - Be visible on payment page
 - Be embeddable in email
@@ -861,7 +861,7 @@ Admin review emails:
 
 - Admins receive email when a member submits a slip
 - Default setting: enabled
-- Recipients: all global admins
+- Recipients: the cohort's Group admins, or Super admins when the cohort has none (§35.13)
 - Setting can disable admin slip-submission emails
 
 ## 18. Credit/Debt Balance Requirements
@@ -1019,11 +1019,11 @@ Manual resend:
 Other emails:
 
 - Rejected payment email to member
-- Slip-submission email to all admins when enabled
+- Slip-submission email to the cohort's admins when enabled
 
-### 19.4 Global email template
+### 19.4 Cohort email template
 
-Admins edit one global default template.
+Each cohort has one default template, edited by that cohort's admins.
 
 There is no per-collection template override in v1.
 
@@ -1175,7 +1175,7 @@ Dashboard should show:
 
 ## 23. Admin Settings Requirements
 
-Admin settings should include business defaults only.
+Admin settings should include business defaults only. They are split into system settings and per-cohort settings (§35.5).
 
 Required settings:
 
@@ -1214,6 +1214,7 @@ Categories:
 - `settings`
 - `import_export`
 - `treasury`
+- `cohort`
 
 AuditLog should not record every page view or click.
 
@@ -1225,6 +1226,7 @@ AuditLog fields:
 - Action
 - Entity type
 - Entity ID
+- Cohort (`groupId`), null for system-level actions
 - Timestamp
 - Metadata object
 
@@ -1245,6 +1247,11 @@ Required audited actions:
 - Settings changed
 - PromptPay ID changed
 - Treasury income/expense entry created or voided
+- Cohort created/renamed/archived/unarchived
+- Academic year changed
+- Student moved between cohorts
+- Super admin / Group admin appointed or removed
+- Cross-cohort batch created
 
 ## 25. CSV Export Requirements
 
@@ -1283,7 +1290,7 @@ Optional fields:
 
 Rules:
 
-- Export must respect admin-only access
+- Export must respect admin-only access and cohort scope (Super admins may export across cohorts with a cohort column)
 - Export must include UTF-8 output suitable for Thai text
 - Export action requires AuditLog entry
 
@@ -1363,6 +1370,15 @@ Admin pages:
 - Settings
 - CSV export field picker
 
+Super-admin pages (§35.12):
+
+- All-cohorts overview and cohort switcher
+- Cohort list/create/archive
+- Academic year
+- Super admin management
+- Group admin appointment
+- Cross-cohort collection create/confirm
+
 ## 27. Data Model Requirements
 
 Core models:
@@ -1379,6 +1395,10 @@ Core models:
 - NotificationLog
 - AuditLog
 - TreasuryEntry
+- CohortGroup
+- CollectionBatch
+
+Cohort-related fields are defined in §35.14.
 
 ### 27.1 User
 
@@ -1389,7 +1409,9 @@ Fields:
 - Email verified flag
 - Google profile name
 - Google profile image
-- Role: member/admin
+- Super admin flag and source (`env`/`ui`)
+- Group admin flag (scoped to own cohort)
+- Cohort (`groupId`)
 - Status: onboarding, pending, active, rejected, disabled
 - Linked StudentRecord ID
 - Submitted student ID
@@ -1402,19 +1424,15 @@ Fields:
 
 ### 27.2 AppSettings
 
+System-level singleton. Per-cohort settings (PromptPay ID, email template, include admins, admin slip emails, default cycle send time, treasury opening balance) live on `CohortGroup` (§35.14).
+
 Fields:
 
-- PromptPay ID
-- Email template subject
-- Email template body
-- Include admins in collections
-- Admin slip emails enabled
+- Current academic year (Buddhist calendar)
 - Email sending enabled
 - OCR enabled
 - Automatic cycles enabled
-- Default cycle send time
 - Default timezone: Asia/Bangkok
-- Treasury opening balance in satang
 - Updated by
 - Updated timestamp
 
@@ -1423,6 +1441,7 @@ Fields:
 Fields:
 
 - Collection ID
+- Cohort (`groupId`)
 - User ID
 - StudentRecord ID
 - Original amount
@@ -1480,8 +1499,9 @@ Fields:
 
 - Only verified `@ubu.ac.th` Google accounts can sign in
 - Pending users can only access onboarding/pending pages
-- Members can only access their own payments, slips, and balances
-- Admins can access all admin areas
+- Members can only access their own payments, slips, and balances, and their own cohort's fund page
+- Super admins can access every cohort's admin area; Group admins only their own cohort's (§35.11)
+- A client-supplied cohort ID is never trusted for a Group admin
 - All protected actions require server-side authorization checks
 - Cron endpoints require `CRON_SECRET`
 
@@ -1615,9 +1635,9 @@ Before v1 is considered done:
 
 ### 31.2 Admin and settings
 
-- Bootstrap admin works from `ADMIN_EMAILS`
-- Admin can grant/revoke admin role
-- Last admin cannot be removed
+- Bootstrap Super admin works from `ADMIN_EMAILS`
+- Super admin can appoint/remove Super admins and Group admins (§35.4)
+- Last Super admin cannot be removed
 - Admin can update business settings
 - PromptPay ID validation/masked preview works
 - Settings changes are audited
@@ -1752,7 +1772,7 @@ Before v1 is considered done:
 
 ## 34. Central Balance and Expenses
 
-KebNgein maintains one transparent pooled group fund. The central balance is derived at read time;
+KebNgein maintains one transparent pooled fund per cohort (§35.6); every formula and rule below applies within a single cohort. The central balance is derived at read time;
 there is no treasury row for an approved payment:
 
 ```
@@ -1762,13 +1782,13 @@ centralBalance = openingBalance
                − Σ TreasuryEntry.amountSatang where entryType = expense and status = active
 ```
 
-`openingBalance` is `AppSettings.treasuryOpeningBalanceSatang`. A `paid` payment contributes its
+`openingBalance` is the cohort's treasury opening balance setting. A `paid` payment contributes its
 full `paidAmountSatang`, including an overpayment. A `paid_by_credit` payment contributes zero
 because no new cash arrived. Pending, unpaid, and rejected payments contribute nothing.
 
 Admins can record manual income or expenses with a title, positive satang amount, occurred date,
 optional note, and optional JPEG/PNG/WebP receipt image. Receipts are stored in the separate
-GridFS `receipts` bucket and are visible to all active members. The receipt image is never stored
+GridFS `receipts` bucket and are visible to all active members of the same cohort. The receipt image is never stored
 in an AuditLog entry.
 
 Treasury entries are append-only from the UI: an admin may void an active entry, but may not delete
@@ -1776,7 +1796,7 @@ it. Voiding records the actor, timestamp, and required reason, and removes the e
 summary totals and the central balance while retaining it in the history with a `ยกเลิกแล้ว`
 status. The compare-and-set update permits only one concurrent void to succeed.
 
-The read-only `/balance` page is available to every active member and shows the summary and full
+The read-only `/balance` page is available to every active member and shows their own cohort's summary and full
 entry history, including receipt links. `/admin/balance` provides the same view plus controls for
 adding income/expenses and voiding entries. Recording an expense larger than the current balance
 is allowed; the UI displays the resulting negative central balance in the destructive tint.
@@ -1785,3 +1805,244 @@ The `TreasuryEntry` model contains `entryType` (`income` or `expense`), `title`,
 `occurredOn`, optional `note`, optional receipt metadata, `status` (`active` or `voided`),
 `createdBy`, and void actor/time/reason fields, with timestamps. The `treasury` AuditLog category
 records `entry_created` and `entry_voided` actions with entry type, amount, and title metadata.
+
+## 35. Multi-Group (Cohort) Requirements
+
+KebNgein runs several student groups in one deployment and one database. A group is a **cohort**
+(รุ่น), identified by the year the students entered the university. Each cohort is a fully separate
+money-collection space: its own members, collections, billing cycles, PromptPay ID, member
+credit/debt, central fund, and email template. Admin work is split between system-wide Super
+admins and per-cohort Group admins.
+
+This section is authoritative where it conflicts with earlier sections written for the original
+single-group design. Unless a rule says otherwise, every "admin" capability in earlier sections
+applies to a Super admin in any cohort and to a Group admin only inside their own cohort, and every
+member-facing rule applies within the member's own cohort.
+
+### 35.1 Cohort identity
+
+- A cohort is identified by a 2-digit `cohortCode`: the first two digits of the 11-digit student ID,
+  which are the last two digits of the Buddhist-calendar entry year (e.g. `66` = entered in 2566).
+- Each cohort has an optional nickname (e.g. `รุ่นพี่ใหญ่`) set by a Super admin.
+- Cohort statuses: `active`, `archived`.
+- Only Super admins create, rename, archive, or unarchive cohorts. Each of these actions requires
+  confirmation and an AuditLog entry.
+- `cohortCode` is unique and cannot be changed after creation.
+
+### 35.2 Year level display
+
+- `AppSettings` stores the current academic year in Buddhist-calendar form (e.g. `2569`).
+- The year level is computed at read time, never stored per cohort:
+  `yearLevel = currentAcademicYear − (2500 + cohortCode) + 1`.
+- Display label: `รุ่น {cohortCode} · ปี {yearLevel}`, followed by the nickname when set.
+- `yearLevel` ≥ 5 is displayed as `ปี 5+`. The cohort keeps working normally until a Super admin
+  archives it; there is no automatic archive.
+- `yearLevel` ≤ 0 (a cohort created ahead of its first academic year) is displayed as
+  `ยังไม่เริ่มปี 1`.
+- The academic year advances only when a Super admin runs the `เลื่อนปีการศึกษา` action. It
+  requires a confirmation summary that shows every active cohort's label before and after, and an
+  AuditLog entry. A Super admin can also correct the value backwards with the same confirmation.
+- There is no academic-year start-month setting and no date-based automatic rollover.
+
+### 35.3 Membership and cohort assignment
+
+- One person belongs to at most one cohort at a time.
+- A Student Record's effective cohort is derived from its student ID prefix by default.
+- A Super admin may set a per-record cohort override. The override replaces the prefix-derived
+  cohort and exists to move a student between cohorts (see 35.8).
+- `User.groupId` mirrors the linked Student Record's effective cohort and is updated in the same
+  operation whenever the override changes.
+- A Super admin without a linked Student Record does not belong to any cohort and is never a payable
+  member. A Super admin with a linked Student Record is a normal member of that cohort, included in
+  its collections according to that cohort's include-admins setting.
+
+### 35.4 Roles
+
+| Role | Source | Scope |
+|---|---|---|
+| Super admin | `ADMIN_EMAILS` (env) or appointed in the UI by another Super admin | Every cohort, plus system settings |
+| Group admin | Appointed by a Super admin | Only the cohort they belong to |
+| Member | Active user linked to a Student Record | Own payments and balance, own cohort's fund page |
+| Pending user | Onboarding incomplete or awaiting review | Onboarding/pending pages only |
+
+Super admin rules:
+
+- A Super admin can perform every admin action in every cohort, including approving slips and
+  creating collections on a cohort's behalf. Every such action is audited with the target cohort.
+- Super admins can appoint other users as Super admins in the UI. An appointed Super admin does not
+  need a Student Record (e.g. faculty staff), but must still sign in with a verified `@ubu.ac.th`
+  account.
+- Super admins whose email is in `ADMIN_EMAILS` cannot be demoted in the UI; they are removed only by
+  changing the environment variable.
+- UI-appointed Super admins can be demoted by another Super admin.
+- A Super admin cannot demote themself.
+- The system must always keep at least one Super admin.
+- Only Super admins manage Student Records (manual add/edit, CSV import, relink, cohort override),
+  resolve the pending onboarding queue, and appoint or remove Group admins.
+
+Group admin rules:
+
+- A Group admin must be an active member of the cohort they administer. Because a person belongs
+  to one cohort, a person can be a Group admin of at most one cohort.
+- A cohort can have any number of Group admins, including zero (Super admins cover it).
+- A Group admin pays into their cohort like any member, subject to that cohort's include-admins
+  setting.
+- A Group admin manages their own cohort's collections, billing cycles, payment review, member
+  balance adjustments, treasury entries, cohort settings, notification log, audit log, and exports.
+- A Group admin may view their own cohort's Student Records read-only.
+- A Group admin cannot see any data belonging to another cohort.
+- Moving a Group admin to another cohort (35.8) or deactivating them removes their Group admin role.
+
+### 35.5 Settings split
+
+System settings (`AppSettings` singleton, Super admin only):
+
+- Current academic year
+- Email sending enabled
+- OCR enabled
+- Automatic recurring cycle generation enabled
+- PWA display name, if needed
+- Login domain (`@ubu.ac.th`) and email sender identity remain environment/config values, not
+  per-cohort settings
+
+Cohort settings (one set per cohort, editable by that cohort's Group admins and by Super admins):
+
+- PromptPay ID (same validation, masked preview, and confirmation rules as §5.3)
+- Email template subject and body (§19.4)
+- Include admins in collections
+- Admin slip-submission emails enabled
+- Default recurring cycle send time
+- Default urgent due date behavior
+- Treasury opening balance
+
+Every settings change is audited with the cohort it applies to, or as system-level.
+
+### 35.6 Money separation
+
+- Collections, billing cycles, payments, slip submissions, balance ledger entries, notification
+  jobs, and treasury entries each belong to exactly one cohort.
+- The PromptPay QR on a payment always uses the PromptPay ID of the payment's cohort.
+- Member credit/debt is per member and therefore per cohort; there is no cross-cohort balance.
+- The central balance (§34) is computed per cohort from that cohort's opening balance, `paid`
+  payments, and active treasury entries.
+- The member `/balance` page shows only the member's own cohort fund. Treasury receipts are visible
+  only to active members of the same cohort and to that cohort's admins.
+- Slip privacy is unchanged: only the payment owner, that cohort's Group admins, and Super admins
+  may read a slip.
+
+### 35.7 Cross-cohort collections
+
+- A Super admin may create one cross-cohort request (e.g. a faculty event) that targets several
+  cohorts at once.
+- The cohort picker defaults to every active cohort; archived cohorts cannot be selected.
+- The amount per member is the same for every selected cohort.
+- The confirmation summary shows per-cohort member count, per-cohort expected total, and the grand
+  total, plus each cohort's email preview using that cohort's template.
+- On confirmation, the system creates one ordinary urgent collection per selected cohort, all
+  linked by a shared batch ID. Each collection uses its own cohort's members, PromptPay ID, balance
+  rules, and template, and its money counts toward that cohort's fund.
+- Each generated collection is locked: only Super admins may edit or cancel it. Group admins still
+  review slips and manage payments for their own cohort's collection as usual.
+- Creating the batch, and each per-cohort collection it creates, is audited.
+
+### 35.8 Moving a student between cohorts
+
+- Only a Super admin may move a student, by setting the Student Record's cohort override.
+- The target cohort must be active.
+- The move is rejected unless the member's balance is exactly 0 and they have no payment in
+  `unpaid`, `rejected`, or `pending_review` status.
+- Past payments, ledger entries, and slips stay with the cohort they were created in. The member
+  can still see their own history.
+- From the move onward, the member is included only in the new cohort's future collections.
+- A Group admin role is removed on move.
+- The move requires confirmation and an AuditLog entry with the old and new cohort.
+
+### 35.9 Archived cohorts
+
+- No new collections, billing-cycle runs, or cross-cohort selections. Active billing cycles are
+  paused on archive.
+- Existing members can still sign in, view history, view the fund page, and settle outstanding
+  payments. Group admins can still review those payments.
+- A user who completes onboarding with a student ID whose effective cohort is archived is blocked
+  and shown: `รุ่นนี้ปิดการใช้งานแล้ว กรุณาติดต่อแอดมิน`.
+- Unarchiving restores normal behavior but does not resume paused billing cycles automatically.
+
+### 35.10 Onboarding and Student Records
+
+- On student ID entry, the effective cohort comes from the matching Student Record. The match,
+  no-match, and already-linked rules in §10 still apply.
+- A no-match user is placed in the pending queue, which only Super admins resolve. The queue shows
+  the cohort implied by the submitted student ID prefix.
+- CSV import derives each row's cohort from its student ID prefix. A row whose cohort does not
+  exist is invalid, and the whole file is rejected (the all-or-nothing rule from §11.3 is
+  unchanged). Cohorts are never created automatically by import.
+- Manual Student Record creation is rejected for the same reason when the derived cohort does not
+  exist.
+
+### 35.11 Authorization boundary
+
+- Every admin route and action resolves the target cohort server-side and calls a cohort-aware
+  guard: Super admins pass for any cohort, while Group admins pass only for their own `groupId`.
+- A cohort ID sent by the client is never trusted for a Group admin. Their cohort always comes from
+  their own session/DB record.
+- Every query on cohort-owned data is filtered by `groupId` on the server.
+- System-only actions (cohort CRUD, academic year, Super and Group admin appointment, Student Record
+  management, pending queue, system settings, cross-cohort batches) require a Super admin.
+
+### 35.12 Admin UI
+
+- Super admins get a cohort switcher in the admin header and an `ทุกรุ่น` overview that lists every
+  cohort with its label, member count, active collections, pending reviews, outstanding amount, and
+  central balance.
+- Group admins see no switcher and land directly on their own cohort's dashboard.
+- New Super-admin pages: cohort list/create/archive, academic year, Super admin management, Group
+  admin appointment per cohort, and cross-cohort collection create/confirm.
+- Exports, notification logs, and audit logs are scoped to the selected cohort. Super admins may
+  also export across cohorts, with a cohort column included.
+
+### 35.13 Notifications
+
+- Collection emails use the collection's cohort template and the system sender identity.
+- Slip-submission emails go to that cohort's Group admins when the cohort setting is enabled. If the
+  cohort has no Group admin, they go to Super admins instead.
+- The notification cron and due-cycle cron process every active cohort. The manual `Run due cycles`
+  action runs for the selected cohort, or for all cohorts when a Super admin runs it from the
+  `ทุกรุ่น` overview.
+
+### 35.14 Data model changes
+
+- New `CohortGroup` model: `cohortCode` (unique, 2 digits), optional `nickname`, `status`
+  (`active`/`archived`), `archivedAt`/`archivedBy`, embedded cohort settings (35.5), timestamps.
+- New `CollectionBatch` model for cross-cohort requests: title, reason, amount per member, due
+  date, selected cohort IDs, created-by, timestamps.
+- `AppSettings` keeps only system settings and adds `currentAcademicYear`. Cohort settings move to
+  `CohortGroup`.
+- `User`: replace the single `admin` role with `isSuperAdmin`, `superAdminSource`
+  (`env`/`ui`), `isGroupAdmin` (scoped to the user's own cohort), and `groupId`.
+- `StudentRecord`: add `cohortOverrideGroupId` (optional) and an effective `groupId` that is kept in
+  sync.
+- Add a required, indexed `groupId` to `BillingCycle`, `Collection`, `Payment`, `SlipSubmission`,
+  `MemberBalanceLedger`, `NotificationJob`, and `TreasuryEntry`. `Collection` also gets an optional
+  `batchId`.
+- `AuditLog` gets `groupId`, which is null for system-level actions, and a new `cohort` category for
+  cohort CRUD, academic year changes, cohort moves, and Super/Group admin appointment.
+- Uniqueness and idempotency indexes that are effectively per-group (e.g. `cycleRunKey`) must
+  remain correct per cohort.
+- There is no production data yet, so no migration of existing single-group data is required.
+
+### 35.15 Acceptance criteria
+
+- A Super admin can create, rename, archive, and unarchive cohorts.
+- Year labels follow the stored academic year and change only after `เลื่อนปีการศึกษา`.
+- A student whose record is in cohort 66 lands in cohort 66 and sees only that cohort's
+  collections, QR, balance, and fund.
+- A Group admin cannot read or change another cohort's data through the UI or by calling APIs
+  directly with another cohort's IDs.
+- A Super admin can act in any cohort, and those actions are audited with the cohort.
+- `ADMIN_EMAILS` Super admins cannot be demoted in the UI. The last Super admin cannot be removed,
+  and nobody can demote themself.
+- CSV import with a row for a non-existent cohort is rejected as a whole.
+- A cross-cohort request creates one locked collection per selected cohort, and each one's payments
+  count toward its own cohort fund.
+- A move between cohorts is rejected while the member has a non-zero balance or an open payment.
+- Onboarding into an archived cohort is blocked with the specified message.
