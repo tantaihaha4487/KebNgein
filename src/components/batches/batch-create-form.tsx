@@ -185,7 +185,7 @@ export function BatchCreateForm({
                       <TableCell className="text-right"><MoneyAmount satang={row.expectedTotalSatang} /></TableCell>
                       <TableCell>
                         <div className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-4">
-                          <Button
+                          <Button nativeButton={false}
                             variant="outline"
                             size="sm"
                             render={<Link href={`/admin/${cohort?.cohortCode ?? row.cohortCode}/collections/${row.collectionId}`} />}
@@ -206,8 +206,8 @@ export function BatchCreateForm({
         </Card>
 
         <div className="flex flex-wrap gap-4">
-          <Button variant="outline" render={<Link href="/admin/system/batches" />}>ดูรายการข้ามรุ่นทั้งหมด</Button>
-          <Button render={<Link href="/admin/system/batches/new" />}>สร้างรายการข้ามรุ่นอีกชุด</Button>
+          <Button nativeButton={false} variant="outline" render={<Link href="/admin/system/batches" />}>ดูรายการข้ามรุ่นทั้งหมด</Button>
+          <Button nativeButton={false} render={<Link href="/admin/system/batches/new" />}>สร้างรายการข้ามรุ่นอีกชุด</Button>
         </div>
       </div>
     );
@@ -422,7 +422,7 @@ export function BatchCreateForm({
           </fieldset>
 
           <div className="flex flex-col-reverse gap-4 sm:flex-row sm:justify-between">
-            <Button type="button" variant="outline" render={<Link href="/admin/system/batches" />}>กลับรายการข้ามรุ่น</Button>
+            <Button nativeButton={false} type="button" variant="outline" render={<Link href="/admin/system/batches" />}>กลับรายการข้ามรุ่น</Button>
             <Button type="submit" disabled={loadingPreview || cohorts.length === 0}>
               {loadingPreview && <LoaderCircleIcon className="animate-spin" aria-hidden />}
               ตรวจสอบและไปขั้นยืนยัน

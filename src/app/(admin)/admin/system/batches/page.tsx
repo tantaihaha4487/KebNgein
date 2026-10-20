@@ -58,7 +58,7 @@ export default async function BatchesPage() {
           <h1 className="font-heading text-h2 text-foreground">รายการเก็บเงินข้ามรุ่น</h1>
           <p className="text-body-sm text-subtle-foreground">ดูชุดรายการที่สร้างให้หลายรุ่น พร้อมเปิดรายการของแต่ละรุ่น</p>
         </div>
-        <Button render={<Link href="/admin/system/batches/new" />}>สร้างรายการข้ามรุ่น</Button>
+        <Button nativeButton={false} render={<Link href="/admin/system/batches/new" />}>สร้างรายการข้ามรุ่น</Button>
       </div>
       <BatchList batches={batches} currentAcademicYear={settings.currentAcademicYear} />
     </main>

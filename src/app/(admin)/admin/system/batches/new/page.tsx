@@ -34,7 +34,7 @@ export default async function NewBatchPage() {
         <EmptyState
           title="ยังไม่มีรุ่นที่เปิดใช้งาน"
           description="เปิดใช้งานรุ่นก่อน แล้วจึงสร้างรายการเก็บเงินข้ามรุ่นได้"
-          action={<Button render={<Link href="/admin/system/cohorts" />}>ไปจัดการรุ่น</Button>}
+          action={<Button nativeButton={false} render={<Link href="/admin/system/cohorts" />}>ไปจัดการรุ่น</Button>}
         />
       ) : (
         <BatchCreateForm

@@ -32,7 +32,7 @@ export function BatchList({ batches, currentAcademicYear }: { batches: BatchList
         title="ยังไม่มีรายการข้ามรุ่น"
         description="รายการเก็บเงินที่สร้างพร้อมกันหลายรุ่นจะแสดงที่นี่"
         action={(
-          <Button render={<Link href="/admin/system/batches/new" />}>สร้างรายการข้ามรุ่น</Button>
+          <Button nativeButton={false} render={<Link href="/admin/system/batches/new" />}>สร้างรายการข้ามรุ่น</Button>
         )}
       />
     );
@@ -65,7 +65,7 @@ export function BatchList({ batches, currentAcademicYear }: { batches: BatchList
                       <div key={cohort.groupId} className="flex flex-wrap items-center gap-2">
                         <CohortBadge cohort={cohort} currentAcademicYear={currentAcademicYear} />
                         {cohort.collectionId ? (
-                          <Button
+                          <Button nativeButton={false}
                             variant="outline"
                             size="sm"
                             render={<Link href={`/admin/${cohort.cohortCode}/collections/${cohort.collectionId}`} />}
