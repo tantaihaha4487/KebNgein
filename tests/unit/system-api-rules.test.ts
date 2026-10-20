@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import test from "node:test";
 import { CohortServiceError } from "@/lib/cohorts/service-error";
 import { systemServiceError } from "@/app/api/admin/system/route-helpers";
@@ -18,9 +18,11 @@ test("every system API route applies same-origin validation and the Super admin 
   const routes = routeFiles(apiRoot);
   assert.ok(routes.length >= 10, "expected the complete system API surface to be present");
   for (const route of routes) {
-    const source = readFileSync(route, "utf8");
+    // A route may delegate to a sibling handler.ts factory (e.g. batches/preview); check both.
+    const handler = join(dirname(route), "handler.ts");
+    const source = readFileSync(route, "utf8") + (existsSync(handler) ? readFileSync(handler, "utf8") : "");
     assert.match(source, /rejectCrossSiteRequest\(request\)/, `${route} must check request origin`);
-    assert.match(source, /authorizeSystemSuperAdmin\(\)|requireSuperAdmin\(\)/, `${route} must enforce Super admin access`);
+    assert.match(source, /authorizeSystemSuperAdmin\(\)|requireSuperAdmin\b/, `${route} must enforce Super admin access`);
   }
 });
 

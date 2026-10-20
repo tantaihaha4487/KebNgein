@@ -38,6 +38,7 @@ export function AdminNavigation({
         { href: "/admin", label: "ภาพรวมทุกรุ่น", exact: true },
         { href: "/admin/system/cohorts", label: "จัดการรุ่น" },
         { href: "/admin/system/students", label: "นักศึกษาทั้งหมด" },
+        { href: "/admin/system/batches", label: "เรียกเงินข้ามรุ่น" },
         { href: "/admin/system/pending", label: "คำขอรอตรวจสอบ", badge: pendingUsers, badgeLabel: "คำขอรอตรวจสอบ" },
         { href: "/admin/system/admins", label: "แอดมิน" },
         { href: "/admin/system/settings", label: "ตั้งค่าระบบ" },
