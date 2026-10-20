@@ -109,6 +109,12 @@ is what the `Badge` variants already do.
 
 ### Charts
 
+- Use semantic hues when a series represents a status (paid, pending review, overdue); use
+  --chart-* for other series.
+- Animate chart entry through useChartAnimation only; disable it when reduced motion is on.
+- Give each chart an accessible name and a visually hidden data table with its figures.
+- Show an empty state instead of rendering axes when there is no data to plot.
+
 `--chart-1..5` = navy, sage, slate, sky, light-slate. Ordered so the first two series carry
 the brand and any series beyond three is deliberately quiet.
 
