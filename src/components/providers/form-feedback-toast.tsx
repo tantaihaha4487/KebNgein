@@ -37,6 +37,8 @@ const ERROR_MESSAGES: Record<string, string> = {
 };
 
 const SUCCESS_MESSAGES: Record<string, string> = {
+  "student-id-linked": "เชื่อมรหัสนักศึกษาเรียบร้อย บัญชีพร้อมใช้งานแล้ว — ดูรายการที่ต้องชำระได้ที่หน้าแรก",
+  "admin-ready": "ตั้งค่าบัญชีผู้ดูแลเรียบร้อย — เริ่มจัดการรายการได้ที่หน้าแรก",
   created: "เพิ่มข้อมูลเรียบร้อย",
   updated: "บันทึกการแก้ไขเรียบร้อย",
   deleted: "ลบข้อมูลเรียบร้อย",

@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { OnboardingSteps } from "@/components/onboarding/onboarding-steps";
+import { OnboardingAccount } from "@/components/onboarding/onboarding-account";
 import { FadeIn } from "@/components/motion/fade-in";
 import { getOnboardingUserFields } from "@/lib/onboarding/get-onboarding-user";
 import { SAFE_ERROR_MESSAGES_TH, STUDENT_ID_LENGTH } from "@/lib/constants";
@@ -30,6 +31,7 @@ export default async function StudentIdPage({
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-12">
+      <OnboardingAccount accountLabel={session.user.email ?? session.user.name ?? "บัญชี Google"} />
       <OnboardingSteps current={2} />
       <FadeIn className="w-full max-w-sm">
       <Card variant="elevated" className="w-full">

@@ -128,16 +128,20 @@ export function PaymentFilters({
 
           <div className="flex w-full flex-col gap-2 sm:w-auto">
             <Label htmlFor="filter-q">ชื่อ / รหัสนักศึกษา</Label>
-            <Input
-              id="filter-q"
-              className="w-full sm:w-56"
-              value={values.q}
-              onChange={(e) => setValues((prev) => ({ ...prev, q: e.target.value }))}
-              onBlur={() => apply(values)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") apply(values);
-              }}
-            />
+            <div className="flex gap-2">
+              <Input
+                id="filter-q"
+                className="w-full sm:w-56"
+                value={values.q}
+                onChange={(e) => setValues((prev) => ({ ...prev, q: e.target.value }))}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") apply(values);
+                }}
+              />
+              <Button type="button" className="min-h-11 shrink-0" onClick={() => apply(values)}>
+                ค้นหา
+              </Button>
+            </div>
           </div>
         </div>
 

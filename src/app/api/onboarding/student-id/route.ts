@@ -121,5 +121,9 @@ export async function POST(request: Request) {
 
   const destination =
     dbUser.status === "active" ? (dbUser.role === "admin" ? "/admin" : "/dashboard") : "/onboarding/pending";
-  return NextResponse.redirect(new URL(destination, request.url), 303);
+  const destinationUrl = new URL(destination, request.url);
+  if (dbUser.status === "active") {
+    destinationUrl.searchParams.set("ok", outcome.outcome === "matched" ? "student-id-linked" : "admin-ready");
+  }
+  return NextResponse.redirect(destinationUrl, 303);
 }

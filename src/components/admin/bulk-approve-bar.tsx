@@ -166,6 +166,11 @@ export function BulkApproveBar({ rows }: { rows: BulkPaymentRow[] }) {
                             <dd className={cn("font-medium", row.hasMismatch ? "text-destructive" : "text-foreground")}>
                               {row.submittedPaidAmountSatang == null ? "ยังไม่มีข้อมูล" : <MoneyAmount satang={row.submittedPaidAmountSatang} />}
                             </dd>
+                            {row.hasMismatch && row.submittedPaidAmountSatang != null && (
+                              <dd className="text-caption text-destructive">
+                                ต่าง <MoneyAmount satang={Math.abs(row.submittedPaidAmountSatang - row.netAmountDueSatang)} />
+                              </dd>
+                            )}
                           </div>
                         </dl>
 
@@ -230,10 +235,20 @@ export function BulkApproveBar({ rows }: { rows: BulkPaymentRow[] }) {
                             {row.submittedPaidAmountSatang == null ? (
                               "-"
                             ) : (
-                              <MoneyAmount
-                                satang={row.submittedPaidAmountSatang}
-                                className={row.hasMismatch ? "font-medium text-destructive" : undefined}
-                              />
+                              <div className="flex flex-col items-start gap-1">
+                                <MoneyAmount
+                                  satang={row.submittedPaidAmountSatang}
+                                  className={row.hasMismatch ? "font-medium text-destructive" : undefined}
+                                />
+                                {row.hasMismatch && (
+                                  <>
+                                    <Badge variant="destructive">ยอดที่แจ้งไม่ตรง</Badge>
+                                    <span className="text-caption text-destructive">
+                                      ต่าง <MoneyAmount satang={Math.abs(row.submittedPaidAmountSatang - row.netAmountDueSatang)} />
+                                    </span>
+                                  </>
+                                )}
+                              </div>
                             )}
                           </TableCell>
                           <TableCell>

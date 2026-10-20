@@ -20,7 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { parseSlipOcrText } from "@/lib/ocr/parse-slip-text";
-import { bahtToSatang, satangToBaht } from "@/lib/validation/amount";
+import { bahtToSatang, isValidPositiveAmountBaht, satangToBaht } from "@/lib/validation/amount";
 import { DURATION, EASE_OUT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import {
@@ -54,11 +54,14 @@ export function SlipUploadForm({
 }) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const amountInputRef = useRef<HTMLInputElement>(null);
+  const errorToastIdRef = useRef<string | number | undefined>(undefined);
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [compressing, setCompressing] = useState(false);
   const [paidAmountBaht, setPaidAmountBaht] = useState(String(satangToBaht(netAmountDueSatang)));
+  const [amountError, setAmountError] = useState<string | null>(null);
   const [amountDirty, setAmountDirty] = useState(false);
   const amountDirtyRef = useRef(false);
   const [note, setNote] = useState("");
@@ -70,6 +73,18 @@ export function SlipUploadForm({
   const [succeeded, setSucceeded] = useState(false);
   const ocrWorkerRef = useRef<Awaited<ReturnType<TesseractModule["createWorker"]>> | null>(null);
   const ocrRunIdRef = useRef(0);
+
+  function clearErrorToast() {
+    if (errorToastIdRef.current !== undefined) {
+      toast.dismiss(errorToastIdRef.current);
+      errorToastIdRef.current = undefined;
+    }
+  }
+
+  function showErrorToast(message: string) {
+    clearErrorToast();
+    errorToastIdRef.current = toast.error(message);
+  }
 
   // Revoke the last object URL when the component goes away, not just when it's replaced.
   useEffect(() => {
@@ -112,7 +127,7 @@ export function SlipUploadForm({
       setFile(null);
       setPreviewUrl(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
-      toast.error(
+      showErrorToast(
         `ไฟล์ใหญ่เกิน ${SLIP_MAX_SIZE_MB} MB กรุณาเลือกรูปที่เล็กกว่านี้`
       );
       return;
@@ -185,12 +200,15 @@ export function SlipUploadForm({
 
   async function submit() {
     if (!file) {
-      toast.error("กรุณาแนบไฟล์สลิป");
+      showErrorToast("กรุณาแนบไฟล์สลิป");
       return;
     }
     const amount = Number.parseFloat(paidAmountBaht);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      toast.error("กรุณากรอกยอดที่จ่ายให้ถูกต้อง");
+    if (!isValidPositiveAmountBaht(amount)) {
+      const message = "กรุณากรอกยอดที่จ่ายมากกว่า ฿0.00 และมีทศนิยมไม่เกิน 2 ตำแหน่ง";
+      setAmountError(message);
+      showErrorToast(message);
+      amountInputRef.current?.focus();
       return;
     }
 
@@ -220,7 +238,7 @@ export function SlipUploadForm({
         error?: string;
       } | null;
       if (!res.ok || !data?.ok) {
-        toast.error(
+        showErrorToast(
           data?.error ??
             (res.status === 413
               ? `ไฟล์ใหญ่เกิน ${SLIP_MAX_SIZE_MB} MB กรุณาเลือกรูปที่เล็กกว่านี้`
@@ -230,11 +248,13 @@ export function SlipUploadForm({
       }
       // Hold the success state briefly before refreshing. Sending money is the moment the
       // user most needs closure — an instant re-render reads as "did that work?".
+      clearErrorToast();
+      setAmountError(null);
       setSucceeded(true);
       toast.success("ส่งสลิปเรียบร้อย รอแอดมินตรวจสอบ");
       setTimeout(() => router.refresh(), 900);
     } catch {
-      toast.error("เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+      showErrorToast("เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
     } finally {
       setSubmitting(false);
     }
@@ -415,7 +435,14 @@ export function SlipUploadForm({
                     size="xs"
                     variant="outline"
                     className="mt-2"
-                    onClick={() => setPaidAmountBaht(String(satangToBaht(ocrAmountSuggestionSatang)))}
+                    onClick={() => {
+                      const suggestedAmount = String(satangToBaht(ocrAmountSuggestionSatang));
+                      setPaidAmountBaht(suggestedAmount);
+                      if (isValidPositiveAmountBaht(Number.parseFloat(suggestedAmount))) {
+                        setAmountError(null);
+                        clearErrorToast();
+                      }
+                    }}
                   >
                     ใช้ยอดนี้
                   </Button>
@@ -429,9 +456,10 @@ export function SlipUploadForm({
       <div className="flex flex-col gap-2">
         <Label htmlFor="paid-amount">ยอดที่จ่ายจริง (฿)</Label>
         <Input
+          ref={amountInputRef}
           id="paid-amount"
           type="number"
-          min="0"
+          min="0.01"
           step="0.01"
           inputMode="decimal"
           value={paidAmountBaht}
@@ -439,10 +467,22 @@ export function SlipUploadForm({
             amountDirtyRef.current = true;
             setAmountDirty(true);
             setPaidAmountBaht(e.target.value);
+            const nextAmount = Number.parseFloat(e.target.value);
+            if (isValidPositiveAmountBaht(nextAmount)) {
+              setAmountError(null);
+              clearErrorToast();
+            }
           }}
+          aria-invalid={amountError !== null}
+          aria-describedby={amountError ? "paid-amount-error paid-amount-hint" : "paid-amount-hint"}
           className="font-money"
         />
-        <p className="text-caption text-subtle-foreground">
+        {amountError && (
+          <p id="paid-amount-error" role="alert" className="text-caption text-destructive">
+            {amountError}
+          </p>
+        )}
+        <p id="paid-amount-hint" className="text-caption text-subtle-foreground">
           ยอดที่ต้องจ่าย <MoneyAmount satang={netAmountDueSatang} />
         </p>
         <AnimatePresence>

@@ -2,6 +2,7 @@ import { requireAdminPage } from "@/lib/auth/page-session";
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
 import { PaymentStatusBadge } from "@/components/ui/status-badge";
+import { Badge } from "@/components/ui/badge";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -34,6 +35,9 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
     payment.reviewedBy ? UserModel.findById(payment.reviewedBy, { name: 1 }).lean() : null,
   ]);
   const activeSlip = slipHistory.find((s) => String(s._id) === String(payment.activeSlipSubmissionId)) ?? null;
+  const amountDifferenceSatang = activeSlip
+    ? activeSlip.submittedPaidAmountSatang - payment.netAmountDueSatang
+    : 0;
 
   const status = getDisplayPaymentStatus(payment.status as PaymentStatus, collection.dueDate);
 
@@ -87,6 +91,16 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
           </div>
         </CardContent>
       </Card>
+
+      {activeSlip && amountDifferenceSatang !== 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-warning/40 bg-warning/[0.08] px-4 py-3 text-body-sm" role="note">
+          <Badge variant="destructive">ยอดที่แจ้งไม่ตรง</Badge>
+          <p className="text-warning-foreground">
+            {amountDifferenceSatang < 0 ? "ยอดที่แจ้งขาดจากยอดที่ต้องจ่าย" : "ยอดที่แจ้งเกินยอดที่ต้องจ่าย"}{" "}
+            <MoneyAmount satang={Math.abs(amountDifferenceSatang)} />
+          </p>
+        </div>
+      )}
 
       {activeSlip && (
         <Card>

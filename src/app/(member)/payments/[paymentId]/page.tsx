@@ -34,6 +34,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
   if (!collection) notFound();
 
   const slipHistory = await SlipSubmissionModel.find({ paymentId: payment._id }).sort({ createdAt: -1 }).lean();
+  const activeSlip = slipHistory.find((slip) => String(slip._id) === String(payment.activeSlipSubmissionId)) ?? null;
   const settings = await getSettings();
 
   const status = payment.status as PaymentStatus;
@@ -61,7 +62,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
         <div className="flex flex-col gap-3">
           <Link
             href="/dashboard"
-            className="inline-flex w-fit items-center gap-1.5 rounded-md text-body-sm text-subtle-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/25"
+            className="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-md px-2 text-body-sm text-subtle-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/25"
           >
             <ArrowLeftIcon className="size-4" aria-hidden />
             กลับหน้าหลัก
@@ -72,6 +73,17 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
           </div>
         </div>
       </FadeIn>
+
+      {status === "pending_review" && (
+        <FadeIn delay={0.05}>
+          <Alert role="status" aria-live="polite">
+            <AlertDescription className="flex flex-col gap-1">
+              <span className="font-semibold text-foreground">สลิปรอตรวจสอบ — ไม่ต้องดำเนินการเพิ่ม</span>
+              <span>แอดมินกำลังตรวจสอบรายการนี้ หากแนบผิดไฟล์จึงค่อยเปิดตัวเลือกส่งสลิปใหม่ด้านล่าง</span>
+            </AlertDescription>
+          </Alert>
+        </FadeIn>
+      )}
 
       {/*
         The amount breakdown leads, and "ยอดที่ต้องจ่าย" is the only figure given display
@@ -130,6 +142,43 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
         </Card>
       </FadeIn>
 
+      {status === "pending_review" && activeSlip && (
+        <FadeIn delay={0.08}>
+          <Card>
+            <CardHeader>
+              <CardTitle>สลิปที่ส่งล่าสุด</CardTitle>
+              <CardDescription>รายการที่แอดมินกำลังตรวจสอบ</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3 text-body-sm">
+              <dl className="grid gap-2 sm:grid-cols-2">
+                <div>
+                  <dt className="text-subtle-foreground">ยอดที่แจ้ง</dt>
+                  <dd className="font-medium"><MoneyAmount satang={activeSlip.submittedPaidAmountSatang} /></dd>
+                </div>
+                <div>
+                  <dt className="text-subtle-foreground">ส่งเมื่อ</dt>
+                  <dd className="font-medium">{formatDateTime(activeSlip.createdAt)}</dd>
+                </div>
+                {activeSlip.memberNote && (
+                  <div className="sm:col-span-2">
+                    <dt className="text-subtle-foreground">หมายเหตุที่ส่ง</dt>
+                    <dd className="break-words font-medium">{activeSlip.memberNote}</dd>
+                  </div>
+                )}
+              </dl>
+              <a
+                href={`/api/slips/${activeSlip._id}/file`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-11 w-fit items-center rounded-md border border-border px-3 text-body-sm font-medium text-foreground outline-none hover:bg-secondary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25"
+              >
+                เปิดสลิปที่ส่ง
+              </a>
+            </CardContent>
+          </Card>
+        </FadeIn>
+      )}
+
       {status === "rejected" && payment.rejectionReason && (
         <FadeIn delay={0.1}>
           <Alert variant="destructive">
@@ -165,7 +214,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
         </FadeIn>
       )}
 
-      {canSubmitSlip && (
+      {canPay && (
         <FadeIn delay={0.1}>
           <Card>
             <CardHeader>
@@ -200,35 +249,38 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
         </FadeIn>
       )}
 
-      {canSubmitSlip && (
+      {canSubmitSlip && !isReplacingPendingSlip && (
         <FadeIn delay={0.15}>
           <Card>
             <CardHeader>
-              <CardTitle>{isReplacingPendingSlip ? "ส่งสลิปฉบับใหม่" : "แนบสลิปโอนเงิน"}</CardTitle>
-              <CardDescription>
-                {isReplacingPendingSlip
-                  ? "หากแนบผิดไฟล์ คุณสามารถส่งสลิปฉบับใหม่เพื่อแทนที่รายการเดิมได้"
-                  : "ระบบจะช่วยอ่านข้อมูลจากสลิปให้อัตโนมัติ แต่กรุณากรอกยอดที่จ่ายเองให้ถูกต้อง"}
-              </CardDescription>
+              <CardTitle>แนบสลิปโอนเงิน</CardTitle>
+              <CardDescription>ระบบจะช่วยอ่านข้อมูลจากสลิปให้อัตโนมัติ แต่กรุณากรอกยอดที่จ่ายเองให้ถูกต้อง</CardDescription>
             </CardHeader>
             <CardContent>
               <SlipUploadForm
                 paymentId={String(payment._id)}
                 netAmountDueSatang={payment.netAmountDueSatang}
-                isReplacement={isReplacingPendingSlip}
               />
             </CardContent>
           </Card>
         </FadeIn>
       )}
 
-      {status === "pending_review" && (
-        <FadeIn delay={0.1}>
-          <Alert>
-            <AlertDescription>
-              สลิปของคุณอยู่ระหว่างการตรวจสอบโดยแอดมิน หากแนบผิดไฟล์ สามารถส่งสลิปฉบับใหม่ด้านบนเพื่อแทนที่ได้
-            </AlertDescription>
-          </Alert>
+      {isReplacingPendingSlip && (
+        <FadeIn delay={0.15}>
+          <details className="rounded-md border border-border bg-card p-4 open:space-y-4">
+            <summary className="min-h-11 cursor-pointer rounded-sm py-2 text-body-sm font-medium text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/25">
+              ส่งสลิปใหม่ (เฉพาะกรณีแนบผิดไฟล์)
+            </summary>
+            <p className="text-body-sm text-subtle-foreground">
+              การส่งสลิปใหม่จะแทนที่สลิปที่กำลังรอตรวจสอบ ใช้ตัวเลือกนี้เมื่อสลิปเดิมผิดไฟล์หรือข้อมูลไม่ถูกต้องเท่านั้น
+            </p>
+            <SlipUploadForm
+              paymentId={String(payment._id)}
+              netAmountDueSatang={payment.netAmountDueSatang}
+              isReplacement
+            />
+          </details>
         </FadeIn>
       )}
 
@@ -259,6 +311,10 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
                             <span className="rounded-full bg-secondary px-2 py-0.5 text-caption text-subtle-foreground">ถูกแทนที่</span>
                           ) : null}
                         </span>
+                        {slip.memberNote &&
+                          (status !== "pending_review" || String(slip._id) !== String(payment.activeSlipSubmissionId)) && (
+                          <span className="basis-full text-caption text-subtle-foreground">หมายเหตุ: {slip.memberNote}</span>
+                        )}
                       </span>
                       <MoneyAmount satang={slip.submittedPaidAmountSatang} className="font-medium text-foreground" />
                     </a>
