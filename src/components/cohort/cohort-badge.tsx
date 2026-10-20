@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge";
-import { formatCohortLabel, type CohortView } from "@/lib/cohorts";
+import { formatCohortLabel } from "@/lib/cohorts/label";
+import type { CohortView } from "@/lib/cohorts";
 import { cn } from "@/lib/utils";
 
 export function CohortBadge({

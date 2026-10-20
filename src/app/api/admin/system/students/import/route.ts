@@ -51,7 +51,11 @@ export async function POST(request: Request) {
   const cohortCodes = [...new Set(studentIds.map(deriveCohortCode))];
   const cohorts = await CohortGroupModel.find({ cohortCode: { $in: cohortCodes } }).lean();
   const cohortByCode = new Map(cohorts.map((cohort) => [cohort.cohortCode, cohort]));
-  const cohortErrors = validateCsvCohortAssignments(parsed.rows, new Set(cohortByCode.keys()));
+  const cohortErrors = validateCsvCohortAssignments(parsed.rows, new Set(cohortByCode.keys())).map((error) => {
+    const studentId = parsed.rows[error.row - 2]?.studentId ?? "";
+    const cohortCode = deriveCohortCode(studentId);
+    return { ...error, message: `ยังไม่มีรุ่น ${cohortCode} — สร้างรุ่นก่อน` };
+  });
   if (cohortErrors.length > 0) return NextResponse.json({ errors: cohortErrors }, { status: 400 });
   const existingRecords = await StudentRecordModel.find({ studentId: { $in: studentIds } })
     .select("studentId")
