@@ -22,6 +22,8 @@ export function AdminNavigation({
 
   const cohortItems: NavItem[] = cohortCode && insideCohort
     ? [
+        // A Super admin inside a cohort gets one nav row; the switcher and this link lead back out.
+        ...(isSuperAdmin ? [{ href: "/admin", label: "← ทุกรุ่น", exact: true, badge: pendingUsers, badgeLabel: "คำขอรอตรวจสอบ" }] : []),
         { href: `/admin/${cohortCode}`, label: "แดชบอร์ด" },
         { href: `/admin/${cohortCode}/payments`, label: "ตรวจสอบสลิป" },
         { href: `/admin/${cohortCode}/collections`, label: "รายการเก็บเงิน" },
@@ -33,10 +35,11 @@ export function AdminNavigation({
       ]
     : [];
 
-  const systemItems: NavItem[] = isSuperAdmin
+  const systemItems: NavItem[] = isSuperAdmin && !insideCohort
     ? [
         { href: "/admin", label: "ภาพรวมทุกรุ่น", exact: true },
         { href: "/admin/system/cohorts", label: "จัดการรุ่น" },
+        { href: "/admin/system/academic-year", label: "ปีการศึกษา" },
         { href: "/admin/system/students", label: "นักศึกษาทั้งหมด" },
         { href: "/admin/system/batches", label: "เรียกเงินข้ามรุ่น" },
         { href: "/admin/system/pending", label: "คำขอรอตรวจสอบ", badge: pendingUsers, badgeLabel: "คำขอรอตรวจสอบ" },
@@ -49,7 +52,7 @@ export function AdminNavigation({
     <>
       {cohortItems.length > 0 && (
         <div className="mx-auto w-full max-w-6xl px-4">
-          <NavLinks items={cohortItems} label="เมนูรุ่น" mobilePrimaryHref={cohortItems[1]?.href} />
+          <NavLinks items={cohortItems} label="เมนูรุ่น" mobilePrimaryHref={`/admin/${cohortCode}/payments`} />
         </div>
       )}
       {systemItems.length > 0 && (

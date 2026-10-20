@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowRightIcon, Layers3Icon } from "lucide-react";
 import type { Session } from "next-auth";
-import { CohortBadge } from "@/components/cohort/cohort-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MoneyAmount } from "@/components/ui/money-amount";
@@ -16,7 +15,6 @@ import { CollectionModel, PaymentModel, UserModel } from "@/lib/db/models";
 import { dbConnect } from "@/lib/db/connect";
 import { getSettings } from "@/lib/settings/get-settings";
 import { cn } from "@/lib/utils";
-import { SystemNavigation } from "@/components/system/system-navigation";
 import { CohortStateBadge } from "@/components/system/cohort-state-badge";
 
 type CohortOverview = {
@@ -68,7 +66,6 @@ export default async function AdminOverviewPage() {
       <div className="flex flex-col gap-1"><h1 className="font-heading text-h2 text-foreground">ภาพรวมทุกรุ่น</h1><p className="text-body-sm text-subtle-foreground">งานที่รอตรวจจะแสดงก่อน เพื่อให้เริ่มจากรุ่นที่ต้องการการดูแลมากที่สุด</p></div>
       <div className="flex flex-wrap gap-2"><Link href="/admin/system/batches/new" className={cn(buttonVariants())}>สร้างรายการข้ามรุ่น</Link><Link href="/admin/system/academic-year" className={cn(buttonVariants({ variant: "outline" }))}>เลื่อนปีการศึกษา</Link><Link href="/admin/system/cohorts" className={cn(buttonVariants({ variant: "outline" }))}>สร้างรุ่น</Link></div>
     </header>
-    <SystemNavigation activePath="/admin" />
 
     {active.length === 0 ? <EmptyState icon={Layers3Icon} title="ยังไม่มีรุ่นที่เปิดใช้งาน" description="สร้างรุ่นก่อน แล้วจึงเริ่มเพิ่มนักศึกษาและรายการเก็บเงิน" action={<Link href="/admin/system/cohorts" className={cn(buttonVariants())}>จัดการรุ่น <ArrowRightIcon aria-hidden /></Link>} /> : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{active.map((row) => <CohortCard key={String(row.cohort._id)} row={row} academicYear={settings.currentAcademicYear} />)}</div>}
 
@@ -83,7 +80,7 @@ function CohortCard({ row, academicYear }: { row: CohortOverview; academicYear: 
   const label = formatCohortLabel(row.cohort, academicYear);
   return <Link href={`/admin/${row.cohort.cohortCode}`} className="group rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/25">
     <Card className="h-full transition-colors group-hover:border-primary">
-      <CardHeader className="gap-3"><CohortBadge cohort={row.cohort} currentAcademicYear={academicYear} /><CohortStateBadge status={row.cohort.status} /><CardTitle>{label}</CardTitle><CardDescription>ดูภาพรวมและเปิดแดชบอร์ดของรุ่นนี้</CardDescription></CardHeader>
+      <CardHeader className="gap-3"><div className="flex flex-wrap items-start justify-between gap-2"><CardTitle>{label}</CardTitle><CohortStateBadge status={row.cohort.status} /></div><CardDescription>ดูภาพรวมและเปิดแดชบอร์ดของรุ่นนี้</CardDescription></CardHeader>
       <CardContent className="grid grid-cols-2 gap-x-4 gap-y-3">
         <Metric label="สมาชิก" value={row.members.toLocaleString("th-TH")} />
         <Metric label="รายการที่เปิด" value={row.activeCollections.toLocaleString("th-TH")} />

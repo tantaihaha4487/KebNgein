@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { DEFAULT_DUE_IN_DAYS } from "@/lib/constants";
@@ -59,7 +60,7 @@ export function BillingCycleForm({ cohortCode }: { cohortCode: string }) {
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="cycle-start-date">วันที่เริ่มรอบแรก</Label>
-            <Input id="cycle-start-date" name="startDate" type="date" defaultValue={today} required />
+            <DateInput id="cycle-start-date" name="startDate" defaultValue={today} required />
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="cycle-description">คำอธิบาย/เหตุผล (ไม่บังคับ)</Label>

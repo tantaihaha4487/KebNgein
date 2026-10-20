@@ -11,7 +11,6 @@ import { dbConnect } from "@/lib/db/connect";
 import { CohortGroupModel, UserModel } from "@/lib/db/models";
 import { getSettings } from "@/lib/settings/get-settings";
 import { deriveCohortCode } from "@/lib/cohorts";
-import { SystemNavigation } from "@/components/system/system-navigation";
 
 export default async function SystemPendingPage() {
   await requireSuperAdminPage();
@@ -24,7 +23,6 @@ export default async function SystemPendingPage() {
   const cohortByCode = new Map(cohorts.map((cohort) => [cohort.cohortCode, cohort]));
   return <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
     <header className="flex flex-col gap-1"><h1 className="font-heading text-h2 text-foreground">คิวผู้ใช้รอตรวจสอบ</h1><p className="text-body-sm text-subtle-foreground">ตรวจสอบรหัสนักศึกษาและอนุมัติการเข้าใช้งาน</p></header>
-    <SystemNavigation activePath="/admin/system/pending" />
     <Card><CardHeader><CardTitle>รายการรออนุมัติ ({users.length})</CardTitle><CardDescription>รุ่นแสดงจากสองหลักแรกของรหัสนักศึกษาที่ผู้ใช้ส่งมา</CardDescription></CardHeader><CardContent>
       {users.length === 0 ? <EmptyState icon={UserCheckIcon} title="ไม่มีผู้ใช้รอตรวจสอบ" description="เมื่อมีผู้ใช้ส่งรหัสนักศึกษา รายการจะแสดงที่นี่" /> : <Table><TableHeader><TableRow><TableHead>ผู้ใช้</TableHead><TableHead>รหัสที่ส่งมา</TableHead><TableHead>รุ่นที่คาดหมาย</TableHead><TableHead>สถานะ</TableHead><TableHead className="text-right">ดำเนินการ</TableHead></TableRow></TableHeader><TableBody>{users.map((user) => {
         const submitted = user.submittedStudentId ?? "";

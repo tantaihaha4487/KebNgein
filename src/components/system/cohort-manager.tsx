@@ -165,7 +165,7 @@ function CohortTable({ cohorts, academicYear, onRename, onArchive, onUnarchive }
     {cohorts.map((cohort) => <TableRow key={cohort.id}>
       <TableCell><CohortBadge cohort={cohort} currentAcademicYear={academicYear} /></TableCell>
       <TableCell><CohortStateBadge status={cohort.status} /></TableCell><TableCell>{cohort.members.toLocaleString("th-TH")}</TableCell><TableCell>{cohort.groupAdmins.toLocaleString("th-TH")}</TableCell>
-      <TableCell><div className="flex flex-wrap justify-end gap-2"><Button size="sm" variant="outline" onClick={() => onRename(cohort)}><PencilIcon aria-hidden />เปลี่ยนชื่อ</Button>{cohort.status === "active" ? <Button size="sm" variant="destructive" onClick={() => onArchive(cohort)}><ArchiveIcon aria-hidden />ปิดใช้งาน</Button> : <Button size="sm" variant="outline" onClick={() => onUnarchive(cohort)}><RotateCcwIcon aria-hidden />เปิดใช้งาน</Button>}</div></TableCell>
+      <TableCell><div className="flex flex-wrap justify-end gap-2"><Button size="sm" variant="outline" onClick={() => onRename(cohort)}><PencilIcon aria-hidden />เปลี่ยนชื่อ</Button>{cohort.status === "active" ? <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => onArchive(cohort)}><ArchiveIcon aria-hidden />ปิดใช้งาน</Button> : <Button size="sm" variant="outline" onClick={() => onUnarchive(cohort)}><RotateCcwIcon aria-hidden />เปิดใช้งาน</Button>}</div></TableCell>
     </TableRow>)}
   </TableBody></Table>;
 }

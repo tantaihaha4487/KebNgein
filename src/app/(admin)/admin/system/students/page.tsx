@@ -7,7 +7,6 @@ import { LinkStudentRecordDialog, type LinkableStudentRecord } from "@/component
 import { ToggleStudentStatusDialog } from "@/components/admin/toggle-student-status-dialog";
 import { CohortBadge } from "@/components/cohort/cohort-badge";
 import { MoveStudentDialog } from "@/components/system/move-student-dialog";
-import { SystemNavigation } from "@/components/system/system-navigation";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StudentRecordStatusBadge } from "@/components/ui/status-badge";
 import Link from "next/link";
@@ -52,7 +51,6 @@ export default async function SystemStudentsPage({ searchParams }: {
 
   return <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
     <header className="flex flex-col gap-1"><h1 className="font-heading text-h2 text-foreground">นักศึกษาทุกรุ่น</h1><p className="text-body-sm text-subtle-foreground">ดูแลรายชื่อนักศึกษา นำเข้า CSV เชื่อมบัญชี และย้ายสมาชิกระหว่างรุ่น</p></header>
-    <SystemNavigation activePath="/admin/system/students" />
     {filterCode && !selectedCohort && <p role="status" className="text-body-sm text-destructive">ไม่พบรุ่น {filterCode}</p>}
     {errorCode && <p role="status" className="rounded-md border border-warning/40 bg-warning/[0.08] p-3 text-body-sm">ดำเนินการไม่สำเร็จ กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง</p>}
     <div className="flex flex-wrap gap-2"><AddStudentDialog /><CsvImportDialog /></div>

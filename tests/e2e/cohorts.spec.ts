@@ -273,7 +273,8 @@ test.describe("multi-cohort authorization and workflows", () => {
     await page.goto(`/admin/${cohort.cohortCode}/payments`);
 
     await expect(page.getByRole("navigation", { name: "เมนูรุ่น" })).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "เมนูระบบ" })).toBeVisible();
+    // Inside a cohort a Super admin gets one nav row, not the cohort and system menus stacked.
+    await expect(page.getByRole("navigation", { name: "เมนูระบบ" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /เลือกรุ่นเรียน ปัจจุบัน/ })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(1);

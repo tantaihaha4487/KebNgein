@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
@@ -124,7 +125,7 @@ export function AddTreasuryEntryDialog({ entryType, cohortCode }: { entryType: T
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor={`treasury-date-${entryType}`}>วันที่รายการ</Label>
-              <Input id={`treasury-date-${entryType}`} type="date" value={occurredOn} max={todayInBangkok()} onChange={(event) => setOccurredOn(event.target.value)} required />
+              <DateInput id={`treasury-date-${entryType}`} value={occurredOn} max={todayInBangkok()} onChange={(event) => setOccurredOn(event.target.value)} required />
             </div>
           </div>
           <div className="flex flex-col gap-2">

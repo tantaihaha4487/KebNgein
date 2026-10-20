@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { Label } from "@/components/ui/label";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { Textarea } from "@/components/ui/textarea";
@@ -132,9 +133,8 @@ export function UrgentCollectionForm({
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="urgent-due-date">วันครบกำหนด</Label>
-              <Input
+              <DateInput
                 id="urgent-due-date"
-                type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
                 required

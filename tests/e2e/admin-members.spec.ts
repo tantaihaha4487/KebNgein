@@ -130,7 +130,7 @@ test.describe("admin members — system approval queue link", () => {
       await loginAs(pendingContext, { email: pendingEmail, name: "E2E Nav Badge", status: "pending" });
       await loginAs(context, { email: adminEmail, name: "E2E Nav Badge Admin", isSuperAdmin: true, cohortCode: "65", status: "active" });
 
-      await page.goto("/admin/65/members");
+      await page.goto("/admin/system/cohorts");
 
       const nav = page.getByRole("navigation", { name: "เมนูระบบ" });
       let navLink: Locator;
@@ -170,7 +170,7 @@ test.describe("admin members — system approval queue link", () => {
       await expect(page.getByRole("navigation", { name: "มุมมองสมาชิก" })).toHaveCount(0);
       await expect(page.locator("tbody tr").filter({ hasText: pendingEmail })).toHaveCount(0);
       await expect(page.locator("tbody tr").filter({ hasText: adminEmail })).toBeVisible();
-      await expect(page.getByRole("navigation", { name: "เมนูระบบ" }).getByRole("link", { name: /คำขอรอตรวจสอบ/ })).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "เมนูระบบ" })).toHaveCount(0);
     } finally {
       await pendingContext.close();
       await deleteMockUser(pendingEmail);
