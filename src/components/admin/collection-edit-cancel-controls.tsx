@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { MoneyAmount } from "@/components/ui/money-amount";
@@ -229,7 +230,7 @@ export function CollectionEditCancelControls({
                 </div>
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="collection-edit-due">วันครบกำหนด</Label>
-                  <Input id="collection-edit-due" type="date" value={fields.dueDate} onChange={(event) => setField("dueDate", event.target.value)} required />
+                  <DateInput id="collection-edit-due" value={fields.dueDate} onChange={(event) => setField("dueDate", event.target.value)} required />
                 </div>
               </div>
               <AlertDialogFooter>
@@ -261,22 +262,27 @@ export function CollectionEditCancelControls({
           void loadCancelPreview();
         }
       }}>
-        <AlertDialogTrigger render={<Button variant="destructive" />}>ยกเลิกรายการ</AlertDialogTrigger>
+        <AlertDialogTrigger render={<Button variant="outline" className="text-destructive hover:text-destructive" />}>ยกเลิกรายการ</AlertDialogTrigger>
         <AlertDialogContent className="sm:max-w-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle>ยกเลิกรายการเก็บเงิน?</AlertDialogTitle>
             <AlertDialogDescription>ตรวจสมาชิกและยอดที่จะคืนให้ครบก่อนยืนยัน รายการจะถูกแช่แข็งและเก็บประวัติไว้</AlertDialogDescription>
           </AlertDialogHeader>
           <div className="flex max-h-[48vh] flex-col gap-3 overflow-y-auto text-body-sm">
-            <p className="font-medium">จะคืนเครดิต/ยอดค้างให้สมาชิกต่อไปนี้</p>
             {loadingCancelPreview && <p role="status" className="text-subtle-foreground">กำลังโหลดตัวอย่างยอดคืน…</p>}
-            {cancelPreview && (
+            {cancelPreview && (() => {
+              // Only members who actually get something back are listed; the rest are counted.
+              const refundRows = cancelPreview.members.filter((member) => member.creditToReturnSatang > 0 || member.debtToRestoreSatang > 0);
+              const nothingToReturn = cancelPreview.members.length - refundRows.length;
+              return (
               <>
+                {refundRows.length > 0 ? <>
+                <p className="font-medium">จะคืนเครดิต/ยอดค้างให้สมาชิกต่อไปนี้ ({refundRows.length.toLocaleString("th-TH")} คน)</p>
                 <div className="overflow-x-auto rounded-md border border-border">
                   <table className="w-full min-w-[560px] text-left text-body-sm">
                     <thead className="bg-secondary/60"><tr><th className="px-3 py-2">สมาชิก</th><th className="px-3 py-2">สถานะ</th><th className="px-3 py-2">เครดิตที่คืน</th><th className="px-3 py-2">ยอดค้างที่คืน</th></tr></thead>
                     <tbody>
-                      {cancelPreview.members.map((member) => (
+                      {refundRows.map((member) => (
                         <tr key={member.paymentId} className="border-t border-border">
                           <td className="px-3 py-2"><span className="block font-medium">{member.name}</span><span className="text-caption text-subtle-foreground">{member.studentId}</span></td>
                           <td className="px-3 py-2">{statusLabel(member.status)}</td>
@@ -284,17 +290,19 @@ export function CollectionEditCancelControls({
                           <td className="px-3 py-2"><MoneyAmount satang={member.debtToRestoreSatang} /></td>
                         </tr>
                       ))}
-                      {cancelPreview.members.length === 0 && <tr><td colSpan={4} className="px-3 py-4 text-center text-subtle-foreground">ไม่มีสมาชิกที่ต้องคืนเครดิตหรือยอดค้าง</td></tr>}
                     </tbody>
                   </table>
                 </div>
+                </> : <p className="font-medium">ไม่มีสมาชิกที่ต้องคืนเครดิตหรือยอดค้าง</p>}
+                {nothingToReturn > 0 && <p className="text-subtle-foreground">{refundRows.length > 0 ? "อีก " : "สมาชิก "}{nothingToReturn.toLocaleString("th-TH")} คนที่ยังไม่ได้จ่ายเงินสด ไม่มีเครดิตหรือยอดค้างที่ต้องคืน</p>}
                 <div className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-md border border-border bg-muted/30 p-3">
                   <span className="text-subtle-foreground">เครดิตรวมที่จะคืน</span><MoneyAmount satang={cancelPreview.totals.creditToReturnSatang} className="text-right font-medium" />
                   <span className="text-subtle-foreground">ยอดค้างรวมที่จะคืน</span><MoneyAmount satang={cancelPreview.totals.debtToRestoreSatang} className="text-right font-medium" />
                   <span className="col-span-2 text-caption text-subtle-foreground">สมาชิกที่จ่ายเงินสดแล้ว {cancelPreview.totals.cashPaidPaymentCount.toLocaleString("th-TH")} คน จะไม่ได้รับเงินคืนอัตโนมัติ — หากต้องคืนเงินจริงให้บันทึกรายจ่ายกองกลางแยกต่างหาก</span>
                 </div>
               </>
-            )}
+              );
+            })()}
             <div className="flex flex-col gap-2">
               <Label htmlFor="collection-cancel-reason">เหตุผลการยกเลิก (จำเป็น)</Label>
               <Textarea id="collection-cancel-reason" value={cancelReason} maxLength={1000} onChange={(event) => setCancelReason(event.target.value)} rows={3} required />

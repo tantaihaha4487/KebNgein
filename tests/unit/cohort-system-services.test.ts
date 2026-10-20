@@ -291,6 +291,21 @@ test("student move preview blocks balance and open payments; a successful move c
   assert.equal(movedUser?.isGroupAdmin, false);
 });
 
+test("payments frozen in a cancelled collection do not block a student move", async () => {
+  const old = await makeCohort("66");
+  const target = await makeCohort("67");
+  const admin = await makeUser({ superAdmin: true, source: "ui" });
+  const member = await makeMember(old._id, { studentCode: "66", suffix: "cancelled" });
+  const frozen = await makePayment(member.user._id, member.record._id, old._id, "unpaid");
+  await CollectionModel.updateOne({ _id: frozen.collectionId }, { $set: { status: "cancelled" } });
+
+  const preview = await previewMoveStudent(String(member.record._id), String(target._id));
+  assert.equal(preview.blockers.openPayments.length, 0);
+  assert.equal(preview.allowed, true);
+  const moved = await moveStudentToCohort(String(member.record._id), String(target._id), actor(admin));
+  assert.equal(String(moved.groupId), String(target._id));
+});
+
 test("unlinked student records can move and clear an override when returning to their prefix cohort", async () => {
   const old = await makeCohort("66");
   const admin = await makeUser({ superAdmin: true, source: "ui" });

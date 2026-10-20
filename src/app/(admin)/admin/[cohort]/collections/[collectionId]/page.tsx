@@ -154,6 +154,7 @@ export default async function AdminCollectionDetailPage({
                       <PaymentStatusBadge
                         status={payment.status as PaymentStatus}
                         dueDate={collection.dueDate}
+                        collectionStatus={collection.status}
                       />
                     </TableCell>
                     <TableCell className="text-right">

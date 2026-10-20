@@ -71,7 +71,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
           </Link>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="font-heading text-h2 text-foreground">{collection.title}</h1>
-            <PaymentStatusBadge status={status} dueDate={collection.dueDate} />
+            <PaymentStatusBadge status={status} dueDate={collection.dueDate} collectionStatus={collection.status} />
           </div>
         </div>
       </FadeIn>

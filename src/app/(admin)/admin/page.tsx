@@ -1,3 +1,4 @@
+import type { Types } from "mongoose";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowRightIcon, Layers3Icon } from "lucide-react";
@@ -52,7 +53,7 @@ export default async function AdminOverviewPage() {
     const [members, activeCollections, pendingReviews, dashboard, treasury] = await Promise.all([
       UserModel.countDocuments({ groupId, status: "active", studentRecordId: { $ne: null } }),
       CollectionModel.countDocuments({ groupId, status: "active" }),
-      PaymentModel.countDocuments({ groupId, status: "pending_review" }),
+      PaymentModel.countDocuments({ groupId, status: "pending_review", collectionId: { $nin: await cancelledCollectionIds(groupId) } }),
       getAdminDashboardSummary(groupId),
       getTreasurySummary(groupId),
     ]);
@@ -94,4 +95,9 @@ function CohortCard({ row, academicYear }: { row: CohortOverview; academicYear: 
 
 function Metric({ label, value, attention = false }: { label: string; value: string; attention?: boolean }) {
   return <div><p className="text-caption text-subtle-foreground">{label}</p><p className={cn("text-h4", attention && "text-warning-foreground")}>{value}</p></div>;
+}
+
+/** Slips waiting in a cancelled collection are frozen, so they don't count as work to review. */
+async function cancelledCollectionIds(groupId: string): Promise<Types.ObjectId[]> {
+  return CollectionModel.distinct("_id", { groupId, status: "cancelled" }) as Promise<Types.ObjectId[]>;
 }

@@ -4,7 +4,7 @@ import { loginAs } from "./helpers/login";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteMockUser, deleteCollectionsByTitle } from "./helpers/billing";
 import { connectE2eDb, createRandomTestCohort, randomTestStudentId } from "./helpers/db";
-import { AuditLogModel, CohortGroupModel, CollectionModel, NotificationJobModel, PaymentModel, StudentRecordModel } from "@/lib/db/models";
+import { AuditLogModel, CohortGroupModel, CollectionModel, NotificationJobModel, PaymentModel, StudentRecordModel, UserModel } from "@/lib/db/models";
 
 function futureDateIso(): string {
   return new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -41,7 +41,9 @@ test.describe("collection edit and cancel", () => {
       await expect(page.getByRole("heading", { name: title })).toBeVisible();
 
       await connectE2eDb();
-      const payment = await PaymentModel.findOne({ collectionId, groupId: cohort.groupId }).lean();
+      // The admin is billed too, so pick the member's own payment explicitly.
+      const memberUser = await UserModel.findOne({ email: memberEmail }, { _id: 1 }).lean();
+      const payment = await PaymentModel.findOne({ collectionId, groupId: cohort.groupId, userId: memberUser?._id }).lean();
       if (!payment) throw new Error("Created collection did not include the test member");
       paymentId = String(payment._id);
 
@@ -59,14 +61,17 @@ test.describe("collection edit and cancel", () => {
 
       await page.getByRole("button", { name: "ยกเลิกรายการ" }).click();
       const cancelDialog = page.getByRole("alertdialog");
-      await expect(cancelDialog).toContainText(memberName);
-      await expect(cancelDialog).toContainText("จะคืนเครดิต/ยอดค้างให้สมาชิกต่อไปนี้");
+      // Neither billed member used credit or carried debt, so nobody is listed for a refund.
+      await expect(cancelDialog).toContainText("ไม่มีสมาชิกที่ต้องคืนเครดิตหรือยอดค้าง");
+      await expect(cancelDialog).toContainText("สมาชิก 2 คนที่ยังไม่ได้จ่ายเงินสด");
       await expect(cancelDialog).toContainText("สมาชิกที่จ่ายเงินสดแล้ว 0 คน");
       await cancelDialog.getByLabel("เหตุผลการยกเลิก (จำเป็น)").fill("ยกเลิกตามคำขอของกลุ่ม");
       await cancelDialog.getByRole("button", { name: "ยืนยันยกเลิกรายการ" }).click();
 
       await expect(page.getByText("รายการนี้ถูกยกเลิกแล้วและถูกแช่แข็ง", { exact: false })).toBeVisible();
-      await expect(page.getByText("ยกเลิกแล้ว", { exact: true })).toBeVisible();
+      await expect(page.getByText("ยกเลิกแล้ว", { exact: true }).first()).toBeVisible();
+      // Frozen payment rows read as cancelled, never overdue/unpaid.
+      await expect(memberRow).toContainText("ยกเลิกแล้ว");
       await expect(memberRow.getByRole("button", { name: "ส่งอีเมลแจ้งเตือนอีกครั้ง" })).toHaveCount(0);
 
       memberContext = await browser.newContext();

@@ -8,6 +8,13 @@ import type { ServiceActor } from "@/lib/cohorts/service-types";
 
 const OPEN_PAYMENT_STATUSES = ["unpaid", "rejected", "pending_review"] as const;
 
+/** Collections this user was billed in that are now cancelled — their payments are frozen, not open. */
+async function cancelledCollectionIds(userId: Types.ObjectId | string): Promise<Types.ObjectId[]> {
+  const collectionIds = await PaymentModel.distinct("collectionId", { userId, status: { $in: OPEN_PAYMENT_STATUSES } });
+  if (collectionIds.length === 0) return [];
+  return CollectionModel.distinct("_id", { _id: { $in: collectionIds }, status: "cancelled" }) as Promise<Types.ObjectId[]>;
+}
+
 export type MovePaymentBlocker = {
   paymentId: string;
   collectionTitle: string;
@@ -46,7 +53,7 @@ async function getPreview(studentRecordId: string, targetGroupId: string): Promi
     }
     balanceSatang = user.balanceSatang ?? 0;
     const payments = await PaymentModel.find(
-      { userId: user._id, status: { $in: OPEN_PAYMENT_STATUSES } },
+      { userId: user._id, status: { $in: OPEN_PAYMENT_STATUSES }, collectionId: { $nin: await cancelledCollectionIds(user._id) } },
       { collectionId: 1, status: 1 }
     ).sort({ _id: 1 }).lean();
     if (payments.length > 0) {
@@ -131,6 +138,7 @@ export async function moveStudentToCohort(
     const racedOpenPayment = await PaymentModel.exists({
       userId: movedUser._id,
       status: { $in: OPEN_PAYMENT_STATUSES },
+      collectionId: { $nin: await cancelledCollectionIds(movedUser._id) },
     });
     if (racedOpenPayment) {
       await UserModel.updateOne(

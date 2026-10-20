@@ -59,7 +59,7 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           {collection.status !== "cancelled" && <ManualResendButton paymentId={String(payment._id)} cohortCode={cohortCode} />}
-          <PaymentStatusBadge status={payment.status as PaymentStatus} dueDate={collection.dueDate} />
+          <PaymentStatusBadge status={payment.status as PaymentStatus} dueDate={collection.dueDate} collectionStatus={collection.status} />
         </div>
       </div>
 

@@ -1,3 +1,4 @@
+import type { Types } from "mongoose";
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import Link from "next/link";
 import {
@@ -47,7 +48,7 @@ export default async function AdminDashboardPage({
     cohortSettings,
   ] =
     await Promise.all([
-      PaymentModel.countDocuments({ groupId, status: "pending_review" }),
+      PaymentModel.countDocuments({ groupId, status: "pending_review", collectionId: { $nin: await cancelledCollectionIds(groupId) } }),
       UserModel.countDocuments({ groupId, status: "active" }),
       CollectionModel.countDocuments({ groupId, status: "active" }),
       NotificationJobModel.countDocuments({ groupId, status: "failed" }),
@@ -256,4 +257,9 @@ export default async function AdminDashboardPage({
       </FadeIn>
     </main>
   );
+}
+
+/** Slips waiting in a cancelled collection are frozen, so they don't count as work to review. */
+async function cancelledCollectionIds(groupId: string): Promise<Types.ObjectId[]> {
+  return CollectionModel.distinct("_id", { groupId, status: "cancelled" }) as Promise<Types.ObjectId[]>;
 }

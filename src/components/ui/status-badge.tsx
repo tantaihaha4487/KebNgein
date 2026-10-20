@@ -119,15 +119,19 @@ function StatusChip({ spec, className }: { spec: StatusSpec; className?: string 
 function PaymentStatusBadge({
   status,
   dueDate,
+  collectionStatus,
   className,
 }: {
   status: PaymentStatus
   dueDate: Date
+  /** A payment in a cancelled collection is frozen: show that instead of overdue/unpaid. */
+  collectionStatus?: CollectionStatus
   className?: string
 }) {
-  return (
-    <StatusChip spec={PAYMENT_STATUS[getDisplayPaymentStatus(status, dueDate)]} className={className} />
-  )
+  const spec = collectionStatus === "cancelled"
+    ? COLLECTION_STATUS.cancelled
+    : PAYMENT_STATUS[getDisplayPaymentStatus(status, dueDate)]
+  return <StatusChip spec={spec} className={className} />
 }
 
 function CollectionStatusBadge({
