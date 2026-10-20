@@ -82,4 +82,67 @@ describe("approvePayment", () => {
     assert.equal(results.filter((result) => !result.ok && result.status === 409).length, 1);
     assert.equal(await AuditLogModel.countDocuments({ entityType: "Payment", action: "approved" }), 1);
   });
+
+  test("approval that reads after a concurrent approval recovered returns the CAS conflict", async () => {
+    const { payment } = await makePendingPayment();
+    const model = PaymentModel as unknown as { findOne: (...args: unknown[]) => unknown };
+    const originalMethod = model.findOne;
+    const originalFindOne = originalMethod.bind(PaymentModel);
+
+    let releaseRead!: () => void;
+    const readGate = new Promise<void>((resolve) => { releaseRead = resolve; });
+    let signalBlockedRead!: () => void;
+    const blockedRead = new Promise<void>((resolve) => { signalBlockedRead = resolve; });
+    let didBlockRead = false;
+
+    model.findOne = (...args) => {
+      const [filter, projection] = args as [Record<string, unknown> | undefined, unknown?];
+      // Only the cohort-scoped status read (it carries groupId); findById inside
+      // recovery also routes through findOne and must stay untouched.
+      if (!didBlockRead && projection === undefined && filter?.groupId !== undefined && String(filter?._id) === String(payment._id)) {
+        didBlockRead = true;
+        signalBlockedRead();
+        return (async () => {
+          await readGate;
+          return originalFindOne(...args);
+        })();
+      }
+      return originalFindOne(...args);
+    };
+
+    try {
+      // Hold this request after its initial recovery check but before it reads
+      // status. The second request can then approve and finish recovery first.
+      const losingRequest = approvePayment({
+        paymentId: payment._id,
+        groupId: TEST_GROUP_ID,
+        expectedSlipSubmissionId: payment.activeSlipSubmissionId ?? null,
+        paidAmountSatang: 10000,
+        admin,
+      });
+      await blockedRead;
+
+      const winningResult = await approvePayment({
+        paymentId: payment._id,
+        groupId: TEST_GROUP_ID,
+        expectedSlipSubmissionId: payment.activeSlipSubmissionId ?? null,
+        paidAmountSatang: 10000,
+        admin,
+      });
+      releaseRead();
+      const losingResult = await losingRequest;
+
+      assert.deepEqual(winningResult, { ok: true, paymentId: String(payment._id) });
+      assert.deepEqual(losingResult, {
+        ok: false,
+        status: 409,
+        error: "สลิปหรือสถานะรายการเปลี่ยนไปแล้ว กรุณารีเฟรชแล้วตรวจสอบสลิปปัจจุบัน",
+        paymentId: String(payment._id),
+      });
+      assert.equal(await AuditLogModel.countDocuments({ entityType: "Payment", action: "approved" }), 1);
+    } finally {
+      releaseRead();
+      model.findOne = originalMethod;
+    }
+  });
 });

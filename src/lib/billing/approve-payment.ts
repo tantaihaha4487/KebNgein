@@ -42,6 +42,12 @@ export type ApprovePaymentResult =
  */
 export async function approvePayment(input: ApprovePaymentInput): Promise<ApprovePaymentResult> {
   const paymentId = String(input.paymentId);
+  const approvalConflict = (): ApprovePaymentResult => ({
+    ok: false,
+    status: 409,
+    error: "สลิปหรือสถานะรายการเปลี่ยนไปแล้ว กรุณารีเฟรชแล้วตรวจสอบสลิปปัจจุบัน",
+    paymentId,
+  });
   if (!mongoose.isValidObjectId(paymentId)) {
     return { ok: false, status: 404, error: "ไม่พบรายการที่ต้องตรวจสอบ", paymentId };
   }
@@ -63,6 +69,15 @@ export async function approvePayment(input: ApprovePaymentInput): Promise<Approv
     return { ok: false, status: 404, error: "ไม่พบรายการที่ต้องตรวจสอบ", paymentId };
   }
   if (payment.status !== "pending_review") {
+    // A concurrent approval can finish recovery (including clearing
+    // pendingApproval) before this request reads the payment. The status CAS
+    // below is still the authority, but this request no longer reaches it; if
+    // the exact slip it attempted is now paid, report the same lost-race
+    // conflict as a failed CAS rather than a stale-state 400.
+    if (payment.status === "paid" &&
+        String(payment.activeSlipSubmissionId ?? "") === String(input.expectedSlipSubmissionId ?? "")) {
+      return approvalConflict();
+    }
     return { ok: false, status: 400, error: "รายการนี้ไม่ได้อยู่ในสถานะรอตรวจสอบ", paymentId };
   }
 
@@ -108,12 +123,7 @@ export async function approvePayment(input: ApprovePaymentInput): Promise<Approv
   );
 
   if (!approved) {
-    return {
-      ok: false,
-      status: 409,
-      error: "สลิปหรือสถานะรายการเปลี่ยนไปแล้ว กรุณารีเฟรชแล้วตรวจสอบสลิปปัจจุบัน",
-      paymentId,
-    };
+    return approvalConflict();
   }
 
   await recoverPendingApproval(approved._id);
