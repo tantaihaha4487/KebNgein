@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { PaymentModel } from "@/lib/db/models";
 import { dbConnect } from "@/lib/db/connect";
+import type { PaymentStatusCounts } from "@/lib/reports/finance-chart-types";
 import { OVERDUE_PERSISTED_STATUSES } from "@/lib/billing/overdue";
 
 export type AdminDashboardSummary = {
@@ -8,10 +9,12 @@ export type AdminDashboardSummary = {
   totalPaidSatang: number;
   totalOutstandingSatang: number;
   overdueCount: number;
+  statusCounts: PaymentStatusCounts;
 };
 
 type PaymentSummaryGroup = {
-  _id: string;
+  _id: keyof PaymentStatusCounts;
+  count: number;
   expectedSatang: number;
   paidSatang: number;
   overdueCount: number;
@@ -39,6 +42,7 @@ export async function getAdminDashboardSummary(groupId: string, now: Date = new 
     {
       $group: {
         _id: "$status",
+        count: { $sum: 1 },
         expectedSatang: { $sum: "$netAmountDueSatang" },
         paidSatang: {
           $sum: {
@@ -66,7 +70,13 @@ export async function getAdminDashboardSummary(groupId: string, now: Date = new 
 
   const totalExpectedSatang = groups.reduce((sum, group) => sum + group.expectedSatang, 0);
   const totalPaidSatang = groups.reduce((sum, group) => sum + group.paidSatang, 0);
+  const statusCounts: PaymentStatusCounts = { paid: 0, paid_by_credit: 0, pending_review: 0, unpaid: 0, rejected: 0, overdue: 0 };
+  for (const group of groups) {
+    statusCounts[group._id] += group.count - group.overdueCount;
+    statusCounts.overdue += group.overdueCount;
+  }
   return {
+    statusCounts,
     totalExpectedSatang,
     totalPaidSatang,
     // An overpayment cannot turn an outstanding figure into a negative amount.

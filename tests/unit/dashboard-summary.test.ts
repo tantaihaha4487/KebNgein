@@ -63,6 +63,33 @@ describe("getAdminDashboardSummary", () => {
       totalPaidSatang: 18000,
       totalOutstandingSatang: 17000,
       overdueCount: 2,
+      statusCounts: { paid: 1, paid_by_credit: 0, pending_review: 0, unpaid: 0, rejected: 0, overdue: 2 },
     });
   });
+
+  test("statusCounts partition paid, credit, pending, open and overdue payments", async () => {
+    const now = new Date("2026-10-20T00:00:00Z");
+    const makeCollection = (dueDate: Date) => CollectionModel.create({
+      groupId: TEST_GROUP_ID, type: "urgent", title: "ทดสอบสถานะ",
+      amountPerMemberSatang: 10000, dueDate, status: "active", memberSnapshot: [],
+    });
+    const past = await makeCollection(new Date(now.getTime() - 1));
+    const current = await makeCollection(now);
+    for (const collection of [past, current]) {
+      for (const status of ["paid", "paid_by_credit", "pending_review", "unpaid", "rejected"] as const) {
+        await PaymentModel.create({
+          groupId: TEST_GROUP_ID, collectionId: collection._id,
+          userId: new mongoose.Types.ObjectId(), studentRecordId: new mongoose.Types.ObjectId(),
+          originalAmountSatang: 10000, netAmountDueSatang: 10000, paidAmountSatang: 0, status,
+        });
+      }
+    }
+    const summary = await getAdminDashboardSummary(String(TEST_GROUP_ID), now);
+    assert.deepEqual(summary.statusCounts, {
+      paid: 2, paid_by_credit: 2, pending_review: 2, unpaid: 1, rejected: 1, overdue: 2,
+    });
+    assert.equal(Object.values(summary.statusCounts).reduce((sum, count) => sum + count, 0), 10);
+    assert.equal(summary.statusCounts.overdue, summary.overdueCount);
+  });
+
 });
