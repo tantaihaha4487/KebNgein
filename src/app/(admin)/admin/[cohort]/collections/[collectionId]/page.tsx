@@ -7,6 +7,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ExportCsvDialog } from "@/components/admin/export-csv-dialog";
 import { ManualResendButton } from "@/components/admin/manual-resend-button";
+import { ArchivedCohortBanner } from "@/components/cohort/archived-cohort-banner";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel } from "@/lib/db/models";
 import { splitBalanceApplied } from "@/lib/billing/balance-breakdown";
@@ -19,7 +22,7 @@ export default async function AdminCollectionDetailPage({
   params: Promise<{ cohort: string; collectionId: string }>;
 }) {
   const { cohort: cohortCode, collectionId } = await params;
-  const { groupId } = await requireCohortAdminPage(cohortCode);
+  const { cohort: adminCohort, groupId } = await requireCohortAdminPage(cohortCode);
   if (!mongoose.isValidObjectId(collectionId)) notFound();
 
   await dbConnect();
@@ -31,10 +34,22 @@ export default async function AdminCollectionDetailPage({
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
+      <ArchivedCohortBanner status={adminCohort.status} />
       <div className="flex items-center justify-between gap-2">
-        <h1 className="font-heading text-h2 text-foreground">{collection.title}</h1>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <h1 className="font-heading text-h2 text-foreground">{collection.title}</h1>
+          {collection.batchId && <Badge variant="outline">ข้ามรุ่น</Badge>}
+        </div>
         <ExportCsvDialog collectionId={String(collection._id)} cohortCode={cohortCode} />
       </div>
+
+      {collection.batchId && (
+        <Alert className="border-info/30 bg-info/[0.08]">
+          <AlertDescription className="text-info-foreground">
+            รายการนี้สร้างโดย Super admin — แก้ไขหรือยกเลิกได้เฉพาะ Super admin
+          </AlertDescription>
+        </Alert>
+      )}
 
       <Card>
         <CardHeader>

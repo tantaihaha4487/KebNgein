@@ -7,66 +7,78 @@ import { validateUrgentCollectionInput } from "@/lib/billing/validate-urgent-col
 import { writeAuditLog } from "@/lib/audit/log";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
+type CohortGuard = typeof requireCohortAdminForRoute;
+
 /** Requirement §14.3: create the urgent collection after admin confirmation. */
-export async function POST(request: Request, { params }: { params: Promise<{ cohort: string }> }) {
-  const crossSite = rejectCrossSiteRequest(request);
-  if (crossSite) return crossSite;
+export function createUrgentCollectionPost(guard: CohortGuard = requireCohortAdminForRoute) {
+  return async function POST(request: Request, { params }: { params: Promise<{ cohort: string }> }) {
+    const crossSite = rejectCrossSiteRequest(request);
+    if (crossSite) return crossSite;
 
-  let admin;
-  let groupId: string;
-  try {
-    const context = await requireCohortAdminForRoute(params);
-    admin = context.user;
-    groupId = context.groupId;
-  } catch (err) {
-    if (err instanceof AuthorizationError) {
-      return NextResponse.json({ error: err.message }, { status: err.status });
+    let admin;
+    let groupId: string;
+    try {
+      const context = await guard(params);
+      admin = context.user;
+      groupId = context.groupId;
+      if (context.cohort.status === "archived") {
+        return NextResponse.json(
+          { error: "รุ่นนี้ปิดการใช้งานแล้ว ไม่สามารถสร้างรายการเรียกเงินใหม่ได้" },
+          { status: 409 }
+        );
+      }
+    } catch (err) {
+      if (err instanceof AuthorizationError) {
+        return NextResponse.json({ error: err.message }, { status: err.status });
+      }
+      throw err;
     }
-    throw err;
-  }
 
-  const bodyRead = await readJsonBody(request);
-  if (!bodyRead.ok) return bodyRead.response;
-  const body = bodyRead.value;
-  const parsed = validateUrgentCollectionInput(body);
-  if (!parsed.valid) {
-    return NextResponse.json({ error: parsed.error }, { status: 400 });
-  }
+    const bodyRead = await readJsonBody(request);
+    if (!bodyRead.ok) return bodyRead.response;
+    const body = bodyRead.value;
+    const parsed = validateUrgentCollectionInput(body);
+    if (!parsed.valid) {
+      return NextResponse.json({ error: parsed.error }, { status: 400 });
+    }
 
-  let result;
-  try {
-    result = await createCollectionWithPayments({
+    let result;
+    try {
+      result = await createCollectionWithPayments({
+        groupId,
+        type: "urgent",
+        title: parsed.value.title,
+        reason: parsed.value.reason,
+        amountPerMemberSatang: parsed.value.amountSatang,
+        dueDate: parsed.value.dueDate,
+        createdBy: admin.id,
+      });
+    } catch (err) {
+      if (err instanceof NoEligibleMembersError) {
+        return NextResponse.json({ error: err.message }, { status: 400 });
+      }
+      throw err;
+    }
+
+    await writeAuditLog({
+      actorUserId: admin.id,
+      actorEmail: admin.email ?? "",
       groupId,
-      type: "urgent",
-      title: parsed.value.title,
-      reason: parsed.value.reason,
-      amountPerMemberSatang: parsed.value.amountSatang,
-      dueDate: parsed.value.dueDate,
-      createdBy: admin.id,
+      category: "collection",
+      action: "created",
+      entityType: "Collection",
+      entityId: result.collectionId,
+      metadata: {
+        type: "urgent",
+        memberCount: result.memberCount,
+        paidByCreditCount: result.paidByCreditCount,
+        notificationsQueued: result.notificationsQueued,
+        totalOriginalAmountSatang: result.totalOriginalAmountSatang,
+      },
     });
-  } catch (err) {
-    if (err instanceof NoEligibleMembersError) {
-      return NextResponse.json({ error: err.message }, { status: 400 });
-    }
-    throw err;
-  }
 
-  await writeAuditLog({
-    actorUserId: admin.id,
-    actorEmail: admin.email ?? "",
-    groupId,
-    category: "collection",
-    action: "created",
-    entityType: "Collection",
-    entityId: result.collectionId,
-    metadata: {
-      type: "urgent",
-      memberCount: result.memberCount,
-      paidByCreditCount: result.paidByCreditCount,
-      notificationsQueued: result.notificationsQueued,
-      totalOriginalAmountSatang: result.totalOriginalAmountSatang,
-    },
-  });
-
-  return NextResponse.json({ ok: true, ...result });
+    return NextResponse.json({ ok: true, ...result });
+  };
 }
+
+export const POST = createUrgentCollectionPost();

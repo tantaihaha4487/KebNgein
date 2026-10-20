@@ -7,10 +7,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { dbConnect } from "@/lib/db/connect";
 import { StudentRecordModel } from "@/lib/db/models";
 import type { StudentRecordStatus } from "@/lib/constants";
+import Link from "next/link";
+import { ArchivedCohortBanner } from "@/components/cohort/archived-cohort-banner";
 
 export default async function AdminStudentsPage({ params }: { params: Promise<{ cohort: string }> }) {
   const { cohort: cohortCode } = await params;
-  const { cohort, groupId } = await requireCohortAdminPage(cohortCode);
+  const { user: admin, cohort, groupId } = await requireCohortAdminPage(cohortCode);
 
   await dbConnect();
   const students = await StudentRecordModel.find({ groupId })
@@ -20,7 +22,18 @@ export default async function AdminStudentsPage({ params }: { params: Promise<{ 
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
-      <h1 className="font-heading text-h2 text-foreground">รายชื่อนักศึกษา</h1>
+      <ArchivedCohortBanner status={cohort.status} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-heading text-h2 text-foreground">รายชื่อนักศึกษา</h1>
+        {admin.isSuperAdmin && (
+          <Link
+            href={`/admin/system/students?cohort=${encodeURIComponent(cohort.cohortCode)}`}
+            className="inline-flex min-h-11 items-center text-body-sm font-medium text-accent underline-offset-4 hover:underline"
+          >
+            จัดการใน นักศึกษาทั้งหมด
+          </Link>
+        )}
+      </div>
 
       <Card>
         <CardHeader>

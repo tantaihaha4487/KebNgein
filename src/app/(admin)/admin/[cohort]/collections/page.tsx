@@ -20,6 +20,7 @@ import { BillingCycleModel, CollectionModel } from "@/lib/db/models";
 import { formatDateTime } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import type { CollectionStatus, CollectionType } from "@/lib/constants";
+import { ArchivedCohortBanner } from "@/components/cohort/archived-cohort-banner";
 
 const TYPE_LABELS: Record<CollectionType, string> = {
   recurring: "รอบประจำ",
@@ -40,7 +41,7 @@ export default async function AdminCollectionsPage({
   searchParams: Promise<{ ran?: string; evaluated?: string; incomplete?: string }>;
 }) {
   const { cohort: cohortCode } = await params;
-  const { groupId } = await requireCohortAdminPage(cohortCode);
+  const { cohort, groupId } = await requireCohortAdminPage(cohortCode);
   const cohortPath = `/admin/${cohortCode}`;
   const { ran, evaluated, incomplete } = await searchParams;
 
@@ -52,9 +53,12 @@ export default async function AdminCollectionsPage({
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
+      <ArchivedCohortBanner status={cohort.status} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="font-heading text-h2 text-foreground">รายการเก็บเงิน</h1>
-        <Link href={`${cohortPath}/collections/new`} className={cn(buttonVariants())}>สร้างรายการเก็บเงิน</Link>
+      {cohort.status === "active" && (
+          <Link href={`${cohortPath}/collections/new`} className={cn(buttonVariants())}>สร้างรายการเก็บเงิน</Link>
+        )}
       </div>
 
       {ran !== undefined && (
@@ -75,13 +79,15 @@ export default async function AdminCollectionsPage({
         <CardHeader className="max-sm:grid-cols-1!">
           <CardTitle>รอบเก็บเงินทั้งหมด ({cycles.length})</CardTitle>
           <CardDescription>ระบบจะสร้างรายการเก็บเงินอัตโนมัติเมื่อถึงกำหนดรอบถัดไป ผ่าน Cron หรือปุ่มรันด้วยตนเอง</CardDescription>
-          <CardAction className="flex flex-wrap gap-2 max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-3 max-sm:mt-1 max-sm:justify-self-start">
-            <form action={`/api/admin/${cohortCode}/billing-cycles/run-due`} method="POST">
-              <Button type="submit" variant="outline">
-                รันรอบที่ครบกำหนดตอนนี้
-              </Button>
-            </form>
-          </CardAction>
+          {cohort.status === "active" && (
+            <CardAction className="flex flex-wrap gap-2 max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-3 max-sm:mt-1 max-sm:justify-self-start">
+              <form action={`/api/admin/${cohortCode}/billing-cycles/run-due`} method="POST">
+                <Button type="submit" variant="outline">
+                  รันรอบที่ครบกำหนดตอนนี้
+                </Button>
+              </form>
+            </CardAction>
+          )}
         </CardHeader>
         <CardContent>
           <Table>
@@ -121,12 +127,14 @@ export default async function AdminCollectionsPage({
                         dueInDays={cycle.dueInDays}
                         description={cycle.description ?? null}
                       />
-                      <ToggleBillingCycleDialog
-                        billingCycleId={String(cycle._id)}
-                        cohortCode={cohortCode}
-                        name={cycle.name}
-                        active={cycle.active}
-                      />
+                      {cohort.status === "active" && (
+                        <ToggleBillingCycleDialog
+                          billingCycleId={String(cycle._id)}
+                          cohortCode={cohortCode}
+                          name={cycle.name}
+                          active={cycle.active}
+                        />
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -157,9 +165,12 @@ export default async function AdminCollectionsPage({
               {collections.map((collection) => (
                 <TableRow key={String(collection._id)} className="cursor-pointer">
                   <TableCell>
-                    <Link href={`${cohortPath}/collections/${collection._id}`} className="hover:underline">
-                      {collection.title}
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link href={`${cohortPath}/collections/${collection._id}`} className="hover:underline">
+                        {collection.title}
+                      </Link>
+                      {collection.batchId && <Badge variant="outline">ข้ามรุ่น</Badge>}
+                    </div>
                   </TableCell>
                   <TableCell>{TYPE_LABELS[collection.type as CollectionType]}</TableCell>
                   <TableCell><MoneyAmount satang={collection.amountPerMemberSatang} /></TableCell>

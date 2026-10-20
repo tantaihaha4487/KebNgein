@@ -6,6 +6,7 @@ import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { isOverdue } from "@/lib/billing/overdue";
 import type { PaymentStatus } from "@/lib/constants";
+import { ArchivedCohortBanner } from "@/components/cohort/archived-cohort-banner";
 
 const STATUS_PRIORITY: Record<PaymentStatus, number> = {
   pending_review: 0,
@@ -34,7 +35,7 @@ export default async function AdminPaymentsPage({
   searchParams: Promise<SearchParams>;
 }) {
   const { cohort: cohortCode } = await params;
-  const { groupId } = await requireCohortAdminPage(cohortCode);
+  const { cohort, groupId } = await requireCohortAdminPage(cohortCode);
   const queryParams = await searchParams;
 
   await dbConnect();
@@ -103,6 +104,7 @@ export default async function AdminPaymentsPage({
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
+      <ArchivedCohortBanner status={cohort.status} />
       <h1 className="font-heading text-h2 text-foreground">ตรวจสอบสลิป</h1>
 
       <PaymentFilters

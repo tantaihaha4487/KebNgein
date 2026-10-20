@@ -10,6 +10,7 @@ import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, MemberBalanceLedgerModel, UserModel } from "@/lib/db/models";
 import { formatDateTime } from "@/lib/format-date";
 import type { BalanceSourceType } from "@/lib/constants";
+import { ArchivedCohortBanner } from "@/components/cohort/archived-cohort-banner";
 
 const ERROR_MESSAGES: Record<string, string> = {
   "invalid-amount": "กรุณากรอกจำนวนเงินที่ไม่เป็นศูนย์",
@@ -34,7 +35,7 @@ export default async function AdminMemberDetailPage({
   searchParams: Promise<{ error?: string; success?: string }>;
 }) {
   const { cohort: cohortCode, userId } = await params;
-  const { groupId } = await requireCohortAdminPage(cohortCode);
+  const { cohort, groupId } = await requireCohortAdminPage(cohortCode);
   const { error, success } = await searchParams;
   if (!mongoose.isValidObjectId(userId)) notFound();
 
@@ -49,6 +50,7 @@ export default async function AdminMemberDetailPage({
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
+      <ArchivedCohortBanner status={cohort.status} />
       <div>
         <h1 className="font-heading text-h2 text-foreground">{user.name}</h1>
         <p className="text-sm text-muted-foreground">{user.email}</p>

@@ -9,7 +9,6 @@ import {
   ScaleIcon,
   TriangleAlertIcon,
   UploadIcon,
-  UserCheckIcon,
   UsersIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -26,6 +25,7 @@ import { findBalanceDrift } from "@/lib/balance/detect-balance-drift";
 import { getAdminDashboardSummary } from "@/lib/billing/dashboard-summary";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { getCohortSettings } from "@/lib/cohorts";
+import { ArchivedCohortBanner } from "@/components/cohort/archived-cohort-banner";
 
 export default async function AdminDashboardPage({
   params,
@@ -38,7 +38,6 @@ export default async function AdminDashboardPage({
   await dbConnect();
 
   const [
-    pendingUsers,
     pendingSlips,
     activeMembers,
     activeCollections,
@@ -48,7 +47,6 @@ export default async function AdminDashboardPage({
     cohortSettings,
   ] =
     await Promise.all([
-      admin.isSuperAdmin ? UserModel.countDocuments({ status: "pending" }) : 0,
       PaymentModel.countDocuments({ groupId, status: "pending_review" }),
       UserModel.countDocuments({ groupId, status: "active" }),
       CollectionModel.countDocuments({ groupId, status: "active" }),
@@ -70,14 +68,6 @@ export default async function AdminDashboardPage({
     icon: LucideIcon;
     tone: "urgent" | "attention" | "neutral";
   }[] = [
-    ...(admin.isSuperAdmin ? [{
-      href: "/admin/system/pending",
-      label: "ผู้ใช้รอตรวจสอบ",
-      description: "บัญชีที่รอการอนุมัติเชื่อมรหัสนักศึกษา",
-      count: pendingUsers,
-      icon: UserCheckIcon,
-      tone: "attention" as const,
-    }] : []),
     {
       href: `${cohortPath}/payments?status=pending_review`,
       label: "สลิปรอตรวจสอบ",
@@ -124,6 +114,7 @@ export default async function AdminDashboardPage({
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
+      <ArchivedCohortBanner status={cohort.status} />
       <FadeIn>
         <div className="flex flex-col gap-1">
           <h1 className="font-heading text-h2 text-foreground">แดชบอร์ดแอดมิน</h1>
@@ -237,19 +228,23 @@ export default async function AdminDashboardPage({
             <CardDescription>งานที่ทำบ่อย</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
-            <Link href={`${cohortPath}/collections/new`} className={cn(buttonVariants())}>
-              สร้างรายการเก็บเงิน
-            </Link>
+            {cohort.status === "active" && (
+              <Link href={`${cohortPath}/collections/new`} className={cn(buttonVariants())}>
+                สร้างรายการเก็บเงิน
+              </Link>
+            )}
             <Link href={`${cohortPath}/students`} className={cn(buttonVariants({ variant: "outline" }))}>
               ดูรายชื่อนักศึกษา
             </Link>
             <Link href={`${cohortPath}/settings`} className={cn(buttonVariants({ variant: "outline" }))}>
               ตั้งค่ารุ่น
             </Link>
-            <Link href={`${cohortPath}/collections`} className={cn(buttonVariants({ variant: "outline" }))}>
-              <PlayCircleIcon aria-hidden />
-              รันรอบที่ถึงกำหนด
-            </Link>
+            {cohort.status === "active" && (
+              <Link href={`${cohortPath}/collections`} className={cn(buttonVariants({ variant: "outline" }))}>
+                <PlayCircleIcon aria-hidden />
+                รันรอบที่ถึงกำหนด
+              </Link>
+            )}
             {admin.isSuperAdmin && (
               <Link href="/admin/system/students" className={cn(buttonVariants({ variant: "outline" }))}>
                 <UploadIcon aria-hidden />

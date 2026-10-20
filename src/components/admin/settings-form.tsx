@@ -38,22 +38,17 @@ export type SettingsFormValues = {
   emailTemplateBody: string;
   includeAdminsInCollections: boolean;
   adminSlipEmailsEnabled: boolean;
-  emailSendingEnabled: boolean;
-  ocrEnabled: boolean;
-  autoCyclesEnabled: boolean;
   sendCycleNoticesInstantly: boolean;
   defaultCycleSendTime: string;
-  appDisplayName: string;
+  defaultUrgentDueBehavior: "today" | "tomorrow";
   treasuryOpeningBalanceBaht: number;
 };
 
 export function SettingsForm({
   initial,
-  isSuperAdmin,
   cohortCode,
 }: {
   initial: SettingsFormValues;
-  isSuperAdmin: boolean;
   cohortCode: string;
 }) {
   const router = useRouter();
@@ -210,19 +205,10 @@ export function SettingsForm({
 
       <Card>
         <CardHeader>
-          <CardTitle>ค่าเริ่มต้นระบบ</CardTitle>
+          <CardTitle>ค่าเริ่มต้นของรุ่น</CardTitle>
+          <CardDescription>กำหนดเวลาและวันครบกำหนดที่ใช้เป็นค่าเริ่มต้นในแบบฟอร์ม</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          {isSuperAdmin && (
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="appDisplayName">ชื่อแอปที่แสดงผล</Label>
-              <Input
-                id="appDisplayName"
-                value={values.appDisplayName}
-                onChange={(e) => set("appDisplayName", e.target.value)}
-              />
-            </div>
-          )}
           <div className="flex flex-col gap-2">
             <Label htmlFor="treasuryOpeningBalanceBaht">ยอดยกมา (฿)</Label>
             <Input
@@ -248,6 +234,20 @@ export function SettingsForm({
             onTimeChange={(v) => set("defaultCycleSendTime", v)}
           />
 
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="defaultUrgentDueBehavior">วันครบกำหนดเริ่มต้นของรายการเร่งด่วน</Label>
+            <select
+              id="defaultUrgentDueBehavior"
+              value={values.defaultUrgentDueBehavior}
+              onChange={(event) => set("defaultUrgentDueBehavior", event.target.value as SettingsFormValues["defaultUrgentDueBehavior"])}
+              className="h-11 w-full rounded-md border border-input bg-background px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 md:text-sm"
+            >
+              <option value="today">วันนี้</option>
+              <option value="tomorrow">พรุ่งนี้</option>
+            </select>
+            <p className="text-caption text-subtle-foreground">ใช้เป็นวันที่เริ่มต้นในแบบฟอร์ม ผู้สร้างยังเลือกวันอื่นได้ก่อนยืนยัน</p>
+          </div>
+
           <SettingToggle
             label="รวมแอดมินในรายการเก็บเงิน"
             description="แอดมินจะถูกเรียกเก็บเงินเหมือนสมาชิกทั่วไปด้วย เฉพาะแอดมินที่เชื่อมรหัสนักศึกษาแล้วเท่านั้น (ตรวจสอบได้ที่หน้าจัดการสมาชิก)"
@@ -260,28 +260,6 @@ export function SettingsForm({
             checked={values.adminSlipEmailsEnabled}
             onChange={(v) => set("adminSlipEmailsEnabled", v)}
           />
-          {isSuperAdmin && (
-            <>
-              <SettingToggle
-                label="เปิดใช้งานการส่งอีเมล"
-                description="ปิดไว้ได้ระหว่างพัฒนา/ทดสอบเพื่อไม่ให้ส่งอีเมลจริง"
-                checked={values.emailSendingEnabled}
-                onChange={(v) => set("emailSendingEnabled", v)}
-              />
-              <SettingToggle
-                label="เปิดใช้งาน OCR ช่วยอ่านสลิป"
-                description="ระบบจะพยายามอ่านยอดจากสลิปให้อัตโนมัติ (ยังต้องยืนยันโดยแอดมิน)"
-                checked={values.ocrEnabled}
-                onChange={(v) => set("ocrEnabled", v)}
-              />
-              <SettingToggle
-                label="สร้างรอบเก็บเงินประจำอัตโนมัติ"
-                description="ระบบจะสร้างรายการเก็บเงินตามรอบที่ตั้งไว้โดยไม่ต้องกดเอง"
-                checked={values.autoCyclesEnabled}
-                onChange={(v) => set("autoCyclesEnabled", v)}
-              />
-            </>
-          )}
         </CardContent>
       </Card>
 

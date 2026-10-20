@@ -23,6 +23,7 @@ import { writeAuditLog } from "@/lib/audit/log";
 import { getDisplayPaymentStatus } from "@/lib/billing/overdue";
 import type { NotificationJobStatus, PaymentStatus } from "@/lib/constants";
 import { getCohortById } from "@/lib/cohorts";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 const NOTIFICATION_STATUS_LABELS: Record<NotificationJobStatus, string> = {
   queued: "รอคิว",
@@ -36,6 +37,9 @@ const KNOWN_FIELD_KEYS = new Set(EXPORT_FIELD_DEFINITIONS.map((f) => f.key));
 
 /** Requirement §25: CSV export of a collection's payments, restricted to admin-selected fields. */
 export async function GET(request: Request, { params }: { params: Promise<{ cohort: string; collectionId: string }> }) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
   let admin;
   let groupId: string;
   try {
@@ -79,11 +83,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ coho
     .filter((id): id is NonNullable<typeof id> => !!id);
 
   const [studentRecords, users, slips, ledgerEntries, notificationJobs] = await Promise.all([
-    StudentRecordModel.find({ _id: { $in: studentRecordIds } }, { fullName: 1 }).lean(),
-    UserModel.find({ _id: { $in: userIds } }, { name: 1, email: 1 }).lean(),
-    SlipSubmissionModel.find({ _id: { $in: activeSlipIds } }).lean(),
-    MemberBalanceLedgerModel.find({ paymentId: { $in: paymentIds } }).sort({ createdAt: 1 }).lean(),
-    NotificationJobModel.find({ paymentId: { $in: paymentIds }, type: "collection_notice" }, { paymentId: 1, status: 1 }).lean(),
+    StudentRecordModel.find({ _id: { $in: studentRecordIds }, groupId }, { fullName: 1 }).lean(),
+    UserModel.find(
+      { _id: { $in: userIds }, $or: [{ groupId }, { isSuperAdmin: true }] },
+      { name: 1, email: 1 }
+    ).lean(),
+    SlipSubmissionModel.find({ _id: { $in: activeSlipIds }, groupId }).lean(),
+    MemberBalanceLedgerModel.find({ paymentId: { $in: paymentIds }, groupId }).sort({ createdAt: 1 }).lean(),
+    NotificationJobModel.find({ paymentId: { $in: paymentIds }, groupId, type: "collection_notice" }, { paymentId: 1, status: 1 }).lean(),
   ]);
 
   const studentRecordById = new Map(studentRecords.map((s) => [String(s._id), s]));

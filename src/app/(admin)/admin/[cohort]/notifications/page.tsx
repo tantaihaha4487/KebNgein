@@ -9,6 +9,7 @@ import { CollectionModel, NotificationJobModel } from "@/lib/db/models";
 import { formatDateTime } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import type { NotificationJobStatus, NotificationJobType } from "@/lib/constants";
+import { ArchivedCohortBanner } from "@/components/cohort/archived-cohort-banner";
 
 const ERROR_MESSAGES: Record<string, string> = {
   "not-found": "ไม่พบรายการแจ้งเตือน",
@@ -49,7 +50,7 @@ export default async function AdminNotificationsPage({
   }>;
 }) {
   const { cohort: cohortCode } = await params;
-  const { groupId } = await requireCohortAdminPage(cohortCode);
+  const { cohort, groupId } = await requireCohortAdminPage(cohortCode);
   const pagePath = `/admin/${cohortCode}/notifications`;
   const {
     status,
@@ -73,6 +74,7 @@ export default async function AdminNotificationsPage({
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
+      <ArchivedCohortBanner status={cohort.status} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="font-heading text-h2 text-foreground">บันทึกการแจ้งเตือน</h1>
         <form action={`/api/admin/${cohortCode}/notifications/process`} method="POST">

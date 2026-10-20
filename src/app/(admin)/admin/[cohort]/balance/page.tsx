@@ -6,10 +6,11 @@ import { FadeIn } from "@/components/motion/fade-in";
 import { listTreasuryEntries } from "@/lib/treasury/entries";
 import { getTreasurySummary } from "@/lib/treasury/summary";
 import { WalletCardsIcon } from "lucide-react";
+import { ArchivedCohortBanner } from "@/components/cohort/archived-cohort-banner";
 
 export default async function AdminBalancePage({ params }: { params: Promise<{ cohort: string }> }) {
   const { cohort: cohortCode } = await params;
-  const { groupId } = await requireCohortAdminPage(cohortCode);
+  const { cohort, groupId } = await requireCohortAdminPage(cohortCode);
   const [summary, entries] = await Promise.all([
     getTreasurySummary(groupId),
     listTreasuryEntries({ groupId, limit: 100, skip: 0 }),
@@ -28,6 +29,7 @@ export default async function AdminBalancePage({ params }: { params: Promise<{ c
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
+      <ArchivedCohortBanner status={cohort.status} />
       <FadeIn>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex items-start gap-3">

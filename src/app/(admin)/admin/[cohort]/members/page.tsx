@@ -13,8 +13,8 @@ import { LinkStudentRecordDialog, type LinkableStudentRecord } from "@/component
 import { dbConnect } from "@/lib/db/connect";
 import { StudentRecordModel, UserModel } from "@/lib/db/models";
 import { getCohortSettings } from "@/lib/cohorts";
-import type { UserRole } from "@/lib/constants";
 import { cn } from "@/lib/utils";
+import { ArchivedCohortBanner } from "@/components/cohort/archived-cohort-banner";
 
 const ERROR_MESSAGES: Record<string, string> = {
   "invalid-role": "บทบาทไม่ถูกต้อง",
@@ -30,7 +30,6 @@ type MemberRow = {
   name: string;
   email: string;
   studentId: string | null;
-  role: UserRole;
   isSuperAdmin: boolean;
   isGroupAdmin: boolean;
   balanceSatang: number;
@@ -67,7 +66,6 @@ export default async function AdminMembersPage({
     name: user.name,
     email: user.email,
     studentId: (user.studentRecordId as unknown as { studentId: string } | null)?.studentId ?? null,
-    role: user.isSuperAdmin || user.isGroupAdmin ? "admin" : "member",
     isSuperAdmin: user.isSuperAdmin,
     isGroupAdmin: user.isGroupAdmin,
     balanceSatang: user.balanceSatang,
@@ -85,6 +83,7 @@ export default async function AdminMembersPage({
   // Pending onboarding review moved to /admin/system/pending; it stays outside this cohort page.
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
+      <ArchivedCohortBanner status={cohort.status} />
       <div className="flex flex-col gap-1">
         <h1 className="font-heading text-h2 text-foreground">สมาชิกในรุ่น {cohort.cohortCode}</h1>
         <p className="text-body-sm text-subtle-foreground">ดูสมาชิกและยอดคงเหลือของรุ่นนี้</p>
@@ -122,6 +121,7 @@ export default async function AdminMembersPage({
             availableRecords={availableRecords}
             isSuperAdmin={admin.isSuperAdmin}
             cohortPath={cohortPath}
+            cohortCode={cohort.cohortCode}
           />
         </CardContent>
       </Card>
@@ -134,11 +134,13 @@ function MembersTable({
   availableRecords,
   isSuperAdmin,
   cohortPath,
+  cohortCode,
 }: {
   rows: MemberRow[];
   availableRecords: LinkableStudentRecord[];
   isSuperAdmin: boolean;
   cohortPath: string;
+  cohortCode: string;
 }) {
   if (rows.length === 0) {
     return (
@@ -171,8 +173,8 @@ function MembersTable({
               {member.studentId ?? <Badge variant="destructive">ยังไม่เชื่อม — ไม่ถูกเรียกเก็บเงิน</Badge>}
             </TableCell>
             <TableCell>
-              <Badge variant={member.role === "admin" ? "default" : "outline"}>
-                {member.isSuperAdmin ? "Super admin" : member.isGroupAdmin ? "แอดมินรุ่น" : "สมาชิก"}
+              <Badge variant={member.isSuperAdmin || member.isGroupAdmin ? "default" : "outline"}>
+                {member.isSuperAdmin ? "Super admin" : member.isGroupAdmin ? "Group admin" : "สมาชิก"}
               </Badge>
             </TableCell>
             <TableCell className={member.balanceSatang < 0 ? "text-destructive" : ""}>
@@ -198,8 +200,8 @@ function MembersTable({
                   <RoleToggleDialog
                     userId={member.id}
                     userName={member.name}
-                    currentRole={member.isGroupAdmin ? "admin" : "member"}
-                    disableRevoke={false}
+                    isGroupAdmin={member.isGroupAdmin}
+                    cohortCode={cohortCode}
                   />
                 )}
               </div>

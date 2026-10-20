@@ -13,10 +13,11 @@ import { CollectionModel, PaymentModel, SlipSubmissionModel, UserModel } from "@
 import { getDisplayPaymentStatus } from "@/lib/billing/overdue";
 import { formatDateTime } from "@/lib/format-date";
 import type { PaymentStatus } from "@/lib/constants";
+import { ArchivedCohortBanner } from "@/components/cohort/archived-cohort-banner";
 
 export default async function AdminPaymentDetailPage({ params }: { params: Promise<{ cohort: string; paymentId: string }> }) {
   const { cohort: cohortCode, paymentId } = await params;
-  const { groupId } = await requireCohortAdminPage(cohortCode);
+  const { cohort: adminCohort, groupId } = await requireCohortAdminPage(cohortCode);
   if (!mongoose.isValidObjectId(paymentId)) notFound();
 
   await dbConnect();
@@ -31,8 +32,13 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
   );
 
   const [slipHistory, reviewer] = await Promise.all([
-    SlipSubmissionModel.find({ paymentId: payment._id }).sort({ createdAt: -1 }).lean(),
-    payment.reviewedBy ? UserModel.findById(payment.reviewedBy, { name: 1 }).lean() : null,
+    SlipSubmissionModel.find({ paymentId: payment._id, groupId }).sort({ createdAt: -1 }).lean(),
+    payment.reviewedBy
+      ? UserModel.findOne({
+          _id: payment.reviewedBy,
+          $or: [{ groupId }, { isSuperAdmin: true }],
+        }, { name: 1 }).lean()
+      : null,
   ]);
   const activeSlip = slipHistory.find((s) => String(s._id) === String(payment.activeSlipSubmissionId)) ?? null;
   const amountDifferenceSatang = activeSlip
@@ -43,6 +49,7 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
+      <ArchivedCohortBanner status={adminCohort.status} />
       <div className="flex items-center justify-between gap-2">
         <div>
           <h1 className="font-heading text-h2 text-foreground">{collection.title}</h1>

@@ -21,6 +21,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
   try {
     const context = await requireCohortAdminForRoute(params);
     groupId = context.groupId;
+    if (context.cohort.status === "archived") {
+      return NextResponse.json(
+        { error: "รุ่นนี้ปิดการใช้งานแล้ว ไม่สามารถสร้างรายการเรียกเงินใหม่ได้" },
+        { status: 409 }
+      );
+    }
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.status });

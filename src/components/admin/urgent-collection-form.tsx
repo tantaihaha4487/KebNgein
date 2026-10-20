@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { Textarea } from "@/components/ui/textarea";
+import { TIMEZONE } from "@/lib/constants";
 
 type PreviewResult = {
   memberCount: number;
@@ -26,16 +27,30 @@ type PreviewResult = {
   emailPreview: { subject: string; body: string };
 };
 
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+function defaultDueDate(daysFromToday: number): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "0";
+  const date = new Date(Date.UTC(Number(part("year")), Number(part("month")) - 1, Number(part("day")) + daysFromToday));
+  return date.toISOString().slice(0, 10);
 }
 
-export function UrgentCollectionForm({ cohortCode }: { cohortCode: string }) {
+export function UrgentCollectionForm({
+  cohortCode,
+  defaultUrgentDueBehavior,
+}: {
+  cohortCode: string;
+  defaultUrgentDueBehavior: "today" | "tomorrow";
+}) {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [reason, setReason] = useState("");
   const [amountBaht, setAmountBaht] = useState("");
-  const [dueDate, setDueDate] = useState(todayIso());
+  const [dueDate, setDueDate] = useState(() => defaultDueDate(defaultUrgentDueBehavior === "tomorrow" ? 1 : 0));
   const [preview, setPreview] = useState<PreviewResult | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [loadingPreview, setLoadingPreview] = useState(false);
