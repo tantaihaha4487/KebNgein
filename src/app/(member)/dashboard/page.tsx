@@ -15,6 +15,8 @@ import { CollectionModel, MemberBalanceLedgerModel, PaymentModel, UserModel } fr
 import { isOverdue } from "@/lib/billing/overdue";
 import { formatDateTime } from "@/lib/format-date";
 import { getTreasurySummary } from "@/lib/treasury/summary";
+import { getCohortById } from "@/lib/cohorts";
+import { formatCohortFundLabel } from "@/components/member/fund-label";
 import { cn } from "@/lib/utils";
 import type { BalanceSourceType, PaymentStatus } from "@/lib/constants";
 
@@ -30,12 +32,14 @@ export default async function MemberDashboardPage() {
   if (!user.groupId) notFound();
 
   await dbConnect();
-  const [dbUser, payments, balanceHistory, treasurySummary] = await Promise.all([
+  const [dbUser, payments, balanceHistory, treasurySummary, cohort] = await Promise.all([
     UserModel.findById(user.id, { balanceSatang: 1 }).lean(),
     PaymentModel.find({ groupId: user.groupId, userId: user.id }).lean(),
     MemberBalanceLedgerModel.find({ groupId: user.groupId, userId: user.id }).sort({ createdAt: -1 }).limit(20).lean(),
     getTreasurySummary(user.groupId),
+    getCohortById(user.groupId),
   ]);
+  if (!cohort) notFound();
   const balanceSatang = dbUser?.balanceSatang ?? 0;
 
   const collections = await CollectionModel.find(
@@ -175,8 +179,8 @@ export default async function MemberDashboardPage() {
         <Link href="/balance" className="block rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/25">
           <Card className="transition-colors hover:border-primary hover:shadow-sm">
             <CardHeader>
-              <CardTitle>ยอดเงินกลางของกลุ่ม</CardTitle>
-              <CardDescription>ยอดรวมของกองกลางทั้งกลุ่ม ไม่ใช่เครดิตหรือยอดค้างของคุณ</CardDescription>
+              <CardTitle>{formatCohortFundLabel(cohort.cohortCode)}</CardTitle>
+              <CardDescription>ยอดรวมของกองกลางรุ่นนี้ ไม่ใช่เครดิตหรือยอดค้างของคุณ</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap items-center justify-between gap-3">
               <MoneyAmount
