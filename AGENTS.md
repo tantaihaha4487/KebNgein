@@ -6,8 +6,12 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 # KebNgein (เก็บเงิน) — Agent Instructions
 
-Thai-first student money-collection web app. Full product spec: `requirement.md`
-(source of truth for all behavior). Design direction: `DESIGN.md`.
+Thai-first student money-collection web app for multiple cohorts (รุ่น). A cohort is
+identified by the two-digit student-ID prefix in `CohortGroup.cohortCode`; each
+linked person belongs to one cohort, and balances, collections, and funds stay
+separate by cohort. Cohort year labels use `AppSettings.currentAcademicYear` via
+the pure helpers in `src/lib/cohorts/label.ts`. Full product spec:
+`requirement.md` (source of truth for all behavior). Design direction: `DESIGN.md`.
 
 ## Commands
 
@@ -61,7 +65,7 @@ within 8.0.x).
 | `AUTH_URL` | e.g. `http://localhost:3000` |
 | `AUTH_GOOGLE_CLIENT_ID` / `AUTH_GOOGLE_CLIENT_SECRET` | **Non-standard names** — NOT Auth.js's auto-inferred `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET`, and not the requirement doc's `GOOGLE_CLIENT_ID`. `src/auth.ts` reads these exact names explicitly. Do not rename, do not rely on auto env-inference. |
 | `APP_URL` | Public URL used in email links etc. |
-| `ADMIN_EMAILS` | Comma-separated, lowercase — bootstrap-admin emails |
+| `ADMIN_EMAILS` | Comma-separated, lowercase — synced as environment-sourced Super admins by `src/auth.ts` / `src/lib/auth/super-admin-sync.ts`; UI-appointed Super admins are preserved |
 | `CRON_SECRET` | Required as `Authorization: Bearer <secret>` on `/api/cron/*` |
 | `RESEND_API_KEY` | Optional. Unset in dev by design — see Email below |
 | `EMAIL_FROM` | Sender identity, e.g. `KebNgein <onboarding@yourdomain.example>`. Must be on a domain verified in the Resend account (resend.com/domains) — an unverified/shared sender domain (e.g. `resend.dev`) can only send to the Resend account owner's own address, not real recipients. `sendEmail()` throws if unset while a send is attempted |
@@ -74,13 +78,21 @@ src/
   middleware.ts              edge-safe UX routing only (JWT claims) — NOT the security boundary
   auth.ts                    full Auth.js v5 config (Node runtime, Mongoose callbacks)
   lib/auth/auth.config.ts    edge-safe subset (providers list stub, pages, `authorized` callback)
-  lib/auth/session.ts        requireUser / requireActiveMember / requireAdmin — THE real authz boundary
+  lib/auth/session.ts        requireUser / requireActiveMember / requireAnyAdmin / requireSuperAdmin / requireCohortAdmin
+  lib/auth/cohort-authorization.ts live cohort scope check; cross-cohort denial is 404
+  lib/auth/cohort-route.ts   requireCohortAdminForRoute for cohort API routes
+  lib/auth/page-session.ts   requireSuperAdminPage / requireCohortAdminPage and member page guards
   lib/auth/mock-auth.ts      test-only mock-login guard (3 ANDed conditions, see below)
+  lib/auth/super-admin-sync.ts mirrors ADMIN_EMAILS while preserving UI appointments
+  lib/admin-roles/           Super-admin and Group-admin appointment services
+  lib/cohorts/               Cohort lookup, settings, management, academic year, pure labels
+  lib/students/move-cohort.ts Super-admin-only cohort moves
+  lib/batches/               Cross-cohort batch preview and creation
   lib/db/connect.ts          cached Mongoose connection singleton
-  lib/db/models/             all 11 Mongoose schemas (see requirement.md §27)
+  lib/db/models/             all 14 schemas: User, CohortGroup, CollectionBatch, StudentRecord, AppSettings, BillingCycle, Collection, Payment, SlipSubmission, MemberBalanceLedger, NotificationJob, NotificationLog, AuditLog, TreasuryEntry
   lib/validation/            student-id, amount(satang), promptpay-id, csv-import
-  lib/settings/get-settings.ts   AppSettings singleton getter (auto-creates with defaults)
-  lib/billing/               collection snapshot, balance apply, run-due-cycles, overdue.ts (shared isOverdue/getDisplayPaymentStatus)
+  lib/settings/get-settings.ts   system-only AppSettings singleton getter (auto-creates with defaults)
+  lib/billing/               collection snapshot, balance apply, edit-cancel-collection.ts, collection-mutation-lock.ts, run-due-cycles, overdue.ts
   lib/treasury/              central-fund summary, manual income/expense entries, and void semantics
   lib/balance/ledger.ts      MemberBalanceLedger writes + cached balance recompute
   lib/notifications/         enqueue (write) + process-queue (claim-then-process)
@@ -88,8 +100,13 @@ src/
   lib/qr/promptpay.ts        PromptPay payload + QR image generation
   lib/storage/gridfs.ts      slip file storage (GridFS bucket "slips") and receipt storage (bucket "receipts")
   lib/audit/log.ts           writeAuditLog() helper
-  app/(public)/ (onboarding)/ (member)/ (admin)/   route groups by access level
-  app/api/                   auth, cron/*, onboarding/*, admin/*, member/*, slips/[id]/file
+  app/(admin)/admin/[cohort]/...  cohort admin pages, scoped to the selected cohort
+  app/(admin)/admin/system/*      Super-admin-only system pages
+  app/(admin)/admin/page.tsx      Super overview at /admin; Group admins redirect to their cohort
+  app/api/admin/[cohort]/...      cohort APIs; guard before reading request bodies
+  app/api/admin/system/...        Super-admin APIs; route-helpers.ts centralizes the guard
+  app/(public)/ (onboarding)/ (member)/   other route groups by access level
+  app/api/                   auth, cron/*, onboarding/*, member/*, slips/[id]/file
 tests/
   setup/test-db.ts           connectTestDb/disconnectTestDb/clearCollections — enforces test-DB safety
   unit/**                    node:test files (pure + DB-backed)
@@ -105,13 +122,48 @@ scripts/
 - **Money is integer satang everywhere** in the DB and business logic (`amountSatang`
   fields). Convert to baht only at display/QR/email boundaries via
   `lib/validation/amount.ts` (`bahtToSatang`, `satangToBaht`, `formatBaht`). Never do
-  money math in floating-point baht.
+  money math in floating-point baht. Financial queries and cached balances are scoped
+  by cohort `groupId`; one cohort's balance, ledger, or central fund must never include
+  another cohort's records.
 - **Every state-changing admin/system action writes an AuditLog entry** via
-  `lib/audit/log.ts`, categorized per requirement §24. Never log secrets, tokens, or
-  raw slip image bytes.
-- **Every protected route/action calls `requireAdmin()`/`requireActiveMember()`**
-  from `lib/auth/session.ts` server-side. `middleware.ts` redirects are UX only and
-  must never be the only check.
+  `lib/audit/log.ts`, categorized per requirement §24, with the affected `groupId` or
+  `null` for system-wide actions. Never log secrets, tokens, or raw slip image bytes.
+- **Roles and authorization are cohort-aware.** `User.isSuperAdmin` is system-wide;
+  `superAdminSource` is `env` or `ui`. `ADMIN_EMAILS` is synced as `env` Supers in
+  `src/auth.ts` / `lib/auth/super-admin-sync.ts`; UI-appointed Supers survive env sync,
+  and an `env` Super must be removed from `ADMIN_EMAILS` rather than demoted in the UI.
+  `User.isGroupAdmin` is scoped to its `groupId`; Group admins are active members with
+  a linked Student Record. Use `requireAnyAdmin()` for either admin role,
+  `requireSuperAdmin()` for system-only actions, and `requireCohortAdmin(cohortCode)`
+  for a selected cohort in `lib/auth/session.ts`; member-only routes/actions use
+  `requireActiveMember()`. API routes use
+  `requireCohortAdminForRoute()` from `lib/auth/cohort-route.ts`; server pages use
+  `requireSuperAdminPage()` / `requireCohortAdminPage()` from
+  `lib/auth/page-session.ts`. `authorizeSystemSuperAdmin()` in
+  `src/app/api/admin/system/route-helpers.ts` guards system APIs. Resolve the cohort
+  and authorize before parsing a mutation body. A Group admin's cross-cohort access is
+  intentionally indistinguishable from a missing resource (404). `/admin` is the Super
+  overview and redirects Group admins to `/admin/{their-cohortCode}`. Middleware
+  redirects are UX only and must never be the only security check. Cohort pages are
+  under `src/app/(admin)/admin/[cohort]/...`, system pages at `/admin/system/*`, cohort
+  APIs under `src/app/api/admin/[cohort]/...`, and system APIs under
+  `src/app/api/admin/system/...` (guarded by `route-helpers.ts`).
+- **Scope cohort-owned data.** The models with required direct `groupId` are
+  `BillingCycle`, `Collection`, `Payment`, `StudentRecord`, `SlipSubmission`,
+  `MemberBalanceLedger`, `NotificationJob`, and `TreasuryEntry`; every query touching
+  cohort-scoped data must filter by its server-resolved `groupId`, never an untrusted
+  client cohort ID. `User.groupId` is nullable for users not
+  assigned to a cohort, `AuditLog.groupId` is nullable for system actions, and
+  `NotificationLog` has no direct `groupId` and is reached through a
+  `NotificationJob` filtered by `groupId`. `CohortGroup`,
+  `CollectionBatch` (which stores multiple `groupIds`), and system-only `AppSettings`
+  are not single-cohort records. `AppSettings` holds system settings only;
+  cohort preferences live on `CohortGroup` and are read through `getCohortSettings()`
+  in `src/lib/cohorts/`.
+- **Keep database modules out of client components.** Do not import modules that pull
+  in `mongoose` from a client component; put pure helpers in their own file and import
+  them directly. For cohort labels and student-ID prefix helpers use
+  `src/lib/cohorts/label.ts`, not the database-backed `src/lib/cohorts` barrel.
 - **OCR is advisory-only.** The server never trusts `ocrExtracted*` fields for
   authorization or totals — only session identity, server-sniffed file bytes/MIME,
   file size, and the member-entered `submittedPaidAmountSatang`.
@@ -152,21 +204,44 @@ scripts/
   substitutes and validates (`DEPRECATED_PLACEHOLDERS`) so admin-customised templates
   don't break, but nothing new should use it.
 - **Changing `DEFAULT_EMAIL_BODY` needs a `LEGACY_DEFAULT_EMAIL_BODIES` entry.** A
-  Mongoose schema `default` only applies at insert, so an existing AppSettings doc keeps
-  the old text forever. `getSettings()` upgrades a body that still matches a known
-  legacy default verbatim — anything an admin actually edited is left alone.
+  Mongoose schema `default` only applies at insert, so an existing cohort keeps the old
+  text forever. `getCohortSettings()` (`lib/cohorts/index.ts`) upgrades a body that
+  still matches a known legacy default verbatim — anything an admin actually edited is
+  left alone.
 - **Idempotency**: recurring collections rely on the unique-sparse
   `Collection.cycleRunKey` index; notification dedup relies on the unique partial
   index on `NotificationJob{paymentId, type:'collection_notice'}`. Don't add
   pre-check-then-insert logic as the *only* guard — the unique index is what actually
   prevents duplicates under concurrency.
+- **Cross-cohort batches**: a `CollectionBatch` creates one collection per cohort,
+  each with its own `groupId` and a shared `batchId`; the unique partial index on
+  `{batchId, groupId}` makes retries safe. A batch collection is locked against
+  Group-admin edit/cancel actions (`isBatchLocked()` in `lib/batches/create-batch.ts`);
+  only Super admins may edit or cancel it. Group admins still handle payments for
+  collections in their own cohort.
+- **Collection edit/cancel is journaled and locked.** The preview and mutation routes
+  live under `src/app/api/admin/[cohort]/collections/[collectionId]/`; keep
+  `edit-cancel-collection.ts` and `collection-mutation-lock.ts` aligned. Editing an
+  active collection updates/re-snapshots only `unpaid` payments and never writes the
+  balance ledger. Cancellation requires a preview, then reverses previously applied
+  credit or carried debt for `unpaid`, `rejected`, `pending_review`, and `paid_by_credit`
+  payments through `writeLedgerEntry()` with source `collection_cancelled`, once per
+  payment. Its per-payment journal makes retries resumable; `paid` cash payments stay
+  untouched. Payment actions hold shared `paymentLeases`; edit/cancel take the exclusive
+  `mutationLock`. A collection being edited or cancelled, or already cancelled, freezes
+  payment actions with 409. Every new payment-mutating route must acquire a shared
+  payment lease and release it when done. Payments in a cancelled collection are frozen, not
+  open: exclude them from outstanding totals, review-queue counts, and cohort-move
+  blockers, and show them as cancelled (`PaymentStatusBadge collectionStatus`) rather
+  than overdue.
 - GridFS bucket name for slips is always `"slips"`; treasury receipts use the separate
   `"receipts"` bucket. Slip retrieval (`app/api/slips/[slipId]/file/route.ts`) must verify
-  the requester is the payment's owner or an admin — this is the slip-privacy boundary, get it
-  right. Receipt retrieval is intentionally visible to every active member.
-- Central-fund income is derived from `Payment.paidAmountSatang` where `status: "paid"` at read
-  time and is never stored as a treasury row, so it cannot drift or require approval backfills
-  or compensating writes.
+  the requester is the payment's owner or a Super admin / Group admin of that payment's
+  cohort via `canAccessSlipForCohort()` — this is the slip-privacy boundary, get it right.
+  Receipt retrieval is visible to every active member of that receipt's cohort.
+- Central-fund income is derived per cohort from `Payment.paidAmountSatang` where
+  `status: "paid"` at read time and is never stored as a treasury row, so it cannot drift
+  or require approval backfills or compensating writes.
 - Timezone is always `Asia/Bangkok`, sourced from `lib/constants.ts` (`TIMEZONE`) —
   never hardcode a different zone or use the server's local zone.
 
@@ -176,6 +251,8 @@ scripts/
   (b) differs from `MONGODB_URI`, and (c) has "test" in the resolved database name.
   DB-backed unit tests must call `connectTestDb()`/`disconnectTestDb()` and only
   `deleteMany({})` the collections they touch.
+- Parallel worktrees need separate `MONGODB_TEST_URI` databases; never point two
+  worktrees at the same test database.
 - `test:unit` passes `--test-concurrency=1` on purpose. node:test runs each file in its
   own process, `disconnectTestDb()` drops the whole test database, and every DB-backed
   file shares one `MONGODB_TEST_URI` — in parallel, one file's teardown deletes another
@@ -195,10 +272,16 @@ scripts/
   would be unsafe with Playwright's `fullyParallel` + multi-project (desktop/mobile)
   execution sharing one test DB. E2E tests use random emails/student IDs per test
   instead of clearing collections, so concurrent runs don't collide.
+- E2E shared-cohort fixtures use `randomTestCohortCode()` (10–59); cross-cohort
+  scenarios use `createRandomTestCohort()` (60–99) to avoid fixture collisions.
+- An active Group-admin `loginAs()` fixture is also a cohort member and needs a linked
+  Student Record; the helper creates one when the fixture does not supply it.
 - Playwright (`playwright.config.ts`) spawns the app with `.env.test`'s values
   (including `ALLOW_MOCK_AUTH=true` and a test-DB `MONGODB_URI`) — real dev/prod data
   is never touched by E2E runs. Projects: `desktop-chromium` and `mobile-chromium`
-  (Pixel 7 viewport) for mobile-responsive coverage.
+  (Pixel 7 viewport) for mobile-responsive coverage. Next refuses a second `next dev`
+  from the same checkout ("Another next dev server is already running"), so stop any
+  dev/demo server in this folder before `bun run test:e2e`.
 
 ## Auth.js v5 gotchas
 
@@ -207,12 +290,15 @@ scripts/
   callbacks). `authConfig.callbacks.authorized` is spread into both.
 - Session strategy is **JWT with no database adapter** — we own the `User` model
   directly; an adapter would create a second parallel Auth.js-managed schema.
-- The `jwt` callback (`src/auth.ts`) re-reads role/status/studentRecordId from the DB
+- The `jwt` callback (`src/auth.ts`) re-reads `isSuperAdmin`, `superAdminSource`,
+  `isGroupAdmin`, `groupId`, status, and `studentRecordId` from the DB
   on **every** Node-side call — `auth()`, `GET`/`POST /api/auth/session`,
   `unstable_update({})`. It used to read only on sign-in or `trigger === "update"`, but
   Auth.js re-issues the cookie on every session GET and the last response to land wins:
   `SessionProvider`'s mount-time refetch racing `POST /api/onboarding/student-id`'s
   `unstable_update({})` put the pre-transition `onboarding` claim back into the cookie.
+  It also syncs `ADMIN_EMAILS` as environment Super-admin flags while preserving UI
+  appointments, then derives the compatibility `role` claim from the current flags.
   Now a stale cookie repairs itself on the next call. `useSession().update({})` still
   works for forcing an immediate refresh (pass an object — bare `update()` is a plain
   GET refetch, which now also refreshes, but `update({})` is the explicit form).
@@ -237,14 +323,15 @@ in Mongoose 9 and prints a runtime warning on every call.
 
 This project's shadcn preset (`components.json` style `base-nova`) is built on
 `@base-ui/react`, not Radix. Polymorphic components (e.g. `Button` wrapping a
-`next/link`) use the **`render` prop**, not `asChild`:
+`next/link`) use the **`render` prop**, not `asChild`, and must set
+`nativeButton={false}`:
 
 ```tsx
 // Wrong (Radix pattern) — will fail typecheck
 <Button asChild><Link href="/x">Go</Link></Button>
 
 // Right (Base UI pattern)
-<Button render={<Link href="/x" />}>Go</Button>
+<Button nativeButton={false} render={<Link href="/x" />}>Go</Button>
 ```
 
 ## Next.js 16 breaking-change reminders
@@ -273,8 +360,8 @@ This project's shadcn preset (`components.json` style `base-nova`) is built on
 
 ## Phase status tracker
 
-Build proceeds in 8 phases (requirement.md §32), each ending with `bun run check`
-green, paused for user review before continuing.
+The original 8-phase build (requirement.md §32) is complete; each phase ended with
+`bun run check` green before user review.
 
 - [x] Phase 1 — Foundation
 - [x] Phase 2 — Onboarding & admin bootstrap
@@ -284,3 +371,5 @@ green, paused for user review before continuing.
 - [x] Phase 6 — Balance system
 - [x] Phase 7 — Email queue
 - [x] Phase 8 — Reports, audit, tests
+- [x] Multi-cohort support — requirement §35
+- [x] Collection edit/cancel — requirement §15
