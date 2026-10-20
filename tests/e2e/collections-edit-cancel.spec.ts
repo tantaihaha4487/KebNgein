@@ -33,7 +33,8 @@ test.describe("collection edit and cancel", () => {
       await page.getByLabel("วันครบกำหนด").fill(futureDateIso());
       await page.getByRole("button", { name: "ตรวจสอบก่อนสร้างรายการ" }).click();
       const createDialog = page.getByRole("alertdialog");
-      await expect(createDialog).toContainText("1 คน");
+      // The Group admin fixture is a cohort member too (§35), so both are billed.
+      await expect(createDialog).toContainText("2 คน");
       await createDialog.getByRole("button", { name: "ยืนยันสร้างรายการ" }).click();
       await expect(page).toHaveURL(new RegExp(`/admin/${cohort.cohortCode}/collections/[a-f0-9]+$`), { timeout: 30_000 });
       collectionId = page.url().split("/").at(-1)!;
@@ -48,12 +49,12 @@ test.describe("collection edit and cancel", () => {
       const editDialog = page.getByRole("alertdialog");
       await editDialog.getByLabel("จำนวนเงินต่อคน (฿)").fill("150");
       await editDialog.getByRole("button", { name: "ตรวจผลกระทบก่อนบันทึก" }).click();
-      await expect(editDialog).toContainText("ยอดของสมาชิกที่ยังไม่จ่ายจะเปลี่ยน 1 รายการ");
+      await expect(editDialog).toContainText("ยอดของสมาชิกที่ยังไม่จ่ายจะเปลี่ยน 2 รายการ");
       await expect(editDialog).toContainText("ไม่มีการส่งอีเมลอัตโนมัติ");
       await editDialog.getByRole("button", { name: "ยืนยันบันทึก" }).click();
       const memberRow = page.locator("tbody tr").filter({ hasText: studentId });
       await expect(memberRow).toContainText("150.00");
-      await expect(page.getByRole("heading", { name: /สมาชิกที่ยอดเปลี่ยน \(1\)/ })).toBeVisible();
+      await expect(page.getByRole("heading", { name: /สมาชิกที่ยอดเปลี่ยน \(2\)/ })).toBeVisible();
       await expect(page.getByRole("button", { name: "ส่งอีเมลแจ้งเตือนอีกครั้ง" }).first()).toBeVisible();
 
       await page.getByRole("button", { name: "ยกเลิกรายการ" }).click();
