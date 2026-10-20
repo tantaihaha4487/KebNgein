@@ -1,96 +1,126 @@
 import { UsersIcon } from "lucide-react";
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
+import Link from "next/link";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StudentRecordStatusBadge } from "@/components/ui/status-badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { dbConnect } from "@/lib/db/connect";
 import { StudentRecordModel } from "@/lib/db/models";
 import type { StudentRecordStatus } from "@/lib/constants";
-import Link from "next/link";
-import { ArchivedCohortBanner } from "@/components/cohort/archived-cohort-banner";
+import { AdminPage } from "@/components/admin-ui/admin-page";
+import { AdminPageHeader } from "@/components/admin-ui/page-header";
+import { DataPanel } from "@/components/admin-ui/data-panel";
+import { RowCard, RowCardList } from "@/components/admin-ui/responsive-rows";
+import { getSettings } from "@/lib/settings/get-settings";
+import { formatCohortLabel } from "@/lib/cohorts/label";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export default async function AdminStudentsPage({ params }: { params: Promise<{ cohort: string }> }) {
   const { cohort: cohortCode } = await params;
   const { user: admin, cohort, groupId } = await requireCohortAdminPage(cohortCode);
 
   await dbConnect();
-  const students = await StudentRecordModel.find({ groupId })
-    .sort({ studentId: 1 })
-    .populate("linkedUserId", "name email")
-    .lean();
+  const [students, settings] = await Promise.all([
+    StudentRecordModel.find({ groupId })
+      .sort({ studentId: 1 })
+      .populate("linkedUserId", "name email")
+      .lean(),
+    getSettings(),
+  ]);
+  const scope = {
+    kind: "cohort" as const,
+    cohortCode: cohort.cohortCode,
+    label: formatCohortLabel(cohort, settings.currentAcademicYear),
+    status: cohort.status,
+  };
+  const manageHref = `/admin/system/students?cohort=${encodeURIComponent(cohort.cohortCode)}`;
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
-      <ArchivedCohortBanner status={cohort.status} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-heading text-h2 text-foreground">รายชื่อนักศึกษา</h1>
-        {admin.isSuperAdmin && (
-          <Link
-            href={`/admin/system/students?cohort=${encodeURIComponent(cohort.cohortCode)}`}
-            className="inline-flex min-h-11 items-center text-body-sm font-medium text-accent underline-offset-4 hover:underline"
-          >
-            จัดการใน นักศึกษาทั้งหมด
-          </Link>
-        )}
-      </div>
+    <AdminPage>
+      <AdminPageHeader
+        scope={scope}
+        crumbs={admin.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
+        title="รายชื่อนักศึกษา"
+        description={`ข้อมูลรายชื่อและสิทธิ์การเก็บเงินของรุ่น ${cohort.cohortCode}`}
+        actions={admin.isSuperAdmin ? (
+          <Link href={manageHref} className={cn(buttonVariants({ variant: "outline" }))}>จัดการในนักศึกษาทั้งหมด</Link>
+        ) : undefined}
+      />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>นักศึกษารุ่น {cohort.cohortCode} ({students.length})</CardTitle>
-          <CardDescription>ข้อมูลสิทธิ์การเก็บเงินของรุ่นนี้ สมาชิกใช้งานได้เมื่อเข้าสู่ระบบและเชื่อมบัญชี</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {students.length === 0 ? (
-            <EmptyState icon={UsersIcon} title="ยังไม่มีรายชื่อนักศึกษาในรุ่นนี้" />
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>รหัสนักศึกษา</TableHead>
-                  <TableHead>ชื่อ-นามสกุล</TableHead>
-                  <TableHead>อีเมล</TableHead>
-                  <TableHead>สถานะ</TableHead>
-                  <TableHead>บัญชีที่เชื่อม</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {students.map((student) => {
-                  const linkedUser = student.linkedUserId as unknown as
-                    | { name?: string; email?: string }
-                    | null
-                    | undefined;
-                  return (
-                    <TableRow key={String(student._id)}>
-                      <TableCell>{student.studentId}</TableCell>
-                      <TableCell>
-                        {student.fullName}
-                        {student.nickname && (
-                          <span className="ml-1 text-sm text-muted-foreground">({student.nickname})</span>
-                        )}
-                      </TableCell>
-                      <TableCell>{student.rosterEmail ?? "-"}</TableCell>
-                      <TableCell>
-                        <StudentRecordStatusBadge status={student.status as StudentRecordStatus} />
-                      </TableCell>
-                      <TableCell>
-                        {linkedUser ? (
-                          <span className="text-sm">
-                            {linkedUser.name}
-                            <span className="text-muted-foreground"> ({linkedUser.email})</span>
-                          </span>
-                        ) : (
-                          <span className="text-sm text-muted-foreground">-</span>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
-    </main>
+      <DataPanel
+        title={`นักศึกษารุ่น ${cohort.cohortCode}`}
+        count={students.length}
+        description="สมาชิกใช้งานได้เมื่อเข้าสู่ระบบและเชื่อมบัญชี"
+        footer={`เฉพาะรุ่น ${cohort.cohortCode} · รายชื่อนี้เป็นข้อมูลอ่านอย่างเดียว`}
+      >
+        {students.length === 0 ? (
+          <EmptyState icon={UsersIcon} title="ยังไม่มีรายชื่อนักศึกษาในรุ่นนี้" />
+        ) : (
+          <>
+            <div className="hidden @2xl/page:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>รหัสนักศึกษา</TableHead>
+                    <TableHead>ชื่อ-นามสกุล</TableHead>
+                    <TableHead>สถานะ</TableHead>
+                    <TableHead>บัญชีที่เชื่อม</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {students.map((student) => {
+                    const linkedUser = student.linkedUserId as unknown as
+                      | { name?: string; email?: string }
+                      | null
+                      | undefined;
+                    return (
+                      <TableRow key={String(student._id)}>
+                        <TableCell className="font-mono text-body-sm">{student.studentId}</TableCell>
+                        <TableCell>
+                          <span className="font-medium">{student.fullName}</span>
+                          {student.nickname && <span className="ml-1 text-caption text-subtle-foreground">({student.nickname})</span>}
+                          {student.rosterEmail && <p className="text-caption text-subtle-foreground">{student.rosterEmail}</p>}
+                        </TableCell>
+                        <TableCell><StudentRecordStatusBadge status={student.status as StudentRecordStatus} /></TableCell>
+                        <TableCell>
+                          {linkedUser ? (
+                            <div className="flex flex-col">
+                              <span>{linkedUser.name}</span>
+                              <span className="text-caption text-subtle-foreground">{linkedUser.email}</span>
+                            </div>
+                          ) : <span className="text-subtle-foreground">—</span>}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+            <RowCardList className="@2xl/page:hidden">
+              {students.map((student) => {
+                const linkedUser = student.linkedUserId as unknown as
+                  | { name?: string; email?: string }
+                  | null
+                  | undefined;
+                return (
+                  <RowCard
+                    key={String(student._id)}
+                    title={student.fullName + (student.nickname ? ` (${student.nickname})` : "")}
+                    subtitle={<span><span className="font-mono text-body-sm">{student.studentId}</span>{student.rosterEmail && <> · {student.rosterEmail}</>}</span>}
+                    status={<StudentRecordStatusBadge status={student.status as StudentRecordStatus} />}
+                  >
+                    <div className="flex flex-col gap-1 text-body-sm">
+                      <span className="text-caption text-subtle-foreground">บัญชีที่เชื่อม</span>
+                      {linkedUser ? <><span>{linkedUser.name}</span><span className="text-caption text-subtle-foreground">{linkedUser.email}</span></> : <span className="text-subtle-foreground">ยังไม่มีบัญชีที่เชื่อม</span>}
+                    </div>
+                  </RowCard>
+                );
+              })}
+            </RowCardList>
+          </>
+        )}
+      </DataPanel>
+    </AdminPage>
   );
 }

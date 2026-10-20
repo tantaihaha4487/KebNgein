@@ -4,10 +4,13 @@ import { RepeatIcon, ZapIcon } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BillingCycleForm } from "@/components/admin/billing-cycle-form";
 import { UrgentCollectionForm } from "@/components/admin/urgent-collection-form";
-import { ArchivedCohortBanner } from "@/components/cohort/archived-cohort-banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ArchiveIcon } from "lucide-react";
 import { getCohortSettings } from "@/lib/cohorts";
+import { AdminPage } from "@/components/admin-ui/admin-page";
+import { AdminPageHeader } from "@/components/admin-ui/page-header";
+import { getSettings } from "@/lib/settings/get-settings";
+import { formatCohortLabel } from "@/lib/cohorts/label";
 
 /**
  * The single place a collection gets created. The two ways of creating one — bill everyone
@@ -25,15 +28,25 @@ export default async function NewCollectionPage({
   searchParams: Promise<{ type?: string }>;
 }) {
   const { cohort: cohortCode } = await params;
-  const { cohort } = await requireCohortAdminPage(cohortCode);
+  const { cohort, user } = await requireCohortAdminPage(cohortCode);
   const cohortSettings = cohort.status === "active" ? await getCohortSettings(cohort._id) : null;
-  const { type } = await searchParams;
+  const [{ type }, appSettings] = await Promise.all([searchParams, getSettings()]);
   const defaultTab = type === "recurring" ? "recurring" : "urgent";
+  const scope = {
+    kind: "cohort" as const,
+    cohortCode: cohort.cohortCode,
+    label: formatCohortLabel(cohort, appSettings.currentAcademicYear),
+    status: cohort.status,
+  };
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
-      <ArchivedCohortBanner status={cohort.status} />
-      <h1 className="font-heading text-h2 text-foreground">สร้างรายการเก็บเงิน</h1>
+    <AdminPage width="form">
+      <AdminPageHeader
+        scope={scope}
+        crumbs={user.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
+        title="สร้างรายการเก็บเงิน"
+        description={`เฉพาะรุ่น ${cohort.cohortCode}`}
+      />
 
       {cohort.status === "archived" ? (
         <EmptyState icon={ArchiveIcon} title="รุ่นนี้ปิดการใช้งานแล้ว" description="เปิดใช้งานรุ่นก่อน จึงจะสร้างรายการเก็บเงินใหม่ได้" />
@@ -44,17 +57,17 @@ export default async function NewCollectionPage({
           solid primary fill on the active side. The stock `TabsList` height is a
           `group-data-horizontal` variant, hence the `!` to override it. */}
           <Tabs defaultValue={defaultTab}>
-            <TabsList className="h-12! w-full gap-1 p-1">
+            <TabsList variant="line" className="w-full gap-1 border-b border-border p-0">
               <TabsTrigger
                 value="urgent"
-                className="h-full gap-2 text-body data-active:bg-primary data-active:text-primary-foreground"
+                className="min-h-11 gap-2 rounded-none text-body data-active:bg-transparent data-active:text-foreground"
               >
                 <ZapIcon className="size-5" aria-hidden />
                 เรียกเงินด่วน
               </TabsTrigger>
               <TabsTrigger
                 value="recurring"
-                className="h-full gap-2 text-body data-active:bg-primary data-active:text-primary-foreground"
+                className="min-h-11 gap-2 rounded-none text-body data-active:bg-transparent data-active:text-foreground"
               >
                 <RepeatIcon className="size-5" aria-hidden />
                 รอบเก็บเงินประจำ
@@ -72,6 +85,6 @@ export default async function NewCollectionPage({
           </Tabs>
         </>
       )}
-    </main>
+    </AdminPage>
   );
 }

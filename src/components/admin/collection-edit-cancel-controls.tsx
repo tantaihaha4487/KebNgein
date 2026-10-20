@@ -12,6 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ManualResendButton } from "@/components/admin/manual-resend-button";
+import { StepRail } from "@/components/admin-ui/step-rail";
+import { PencilLineIcon, TriangleAlertIcon, XCircleIcon } from "lucide-react";
 
 type EditFields = { title: string; reason: string; amountBaht: string; dueDate: string };
 type EditPreview = { previewHash: string; affectedPaymentCount: number };
@@ -191,11 +193,12 @@ export function CollectionEditCancelControls({
   }
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {editRecoveryPending && (
-        <p role="status" className="basis-full text-body-sm text-subtle-foreground">
-          มีการแก้ไขที่ยังทำไม่เสร็จ เปิด “แก้ไขรายการ” แล้วตรวจตัวอย่างและยืนยันด้วยข้อมูลเดิมเพื่อดำเนินการต่อ
-        </p>
+        <div role="status" className="flex basis-full items-start gap-2 rounded-md border border-warning/40 bg-warning/[0.08] px-3 py-2.5 text-body-sm">
+          <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-warning-foreground" aria-hidden />
+          <p>มีการแก้ไขที่ยังทำไม่เสร็จ เปิด “แก้ไขรายการ” แล้วตรวจตัวอย่างและยืนยันด้วยข้อมูลเดิมเพื่อดำเนินการต่อ</p>
+        </div>
       )}
       <AlertDialog open={editOpen} onOpenChange={(open) => {
         setEditOpen(open);
@@ -205,14 +208,24 @@ export function CollectionEditCancelControls({
           setEditPreview(null);
         }
       }}>
-        <AlertDialogTrigger render={<Button variant="outline" />}>แก้ไขรายการ</AlertDialogTrigger>
-        <AlertDialogContent className="sm:max-w-xl">
+        <AlertDialogTrigger render={<Button variant="outline" className="min-h-11" />}>
+          <PencilLineIcon aria-hidden />แก้ไขรายการ
+        </AlertDialogTrigger>
+        <AlertDialogContent className="gap-5 sm:max-w-xl">
           <AlertDialogHeader>
             <AlertDialogTitle>{editStep === "fields" ? "แก้ไขรายการเก็บเงิน" : "ยืนยันการแก้ไขรายการ?"}</AlertDialogTitle>
             <AlertDialogDescription>
               {editStep === "fields" ? "ปรับหัวข้อ เหตุผล วันครบกำหนด และยอดต่อคน" : "ตรวจผลกระทบก่อนบันทึก ระบบจะไม่ส่งอีเมลอัตโนมัติ"}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <StepRail
+            steps={[
+              { id: "fields", label: "รายละเอียด" },
+              { id: "confirm", label: "ตรวจผลกระทบ" },
+            ]}
+            current={editStep}
+            completed={editStep === "confirm" ? ["fields"] : []}
+          />
           {editStep === "fields" ? (
             <form onSubmit={(event) => void loadEditPreview(event)} className="flex flex-col gap-3">
               <div className="flex flex-col gap-2">
@@ -262,12 +275,22 @@ export function CollectionEditCancelControls({
           void loadCancelPreview();
         }
       }}>
-        <AlertDialogTrigger render={<Button variant="outline" className="text-destructive hover:text-destructive" />}>ยกเลิกรายการ</AlertDialogTrigger>
-        <AlertDialogContent className="sm:max-w-2xl">
+        <AlertDialogTrigger render={<Button variant="destructive" className="min-h-11" />}>
+          <XCircleIcon aria-hidden />ยกเลิกรายการ
+        </AlertDialogTrigger>
+        <AlertDialogContent className="gap-5 sm:max-w-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle>ยกเลิกรายการเก็บเงิน?</AlertDialogTitle>
             <AlertDialogDescription>ตรวจสมาชิกและยอดที่จะคืนให้ครบก่อนยืนยัน รายการจะถูกแช่แข็งและเก็บประวัติไว้</AlertDialogDescription>
           </AlertDialogHeader>
+          <StepRail
+            steps={[
+              { id: "preview", label: "ตรวจยอดคืน" },
+              { id: "confirm", label: "ยืนยันยกเลิก" },
+            ]}
+            current={cancelPreview ? "confirm" : "preview"}
+            completed={cancelPreview ? ["preview"] : []}
+          />
           <div className="flex max-h-[48vh] flex-col gap-3 overflow-y-auto text-body-sm">
             {loadingCancelPreview && <p role="status" className="text-subtle-foreground">กำลังโหลดตัวอย่างยอดคืน…</p>}
             {cancelPreview && (() => {

@@ -104,7 +104,7 @@ export function AddTreasuryEntryDialog({ entryType, cohortCode }: { entryType: T
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant={entryType === "expense" ? "default" : "accent"} />}>
+      <DialogTrigger render={<Button variant={entryType === "expense" ? "outline" : "default"} />}>
         {entryType === "expense" ? <ArrowDownLeftIcon aria-hidden /> : <ArrowUpRightIcon aria-hidden />}
         {heading}
       </DialogTrigger>

@@ -4,7 +4,6 @@ import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -14,7 +13,12 @@ import { dbConnect } from "@/lib/db/connect";
 import { StudentRecordModel, UserModel } from "@/lib/db/models";
 import { getCohortSettings } from "@/lib/cohorts";
 import { cn } from "@/lib/utils";
-import { ArchivedCohortBanner } from "@/components/cohort/archived-cohort-banner";
+import { AdminPage } from "@/components/admin-ui/admin-page";
+import { AdminPageHeader } from "@/components/admin-ui/page-header";
+import { DataPanel } from "@/components/admin-ui/data-panel";
+import { RowCard, RowCardList } from "@/components/admin-ui/responsive-rows";
+import { getSettings } from "@/lib/settings/get-settings";
+import { formatCohortLabel } from "@/lib/cohorts/label";
 
 const ERROR_MESSAGES: Record<string, string> = {
   "invalid-role": "บทบาทไม่ถูกต้อง",
@@ -47,7 +51,7 @@ export default async function AdminMembersPage({
   const { error } = await searchParams;
 
   await dbConnect();
-  const [activeUsers, availableRecordDocs, cohortSettings] = await Promise.all([
+  const [activeUsers, availableRecordDocs, cohortSettings, settings] = await Promise.all([
     UserModel.find({ status: "active", groupId })
       .sort({ name: 1 })
       .populate("studentRecordId", "studentId")
@@ -59,6 +63,7 @@ export default async function AdminMembersPage({
         ).sort({ studentId: 1 }).lean()
       : Promise.resolve([]),
     getCohortSettings(groupId),
+    getSettings(),
   ]);
 
   const memberRows: MemberRow[] = activeUsers.map((user) => ({
@@ -79,53 +84,99 @@ export default async function AdminMembersPage({
   }));
   const unlinkedUsers = memberRows.filter((member) => !member.studentId);
   const cohortPath = `/admin/${cohort.cohortCode}`;
+  const scope = {
+    kind: "cohort" as const,
+    cohortCode: cohort.cohortCode,
+    label: formatCohortLabel(cohort, settings.currentAcademicYear),
+    status: cohort.status,
+  };
 
-  // Pending onboarding review moved to /admin/system/pending; it stays outside this cohort page.
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
-      <ArchivedCohortBanner status={cohort.status} />
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-h2 text-foreground">สมาชิกในรุ่น {cohort.cohortCode}</h1>
-        <p className="text-body-sm text-subtle-foreground">ดูสมาชิกและยอดคงเหลือของรุ่นนี้</p>
-      </div>
+    <AdminPage>
+      <AdminPageHeader
+        scope={scope}
+        crumbs={admin.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
+        title={`สมาชิกในรุ่น ${cohort.cohortCode}`}
+        description={`เฉพาะรุ่น ${cohort.cohortCode} · สมาชิกและยอดคงเหลือ`}
+      />
 
-      {error && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {ERROR_MESSAGES[error] ?? "เกิดข้อผิดพลาด กรุณาลองใหม่"}
-        </div>
-      )}
+      {error && <Alert variant="destructive" role="alert"><AlertDescription>{ERROR_MESSAGES[error] ?? "เกิดข้อผิดพลาด กรุณาลองใหม่"}</AlertDescription></Alert>}
 
       {unlinkedUsers.length > 0 && (
         <Alert>
           <AlertDescription>
-            มีผู้ใช้ {unlinkedUsers.length} คนที่ยังไม่ได้เชื่อมรหัสนักศึกษา (
-            {unlinkedUsers.map((member) => member.name).join(", ")}) จึงยังไม่ถูกรวมในรายการเก็บเงินใด ๆ
-            {cohortSettings.includeAdminsInCollections
-              ? " แม้จะเปิด “รวมแอดมินในรายการเก็บเงิน” ไว้แล้วก็ตาม"
-              : ""}{" "}
-            {admin.isSuperAdmin
-              ? "เชื่อมรหัสนักศึกษาจากตารางด้านล่างเพื่อให้สมาชิกถูกรวมในรายการใหม่"
-              : "ให้ Super admin เชื่อมรหัสนักศึกษาเพื่อให้สมาชิกถูกรวมในรายการใหม่"}
+            มีผู้ใช้ {unlinkedUsers.length} คนที่ยังไม่ได้เชื่อมรหัสนักศึกษา ({unlinkedUsers.map((member) => member.name).join(", ")}) จึงยังไม่ถูกรวมในรายการเก็บเงินใด ๆ
+            {cohortSettings.includeAdminsInCollections ? " แม้จะเปิด “รวมแอดมินในรายการเก็บเงิน” ไว้แล้วก็ตาม" : ""}{" "}
+            {admin.isSuperAdmin ? "เชื่อมรหัสนักศึกษาจากรายการด้านล่างเพื่อให้สมาชิกถูกรวมในรายการใหม่" : "ให้ Super admin เชื่อมรหัสนักศึกษาเพื่อให้สมาชิกถูกรวมในรายการใหม่"}
           </AlertDescription>
         </Alert>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>สมาชิกที่ใช้งานอยู่ ({memberRows.length})</CardTitle>
-          <CardDescription>ยอดคงเหลือและสถานะสมาชิกของรุ่นนี้</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <MembersTable
-            rows={memberRows}
-            availableRecords={availableRecords}
-            isSuperAdmin={admin.isSuperAdmin}
-            cohortPath={cohortPath}
-            cohortCode={cohort.cohortCode}
-          />
-        </CardContent>
-      </Card>
-    </main>
+      <DataPanel
+        title="สมาชิกที่ใช้งานอยู่"
+        count={memberRows.length}
+        description="ยอดคงเหลือแสดงแยกตามสมาชิก ค่าบวกคือเครดิตและค่าลบคือยอดค้าง"
+        footer={`เฉพาะรุ่น ${cohort.cohortCode}`}
+      >
+        {memberRows.length === 0 ? (
+          <EmptyState icon={UsersIcon} title="ยังไม่มีสมาชิกที่ใช้งานอยู่" description="สมาชิกที่เชื่อมกับรุ่นนี้จะแสดงที่นี่" />
+        ) : (
+          <>
+            <div className="hidden @2xl/page:block">
+              <MembersTable rows={memberRows} availableRecords={availableRecords} isSuperAdmin={admin.isSuperAdmin} cohortPath={cohortPath} cohortCode={cohort.cohortCode} />
+            </div>
+            <RowCardList className="@2xl/page:hidden">
+              {memberRows.map((member) => (
+                <RowCard
+                  key={member.id}
+                  title={member.name}
+                  subtitle={<span>{member.email}{member.studentId ? <> · <span className="font-mono">{member.studentId}</span></> : <> · <Badge variant="warning">ยังไม่เชื่อมรหัสนักศึกษา</Badge></>}</span>}
+                  status={<RoleBadge member={member} />}
+                  amount={<MoneyAmount satang={member.balanceSatang} />}
+                  className={member.balanceSatang < 0 ? "[&_.font-money]:text-destructive" : undefined}
+                >
+                  <MemberActions member={member} availableRecords={availableRecords} isSuperAdmin={admin.isSuperAdmin} cohortPath={cohortPath} cohortCode={cohort.cohortCode} />
+                </RowCard>
+              ))}
+            </RowCardList>
+          </>
+        )}
+      </DataPanel>
+    </AdminPage>
+  );
+}
+
+function RoleBadge({ member }: { member: MemberRow }) {
+  return (
+    <Badge variant={member.isSuperAdmin || member.isGroupAdmin ? "default" : "outline"}>
+      {member.isSuperAdmin ? "Super admin" : member.isGroupAdmin ? "Group admin" : "สมาชิก"}
+    </Badge>
+  );
+}
+
+function MemberActions({
+  member,
+  availableRecords,
+  isSuperAdmin,
+  cohortPath,
+  cohortCode,
+}: {
+  member: MemberRow;
+  availableRecords: LinkableStudentRecord[];
+  isSuperAdmin: boolean;
+  cohortPath: string;
+  cohortCode: string;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {!member.studentId && isSuperAdmin && (
+        <LinkStudentRecordDialog userId={member.id} userName={member.name} userEmail={member.email} availableRecords={availableRecords} />
+      )}
+      <Link href={`${cohortPath}/members/${member.id}`} className={cn(buttonVariants({ size: "sm", variant: "outline" }))}>ยอดคงเหลือ</Link>
+      {isSuperAdmin && !member.isSuperAdmin && (
+        <RoleToggleDialog userId={member.id} userName={member.name} isGroupAdmin={member.isGroupAdmin} cohortCode={cohortCode} />
+      )}
+    </div>
   );
 }
 
@@ -142,69 +193,31 @@ function MembersTable({
   cohortPath: string;
   cohortCode: string;
 }) {
-  if (rows.length === 0) {
-    return (
-      <EmptyState
-        icon={UsersIcon}
-        title="ยังไม่มีสมาชิกที่ใช้งานอยู่"
-        description="สมาชิกที่เชื่อมกับรุ่นนี้จะแสดงที่นี่"
-      />
-    );
-  }
-
   return (
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>ชื่อ</TableHead>
-          <TableHead>อีเมล</TableHead>
+          <TableHead>สมาชิก</TableHead>
           <TableHead>รหัสนักศึกษา</TableHead>
           <TableHead>บทบาท</TableHead>
-          <TableHead>ยอดคงเหลือ</TableHead>
+          <TableHead className="text-right">ยอดคงเหลือ</TableHead>
           <TableHead className="text-right">การดำเนินการ</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {rows.map((member) => (
           <TableRow key={member.id}>
-            <TableCell>{member.name}</TableCell>
-            <TableCell>{member.email}</TableCell>
             <TableCell>
-              {member.studentId ?? <Badge variant="destructive">ยังไม่เชื่อม — ไม่ถูกเรียกเก็บเงิน</Badge>}
-            </TableCell>
-            <TableCell>
-              <Badge variant={member.isSuperAdmin || member.isGroupAdmin ? "default" : "outline"}>
-                {member.isSuperAdmin ? "Super admin" : member.isGroupAdmin ? "Group admin" : "สมาชิก"}
-              </Badge>
-            </TableCell>
-            <TableCell className={member.balanceSatang < 0 ? "text-destructive" : ""}>
-              <MoneyAmount satang={member.balanceSatang} />
-            </TableCell>
-            <TableCell>
-              <div className="flex justify-end gap-2">
-                {!member.studentId && isSuperAdmin && (
-                  <LinkStudentRecordDialog
-                    userId={member.id}
-                    userName={member.name}
-                    userEmail={member.email}
-                    availableRecords={availableRecords}
-                  />
-                )}
-                <Link
-                  href={`${cohortPath}/members/${member.id}`}
-                  className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
-                >
-                  ยอดคงเหลือ
-                </Link>
-                {isSuperAdmin && !member.isSuperAdmin && (
-                  <RoleToggleDialog
-                    userId={member.id}
-                    userName={member.name}
-                    isGroupAdmin={member.isGroupAdmin}
-                    cohortCode={cohortCode}
-                  />
-                )}
+              <div className="flex flex-col">
+                <span className="font-medium">{member.name}</span>
+                <span className="text-caption text-subtle-foreground">{member.email}</span>
               </div>
+            </TableCell>
+            <TableCell>{member.studentId ?? <Badge variant="warning">ยังไม่เชื่อม — ไม่ถูกเรียกเก็บเงิน</Badge>}</TableCell>
+            <TableCell><RoleBadge member={member} /></TableCell>
+            <TableCell className={cn("text-right", member.balanceSatang < 0 && "text-destructive")}><MoneyAmount satang={member.balanceSatang} /></TableCell>
+            <TableCell className="text-right">
+              <MemberActions member={member} availableRecords={availableRecords} isSuperAdmin={isSuperAdmin} cohortPath={cohortPath} cohortCode={cohortCode} />
             </TableCell>
           </TableRow>
         ))}

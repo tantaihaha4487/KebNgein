@@ -4,14 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { CollectionStatusBadge } from "@/components/ui/status-badge";
 import { MoneyAmount } from "@/components/ui/money-amount";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EditBillingCycleDialog } from "@/components/admin/edit-billing-cycle-dialog";
 import { ToggleBillingCycleDialog } from "@/components/admin/toggle-billing-cycle-dialog";
@@ -20,19 +13,21 @@ import { BillingCycleModel, CollectionModel } from "@/lib/db/models";
 import { formatDateTime } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import type { CollectionStatus, CollectionType } from "@/lib/constants";
-import { ArchivedCohortBanner } from "@/components/cohort/archived-cohort-banner";
+import { AdminPage } from "@/components/admin-ui/admin-page";
+import { AdminPageHeader } from "@/components/admin-ui/page-header";
+import { DataPanel } from "@/components/admin-ui/data-panel";
+import { RowCard, RowCardList } from "@/components/admin-ui/responsive-rows";
+import { getSettings } from "@/lib/settings/get-settings";
+import { formatCohortLabel } from "@/lib/cohorts/label";
+import { CheckCircle2Icon, PauseCircleIcon, TriangleAlertIcon } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 const TYPE_LABELS: Record<CollectionType, string> = {
   recurring: "รอบประจำ",
   urgent: "เร่งด่วน",
 };
 
-/**
- * Recurring cycles and the collections they generate are cause and effect, so they live on
- * one page — rules on top (few rows, config-like), the collections they produced below.
- * `?error=` from the cycle dialogs is surfaced by `FormFeedbackToast` in the admin layout;
- * only the run-due result needs an inline banner, since it carries two counts.
- */
+/** Recurring cycles and the collections they generate stay together, with active collection work first. */
 export default async function AdminCollectionsPage({
   params,
   searchParams,
@@ -41,150 +36,233 @@ export default async function AdminCollectionsPage({
   searchParams: Promise<{ ran?: string; evaluated?: string; incomplete?: string }>;
 }) {
   const { cohort: cohortCode } = await params;
-  const { cohort, groupId } = await requireCohortAdminPage(cohortCode);
+  const { cohort, groupId, user } = await requireCohortAdminPage(cohortCode);
   const cohortPath = `/admin/${cohortCode}`;
   const { ran, evaluated, incomplete } = await searchParams;
 
   await dbConnect();
-  const [collections, cycles] = await Promise.all([
+  const [collections, cycles, settings] = await Promise.all([
     CollectionModel.find({ groupId }).sort({ createdAt: -1 }).lean(),
     BillingCycleModel.find({ groupId }).sort({ createdAt: -1 }).lean(),
+    getSettings(),
   ]);
 
+  const scope = {
+    kind: "cohort" as const,
+    cohortCode: cohort.cohortCode,
+    label: formatCohortLabel(cohort, settings.currentAcademicYear),
+    status: cohort.status,
+  };
+
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
-      <ArchivedCohortBanner status={cohort.status} />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-heading text-h2 text-foreground">รายการเก็บเงิน</h1>
-      {cohort.status === "active" && (
+    <AdminPage>
+      <AdminPageHeader
+        scope={scope}
+        crumbs={user.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
+        title="รายการเก็บเงิน"
+        description={`เฉพาะรุ่น ${cohort.cohortCode} · รายการเก็บเงินและรอบประจำ`}
+        actions={cohort.status === "active" ? (
           <Link href={`${cohortPath}/collections/new`} className={cn(buttonVariants())}>สร้างรายการเก็บเงิน</Link>
-        )}
-      </div>
+        ) : undefined}
+      />
 
       {ran !== undefined && (
-        <div className="rounded-lg border border-primary/30 bg-primary/10 px-4 py-3 text-sm">
-          ตรวจสอบ {evaluated} รอบที่ครบกำหนด สร้างรายการเก็บเงินใหม่ {ran} รายการ
-          {Number(incomplete ?? 0) > 0 && (
-            <p className="mt-1 text-warning-foreground">
-              ยังสร้างไม่ครบ {incomplete} รอบ ระบบจะทำต่อในการรันครั้งถัดไป
-            </p>
-          )}
-        </div>
+        Number(incomplete ?? 0) > 0 ? (
+          <Alert role="alert" className="border-warning/40 bg-warning/[0.08]">
+            <TriangleAlertIcon className="text-warning-foreground" aria-hidden />
+            <div className="flex min-w-0 flex-col gap-1">
+              <AlertTitle className="text-warning-foreground">สร้างรายการได้บางส่วน</AlertTitle>
+              <AlertDescription>
+                ตรวจสอบ {evaluated} รอบที่ครบกำหนด สร้างรายการเก็บเงินใหม่ {ran} รายการ
+                <span className="mt-1 block text-warning-foreground">ยังสร้างไม่ครบ {incomplete} รอบ ระบบจะทำต่อในการรันครั้งถัดไป</span>
+              </AlertDescription>
+            </div>
+          </Alert>
+        ) : (
+          <Alert role="status" className="border-success/30 bg-success/[0.08]">
+            <CheckCircle2Icon className="text-success-foreground" aria-hidden />
+            <AlertDescription className="text-success-foreground">
+              ตรวจสอบ {evaluated} รอบที่ครบกำหนด สร้างรายการเก็บเงินใหม่ {ran} รายการ
+            </AlertDescription>
+          </Alert>
+        )
       )}
 
-      <Card>
-        {/* `CardAction` puts the header on a [1fr_auto] grid, which on a phone squeezes the
-            title column down to one word per line. Below `sm` the actions drop to their own
-            full-width row instead. */}
-        <CardHeader className="max-sm:grid-cols-1!">
-          <CardTitle>รอบเก็บเงินทั้งหมด ({cycles.length})</CardTitle>
-          <CardDescription>ระบบจะสร้างรายการเก็บเงินอัตโนมัติเมื่อถึงกำหนดรอบถัดไป ผ่าน Cron หรือปุ่มรันด้วยตนเอง</CardDescription>
-          {cohort.status === "active" && (
-            <CardAction className="flex flex-wrap gap-2 max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-3 max-sm:mt-1 max-sm:justify-self-start">
-              <form action={`/api/admin/${cohortCode}/billing-cycles/run-due`} method="POST">
-                <Button type="submit" variant="outline">
-                  รันรอบที่ครบกำหนดตอนนี้
-                </Button>
-              </form>
-            </CardAction>
-          )}
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>ชื่อรอบ</TableHead>
-                <TableHead>จำนวนเงิน/คน</TableHead>
-                <TableHead>ทุก (วัน)</TableHead>
-                <TableHead>รอบถัดไป</TableHead>
-                <TableHead>รันล่าสุด</TableHead>
-                <TableHead>สถานะ</TableHead>
-                <TableHead className="text-right">การดำเนินการ</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+      <DataPanel
+        title="รายการทั้งหมด"
+        count={collections.length}
+        description="รายการเก็บเงินทั้งจากรอบประจำและรายการเร่งด่วน"
+      >
+        {collections.length === 0 ? (
+          <EmptyState icon={PauseCircleIcon} title="ยังไม่มีรายการเก็บเงิน" description="รายการที่สร้างให้รุ่นนี้จะแสดงที่นี่" />
+        ) : (
+          <>
+            <div className="hidden @2xl/page:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>หัวข้อ</TableHead>
+                    <TableHead>ประเภท</TableHead>
+                    <TableHead className="text-right">จำนวนเงิน/คน</TableHead>
+                    <TableHead className="text-right">สมาชิก</TableHead>
+                    <TableHead>ครบกำหนด</TableHead>
+                    <TableHead>สถานะ</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {collections.map((collection) => (
+                    <TableRow key={String(collection._id)}>
+                      <TableCell>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link href={`${cohortPath}/collections/${collection._id}`} className="font-medium text-foreground underline-offset-4 hover:underline">
+                            {collection.title}
+                          </Link>
+                          {collection.batchId && <Badge variant="outline">ข้ามรุ่น</Badge>}
+                        </div>
+                      </TableCell>
+                      <TableCell>{TYPE_LABELS[collection.type as CollectionType]}</TableCell>
+                      <TableCell className="text-right"><MoneyAmount satang={collection.amountPerMemberSatang} /></TableCell>
+                      <TableCell className="text-right">
+                        <span className="inline-flex items-baseline justify-end">
+                          <span className="font-money">{collection.memberSnapshot.length.toLocaleString("th-TH")}</span>
+                          {" "}<span className="text-body-sm">คน</span>
+                        </span>
+                      </TableCell>
+                      <TableCell>{formatDateTime(collection.dueDate)}</TableCell>
+                      <TableCell><CollectionStatusBadge status={collection.status as CollectionStatus} /></TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+            <RowCardList className="@2xl/page:hidden">
+              {collections.map((collection) => (
+                <RowCard
+                  key={String(collection._id)}
+                  href={`${cohortPath}/collections/${collection._id}`}
+                  title={<span className="inline-flex flex-wrap items-center gap-2">{collection.title}{collection.batchId && <Badge variant="outline">ข้ามรุ่น</Badge>}</span>}
+                  subtitle={`${TYPE_LABELS[collection.type as CollectionType]} · ครบกำหนด ${formatDateTime(collection.dueDate)} · ${collection.memberSnapshot.length} คน`}
+                  status={<CollectionStatusBadge status={collection.status as CollectionStatus} />}
+                  amount={<MoneyAmount satang={collection.amountPerMemberSatang} />}
+                />
+              ))}
+            </RowCardList>
+          </>
+        )}
+      </DataPanel>
+
+      <DataPanel
+        id="billing-cycles"
+        title="รอบเก็บเงินทั้งหมด"
+        count={cycles.length}
+        description="ระบบจะสร้างรายการอัตโนมัติเมื่อถึงรอบถัดไป ผ่าน Cron หรือปุ่มรันด้วยตนเอง"
+        actions={cohort.status === "active" ? (
+          <form action={`/api/admin/${cohortCode}/billing-cycles/run-due`} method="POST">
+            <Button type="submit" variant="outline">รันรอบที่ครบกำหนดตอนนี้</Button>
+          </form>
+        ) : undefined}
+      >
+        {cycles.length === 0 ? (
+          <EmptyState icon={PauseCircleIcon} title="ยังไม่มีรอบเก็บเงินประจำ" description="สร้างรอบประจำจากหน้าสร้างรายการเก็บเงินได้" />
+        ) : (
+          <>
+            <div className="hidden @2xl/page:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>ชื่อรอบ</TableHead>
+                    <TableHead className="text-right">จำนวนเงิน/คน</TableHead>
+                    <TableHead className="text-right">ทุก (วัน)</TableHead>
+                    <TableHead>รอบถัดไป</TableHead>
+                    <TableHead>รันล่าสุด</TableHead>
+                    <TableHead>สถานะ</TableHead>
+                    <TableHead className="text-right">การดำเนินการ</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {cycles.map((cycle) => (
+                    <TableRow key={String(cycle._id)}>
+                      <TableCell>
+                        <div className="font-medium">{cycle.name}</div>
+                        {cycle.description && <p className="text-caption text-subtle-foreground">{cycle.description}</p>}
+                      </TableCell>
+                      <TableCell className="text-right"><MoneyAmount satang={cycle.amountSatang} /></TableCell>
+                      <TableCell className="text-right font-money">{cycle.intervalDays}</TableCell>
+                      <TableCell>{formatDateTime(cycle.nextRunAt)}</TableCell>
+                      <TableCell>{cycle.lastRunAt ? formatDateTime(cycle.lastRunAt) : "—"}</TableCell>
+                      <TableCell>
+                        <Badge variant={cycle.active ? "default" : "secondary"}>
+                          {cycle.active ? <CheckCircle2Icon aria-hidden /> : <PauseCircleIcon aria-hidden />}
+                          {cycle.active ? "ใช้งานอยู่" : "หยุดชั่วคราว"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex justify-end gap-2">
+                          <EditBillingCycleDialog
+                            billingCycleId={String(cycle._id)}
+                            cohortCode={cohortCode}
+                            name={cycle.name}
+                            collectionTitleTemplate={cycle.collectionTitleTemplate}
+                            amountSatang={cycle.amountSatang}
+                            intervalDays={cycle.intervalDays}
+                            dueInDays={cycle.dueInDays}
+                            description={cycle.description ?? null}
+                          />
+                          {cohort.status === "active" && (
+                            <ToggleBillingCycleDialog
+                              billingCycleId={String(cycle._id)}
+                              cohortCode={cohortCode}
+                              name={cycle.name}
+                              active={cycle.active}
+                            />
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+            <RowCardList className="@2xl/page:hidden">
               {cycles.map((cycle) => (
-                <TableRow key={String(cycle._id)}>
-                  <TableCell>{cycle.name}</TableCell>
-                  <TableCell><MoneyAmount satang={cycle.amountSatang} /></TableCell>
-                  <TableCell>{cycle.intervalDays}</TableCell>
-                  <TableCell>{formatDateTime(cycle.nextRunAt)}</TableCell>
-                  <TableCell>{cycle.lastRunAt ? formatDateTime(cycle.lastRunAt) : "-"}</TableCell>
-                  <TableCell>
+                <RowCard
+                  key={String(cycle._id)}
+                  title={cycle.name}
+                  subtitle={`${cycle.intervalDays} วัน · รอบถัดไป ${formatDateTime(cycle.nextRunAt)}${cycle.lastRunAt ? ` · รันล่าสุด ${formatDateTime(cycle.lastRunAt)}` : ""}`}
+                  status={(
                     <Badge variant={cycle.active ? "default" : "secondary"}>
+                      {cycle.active ? <CheckCircle2Icon aria-hidden /> : <PauseCircleIcon aria-hidden />}
                       {cycle.active ? "ใช้งานอยู่" : "หยุดชั่วคราว"}
                     </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex justify-end gap-2">
-                      <EditBillingCycleDialog
+                  )}
+                  amount={<MoneyAmount satang={cycle.amountSatang} />}
+                >
+                  <div className="grid grid-cols-2 gap-2">
+                    <EditBillingCycleDialog
+                      billingCycleId={String(cycle._id)}
+                      cohortCode={cohortCode}
+                      name={cycle.name}
+                      collectionTitleTemplate={cycle.collectionTitleTemplate}
+                      amountSatang={cycle.amountSatang}
+                      intervalDays={cycle.intervalDays}
+                      dueInDays={cycle.dueInDays}
+                      description={cycle.description ?? null}
+                    />
+                    {cohort.status === "active" && (
+                      <ToggleBillingCycleDialog
                         billingCycleId={String(cycle._id)}
                         cohortCode={cohortCode}
                         name={cycle.name}
-                        collectionTitleTemplate={cycle.collectionTitleTemplate}
-                        amountSatang={cycle.amountSatang}
-                        intervalDays={cycle.intervalDays}
-                        dueInDays={cycle.dueInDays}
-                        description={cycle.description ?? null}
+                        active={cycle.active}
                       />
-                      {cohort.status === "active" && (
-                        <ToggleBillingCycleDialog
-                          billingCycleId={String(cycle._id)}
-                          cohortCode={cohortCode}
-                          name={cycle.name}
-                          active={cycle.active}
-                        />
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
+                    )}
+                  </div>
+                </RowCard>
               ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>รายการทั้งหมด ({collections.length})</CardTitle>
-          <CardDescription>รายการเก็บเงินทั้งจากรอบประจำและรายการเร่งด่วน</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>หัวข้อ</TableHead>
-                <TableHead>ประเภท</TableHead>
-                <TableHead>จำนวนเงิน/คน</TableHead>
-                <TableHead>สมาชิก</TableHead>
-                <TableHead>ครบกำหนด</TableHead>
-                <TableHead>สถานะ</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {collections.map((collection) => (
-                <TableRow key={String(collection._id)} className="cursor-pointer">
-                  <TableCell>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Link href={`${cohortPath}/collections/${collection._id}`} className="hover:underline">
-                        {collection.title}
-                      </Link>
-                      {collection.batchId && <Badge variant="outline">ข้ามรุ่น</Badge>}
-                    </div>
-                  </TableCell>
-                  <TableCell>{TYPE_LABELS[collection.type as CollectionType]}</TableCell>
-                  <TableCell><MoneyAmount satang={collection.amountPerMemberSatang} /></TableCell>
-                  <TableCell>{collection.memberSnapshot.length} คน</TableCell>
-                  <TableCell>{formatDateTime(collection.dueDate)}</TableCell>
-                  <TableCell>
-                    <CollectionStatusBadge status={collection.status as CollectionStatus} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-    </main>
+            </RowCardList>
+          </>
+        )}
+      </DataPanel>
+    </AdminPage>
   );
 }

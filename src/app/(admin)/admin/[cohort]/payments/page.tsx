@@ -6,7 +6,10 @@ import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { isOverdue } from "@/lib/billing/overdue";
 import type { PaymentStatus } from "@/lib/constants";
-import { ArchivedCohortBanner } from "@/components/cohort/archived-cohort-banner";
+import { AdminPage } from "@/components/admin-ui/admin-page";
+import { AdminPageHeader } from "@/components/admin-ui/page-header";
+import { getSettings } from "@/lib/settings/get-settings";
+import { formatCohortLabel } from "@/lib/cohorts/label";
 
 const STATUS_PRIORITY: Record<PaymentStatus, number> = {
   pending_review: 0,
@@ -35,14 +38,17 @@ export default async function AdminPaymentsPage({
   searchParams: Promise<SearchParams>;
 }) {
   const { cohort: cohortCode } = await params;
-  const { cohort, groupId } = await requireCohortAdminPage(cohortCode);
+  const { cohort, groupId, user } = await requireCohortAdminPage(cohortCode);
   const queryParams = await searchParams;
 
   await dbConnect();
-  const collections = await CollectionModel.find(
-    { groupId, status: { $in: ["active", "completed"] } },
-    { title: 1, memberSnapshot: 1, dueDate: 1 }
-  ).sort({ createdAt: -1 }).lean();
+  const [collections, settings] = await Promise.all([
+    CollectionModel.find(
+      { groupId, status: { $in: ["active", "completed"] } },
+      { title: 1, memberSnapshot: 1, dueDate: 1 }
+    ).sort({ createdAt: -1 }).lean(),
+    getSettings(),
+  ]);
   const collectionById = new Map(collections.map((c) => [String(c._id), c]));
 
   const mongoFilter: Record<string, unknown> = { groupId, collectionId: { $in: collections.map((collection) => collection._id) } };
@@ -105,29 +111,42 @@ export default async function AdminPaymentsPage({
     return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
   });
 
-  return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
-      <ArchivedCohortBanner status={cohort.status} />
-      <h1 className="font-heading text-h2 text-foreground">ตรวจสอบสลิป</h1>
+  const pendingCount = rows.filter((row) => row.status === "pending_review").length;
+  const scope = {
+    kind: "cohort" as const,
+    cohortCode: cohort.cohortCode,
+    label: formatCohortLabel(cohort, settings.currentAcademicYear),
+    status: cohort.status,
+  };
 
-      <PaymentFilters
-        key={JSON.stringify(queryParams)}
-        collections={collections.map((c) => ({ id: String(c._id), title: c.title }))}
-        initial={{
-          collectionId: queryParams.collectionId ?? "",
-          status: queryParams.status ?? "",
-          q: queryParams.q ?? "",
-          duplicate: queryParams.duplicate === "1",
-          mismatch: queryParams.mismatch === "1",
-          overdue: queryParams.overdue === "1",
-        }}
+  return (
+    <AdminPage>
+      <AdminPageHeader
+        scope={scope}
+        crumbs={user.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
+        title="ตรวจสอบสลิป"
+        description={`${rows.length.toLocaleString("th-TH")} รายการ · รอตรวจสอบ ${pendingCount.toLocaleString("th-TH")} รายการ`}
       />
 
       <BulkApproveBar
         key={rows.map((row) => `${row.id}:${row.slipSubmissionId}:${row.status}:${row.hasDuplicate}:${row.hasMismatch}`).join("|")}
         rows={rows}
         cohortCode={cohortCode}
+        toolbar={(
+          <PaymentFilters
+            key={JSON.stringify(queryParams)}
+            collections={collections.map((c) => ({ id: String(c._id), title: c.title }))}
+            initial={{
+              collectionId: queryParams.collectionId ?? "",
+              status: queryParams.status ?? "",
+              q: queryParams.q ?? "",
+              duplicate: queryParams.duplicate === "1",
+              mismatch: queryParams.mismatch === "1",
+              overdue: queryParams.overdue === "1",
+            }}
+          />
+        )}
       />
-    </main>
+    </AdminPage>
   );
 }

@@ -3,33 +3,33 @@ import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import Link from "next/link";
 import {
   BanknoteIcon,
-  ChevronRightIcon,
   ClipboardCheckIcon,
   MailWarningIcon,
-  PlayCircleIcon,
   ScaleIcon,
-  TriangleAlertIcon,
   UploadIcon,
   UsersIcon,
   type LucideIcon,
 } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { buttonVariants } from "@/components/ui/button";
 import { FadeIn } from "@/components/motion/fade-in";
-import { StaggerItem, StaggerList } from "@/components/motion/stagger";
-import { Pressable } from "@/components/motion/pressable";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, NotificationJobModel, PaymentModel, UserModel } from "@/lib/db/models";
 import { cn } from "@/lib/utils";
 import { findBalanceDrift } from "@/lib/balance/detect-balance-drift";
 import { getAdminDashboardSummary } from "@/lib/billing/dashboard-summary";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { getCohortSettings } from "@/lib/cohorts";
-import { ArchivedCohortBanner } from "@/components/cohort/archived-cohort-banner";
 import { CollectionRateDonut } from "@/components/charts/collection-rate-donut";
 import { CollectionProgressBars } from "@/components/charts/collection-progress-bars";
 import { getActiveCollectionProgress } from "@/lib/reports/finance-charts";
+import { AdminPage } from "@/components/admin-ui/admin-page";
+import { AdminPageHeader } from "@/components/admin-ui/page-header";
+import { StatStrip } from "@/components/admin-ui/stat-strip";
+import { WorkQueue } from "@/components/admin-ui/work-queue";
+import { formatCohortLabel } from "@/lib/cohorts/label";
+import { getSettings } from "@/lib/settings/get-settings";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { TriangleAlertIcon } from "lucide-react";
 
 export default async function AdminDashboardPage({
   params,
@@ -50,6 +50,7 @@ export default async function AdminDashboardPage({
     dashboardSummary,
     cohortSettings,
     collectionProgress,
+    appSettings,
   ] =
     await Promise.all([
       PaymentModel.countDocuments({ groupId, status: "pending_review", collectionId: { $nin: await cancelledCollectionIds(groupId) } }),
@@ -60,6 +61,7 @@ export default async function AdminDashboardPage({
       getAdminDashboardSummary(groupId),
       getCohortSettings(groupId),
       getActiveCollectionProgress(groupId),
+      getSettings(),
     ]);
 
   // Ordered by how much each demands of the admin, not alphabetically. A tile with a
@@ -117,64 +119,99 @@ export default async function AdminDashboardPage({
   ];
 
   const needsAttention = tiles.filter((t) => t.tone !== "neutral" && t.count > 0);
+  const scope = {
+    kind: "cohort" as const,
+    cohortCode: cohort.cohortCode,
+    label: formatCohortLabel(cohort, appSettings.currentAcademicYear),
+    status: cohort.status,
+  };
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
-      <ArchivedCohortBanner status={cohort.status} />
-      <FadeIn>
-        <div className="flex flex-col gap-1">
-          <h1 className="font-heading text-h2 text-foreground">แดชบอร์ดแอดมิน</h1>
-          <p className="text-body-sm text-subtle-foreground">
-            {needsAttention.length > 0
-              ? `มีรายการค้างใน ${needsAttention.length} ประเภทงาน`
-              : "ไม่มีรายการค้างที่ต้องดำเนินการ"}
-          </p>
-        </div>
-      </FadeIn>
+    <AdminPage>
+      <AdminPageHeader
+        scope={scope}
+        crumbs={admin.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
+        title="แดชบอร์ดแอดมิน"
+        description={needsAttention.length > 0
+          ? `มีรายการค้างใน ${needsAttention.length} ประเภทงาน`
+          : "ไม่มีรายการค้างที่ต้องดำเนินการ"}
+        actions={(
+          <>
+            {cohort.status === "active" && (
+              <Link href={`${cohortPath}/collections/new`} className={cn(buttonVariants())}>
+                สร้างรายการเก็บเงิน
+              </Link>
+            )}
+            {cohort.status === "active" && (
+              <Link href={`${cohortPath}/collections#billing-cycles`} className={cn(buttonVariants({ variant: "outline" }))}>
+                รอบเก็บเงินประจำ
+              </Link>
+            )}
+          </>
+        )}
+      />
 
       {!cohortSettings.promptPayId && (
         <Alert className="border-warning/40 bg-warning/[0.08]">
           <TriangleAlertIcon className="text-warning-foreground" aria-hidden />
-          <div className="flex flex-col gap-1">
-            <AlertTitle>ยังไม่ได้ตั้งค่า PromptPay</AlertTitle>
+          <div className="flex min-w-0 flex-col gap-1">
+            <AlertTitle className="text-warning-foreground">ยังไม่ได้ตั้งค่า PromptPay</AlertTitle>
             <AlertDescription>
-              สมาชิกจะยังไม่เห็น QR รับเงินในหน้าชำระรายการ — <Link href={`${cohortPath}/settings#promptPayId`}>ตั้งค่า PromptPay</Link>
+              สมาชิกจะยังไม่เห็น QR รับเงินในหน้าชำระรายการ —{" "}
+              <Link className="font-medium text-accent underline-offset-4 hover:underline" href={`${cohortPath}/settings#promptPayId`}>ตั้งค่า PromptPay</Link>
             </AlertDescription>
           </div>
         </Alert>
       )}
 
-      <FadeIn delay={0.05}>
-        <Card>
-          <CardHeader>
-            <CardTitle>ภาพรวมการเงิน</CardTitle>
-            <CardDescription>รวมเฉพาะรายการชำระเงินในรายการเก็บเงินที่กำลังเปิดอยู่</CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <p className="text-body-sm text-subtle-foreground">ยอดที่คาดว่าจะได้รับ</p>
-              <MoneyAmount satang={dashboardSummary.totalExpectedSatang} className="text-h3 text-foreground" />
+      <FadeIn>
+        <section className="grid gap-6 @4xl/page:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] @4xl/page:items-start">
+          <StatStrip
+            elevated
+            label={`ภาพรวมการเงิน รุ่น ${cohort.cohortCode}`}
+            columns={2}
+            caption={`เฉพาะรุ่น ${cohort.cohortCode} · รวมเฉพาะรายการที่กำลังเปิด`}
+            items={[
+              { label: "ยอดที่คาดว่าจะได้รับ", value: <MoneyAmount satang={dashboardSummary.totalExpectedSatang} className="text-h2" /> },
+              { label: "ยอดที่ได้รับแล้ว", value: <MoneyAmount satang={dashboardSummary.totalPaidSatang} className="text-h2" />, tone: "positive" },
+              { label: "ยอดคงค้างสุทธิ", value: <MoneyAmount satang={dashboardSummary.totalOutstandingSatang} className="text-h2" />, tone: "attention" },
+              { label: "รายการเกินกำหนด", value: <span className="inline-flex items-baseline"><span className="font-money text-h2">{dashboardSummary.overdueCount.toLocaleString("th-TH")}</span>{" "}<span className="text-body-sm text-subtle-foreground">รายการ</span></span>, tone: dashboardSummary.overdueCount > 0 ? "urgent" : "neutral" },
+            ]}
+          />
+          <div className="flex min-w-0 flex-col gap-3">
+            <WorkQueue
+              title="งานที่ต้องทำ"
+              persistItems
+              items={tiles.filter((tile) => tile.tone !== "neutral").map((tile) => ({
+                href: tile.href,
+                icon: tile.icon,
+                label: tile.label,
+                description: tile.description,
+                count: tile.count,
+                tone: tile.tone,
+              }))}
+              emptyTitle="ไม่มีงานค้าง"
+              emptyDescription="ไม่มีงานที่ต้องดำเนินการในรุ่นนี้"
+            />
+            <div className="flex flex-wrap gap-x-4 gap-y-2 text-body-sm">
+              {tiles.filter((tile) => tile.tone === "neutral").map((tile) => (
+                <Link
+                  key={tile.label}
+                  href={tile.href}
+                  aria-label={`${tile.label} ${tile.count.toLocaleString("th-TH")} รายการ`}
+                  className="min-h-11 inline-flex items-center gap-1 text-accent underline-offset-4 hover:underline"
+                >
+                  <span>{tile.label}</span>
+                  <span aria-hidden="true" className="font-money tabular-nums">{tile.count.toLocaleString("th-TH")}</span>
+                </Link>
+              ))}
             </div>
-            <div>
-              <p className="text-body-sm text-subtle-foreground">ยอดที่ได้รับแล้ว</p>
-              <MoneyAmount satang={dashboardSummary.totalPaidSatang} className="text-h3 text-success-foreground" />
-            </div>
-            <div>
-              <p className="text-body-sm text-subtle-foreground">ยอดคงค้างสุทธิ</p>
-              <MoneyAmount satang={dashboardSummary.totalOutstandingSatang} className="text-h3 text-warning-foreground" />
-            </div>
-            <div>
-              <p className="text-body-sm text-subtle-foreground">รายการเกินกำหนด</p>
-              <p className={cn("font-money text-h3", dashboardSummary.overdueCount > 0 ? "text-destructive-hover" : "text-foreground")}>
-                {dashboardSummary.overdueCount.toLocaleString("th-TH")} รายการ
-              </p>
-            </div>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       </FadeIn>
 
-      <FadeIn delay={0.1}>
-        <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <FadeIn delay={0.05}>
+        <section className="grid gap-6 @4xl/page:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
           <CollectionRateDonut
             counts={dashboardSummary.statusCounts}
             paidSatang={dashboardSummary.totalPaidSatang}
@@ -184,94 +221,19 @@ export default async function AdminDashboardPage({
         </section>
       </FadeIn>
 
-      <StaggerList className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {tiles.map((tile) => {
-          const Icon = tile.icon;
-          const isWaiting = tile.count > 0 && tile.tone !== "neutral";
-          return (
-            <StaggerItem key={tile.label}>
-              <Pressable className="h-full">
-                <Link
-                  href={tile.href}
-                  className="group grid h-full grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-md border border-border bg-card p-4 transition-colors outline-none hover:border-primary hover:shadow-md focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 sm:grid-cols-2 sm:items-start sm:gap-x-4 sm:gap-y-4 sm:p-6"
-                >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "col-start-1 row-start-1 flex size-10 shrink-0 items-center justify-center rounded-md",
-                      isWaiting && tile.tone === "urgent"
-                        ? "bg-destructive/[0.10] text-destructive-hover"
-                        : isWaiting
-                          ? "bg-warning/[0.15] text-warning-foreground"
-                          : "bg-secondary text-subtle-foreground"
-                    )}
-                  >
-                    <Icon className="size-5" />
-                  </span>
-                  <span
-                    className={cn(
-                      "col-start-3 row-start-1 justify-self-end font-money text-h2 leading-none sm:col-start-2 sm:row-start-1 sm:text-h1",
-                      isWaiting && tile.tone === "urgent"
-                        ? "text-destructive-hover"
-                        : isWaiting
-                          ? "text-warning-foreground"
-                          : "text-foreground"
-                    )}
-                  >
-                    {tile.count}
-                  </span>
-                  <div className="col-start-2 row-start-1 flex min-w-0 flex-col gap-1 sm:col-span-2 sm:col-start-1 sm:row-start-2">
-                    <span className="font-heading text-h4 text-foreground">{tile.label}</span>
-                    <span className="text-body-sm text-subtle-foreground">{tile.description}</span>
-                    <span className="mt-1 inline-flex items-center gap-1 text-body-sm font-medium text-accent">
-                      เปิดดู
-                      <ChevronRightIcon
-                        className="size-4 transition-transform group-hover:translate-x-0.5"
-                        aria-hidden
-                      />
-                    </span>
-                  </div>
-                </Link>
-              </Pressable>
-            </StaggerItem>
-          );
-        })}
-      </StaggerList>
-
-      <FadeIn delay={0.2}>
-        <Card>
-          <CardHeader>
-            <CardTitle>ทางลัด</CardTitle>
-            <CardDescription>งานที่ทำบ่อย</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            {cohort.status === "active" && (
-              <Link href={`${cohortPath}/collections/new`} className={cn(buttonVariants())}>
-                สร้างรายการเก็บเงิน
-              </Link>
-            )}
-            <Link href={`${cohortPath}/students`} className={cn(buttonVariants({ variant: "outline" }))}>
-              ดูรายชื่อนักศึกษา
+      <div className="flex flex-col gap-2">
+        <h2 className="font-heading text-h4 text-foreground">ทางลัด</h2>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`${cohortPath}/students`} className={cn(buttonVariants({ variant: "outline" }))}>ดูรายชื่อนักศึกษา</Link>
+          <Link href={`${cohortPath}/settings`} className={cn(buttonVariants({ variant: "outline" }))}>ตั้งค่ารุ่น</Link>
+          {admin.isSuperAdmin && (
+            <Link href="/admin/system/students" className={cn(buttonVariants({ variant: "outline" }))}>
+              <UploadIcon aria-hidden />จัดการนักศึกษาทั้งหมด
             </Link>
-            <Link href={`${cohortPath}/settings`} className={cn(buttonVariants({ variant: "outline" }))}>
-              ตั้งค่ารุ่น
-            </Link>
-            {cohort.status === "active" && (
-              <Link href={`${cohortPath}/collections`} className={cn(buttonVariants({ variant: "outline" }))}>
-                <PlayCircleIcon aria-hidden />
-                รันรอบที่ถึงกำหนด
-              </Link>
-            )}
-            {admin.isSuperAdmin && (
-              <Link href="/admin/system/students" className={cn(buttonVariants({ variant: "outline" }))}>
-                <UploadIcon aria-hidden />
-                จัดการนักศึกษาทั้งหมด
-              </Link>
-            )}
-          </CardContent>
-        </Card>
-      </FadeIn>
-    </main>
+          )}
+        </div>
+      </div>
+    </AdminPage>
   );
 }
 

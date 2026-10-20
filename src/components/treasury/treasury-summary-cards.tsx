@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 export function TreasurySummaryCards({ summary }: { summary: TreasurySummary }) {
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(18rem,0.85fr)]">
+      <div className="grid gap-4 @4xl/page:grid-cols-[minmax(0,1.15fr)_minmax(18rem,0.85fr)]">
         <Card variant="elevated" className="h-full">
           <CardHeader className="gap-4">
             <div className="flex items-start gap-3">
@@ -45,7 +45,7 @@ export function TreasurySummaryCards({ summary }: { summary: TreasurySummary }) 
           </CardContent>
         </Card>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+        <div className="grid gap-4 @4xl/page:grid-cols-1 sm:grid-cols-2">
           <SummaryCard
             title="รายรับทั้งหมด"
             description="รวมยอดยกมา เงินที่จ่ายจริง และรายรับที่บันทึกเอง"
@@ -63,7 +63,7 @@ export function TreasurySummaryCards({ summary }: { summary: TreasurySummary }) 
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 @4xl/page:grid-cols-3">
         <SummaryCard
           title="เงินที่รับจากสมาชิก"
           description="ยอดชำระที่อนุมัติแล้วเท่านั้น"
@@ -144,7 +144,7 @@ function SummaryCard({
           <CardDescription>{description}</CardDescription>
         </div>
       </CardHeader>
-      <CardContent className="mt-auto pt-1">
+      <CardContent className="mt-auto pt-1 text-right">
         <MoneyAmount
           satang={amountSatang}
           className={cn(

@@ -1,15 +1,21 @@
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import Link from "next/link";
+import { MailIcon } from "lucide-react";
 import { NotificationStatusBadge } from "@/components/ui/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, NotificationJobModel } from "@/lib/db/models";
 import { formatDateTime } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import type { NotificationJobStatus, NotificationJobType } from "@/lib/constants";
-import { ArchivedCohortBanner } from "@/components/cohort/archived-cohort-banner";
+import { AdminPage } from "@/components/admin-ui/admin-page";
+import { AdminPageHeader } from "@/components/admin-ui/page-header";
+import { DataPanel } from "@/components/admin-ui/data-panel";
+import { RowCard, RowCardList } from "@/components/admin-ui/responsive-rows";
+import { EmptyState } from "@/components/ui/empty-state";
+import { getSettings } from "@/lib/settings/get-settings";
+import { formatCohortLabel } from "@/lib/cohorts/label";
 
 const ERROR_MESSAGES: Record<string, string> = {
   "not-found": "ไม่พบรายการแจ้งเตือน",
@@ -50,7 +56,7 @@ export default async function AdminNotificationsPage({
   }>;
 }) {
   const { cohort: cohortCode } = await params;
-  const { cohort, groupId } = await requireCohortAdminPage(cohortCode);
+  const { cohort, groupId, user } = await requireCohortAdminPage(cohortCode);
   const pagePath = `/admin/${cohortCode}/notifications`;
   const {
     status,
@@ -66,118 +72,134 @@ export default async function AdminNotificationsPage({
 
   await dbConnect();
   const filter: Record<string, unknown> = { groupId, ...(status ? { status } : {}) };
-  const jobs = await NotificationJobModel.find(filter).sort({ createdAt: -1 }).limit(200).lean();
+  const [jobs, settings] = await Promise.all([
+    NotificationJobModel.find(filter).sort({ createdAt: -1 }).limit(200).lean(),
+    getSettings(),
+  ]);
 
   const collectionIds = jobs.map((j) => j.collectionId).filter((id): id is NonNullable<typeof id> => !!id);
   const collections = await CollectionModel.find({ _id: { $in: collectionIds }, groupId }, { title: 1 }).lean();
   const collectionTitleById = new Map(collections.map((c) => [String(c._id), c.title]));
+  const scope = {
+    kind: "cohort" as const,
+    cohortCode: cohort.cohortCode,
+    label: formatCohortLabel(cohort, settings.currentAcademicYear),
+    status: cohort.status,
+  };
+  const filterToolbar = (
+    <nav aria-label="ตัวกรองสถานะการแจ้งเตือน" className="flex flex-wrap gap-2">
+      {STATUS_FILTERS.map((filterOption) => (
+        <Link
+          key={filterOption.value}
+          href={filterOption.value ? `${pagePath}?status=${filterOption.value}` : pagePath}
+          aria-current={status === filterOption.value || (!status && filterOption.value === "") ? "page" : undefined}
+          className={cn(buttonVariants({
+            size: "sm",
+            variant: status === filterOption.value || (!status && filterOption.value === "") ? "default" : "outline",
+          }))}
+        >
+          {filterOption.label}
+        </Link>
+      ))}
+    </nav>
+  );
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
-      <ArchivedCohortBanner status={cohort.status} />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-heading text-h2 text-foreground">บันทึกการแจ้งเตือน</h1>
-        <form action={`/api/admin/${cohortCode}/notifications/process`} method="POST">
-          <Button type="submit" variant="outline">
-            ประมวลผลคิวตอนนี้
-          </Button>
-        </form>
-      </div>
+    <AdminPage>
+      <AdminPageHeader
+        scope={scope}
+        crumbs={user.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
+        title="บันทึกการแจ้งเตือน"
+        description={`เฉพาะรุ่น ${cohort.cohortCode} · แสดง ${jobs.length} รายการล่าสุด`}
+        actions={(
+          <form action={`/api/admin/${cohortCode}/notifications/process`} method="POST">
+            <Button type="submit" variant="outline">ประมวลผลคิวตอนนี้</Button>
+          </form>
+        )}
+      />
 
-      {error && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {ERROR_MESSAGES[error] ?? "เกิดข้อผิดพลาด กรุณาลองใหม่"}
-        </div>
-      )}
+      {error && <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-body-sm text-destructive">{ERROR_MESSAGES[error] ?? "เกิดข้อผิดพลาด กรุณาลองใหม่"}</div>}
       {processed !== undefined && (
-        <div className="rounded-lg border border-primary/30 bg-primary/10 px-4 py-3 text-sm">
+        <div role="status" className="rounded-md border border-primary/30 bg-primary/10 px-4 py-3 text-body-sm">
           ประมวลผล {claimed} รายการ — ส่งสำเร็จ {sent} รายการ, ล้มเหลว {failed} รายการ, ยกเลิก {cancelled} รายการ
-          {sendingDisabled && (
-            <p className="mt-1 text-destructive">
-              การส่งอีเมลถูกปิดใช้งานอยู่ (ตั้งค่า) จึงไม่มีรายการถูกส่งจริง เปิดใช้งาน &quot;เปิดใช้งานการส่งอีเมล&quot; ที่หน้าตั้งค่าก่อน
-            </p>
-          )}
-          {budgetExhausted && (
-            <p className="mt-1 text-warning-foreground">
-              หมดเวลาประมวลผลรอบนี้ ยังมีงานค้าง ระบบจะทำต่อในรอบถัดไป
-            </p>
-          )}
+          {sendingDisabled && <p className="mt-1 text-destructive">การส่งอีเมลถูกปิดใช้งานอยู่ (ตั้งค่า) จึงไม่มีรายการถูกส่งจริง เปิดใช้งาน &quot;เปิดใช้งานการส่งอีเมล&quot; ที่หน้าตั้งค่าก่อน</p>}
+          {budgetExhausted && <p className="mt-1 text-warning-foreground">หมดเวลาประมวลผลรอบนี้ ยังมีงานค้าง ระบบจะทำต่อในรอบถัดไป</p>}
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        {STATUS_FILTERS.map((f) => (
-          <Link
-            key={f.value}
-            href={f.value ? `${pagePath}?status=${f.value}` : pagePath}
-            className={cn(
-              buttonVariants({
-                size: "sm",
-                variant: status === f.value || (!status && f.value === "") ? "default" : "outline",
-              })
-            )}
-          >
-            {f.label}
-          </Link>
-        ))}
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>รายการแจ้งเตือน ({jobs.length})</CardTitle>
-          <CardDescription>รายการที่ล้มเหลวหลังส่งครบ 3 ครั้งสามารถลองส่งใหม่ได้</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>ผู้รับ</TableHead>
-                <TableHead>ประเภท</TableHead>
-                <TableHead>รายการที่เกี่ยวข้อง</TableHead>
-                <TableHead>สถานะ</TableHead>
-                <TableHead>ครั้งที่ส่ง</TableHead>
-                <TableHead>ข้อผิดพลาดล่าสุด</TableHead>
-                <TableHead>วันที่สร้าง</TableHead>
-                <TableHead className="text-right">การดำเนินการ</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+      <DataPanel
+        title="รายการแจ้งเตือน"
+        count={jobs.length}
+        description="รายการที่ล้มเหลวหลังส่งครบ 3 ครั้งสามารถลองส่งใหม่ได้"
+        toolbar={filterToolbar}
+        footer={`เฉพาะรุ่น ${cohort.cohortCode}`}
+      >
+        {jobs.length === 0 ? (
+          <EmptyState icon={MailIcon} title="ไม่พบรายการแจ้งเตือน" description="ยังไม่มีรายการในสถานะนี้" />
+        ) : (
+          <>
+            <div className="hidden @2xl/page:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>ผู้รับ</TableHead>
+                    <TableHead>ประเภท</TableHead>
+                    <TableHead>รายการที่เกี่ยวข้อง</TableHead>
+                    <TableHead>สถานะ</TableHead>
+                    <TableHead className="text-right">ครั้งที่ส่ง</TableHead>
+                    <TableHead>ข้อผิดพลาดล่าสุด</TableHead>
+                    <TableHead>วันที่สร้าง</TableHead>
+                    <TableHead className="text-right">การดำเนินการ</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {jobs.map((job) => (
+                    <TableRow key={String(job._id)}>
+                      <TableCell className="max-w-56 break-all">{job.recipientEmail}</TableCell>
+                      <TableCell>{TYPE_LABELS[job.type as NotificationJobType]}</TableCell>
+                      <TableCell>{job.collectionId ? (collectionTitleById.get(String(job.collectionId)) ?? "—") : "—"}</TableCell>
+                      <TableCell><NotificationStatusBadge status={job.status as NotificationJobStatus} /></TableCell>
+                      <TableCell className="text-right font-money">{job.attempts}/{job.maxAttempts}</TableCell>
+                      <TableCell className="max-w-64 break-words text-destructive" title={job.lastError ?? undefined}>{job.lastError ?? "—"}</TableCell>
+                      <TableCell>{formatDateTime(job.createdAt)}</TableCell>
+                      <TableCell className="text-right">
+                        <RetryAction job={job} cohortCode={cohortCode} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+            <RowCardList className="@2xl/page:hidden">
               {jobs.map((job) => (
-                <TableRow key={String(job._id)}>
-                  <TableCell>{job.recipientEmail}</TableCell>
-                  <TableCell>{TYPE_LABELS[job.type as NotificationJobType]}</TableCell>
-                  <TableCell>
-                    {job.collectionId ? (collectionTitleById.get(String(job.collectionId)) ?? "-") : "-"}
-                  </TableCell>
-                  <TableCell>
-                    <NotificationStatusBadge status={job.status as NotificationJobStatus} />
-                  </TableCell>
-                  <TableCell>
-                    {job.attempts}/{job.maxAttempts}
-                  </TableCell>
-                  <TableCell className="max-w-64 truncate text-destructive" title={job.lastError ?? undefined}>
-                    {job.lastError ?? "-"}
-                  </TableCell>
-                  <TableCell>{formatDateTime(job.createdAt)}</TableCell>
-                  <TableCell className="text-right">
-                    {(job.status === "failed" ||
-                      job.status === "cancelled" ||
-                      (job.status === "processing" &&
-                        (!job.leaseExpiresAt ||
-                          job.leaseExpiresAt <= new Date()))) && (
-                      <form action={`/api/admin/${cohortCode}/notifications/${job._id}/retry`} method="POST">
-                        <Button type="submit" size="sm" variant="outline">
-                          ลองส่งใหม่
-                        </Button>
-                      </form>
-                    )}
-                  </TableCell>
-                </TableRow>
+                <RowCard
+                  key={String(job._id)}
+                  title={job.recipientEmail}
+                  subtitle={`${TYPE_LABELS[job.type as NotificationJobType]} · ${job.collectionId ? (collectionTitleById.get(String(job.collectionId)) ?? "—") : "—"} · ${formatDateTime(job.createdAt)}`}
+                  status={<NotificationStatusBadge status={job.status as NotificationJobStatus} />}
+                >
+                  <div className="flex flex-col gap-2 text-body-sm">
+                    <span className="text-caption text-subtle-foreground">ครั้งที่ส่ง {job.attempts}/{job.maxAttempts}</span>
+                    {job.lastError && <p className="break-words text-caption text-destructive">{job.lastError}</p>}
+                    <RetryAction job={job} cohortCode={cohortCode} />
+                  </div>
+                </RowCard>
               ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-    </main>
+            </RowCardList>
+          </>
+        )}
+      </DataPanel>
+    </AdminPage>
+  );
+}
+
+function RetryAction({ job, cohortCode }: { job: { _id: unknown; status: string; leaseExpiresAt?: Date | null }; cohortCode: string }) {
+  const retryable = job.status === "failed" || job.status === "cancelled" ||
+    (job.status === "processing" && (!job.leaseExpiresAt || job.leaseExpiresAt <= new Date()));
+  if (!retryable) return null;
+  return (
+    <form action={`/api/admin/${cohortCode}/notifications/${job._id}/retry`} method="POST">
+      <Button type="submit" size="sm" variant="outline">ลองส่งใหม่</Button>
+    </form>
   );
 }

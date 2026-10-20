@@ -4,8 +4,9 @@ import { getSettings } from "@/lib/settings/get-settings";
 import { getCohortSettings } from "@/lib/cohorts";
 import { DEFAULT_CYCLE_SEND_TIME } from "@/lib/constants";
 import { satangToBaht } from "@/lib/validation/amount";
-import { CohortBadge } from "@/components/cohort/cohort-badge";
-import { ArchivedCohortBanner } from "@/components/cohort/archived-cohort-banner";
+import { AdminPage } from "@/components/admin-ui/admin-page";
+import { AdminPageHeader } from "@/components/admin-ui/page-header";
+import { formatCohortLabel } from "@/lib/cohorts/label";
 
 export default async function AdminSettingsPage({ params }: { params: Promise<{ cohort: string }> }) {
   const { cohort: cohortCode } = await params;
@@ -28,15 +29,21 @@ export default async function AdminSettingsPage({ params }: { params: Promise<{ 
     defaultUrgentDueBehavior: cohortSettings.defaultUrgentDueBehavior === "tomorrow" ? "tomorrow" : "today",
     treasuryOpeningBalanceBaht: satangToBaht(cohortSettings.treasuryOpeningBalanceSatang ?? 0),
   };
+  const scope = {
+    kind: "cohort" as const,
+    cohortCode: cohort.cohortCode,
+    label: formatCohortLabel(cohort, systemSettings.currentAcademicYear),
+    status: cohort.status,
+  };
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
-      <ArchivedCohortBanner status={cohort.status} />
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-heading text-h2 text-foreground">ตั้งค่ารุ่น</h1>
-        <CohortBadge cohort={cohort} currentAcademicYear={systemSettings.currentAcademicYear} />
-      </div>
+    <AdminPage width="form">
+      <AdminPageHeader
+        scope={scope}
+        title="ตั้งค่ารุ่น"
+        description={`มีผลเฉพาะรุ่น ${cohort.cohortCode} · บันทึกประวัติการเปลี่ยนแปลง`}
+      />
       <SettingsForm initial={initial} cohortCode={cohortCode} />
-    </main>
+    </AdminPage>
   );
 }

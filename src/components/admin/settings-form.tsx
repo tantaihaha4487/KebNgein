@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ClockIcon, ZapIcon } from "lucide-react";
+import { ClockIcon, MailIcon, ZapIcon } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -16,7 +16,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -27,10 +26,13 @@ import {
   OPTIONAL_PLACEHOLDERS,
   REQUIRED_PLACEHOLDERS,
   renderEmailTemplate,
+  SAMPLE_PLACEHOLDER_VALUES,
   validateEmailTemplate,
 } from "@/lib/email/template";
 import { maskPromptPayId, validatePromptPayId } from "@/lib/validation/promptpay-id";
 import { isValidAmountBaht } from "@/lib/validation/amount";
+import { DataPanel } from "@/components/admin-ui/data-panel";
+import { StickyActionBar } from "@/components/admin-ui/sticky-action-bar";
 
 export type SettingsFormValues = {
   promptPayId: string;
@@ -73,6 +75,7 @@ export function SettingsForm({
     values.sendCycleNoticesInstantly || /^([01]\d|2[0-3]):[0-5]\d$/.test(values.defaultCycleSendTime);
   const openingBalanceValid = isValidAmountBaht(values.treasuryOpeningBalanceBaht) && values.treasuryOpeningBalanceBaht >= 0;
   const canSave = promptPayResult.valid && templateResult.valid && sendTimeValid && openingBalanceValid;
+  const hasChanges = (Object.keys(values) as (keyof SettingsFormValues)[]).some((key) => values[key] !== initial[key]);
 
   function set<K extends keyof SettingsFormValues>(key: K, value: SettingsFormValues[K]) {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -115,12 +118,8 @@ export function SettingsForm({
 
   return (
     <div className="flex flex-col gap-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>PromptPay</CardTitle>
-          <CardDescription>ใช้สำหรับสร้าง QR รับเงินทุกรายการเก็บเงิน การเปลี่ยนแปลงต้องยืนยันก่อนบันทึก</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+      <DataPanel title="PromptPay" description="ใช้สำหรับสร้าง QR รับเงินทุกรายการเก็บเงิน การเปลี่ยนแปลง PromptPay ต้องยืนยันก่อนบันทึก">
+        <div className="flex flex-col gap-4 p-4 sm:p-6">
           <div className="flex flex-col gap-2">
             <Label htmlFor="promptPayId">PromptPay ID</Label>
             <Input
@@ -131,26 +130,22 @@ export function SettingsForm({
               aria-invalid={!promptPayResult.valid}
             />
             {!promptPayResult.valid ? (
-              <p className="text-sm text-destructive">{promptPayResult.error}</p>
+              <p className="text-body-sm text-destructive">{promptPayResult.error}</p>
             ) : promptPayResult.value === "" ? (
-              <p className="text-sm text-muted-foreground">ยังไม่ได้ตั้งค่า PromptPay ID — ระบบจะสร้าง QR รับเงินไม่ได้จนกว่าจะตั้งค่า</p>
+              <p className="text-body-sm text-subtle-foreground">ยังไม่ได้ตั้งค่า PromptPay ID — ระบบจะสร้าง QR รับเงินไม่ได้จนกว่าจะตั้งค่า</p>
             ) : (
-              <p className="text-sm text-muted-foreground">ตัวอย่างที่ปิดบัง: {maskPromptPayId(promptPayResult.value)}</p>
+              <p className="text-body-sm text-subtle-foreground">ตัวอย่างที่ปิดบัง: {maskPromptPayId(promptPayResult.value)}</p>
             )}
           </div>
           <PromptPayQrPreview
             promptPayId={promptPayResult.valid ? promptPayResult.value : ""}
             unsaved={promptPayChanged}
           />
-        </CardContent>
-      </Card>
+        </div>
+      </DataPanel>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>เทมเพลตอีเมล</CardTitle>
-          <CardDescription>ใช้สำหรับแจ้งเตือนรายการเก็บเงินทุกครั้ง ตัวแปรที่ไม่รู้จักจะบันทึกไม่ได้</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+      <DataPanel title="เทมเพลตอีเมล" description="ตรวจสอบเนื้อหาอีเมลและการแจ้งแอดมินเมื่อมีสลิปใหม่">
+        <div className="flex flex-col gap-4 p-4 sm:p-6">
           <div className="flex flex-col gap-2">
             <Label htmlFor="emailTemplateSubject">หัวข้ออีเมล</Label>
             <Input
@@ -172,7 +167,7 @@ export function SettingsForm({
           </div>
 
           {!templateResult.valid && (
-            <ul className="flex flex-col gap-1 text-sm text-destructive">
+            <ul className="flex flex-col gap-1 text-body-sm text-destructive">
               {templateResult.errors.map((error) => (
                 <li key={`${error.type}-${error.placeholder}`}>{formatEmailTemplateError(error)}</li>
               ))}
@@ -180,7 +175,7 @@ export function SettingsForm({
           )}
 
           <div className="flex flex-col gap-2">
-            <p className="text-sm font-medium">ตัวแปรที่ใช้ได้</p>
+            <p className="text-body-sm font-medium">ตัวแปรที่ใช้ได้</p>
             <div className="flex flex-wrap gap-1.5">
               {REQUIRED_PLACEHOLDERS.map((p) => (
                 <Badge key={p} variant="default">{`{${p}}`}</Badge>
@@ -189,26 +184,91 @@ export function SettingsForm({
                 <Badge key={p} variant="outline">{`{${p}}`}</Badge>
               ))}
             </div>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-body-sm text-subtle-foreground">
               {"{creditApplied}"} คือเครดิตคงเหลือที่ถูกนำมาหักลบยอดรอบนี้ และ {"{carriedDebt}"}{" "}
               คือยอดค้างชำระจากรอบก่อนที่ถูกนำมาบวกเพิ่ม ทั้งสองค่าเป็นจำนวนบวกเสมอ และมีได้ครั้งละอย่างเดียว
             </p>
           </div>
 
-          <div className="flex flex-col gap-2 rounded-lg border bg-muted/30 p-3">
-            <p className="text-sm font-medium">ตัวอย่างอีเมล (ใช้ข้อมูลตัวอย่าง)</p>
-            <p className="text-sm font-semibold">{preview.subject}</p>
-            <p className="whitespace-pre-wrap text-sm text-muted-foreground">{preview.body}</p>
+          <div className="overflow-hidden rounded-xl border border-border bg-muted/30">
+            <div className="flex items-center justify-between gap-3 border-b border-border bg-card px-4 py-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <MailIcon className="size-4 shrink-0 text-subtle-foreground" aria-hidden />
+                <p className="truncate text-body-sm font-medium">ตัวอย่างอีเมล</p>
+              </div>
+              <Badge variant="outline">ข้อมูลตัวอย่าง</Badge>
+            </div>
+            <div className="p-4 sm:p-6">
+              <article className="mx-auto w-full max-w-2xl overflow-hidden rounded-lg border border-border border-t-4 border-t-primary bg-card">
+                <header className="border-b border-border px-5 py-4">
+                  <p className="text-body-sm font-semibold text-foreground">KebNgein <span className="font-normal text-subtle-foreground">· เก็บเงิน</span></p>
+                  <p className="mt-2 text-caption text-subtle-foreground">ถึง: สมชาย ใจดี</p>
+                  <p className="mt-4 text-caption text-subtle-foreground">หัวข้ออีเมล</p>
+                  <h3 className="mt-1 break-words font-heading text-h3 text-foreground">{preview.subject}</h3>
+                </header>
+                <div className="flex flex-col gap-4 p-5">
+                  <div>
+                    <p className="text-caption font-medium text-subtle-foreground">รายการเก็บเงินใหม่</p>
+                    <p className="mt-1 font-heading text-body font-semibold text-foreground">{SAMPLE_PLACEHOLDER_VALUES.collectionTitle}</p>
+                  </div>
+                  <div className="flex flex-col gap-3 rounded-lg bg-muted/40 p-4 text-body-sm text-foreground">
+                    {preview.body.split(/\n{2,}/).map((paragraph, index) => (
+                      <p key={index} className="whitespace-pre-wrap break-words">{paragraph}</p>
+                    ))}
+                  </div>
+                  <div className="rounded-md bg-primary px-4 py-3 text-center text-body-sm font-semibold text-primary-foreground">
+                    ดูรายการและอัปโหลดสลิป
+                  </div>
+                </div>
+                <footer className="border-t border-border px-5 py-3 text-center text-caption text-subtle-foreground">
+                  KebNgein · อีเมลแจ้งเตือนจากระบบ
+                </footer>
+              </article>
+            </div>
           </div>
-        </CardContent>
-      </Card>
+          <SettingToggle
+            label="แจ้งเตือนแอดมินเมื่อมีการส่งสลิป"
+            description="ส่งอีเมลแจ้งแอดมินทุกครั้งที่สมาชิกอัปโหลดสลิปใหม่"
+            checked={values.adminSlipEmailsEnabled}
+            onChange={(v) => set("adminSlipEmailsEnabled", v)}
+          />
+        </div>
+      </DataPanel>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>ค่าเริ่มต้นของรุ่น</CardTitle>
-          <CardDescription>กำหนดเวลาและวันครบกำหนดที่ใช้เป็นค่าเริ่มต้นในแบบฟอร์ม</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+      <DataPanel title="การเก็บเงิน" description="กำหนดวันครบกำหนดและการแจ้งเตือนของรายการเก็บเงิน">
+        <div className="flex flex-col gap-4 p-4 sm:p-6">
+          <CycleNoticeTimingSetting
+            instant={values.sendCycleNoticesInstantly}
+            time={values.defaultCycleSendTime}
+            onInstantChange={(v) => set("sendCycleNoticesInstantly", v)}
+            onTimeChange={(v) => set("defaultCycleSendTime", v)}
+          />
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="defaultUrgentDueBehavior">วันครบกำหนดเริ่มต้นของรายการเร่งด่วน</Label>
+            <select
+              id="defaultUrgentDueBehavior"
+              value={values.defaultUrgentDueBehavior}
+              onChange={(event) => set("defaultUrgentDueBehavior", event.target.value as SettingsFormValues["defaultUrgentDueBehavior"])}
+              className="h-11 w-full rounded-md border border-input bg-background px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 md:text-body-sm"
+            >
+              <option value="today">วันนี้</option>
+              <option value="tomorrow">พรุ่งนี้</option>
+            </select>
+            <p className="text-caption text-subtle-foreground">ใช้เป็นวันที่เริ่มต้นในแบบฟอร์ม ผู้สร้างยังเลือกวันอื่นได้ก่อนยืนยัน</p>
+          </div>
+
+          <SettingToggle
+            label="รวมแอดมินในรายการเก็บเงิน"
+            description="แอดมินจะถูกเรียกเก็บเงินเหมือนสมาชิกทั่วไปด้วย เฉพาะแอดมินที่เชื่อมรหัสนักศึกษาแล้วเท่านั้น (ตรวจสอบได้ที่หน้าจัดการสมาชิก)"
+            checked={values.includeAdminsInCollections}
+            onChange={(v) => set("includeAdminsInCollections", v)}
+          />
+        </div>
+      </DataPanel>
+
+      <DataPanel title="กองกลาง" description="กำหนดยอดเริ่มต้นของกองกลางรุ่นนี้">
+        <div className="flex flex-col gap-4 p-4 sm:p-6">
           <div className="flex flex-col gap-2">
             <Label htmlFor="treasuryOpeningBalanceBaht">ยอดยกมา (฿)</Label>
             <Input
@@ -227,47 +287,14 @@ export function SettingsForm({
             )}
             <p className="text-caption text-subtle-foreground">เงินคงเหลือจากก่อนเริ่มใช้ระบบกองกลาง</p>
           </div>
-          <CycleNoticeTimingSetting
-            instant={values.sendCycleNoticesInstantly}
-            time={values.defaultCycleSendTime}
-            onInstantChange={(v) => set("sendCycleNoticesInstantly", v)}
-            onTimeChange={(v) => set("defaultCycleSendTime", v)}
-          />
+        </div>
+      </DataPanel>
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="defaultUrgentDueBehavior">วันครบกำหนดเริ่มต้นของรายการเร่งด่วน</Label>
-            <select
-              id="defaultUrgentDueBehavior"
-              value={values.defaultUrgentDueBehavior}
-              onChange={(event) => set("defaultUrgentDueBehavior", event.target.value as SettingsFormValues["defaultUrgentDueBehavior"])}
-              className="h-11 w-full rounded-md border border-input bg-background px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 md:text-sm"
-            >
-              <option value="today">วันนี้</option>
-              <option value="tomorrow">พรุ่งนี้</option>
-            </select>
-            <p className="text-caption text-subtle-foreground">ใช้เป็นวันที่เริ่มต้นในแบบฟอร์ม ผู้สร้างยังเลือกวันอื่นได้ก่อนยืนยัน</p>
-          </div>
-
-          <SettingToggle
-            label="รวมแอดมินในรายการเก็บเงิน"
-            description="แอดมินจะถูกเรียกเก็บเงินเหมือนสมาชิกทั่วไปด้วย เฉพาะแอดมินที่เชื่อมรหัสนักศึกษาแล้วเท่านั้น (ตรวจสอบได้ที่หน้าจัดการสมาชิก)"
-            checked={values.includeAdminsInCollections}
-            onChange={(v) => set("includeAdminsInCollections", v)}
-          />
-          <SettingToggle
-            label="แจ้งเตือนแอดมินเมื่อมีการส่งสลิป"
-            description="ส่งอีเมลแจ้งแอดมินทุกครั้งที่สมาชิกอัปโหลดสลิปใหม่"
-            checked={values.adminSlipEmailsEnabled}
-            onChange={(v) => set("adminSlipEmailsEnabled", v)}
-          />
-        </CardContent>
-      </Card>
-
-      <div className="flex justify-end">
-        <Button onClick={handleSaveClick} disabled={saving || !canSave}>
-          บันทึกการตั้งค่า
-        </Button>
-      </div>
+      <StickyActionBar open={hasChanges} anchor="bottom" label="การบันทึกการตั้งค่ารุ่น">
+        <span className="min-w-0 flex-1 px-1 text-body-sm text-foreground">มีการเปลี่ยนแปลงที่ยังไม่บันทึก</span>
+        <Button type="button" variant="ghost" onClick={() => setValues(initial)} disabled={saving}>คืนค่า</Button>
+        <Button type="button" onClick={handleSaveClick} disabled={saving || !canSave}>บันทึกการตั้งค่า</Button>
+      </StickyActionBar>
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
@@ -315,16 +342,16 @@ function CycleNoticeTimingSetting({
   const validTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border p-3">
+    <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-3">
       <div className="flex items-center justify-between gap-4">
         <div className="flex flex-col gap-0.5">
           {/* A <Label htmlFor> would name the wrong element: Base UI's Switch puts `id` on an
               aria-hidden proxy input, not on the role="switch" button. aria-labelledby names
               the button itself — the same reason SettingToggle uses plain spans. */}
-          <span id="cycle-send-timing-label" className="text-sm font-medium">
+          <span id="cycle-send-timing-label" className="text-body-sm font-medium">
             ส่งอีเมลรอบเก็บเงินอัตโนมัติทันที
           </span>
-          <span id="cycle-send-timing-description" className="text-sm text-muted-foreground">
+          <span id="cycle-send-timing-description" className="text-body-sm text-subtle-foreground">
             มีผลกับรายการที่ระบบสร้างจากรอบประจำเท่านั้น รายการเร่งด่วนจะส่งทันทีเสมอ
           </span>
         </div>
@@ -337,12 +364,12 @@ function CycleNoticeTimingSetting({
       </div>
 
       {instant ? (
-        <p className="flex items-start gap-2 text-sm text-muted-foreground">
+        <p className="flex items-start gap-2 text-body-sm text-subtle-foreground">
           <ZapIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
           อีเมลจะถูกส่งทันทีที่ระบบสร้างรายการ (ตรวจคิวทุก 5 นาที)
         </p>
       ) : (
-        <div className="flex flex-col gap-2 border-t pt-3">
+        <div className="flex flex-col gap-2 border-t border-border pt-3">
           <Label htmlFor="defaultCycleSendTime">เวลาส่ง (เวลาไทย)</Label>
           <Input
             id="defaultCycleSendTime"
@@ -356,13 +383,13 @@ function CycleNoticeTimingSetting({
             aria-invalid={!validTime}
           />
           {validTime ? (
-            <p className="flex items-start gap-2 text-sm text-muted-foreground">
+            <p className="flex items-start gap-2 text-body-sm text-subtle-foreground">
               <ClockIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
               อีเมลจะรอส่งเวลา {time} น. ของวันที่ระบบสร้างรายการ ถ้าสร้างหลังเวลานั้นแล้ว จะส่งเวลา {time} น.
               ของวันถัดไป
             </p>
           ) : (
-            <p className="text-sm text-destructive">กรุณาระบุเวลาในรูปแบบ HH:MM</p>
+            <p className="text-body-sm text-destructive">กรุณาระบุเวลาในรูปแบบ HH:MM</p>
           )}
         </div>
       )}
@@ -382,10 +409,10 @@ function SettingToggle({
   onChange: (value: boolean) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+    <div className="flex items-center justify-between gap-4 rounded-md border border-border bg-card p-3">
       <div className="flex flex-col gap-0.5">
-        <span className="text-sm font-medium">{label}</span>
-        <span className="text-sm text-muted-foreground">{description}</span>
+        <span className="text-body-sm font-medium">{label}</span>
+        <span className="text-body-sm text-subtle-foreground">{description}</span>
       </div>
       <Switch checked={checked} onCheckedChange={onChange} />
     </div>

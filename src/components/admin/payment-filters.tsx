@@ -90,14 +90,14 @@ export function PaymentFilters({
 
       <div
         id="payment-filters-panel"
-        className={`flex flex-col gap-4 rounded-md border border-border bg-card p-4 md:p-6 ${filtersOpen ? "" : "hidden md:flex"}`}
+        className={`flex w-full flex-col gap-4 rounded-md border border-border bg-card p-4 md:p-6 ${filtersOpen ? "" : "hidden md:flex"}`}
       >
-        <div className="flex flex-wrap items-end gap-4">
-          <div className="flex w-full flex-col gap-2 sm:w-auto">
+        <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)_minmax(0,1.6fr)]">
+          <div className="flex w-full min-w-0 flex-col gap-2">
             <Label htmlFor="filter-status">สถานะ</Label>
             <select
               id="filter-status"
-              className={SELECT_CLASS}
+              className={`${SELECT_CLASS} w-full`}
               value={values.status}
               onChange={(e) => apply({ ...values, status: e.target.value })}
             >
@@ -109,11 +109,11 @@ export function PaymentFilters({
             </select>
           </div>
 
-          <div className="flex w-full flex-col gap-2 sm:w-auto">
+          <div className="flex w-full min-w-0 flex-col gap-2">
             <Label htmlFor="filter-collection">รายการเก็บเงิน</Label>
             <select
               id="filter-collection"
-              className={SELECT_CLASS}
+              className={`${SELECT_CLASS} w-full`}
               value={values.collectionId}
               onChange={(e) => apply({ ...values, collectionId: e.target.value })}
             >
@@ -126,12 +126,12 @@ export function PaymentFilters({
             </select>
           </div>
 
-          <div className="flex w-full flex-col gap-2 sm:w-auto">
+          <div className="flex w-full min-w-0 flex-col gap-2">
             <Label htmlFor="filter-q">ชื่อ / รหัสนักศึกษา</Label>
-            <div className="flex gap-2">
+            <div className="flex min-w-0 gap-2">
               <Input
                 id="filter-q"
-                className="w-full sm:w-56"
+                className="min-w-0 flex-1"
                 value={values.q}
                 onChange={(e) => setValues((prev) => ({ ...prev, q: e.target.value }))}
                 onKeyDown={(e) => {

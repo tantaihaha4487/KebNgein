@@ -79,13 +79,11 @@ export function TreasuryEntryTable({
 }) {
   if (entries.length === 0) {
     return (
-      <div className="rounded-lg border border-border bg-card">
-        <EmptyState
-          icon={ReceiptTextIcon}
-          title="ยังไม่มีรายการกองกลาง"
-          description="รายรับและรายจ่ายของกลุ่มจะแสดงที่นี่"
-        />
-      </div>
+      <EmptyState
+        icon={ReceiptTextIcon}
+        title="ยังไม่มีรายการกองกลาง"
+        description="รายรับและรายจ่ายของรุ่นจะแสดงที่นี่"
+      />
     );
   }
 
@@ -97,8 +95,8 @@ export function TreasuryEntryTable({
     .reduce((sum, entry) => sum + entry.amountSatang, 0);
 
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-card">
-      <div className="flex flex-col gap-3 p-3 sm:hidden" aria-label="รายการกองกลาง">
+    <div className="min-w-0">
+      <div className="flex flex-col sm:hidden" aria-label="รายการกองกลาง">
         {entries.map((entry) => {
           const voided = entry.status === "voided";
           return (
@@ -106,7 +104,7 @@ export function TreasuryEntryTable({
               key={entry.id}
               data-testid="treasury-entry"
               className={cn(
-                "flex flex-col gap-3 rounded-md border border-border bg-card p-4",
+                "flex flex-col gap-3 border-b border-border px-4 py-4",
                 voided && "bg-secondary/50"
               )}
             >
@@ -213,7 +211,7 @@ export function TreasuryEntryTable({
             <TableRow>
               <TableCell colSpan={3}>รวมรายการที่มีผล</TableCell>
               <TableCell className="text-right text-body-sm">
-                <span className="inline-flex items-baseline gap-1">
+                <span className="flex w-full items-baseline justify-end gap-1">
                   <MoneyAmount satang={activeIncome} showPlus /> / <MoneyAmount satang={-activeExpense} />
                 </span>
               </TableCell>

@@ -1,6 +1,6 @@
-import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
+import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -10,7 +10,15 @@ import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, MemberBalanceLedgerModel, UserModel } from "@/lib/db/models";
 import { formatDateTime } from "@/lib/format-date";
 import type { BalanceSourceType } from "@/lib/constants";
-import { ArchivedCohortBanner } from "@/components/cohort/archived-cohort-banner";
+import { AdminPage } from "@/components/admin-ui/admin-page";
+import { AdminPageHeader } from "@/components/admin-ui/page-header";
+import { DataPanel } from "@/components/admin-ui/data-panel";
+import { RowCard, RowCardList } from "@/components/admin-ui/responsive-rows";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { EmptyState } from "@/components/ui/empty-state";
+import { HistoryIcon } from "lucide-react";
+import { getSettings } from "@/lib/settings/get-settings";
+import { formatCohortLabel } from "@/lib/cohorts/label";
 
 const ERROR_MESSAGES: Record<string, string> = {
   "invalid-amount": "กรุณากรอกจำนวนเงินที่ไม่เป็นศูนย์",
@@ -36,7 +44,7 @@ export default async function AdminMemberDetailPage({
   searchParams: Promise<{ error?: string; success?: string }>;
 }) {
   const { cohort: cohortCode, userId } = await params;
-  const { cohort, groupId } = await requireCohortAdminPage(cohortCode);
+  const { cohort, groupId, user: admin } = await requireCohortAdminPage(cohortCode);
   const { error, success } = await searchParams;
   if (!mongoose.isValidObjectId(userId)) notFound();
 
@@ -44,83 +52,101 @@ export default async function AdminMemberDetailPage({
   const user = await UserModel.findOne({ _id: userId, groupId }).lean();
   if (!user) notFound();
 
-  const ledgerEntries = await MemberBalanceLedgerModel.find({ userId, groupId }).sort({ createdAt: -1 }).limit(100).lean();
-  const collectionIds = ledgerEntries.map((e) => e.collectionId).filter((id): id is NonNullable<typeof id> => !!id);
+  const [ledgerEntries, settings] = await Promise.all([
+    MemberBalanceLedgerModel.find({ userId, groupId }).sort({ createdAt: -1 }).limit(100).lean(),
+    getSettings(),
+  ]);
+  const collectionIds = ledgerEntries.map((entry) => entry.collectionId).filter((id): id is NonNullable<typeof id> => !!id);
   const collections = await CollectionModel.find({ _id: { $in: collectionIds }, groupId }, { title: 1 }).lean();
-  const collectionTitleById = new Map(collections.map((c) => [String(c._id), c.title]));
+  const collectionTitleById = new Map(collections.map((collection) => [String(collection._id), collection.title]));
+  const scope = {
+    kind: "cohort" as const,
+    cohortCode: cohort.cohortCode,
+    label: formatCohortLabel(cohort, settings.currentAcademicYear),
+    status: cohort.status,
+  };
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
-      <ArchivedCohortBanner status={cohort.status} />
-      <div>
-        <h1 className="font-heading text-h2 text-foreground">{user.name}</h1>
-        <p className="text-sm text-muted-foreground">{user.email}</p>
-      </div>
+    <AdminPage>
+      <AdminPageHeader
+        scope={scope}
+        crumbs={[
+          ...(admin.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : []),
+          { href: `/admin/${cohortCode}/members`, label: "สมาชิก" },
+        ]}
+        title={user.name}
+        description={user.email}
+      />
 
-      {error && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {ERROR_MESSAGES[error] ?? "เกิดข้อผิดพลาด กรุณาลองใหม่"}
-        </div>
-      )}
-      {success === "balance-recomputed" && (
-        <div className="rounded-lg border border-primary/30 bg-primary/10 px-4 py-3 text-sm">
-          คำนวณยอดคงเหลือจากประวัติเรียบร้อยแล้ว
-        </div>
-      )}
+      {error && <Alert variant="destructive" role="alert"><AlertDescription>{ERROR_MESSAGES[error] ?? "เกิดข้อผิดพลาด กรุณาลองใหม่"}</AlertDescription></Alert>}
+      {success === "balance-recomputed" && <Alert role="status"><AlertDescription>คำนวณยอดคงเหลือจากประวัติเรียบร้อยแล้ว</AlertDescription></Alert>}
 
-      <Card>
+      <Card variant="elevated" className="gap-4">
         <CardHeader>
-          <CardTitle>ยอดคงเหลือปัจจุบัน</CardTitle>
-          <CardDescription>ค่าบวกคือเครดิต ค่าลบคือยอดค้างชำระ</CardDescription>
+          <CardDescription>เฉพาะรุ่น {cohort.cohortCode}</CardDescription>
+          <CardTitle className="text-h4">ยอดคงเหลือปัจจุบัน</CardTitle>
         </CardHeader>
-        <CardContent className="flex items-center justify-between gap-4">
-          <MoneyAmount satang={user.balanceSatang} className="text-h1 font-bold" />
+        <CardContent className="flex flex-col gap-5 @2xl/page:flex-row @2xl/page:items-end @2xl/page:justify-between">
+          <div className="flex flex-col gap-1">
+            <MoneyAmount satang={user.balanceSatang} className="text-display" numberClassName="font-money text-display" />
+            <p className="text-caption text-subtle-foreground">ค่าบวกคือเครดิต · ค่าลบคือยอดค้างชำระ</p>
+          </div>
           <div className="flex flex-wrap gap-2">
-            <RecomputeBalanceDialog
-              userId={String(user._id)}
-              userName={user.name}
-              cohortCode={cohortCode}
-            />
             <AdjustBalanceDialog userId={String(user._id)} userName={user.name} cohortCode={cohortCode} />
+            <RecomputeBalanceDialog userId={String(user._id)} userName={user.name} cohortCode={cohortCode} />
           </div>
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>ประวัติยอดคงเหลือ ({ledgerEntries.length})</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>วันที่</TableHead>
-                <TableHead>ประเภท</TableHead>
-                <TableHead>รายการที่เกี่ยวข้อง</TableHead>
-                <TableHead>จำนวนที่เปลี่ยนแปลง</TableHead>
-                <TableHead>ยอดคงเหลือหลังรายการ</TableHead>
-                <TableHead>เหตุผล</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+      <DataPanel title="ประวัติยอดคงเหลือ" count={ledgerEntries.length} description="แสดงรายการล่าสุดไม่เกิน 100 รายการ" footer={`เฉพาะรุ่น ${cohort.cohortCode}`}>
+        {ledgerEntries.length === 0 ? (
+          <EmptyState icon={HistoryIcon} title="ยังไม่มีประวัติยอดคงเหลือ" description="รายการเครดิตและยอดค้างของสมาชิกจะแสดงที่นี่" />
+        ) : (
+          <>
+            <div className="hidden @2xl/page:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>วันที่</TableHead>
+                    <TableHead>ประเภท</TableHead>
+                    <TableHead>รายการที่เกี่ยวข้อง</TableHead>
+                    <TableHead className="text-right">จำนวนที่เปลี่ยนแปลง</TableHead>
+                    <TableHead className="text-right">ยอดหลังรายการ</TableHead>
+                    <TableHead>เหตุผล</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {ledgerEntries.map((entry) => (
+                    <TableRow key={String(entry._id)}>
+                      <TableCell>{formatDateTime(entry.createdAt)}</TableCell>
+                      <TableCell>{SOURCE_TYPE_LABELS[entry.sourceType as BalanceSourceType]}</TableCell>
+                      <TableCell>{entry.collectionId ? (collectionTitleById.get(String(entry.collectionId)) ?? "—") : "—"}</TableCell>
+                      <TableCell className={`text-right ${entry.amountDeltaSatang < 0 ? "text-destructive" : ""}`}><MoneyAmount satang={entry.amountDeltaSatang} showPlus /></TableCell>
+                      <TableCell className="text-right"><MoneyAmount satang={entry.balanceAfterSatang} /></TableCell>
+                      <TableCell className="max-w-64 whitespace-normal">{entry.reason ?? "—"}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+            <RowCardList className="@2xl/page:hidden">
               {ledgerEntries.map((entry) => (
-                <TableRow key={String(entry._id)}>
-                  <TableCell>{formatDateTime(entry.createdAt)}</TableCell>
-                  <TableCell>{SOURCE_TYPE_LABELS[entry.sourceType as BalanceSourceType]}</TableCell>
-                  <TableCell>
-                    {entry.collectionId ? (collectionTitleById.get(String(entry.collectionId)) ?? "-") : "-"}
-                  </TableCell>
-                  <TableCell className={entry.amountDeltaSatang < 0 ? "text-destructive" : ""}>
-                    <MoneyAmount satang={entry.amountDeltaSatang} showPlus />
-                  </TableCell>
-                  <TableCell><MoneyAmount satang={entry.balanceAfterSatang} /></TableCell>
-                  <TableCell>{entry.reason ?? "-"}</TableCell>
-                </TableRow>
+                <RowCard
+                  key={String(entry._id)}
+                  title={SOURCE_TYPE_LABELS[entry.sourceType as BalanceSourceType]}
+                  subtitle={`${formatDateTime(entry.createdAt)} · ${entry.collectionId ? (collectionTitleById.get(String(entry.collectionId)) ?? "—") : "—"}`}
+                  amount={<MoneyAmount satang={entry.amountDeltaSatang} showPlus className={entry.amountDeltaSatang < 0 ? "text-destructive" : ""} />}
+                >
+                  <dl className="grid grid-cols-2 gap-2 text-body-sm">
+                    <div><dt className="text-caption text-subtle-foreground">ยอดหลังรายการ</dt><dd><MoneyAmount satang={entry.balanceAfterSatang} /></dd></div>
+                    <div className="col-span-2"><dt className="text-caption text-subtle-foreground">เหตุผล</dt><dd>{entry.reason ?? "—"}</dd></div>
+                  </dl>
+                </RowCard>
               ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-    </main>
+            </RowCardList>
+          </>
+        )}
+      </DataPanel>
+    </AdminPage>
   );
 }
