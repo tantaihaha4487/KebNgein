@@ -5,6 +5,8 @@ import { requireSuperAdminPage } from "@/lib/auth/page-session";
 import { dbConnect } from "@/lib/db/connect";
 import { CohortGroupModel, CollectionBatchModel, CollectionModel, UserModel } from "@/lib/db/models";
 import { getSettings } from "@/lib/settings/get-settings";
+import { AdminPage } from "@/components/admin-ui/admin-page";
+import { AdminPageHeader } from "@/components/admin-ui/page-header";
 
 export default async function BatchesPage() {
   await requireSuperAdminPage();
@@ -52,15 +54,14 @@ export default async function BatchesPage() {
   });
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-col gap-1">
-          <h1 className="font-heading text-h2 text-foreground">รายการเก็บเงินข้ามรุ่น</h1>
-          <p className="text-body-sm text-subtle-foreground">ดูชุดรายการที่สร้างให้หลายรุ่น พร้อมเปิดรายการของแต่ละรุ่น</p>
-        </div>
-        <Button nativeButton={false} render={<Link href="/admin/system/batches/new" />}>สร้างรายการข้ามรุ่น</Button>
-      </div>
+    <AdminPage>
+      <AdminPageHeader
+        scope={{ kind: "system" }}
+        title="รายการเก็บเงินข้ามรุ่น"
+        description="ดูชุดรายการที่สร้างให้หลายรุ่น พร้อมเปิดรายการของแต่ละรุ่น"
+        actions={<Button nativeButton={false} render={<Link href="/admin/system/batches/new" />}>สร้างรายการข้ามรุ่น</Button>}
+      />
       <BatchList batches={batches} currentAcademicYear={settings.currentAcademicYear} />
-    </main>
+    </AdminPage>
   );
 }

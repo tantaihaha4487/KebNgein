@@ -1,5 +1,5 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { AdminSkeleton } from "@/components/admin-ui/admin-skeleton";
 
 export default function SystemLoading() {
-  return <PageSkeleton maxWidth="max-w-6xl" />;
+  return <AdminSkeleton variant="table" />;
 }

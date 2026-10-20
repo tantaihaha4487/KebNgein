@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { BatchCreateForm } from "@/components/batches/batch-create-form";
-import { CohortBadge } from "@/components/cohort/cohort-badge";
+import { CohortName } from "@/components/admin-ui/cohort-name";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { requireSuperAdminPage } from "@/lib/auth/page-session";
 import { listCohorts } from "@/lib/cohorts";
 import { TIMEZONE } from "@/lib/constants";
 import { getSettings } from "@/lib/settings/get-settings";
+import { AdminPage } from "@/components/admin-ui/admin-page";
+import { AdminPageHeader } from "@/components/admin-ui/page-header";
 
 function todayInBangkok(): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -24,11 +26,13 @@ export default async function NewBatchPage() {
   const [cohorts, settings] = await Promise.all([listCohorts(), getSettings()]);
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-h2 text-foreground">สร้างรายการเก็บเงินข้ามรุ่น</h1>
-        <p className="text-body-sm text-subtle-foreground">สร้างรายการเร่งด่วนหนึ่งชุด โดยแยกสมาชิกและยอดเงินตามแต่ละรุ่น</p>
-      </div>
+    <AdminPage>
+      <AdminPageHeader
+        scope={{ kind: "system" }}
+        crumbs={[{ href: "/admin/system/batches", label: "รายการข้ามรุ่น" }]}
+        title="สร้างรายการเก็บเงินข้ามรุ่น"
+        description="สร้างรายการเร่งด่วนหนึ่งชุด โดยแยกสมาชิกและยอดเงินตามแต่ละรุ่น"
+      />
 
       {cohorts.length === 0 ? (
         <EmptyState
@@ -42,10 +46,10 @@ export default async function NewBatchPage() {
           cohorts={cohorts.map((cohort) => ({
             groupId: String(cohort._id),
             cohortCode: cohort.cohortCode,
-            badge: <CohortBadge cohort={cohort} currentAcademicYear={settings.currentAcademicYear} />,
+            badge: <CohortName cohort={cohort} currentAcademicYear={settings.currentAcademicYear} showMonogram={false} />,
           }))}
         />
       )}
-    </main>
+    </AdminPage>
   );
 }

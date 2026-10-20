@@ -3,17 +3,20 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { SearchIcon, ShieldCheckIcon, UsersIcon } from "lucide-react";
+import { CheckCircle2Icon, KeyRoundIcon, SearchIcon, ShieldCheckIcon, UserCogIcon, UsersIcon, XCircleIcon } from "lucide-react";
+import { CohortMonogram } from "@/components/admin-ui/cohort-monogram";
+import { DataPanel } from "@/components/admin-ui/data-panel";
+import { RowCard, RowCardList } from "@/components/admin-ui/responsive-rows";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { UserStatusBadge } from "@/components/ui/status-badge";
 
 export type SuperAdminRow = { id: string; name: string; email: string; status: "active" | "disabled" | "pending" | "onboarding" | "rejected"; superAdminSource: "env" | "ui" | null };
@@ -30,7 +33,10 @@ export function AdminsManager({ superAdmins, cohorts, currentUserId }: { superAd
   const [members, setMembers] = useState<GroupMember[]>([]);
   const [loadedCohortId, setLoadedCohortId] = useState("");
   const [busyUser, setBusyUser] = useState("");
+  const [demoteTarget, setDemoteTarget] = useState<SuperAdminRow | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<GroupMember | null>(null);
   const activeSuperCount = superAdmins.filter((user) => user.status === "active").length;
+  const selectedCohortRecord = cohorts.find((cohort) => cohort.id === selectedCohort);
 
   useEffect(() => {
     const query = search.trim();
@@ -45,7 +51,9 @@ export function AdminsManager({ superAdmins, cohorts, currentUserId }: { superAd
         setMatches(data.users ?? []);
       } catch (error) {
         if (!(error instanceof DOMException && error.name === "AbortError")) toast.error(error instanceof Error ? error.message : "ค้นหาผู้ใช้ไม่สำเร็จ");
-      } finally { setSearching(false); }
+      } finally {
+        setSearching(false);
+      }
     }, 250);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [search]);
@@ -82,47 +90,120 @@ export function AdminsManager({ superAdmins, cohorts, currentUserId }: { superAd
       setMatches((rows) => rows.filter((user) => user.id !== body?.targetUserId));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "ดำเนินการไม่สำเร็จ");
-    } finally { setBusyUser(""); }
+    } finally {
+      setBusyUser("");
+    }
+  }
+
+  function changeGroupAdmin(member: GroupMember, enabled: boolean) {
+    if (!enabled) {
+      setRemoveTarget(member);
+      return;
+    }
+    void mutate("/api/admin/system/admins/groups", "POST", { userId: member.id, enabled });
   }
 
   return (
     <Tabs defaultValue="super" className="flex flex-col gap-6">
       <TabsList variant="line" className="w-full sm:w-fit">
-        <TabsTrigger value="super" className="min-h-11">Super admin</TabsTrigger>
-        <TabsTrigger value="group" className="min-h-11">Group admin</TabsTrigger>
+        <TabsTrigger value="super" className="min-h-11">Super admin <span className="ml-1 font-money text-caption text-subtle-foreground">({superAdmins.length})</span></TabsTrigger>
+        <TabsTrigger value="group" className="min-h-11">Group admin <span className="ml-1 font-money text-caption text-subtle-foreground">({members.filter((member) => member.isGroupAdmin).length})</span></TabsTrigger>
       </TabsList>
 
-      <TabsContent value="super" className="flex flex-col gap-6">
-        <Card>
-          <CardHeader><CardTitle>แต่งตั้ง Super admin</CardTitle><CardDescription>ค้นหาบัญชีที่เปิดใช้งานแล้ว ต้องยืนยันอีเมล @ubu.ac.th ก่อนแต่งตั้ง</CardDescription></CardHeader>
-          <CardContent className="flex flex-col gap-4">
+      <TabsContent value="super" className="grid min-w-0 gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem] @5xl/page:items-start">
+        <DataPanel title="รายชื่อ Super admin" count={superAdmins.length} description="บัญชีจาก ADMIN_EMAILS ต้องถอดอีเมลออกจากค่าระบบ จึงจะลดสิทธิ์ได้">
+          {superAdmins.length === 0 ? <div className="px-4 pb-5 sm:px-6"><EmptyState icon={ShieldCheckIcon} title="ยังไม่มี Super admin" /></div> : <>
+            <div className="hidden @2xl/page:block">
+              <Table>
+                <TableHeader><TableRow><TableHead>ผู้ดูแล</TableHead><TableHead>แหล่งที่มา</TableHead><TableHead>สถานะ</TableHead><TableHead className="text-right">จัดการ</TableHead></TableRow></TableHeader>
+                <TableBody>{superAdmins.map((user) => {
+                  const reason = demotionBlock(user, currentUserId, activeSuperCount);
+                  return <TableRow key={user.id}>
+                    <TableCell><span className="block font-medium">{user.name}</span><span className="text-caption text-subtle-foreground">{user.email}</span></TableCell>
+                    <TableCell><SourceBadge source={user.superAdminSource} /></TableCell>
+                    <TableCell><UserStatusBadge status={user.status} /></TableCell>
+                    <TableCell className="text-right"><div className="flex flex-col items-end gap-1"><Button size="sm" variant="outline" className="text-destructive hover:text-destructive" disabled={Boolean(reason) || Boolean(busyUser)} onClick={() => setDemoteTarget(user)}>ลดสิทธิ์</Button>{reason && <span className="max-w-48 text-right text-caption whitespace-normal text-subtle-foreground">{reason}</span>}</div></TableCell>
+                  </TableRow>;
+                })}</TableBody>
+              </Table>
+            </div>
+            <div className="@2xl/page:hidden">
+              <RowCardList>{superAdmins.map((user) => {
+                const reason = demotionBlock(user, currentUserId, activeSuperCount);
+                return <RowCard key={user.id} title={user.name} subtitle={user.email} status={<UserStatusBadge status={user.status} />}>
+                  <div className="flex flex-wrap items-center justify-between gap-2"><SourceBadge source={user.superAdminSource} /><Button size="sm" variant="outline" className="text-destructive hover:text-destructive" disabled={Boolean(reason) || Boolean(busyUser)} onClick={() => setDemoteTarget(user)}>ลดสิทธิ์</Button></div>
+                  {reason && <p className="mt-2 text-caption text-subtle-foreground">{reason}</p>}
+                </RowCard>;
+              })}</RowCardList>
+            </div>
+          </>}
+        </DataPanel>
+
+        <DataPanel title="แต่งตั้ง Super admin" description="ค้นหาบัญชีที่เปิดใช้งานแล้ว ต้องยืนยันอีเมล @ubu.ac.th ก่อนแต่งตั้ง">
+          <div className="flex flex-col gap-4 px-4 pb-5 sm:px-6">
             <div className="flex flex-col gap-2"><Label htmlFor="admin-user-search">ค้นหาด้วยชื่อหรืออีเมล</Label><div className="relative"><SearchIcon className="absolute top-3.5 left-3 size-4 text-subtle-foreground" aria-hidden /><Input id="admin-user-search" className="pl-10" value={search} onChange={(event) => { setSearch(event.target.value); setMatches([]); }} placeholder="พิมพ์อย่างน้อย 2 ตัวอักษร" autoComplete="off" /></div></div>
-            {searching && <p className="text-caption text-subtle-foreground">กำลังค้นหา…</p>}
-            {search.trim().length >= 2 && matches.length > 0 && <div className="rounded-md border"><Table><TableHeader><TableRow><TableHead>ผู้ใช้</TableHead><TableHead>อีเมล</TableHead><TableHead>ยืนยันอีเมล</TableHead><TableHead className="text-right">การดำเนินการ</TableHead></TableRow></TableHeader><TableBody>{matches.map((user) => <TableRow key={user.id}><TableCell>{user.name}</TableCell><TableCell>{user.email}</TableCell><TableCell>{user.emailVerified ? "ยืนยันแล้ว" : "ยังไม่ยืนยัน"}</TableCell><TableCell className="text-right"><Button size="sm" disabled={!user.emailVerified || busyUser.length > 0} onClick={() => mutate("/api/admin/system/admins/super", "POST", { targetUserId: user.id }, "แต่งตั้ง Super admin แล้ว")}>แต่งตั้ง</Button></TableCell></TableRow>)}</TableBody></Table></div>}
+            {searching && <p role="status" className="text-caption text-subtle-foreground">กำลังค้นหา…</p>}
+            {search.trim().length >= 2 && matches.length > 0 && <div className="divide-y divide-border overflow-hidden rounded-md border border-border">{matches.map((user) => <div key={user.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 p-3"><div className="min-w-0 flex-1"><p className="truncate text-body-sm font-medium">{user.name}</p><p className="truncate text-caption text-subtle-foreground">{user.email}</p><p className={user.emailVerified ? "mt-1 flex items-center gap-1 text-caption text-success-foreground" : "mt-1 flex items-center gap-1 text-caption text-warning-foreground"}>{user.emailVerified ? <CheckCircle2Icon aria-hidden className="size-3.5" /> : <XCircleIcon aria-hidden className="size-3.5" />}{user.emailVerified ? "ยืนยันอีเมลแล้ว" : "ยังไม่ยืนยันอีเมล"}</p></div><Button size="sm" disabled={!user.emailVerified || Boolean(busyUser)} onClick={() => mutate("/api/admin/system/admins/super", "POST", { targetUserId: user.id }, "แต่งตั้ง Super admin แล้ว")}>แต่งตั้ง</Button></div>)}</div>}
             {!searching && search.trim().length >= 2 && matches.length === 0 && <p className="text-body-sm text-subtle-foreground">ไม่พบผู้ใช้ที่ตรงกับคำค้น</p>}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader><CardTitle>รายชื่อ Super admin ({superAdmins.length})</CardTitle><CardDescription>บัญชีจาก ADMIN_EMAILS ต้องถอดอีเมลออกจากค่าระบบ จึงจะลดสิทธิ์ได้</CardDescription></CardHeader>
-          <CardContent>
-            {superAdmins.length === 0 ? <EmptyState icon={ShieldCheckIcon} title="ยังไม่มี Super admin" /> : <TooltipProvider><Table><TableHeader><TableRow><TableHead>ผู้ดูแล</TableHead><TableHead>แหล่งที่มา</TableHead><TableHead>สถานะ</TableHead><TableHead className="text-right">จัดการ</TableHead></TableRow></TableHeader><TableBody>{superAdmins.map((user) => {
-              const reason = user.superAdminSource === "env" ? "บัญชีจาก ADMIN_EMAILS ต้องนำอีเมลออกจากค่าระบบ" : user.id === currentUserId ? "ไม่สามารถลดสิทธิ์ของบัญชีตัวเอง" : activeSuperCount === 0 || (user.status === "active" && activeSuperCount <= 1) ? "ระบบต้องเหลือ Super admin ที่ใช้งานได้อย่างน้อย 1 บัญชี" : null;
-              return <TableRow key={user.id}><TableCell><span className="block font-medium">{user.name}</span><span className="text-caption text-subtle-foreground">{user.email}</span></TableCell><TableCell><Badge variant={user.superAdminSource === "env" ? "warning" : "secondary"}>{user.superAdminSource === "env" ? "จาก ADMIN_EMAILS" : "แต่งตั้งโดย Super admin"}</Badge></TableCell><TableCell><UserStatusBadge status={user.status} /></TableCell><TableCell className="text-right">{reason ? <Tooltip><TooltipTrigger render={<span tabIndex={0} className="inline-flex" />}><Button size="sm" variant="outline" disabled>ลดสิทธิ์</Button></TooltipTrigger><TooltipContent>{reason}</TooltipContent></Tooltip> : <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" disabled={busyUser.length > 0} onClick={() => mutate(`/api/admin/system/admins/super/${user.id}`, "DELETE", undefined, "ลดสิทธิ์ Super admin แล้ว")}>ลดสิทธิ์</Button>}</TableCell></TableRow>;
-            })}</TableBody></Table></TooltipProvider>}
-          </CardContent>
-        </Card>
+          </div>
+        </DataPanel>
       </TabsContent>
 
-      <TabsContent value="group" className="flex flex-col gap-6">
-        <Card>
-          <CardHeader><CardTitle>Group admin ประจำรุ่น</CardTitle><CardDescription>เลือกจากสมาชิกที่เปิดใช้งานและเชื่อมกับระเบียนนักศึกษาในรุ่นนั้น</CardDescription></CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <div className="flex flex-col gap-2 sm:max-w-sm"><Label htmlFor="group-admin-cohort">เลือกรุ่น</Label><select id="group-admin-cohort" value={selectedCohort} onChange={(event) => setSelectedCohort(event.target.value)} className="h-11 rounded-md border border-input bg-card px-3 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/25 md:text-body-sm">{cohorts.map((cohort) => <option key={cohort.id} value={cohort.id}>รุ่น {cohort.cohortCode}{cohort.nickname ? ` · ${cohort.nickname}` : ""}{cohort.status === "archived" ? " · เก็บถาวร" : ""}</option>)}</select></div>
-            {!selectedCohort ? <EmptyState icon={UsersIcon} title="ยังไม่มีรุ่น" description="สร้างรุ่นก่อนแต่งตั้ง Group admin" /> : loadedCohortId !== selectedCohort ? <p className="text-body-sm text-subtle-foreground">กำลังโหลดสมาชิก…</p> : members.length === 0 ? <EmptyState icon={UsersIcon} title="ไม่พบสมาชิกที่เปิดใช้งาน" description="สมาชิกที่เชื่อมกับรุ่นนี้จะแสดงที่นี่" /> : <Table><TableHeader><TableRow><TableHead>สมาชิก</TableHead><TableHead>รหัสนักศึกษา</TableHead><TableHead>Group admin</TableHead><TableHead className="text-right">สิทธิ์</TableHead></TableRow></TableHeader><TableBody>{members.map((member) => <TableRow key={member.id}><TableCell><span className="block">{member.name}</span><span className="text-caption text-subtle-foreground">{member.email}</span></TableCell><TableCell>{member.student?.studentId ?? "—"}</TableCell><TableCell>{member.isGroupAdmin ? <Badge variant="secondary">Group admin</Badge> : <Badge variant="outline">สมาชิก</Badge>}</TableCell><TableCell className="text-right"><div className="inline-flex min-h-11 items-center gap-3"><Label htmlFor={`group-admin-${member.id}`} className="text-caption">{member.isGroupAdmin ? "ถอดสิทธิ์" : "แต่งตั้ง"}</Label><Switch id={`group-admin-${member.id}`} checked={member.isGroupAdmin} disabled={busyUser.length > 0} onCheckedChange={(enabled) => mutate("/api/admin/system/admins/groups", "POST", { userId: member.id, enabled })} aria-label={`${member.isGroupAdmin ? "ถอด" : "แต่งตั้ง"} Group admin ${member.name}`} /></div></TableCell></TableRow>)}</TableBody></Table>}
-          </CardContent>
-        </Card>
+      <TabsContent value="group" className="min-w-0">
+        <DataPanel
+          title="Group admin ประจำรุ่น"
+          count={members.filter((member) => member.isGroupAdmin).length}
+          description="เลือกจากสมาชิกที่เปิดใช้งานและเชื่อมกับระเบียนนักศึกษาในรุ่นนั้น"
+          toolbar={<div className="flex flex-col gap-3 sm:flex-row sm:items-end"><div className="flex flex-col gap-2 sm:max-w-sm sm:flex-1"><Label htmlFor="group-admin-cohort">เลือกรุ่น</Label><select id="group-admin-cohort" value={selectedCohort} onChange={(event) => setSelectedCohort(event.target.value)} className="h-11 rounded-md border border-input bg-card px-3 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/25 md:text-body-sm">{cohorts.map((cohort) => <option key={cohort.id} value={cohort.id}>รุ่น {cohort.cohortCode}{cohort.nickname ? ` · ${cohort.nickname}` : ""}{cohort.status === "archived" ? " · เก็บถาวร" : ""}</option>)}</select></div>{selectedCohortRecord && <div className="flex min-h-11 items-center gap-2 text-body-sm text-subtle-foreground"><CohortMonogram code={selectedCohortRecord.cohortCode} status={selectedCohortRecord.status} size="sm" /><span>{selectedCohortRecord.nickname ?? `รุ่น ${selectedCohortRecord.cohortCode}`}</span></div>}</div>}
+        >
+          {!selectedCohort ? <div className="p-4 sm:p-6"><EmptyState icon={UsersIcon} title="ยังไม่มีรุ่น" description="สร้างรุ่นก่อนแต่งตั้ง Group admin" /></div>
+            : loadedCohortId !== selectedCohort ? <GroupMembersSkeleton />
+              : members.length === 0 ? <div className="p-4 sm:p-6"><EmptyState icon={UsersIcon} title="ไม่พบสมาชิกที่เปิดใช้งาน" description="สมาชิกที่เชื่อมกับรุ่นนี้จะแสดงที่นี่" /></div>
+                : <>
+                  <div className="hidden @2xl/page:block"><Table><TableHeader><TableRow><TableHead>สมาชิก</TableHead><TableHead>รหัสนักศึกษา</TableHead><TableHead>Group admin</TableHead><TableHead className="text-right">สิทธิ์</TableHead></TableRow></TableHeader><TableBody>{members.map((member) => <TableRow key={member.id}><TableCell><span className="block font-medium">{member.name}</span><span className="text-caption text-subtle-foreground">{member.email}</span></TableCell><TableCell className="font-mono text-body-sm">{member.student?.studentId ?? "—"}</TableCell><TableCell>{member.isGroupAdmin ? <Badge variant="secondary">Group admin</Badge> : <Badge variant="outline">สมาชิก</Badge>}</TableCell><TableCell className="text-right"><GroupRoleSwitch member={member} disabled={Boolean(busyUser)} onChange={changeGroupAdmin} /></TableCell></TableRow>)}</TableBody></Table></div>
+                  <RowCardList className="@2xl/page:hidden">{members.map((member) => <RowCard key={member.id} title={member.name} subtitle={<div className="flex flex-col gap-1"><span>{member.email}</span><span className="font-mono text-body-sm text-foreground">{member.student?.studentId ?? "—"}</span></div>} status={member.isGroupAdmin ? <Badge variant="secondary">Group admin</Badge> : <Badge variant="outline">สมาชิก</Badge>}><GroupRoleSwitch member={member} disabled={Boolean(busyUser)} onChange={changeGroupAdmin} /></RowCard>)}</RowCardList>
+                </>}
+        </DataPanel>
       </TabsContent>
+
+      <AlertDialog open={Boolean(demoteTarget)} onOpenChange={(open) => !open && setDemoteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader><AlertDialogTitle>ลดสิทธิ์ {demoteTarget?.name}?</AlertDialogTitle><AlertDialogDescription>บัญชีนี้จะไม่มีสิทธิ์ดูแลระบบอีกต่อไป ตรวจสอบให้แน่ใจว่ายังมี Super admin ที่ใช้งานได้เหลืออยู่</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel>ยกเลิก</AlertDialogCancel><AlertDialogAction variant="destructive" disabled={!demoteTarget || Boolean(busyUser)} onClick={() => demoteTarget && void mutate(`/api/admin/system/admins/super/${demoteTarget.id}`, "DELETE", undefined, "ลดสิทธิ์ Super admin แล้ว")}>ลดสิทธิ์ Super admin</AlertDialogAction></AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={Boolean(removeTarget)} onOpenChange={(open) => !open && setRemoveTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader><AlertDialogTitle>ถอดสิทธิ์ Group admin ของ {removeTarget?.name}?</AlertDialogTitle><AlertDialogDescription>บัญชีนี้จะยังเป็นสมาชิกของรุ่น แต่จะไม่มีสิทธิ์จัดการรายการและสมาชิกในรุ่น</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel>ยกเลิก</AlertDialogCancel><AlertDialogAction variant="destructive" disabled={!removeTarget || Boolean(busyUser)} onClick={() => removeTarget && void mutate("/api/admin/system/admins/groups", "POST", { userId: removeTarget.id, enabled: false })}>ถอดสิทธิ์ Group admin</AlertDialogAction></AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Tabs>
   );
+}
+
+function demotionBlock(user: SuperAdminRow, currentUserId: string, activeSuperCount: number) {
+  if (user.superAdminSource === "env") return "ต้องนำอีเมลออกจาก ADMIN_EMAILS ก่อน";
+  if (user.id === currentUserId) return "ไม่สามารถลดสิทธิ์บัญชีที่กำลังใช้งานได้";
+  if (user.superAdminSource !== "ui") return "ไม่สามารถลดสิทธิ์ Super admin รายนี้ได้";
+  if (user.status === "active" && activeSuperCount <= 1) return "ต้องเหลือ Super admin ที่ใช้งานได้อย่างน้อย 1 บัญชี";
+  return "";
+}
+
+function SourceBadge({ source }: { source: SuperAdminRow["superAdminSource"] }) {
+  if (source === "env") return <Badge variant="outline"><KeyRoundIcon aria-hidden />จาก ADMIN_EMAILS</Badge>;
+  if (source === "ui") return <Badge variant="secondary"><UserCogIcon aria-hidden />แต่งตั้งโดย Super admin</Badge>;
+  return <Badge variant="outline">ไม่ระบุแหล่งที่มา</Badge>;
+}
+
+function GroupRoleSwitch({ member, disabled, onChange }: { member: GroupMember; disabled: boolean; onChange: (member: GroupMember, enabled: boolean) => void }) {
+  return <div className="flex min-h-11 items-center justify-between gap-3 sm:justify-end"><Label htmlFor={`group-admin-${member.id}`} className="text-body-sm">{member.isGroupAdmin ? "ถอดสิทธิ์" : "แต่งตั้ง"}</Label><Switch id={`group-admin-${member.id}`} checked={member.isGroupAdmin} disabled={disabled} onCheckedChange={(enabled) => onChange(member, enabled)} aria-label={`${member.isGroupAdmin ? "ถอด" : "แต่งตั้ง"} Group admin ${member.name}`} /></div>;
+}
+
+function GroupMembersSkeleton() {
+  return <div aria-busy="true" className="flex flex-col divide-y divide-border">
+    <span className="sr-only">กำลังโหลดสมาชิก…</span>
+    {Array.from({ length: 4 }, (_, index) => <div key={index} className="flex min-h-16 items-center justify-between gap-4 px-4 py-3 sm:px-6"><div className="flex min-w-0 flex-1 flex-col gap-2"><Skeleton className="h-4 w-40 max-w-full" /><Skeleton className="h-3 w-56 max-w-full" /></div><Skeleton className="h-8 w-20" /></div>)}
+  </div>;
 }

@@ -3,6 +3,8 @@ import { CohortManager, type CohortAdminRow } from "@/components/system/cohort-m
 import { dbConnect } from "@/lib/db/connect";
 import { CohortGroupModel, UserModel } from "@/lib/db/models";
 import { getSettings } from "@/lib/settings/get-settings";
+import { AdminPage } from "@/components/admin-ui/admin-page";
+import { AdminPageHeader } from "@/components/admin-ui/page-header";
 
 export default async function SystemCohortsPage() {
   await requireSuperAdminPage();
@@ -18,8 +20,8 @@ export default async function SystemCohortsPage() {
     ]);
     return { id: String(cohort._id), cohortCode: cohort.cohortCode, nickname: cohort.nickname ?? null, status: cohort.status, members, groupAdmins };
   }));
-  return <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
-    <header className="flex flex-col gap-1"><h1 className="font-heading text-h2 text-foreground">จัดการรุ่น</h1><p className="text-body-sm text-subtle-foreground">สร้าง เปลี่ยนชื่อ และจัดการสถานะรุ่นนักศึกษา</p></header>
+  return <AdminPage>
+    <AdminPageHeader scope={{ kind: "system" }} title="จัดการรุ่น" description="สร้าง เปลี่ยนชื่อ และจัดการสถานะรุ่นนักศึกษา" />
     <CohortManager cohorts={rows} academicYear={settings.currentAcademicYear} />
-  </main>;
+  </AdminPage>;
 }

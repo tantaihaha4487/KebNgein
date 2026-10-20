@@ -2,6 +2,8 @@ import { requireSuperAdminPage } from "@/lib/auth/page-session";
 import { AdminsManager, type AdminCohort, type SuperAdminRow } from "@/components/system/admins-manager";
 import { listSuperAdmins } from "@/lib/admin-roles";
 import { listCohorts } from "@/lib/cohorts";
+import { AdminPage } from "@/components/admin-ui/admin-page";
+import { AdminPageHeader } from "@/components/admin-ui/page-header";
 
 export default async function SystemAdminsPage() {
   const currentUser = await requireSuperAdminPage();
@@ -13,8 +15,8 @@ export default async function SystemAdminsPage() {
   const cohortRows: AdminCohort[] = cohorts.map((cohort) => ({
     id: String(cohort._id), cohortCode: cohort.cohortCode, nickname: cohort.nickname ?? null, status: cohort.status,
   }));
-  return <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
-    <header className="flex flex-col gap-1"><h1 className="font-heading text-h2 text-foreground">จัดการผู้ดูแล</h1><p className="text-body-sm text-subtle-foreground">แต่งตั้งผู้ดูแลระบบและผู้ดูแลประจำรุ่น</p></header>
+  return <AdminPage>
+    <AdminPageHeader scope={{ kind: "system" }} title="จัดการผู้ดูแล" description="แต่งตั้งผู้ดูแลระบบและผู้ดูแลประจำรุ่น" />
     <AdminsManager superAdmins={superRows} cohorts={cohortRows} currentUserId={currentUser.id} />
-  </main>;
+  </AdminPage>;
 }
