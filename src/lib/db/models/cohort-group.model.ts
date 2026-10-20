@@ -63,7 +63,7 @@ const cohortSettingsSchema = new Schema(
     emailTemplateSubject: { type: String, default: DEFAULT_EMAIL_SUBJECT },
     emailTemplateBody: { type: String, default: DEFAULT_EMAIL_BODY },
     includeAdminsInCollections: { type: Boolean, default: true },
-    adminSlipEmailsEnabled: { type: Boolean, default: true },
+    adminSlipEmailsEnabled: { type: Boolean, default: false },
     // Existing installs exposed an immediate-send switch in addition to the specified time.
     sendCycleNoticesInstantly: { type: Boolean, default: true },
     defaultCycleSendTime: { type: String, default: DEFAULT_CYCLE_SEND_TIME },
