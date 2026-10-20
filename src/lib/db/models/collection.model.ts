@@ -11,6 +11,48 @@ const memberSnapshotSchema = new Schema(
   { _id: false }
 );
 
+const collectionFieldsSnapshotSchema = new Schema({
+  title: { type: String, required: true },
+  reason: { type: String, default: null },
+  amountPerMemberSatang: { type: Number, required: true },
+  dueDate: { type: Date, required: true },
+}, { _id: false });
+
+const collectionEditJournalSchema = new Schema({
+  operationId: { type: Schema.Types.ObjectId, required: true },
+  actorUserId: { type: Schema.Types.ObjectId, default: null },
+  actorEmail: { type: String, default: "" },
+  previewHash: { type: String, required: true },
+  before: { type: collectionFieldsSnapshotSchema, required: true },
+  after: { type: collectionFieldsSnapshotSchema, required: true },
+  affectedPaymentCount: { type: Number, required: true },
+  affectedPaymentIds: { type: [Schema.Types.ObjectId], default: [] },
+}, { _id: false });
+
+const collectionCancellationJournalSchema = new Schema({
+  operationId: { type: Schema.Types.ObjectId, required: true },
+  actorUserId: { type: Schema.Types.ObjectId, default: null },
+  actorEmail: { type: String, default: "" },
+  reason: { type: String, required: true },
+  previewHash: { type: String, required: true },
+  statusCounts: {
+    unpaid: { type: Number, default: 0 },
+    rejected: { type: Number, default: 0 },
+    pending_review: { type: Number, default: 0 },
+    paid_by_credit: { type: Number, default: 0 },
+    paid: { type: Number, default: 0 },
+  },
+  reversalEligiblePaymentCount: { type: Number, required: true },
+  cashPaidPaymentCount: { type: Number, required: true },
+  creditReturnedSatang: { type: Number, required: true },
+  debtRestoredSatang: { type: Number, required: true },
+}, { _id: false });
+
+const collectionMutationLockSchema = new Schema({
+  token: { type: Schema.Types.ObjectId, required: true },
+  leaseExpiresAt: { type: Date, required: true },
+}, { _id: false });
+
 const collectionSchema = new Schema(
   {
     groupId: { type: Schema.Types.ObjectId, ref: "CohortGroup", required: true, index: true },
@@ -23,6 +65,14 @@ const collectionSchema = new Schema(
     amountPerMemberSatang: { type: Number, required: true, min: 1 },
     dueDate: { type: Date, required: true },
     status: { type: String, enum: COLLECTION_STATUSES, default: "active" },
+    mutationLock: { type: collectionMutationLockSchema, default: null },
+    // Shared leases held by in-flight payment actions (slip, approve, credit…). They don't
+    // exclude each other, only an edit/cancel `mutationLock`.
+    paymentLeases: { type: [collectionMutationLockSchema], default: [] },
+    pendingEdit: { type: collectionEditJournalSchema, default: null },
+    pendingEditAudit: { type: collectionEditJournalSchema, default: null },
+    pendingCancellation: { type: collectionCancellationJournalSchema, default: null },
+    cancellation: { type: collectionCancellationJournalSchema, default: null },
     pendingCompletionAudit: {
       type: new Schema({
         operationId: { type: Schema.Types.ObjectId, required: true },

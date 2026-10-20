@@ -31,6 +31,15 @@ describe("getAdminDashboardSummary", () => {
       status: "completed",
       memberSnapshot: [],
     });
+    const cancelled = await CollectionModel.create({
+      groupId: TEST_GROUP_ID,
+      type: "urgent",
+      title: "รายการยกเลิกแล้ว",
+      amountPerMemberSatang: 40000,
+      dueDate: new Date("2026-07-24T00:00:00.000Z"),
+      status: "cancelled",
+      memberSnapshot: [],
+    });
     const makePayment = (collectionId: mongoose.Types.ObjectId, status: PaymentStatus, due: number, paid = 0) =>
       PaymentModel.create({
         groupId: TEST_GROUP_ID,
@@ -47,6 +56,7 @@ describe("getAdminDashboardSummary", () => {
     await makePayment(active._id, "rejected", 5000);
     await makePayment(active._id, "paid", 20000, 18000);
     await makePayment(inactive._id, "unpaid", 50000);
+    await makePayment(cancelled._id, "unpaid", 40000);
 
     assert.deepEqual(await getAdminDashboardSummary(String(TEST_GROUP_ID), now), {
       totalExpectedSatang: 35000,

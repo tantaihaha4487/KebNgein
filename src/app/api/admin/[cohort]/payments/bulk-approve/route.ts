@@ -5,9 +5,10 @@ import { z } from "zod";
 import { AuthorizationError } from "@/lib/auth/session";
 import { requireCohortAdminForRoute } from "@/lib/auth/cohort-route";
 import { dbConnect } from "@/lib/db/connect";
-import { PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
+import { CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { approvePayment } from "@/lib/billing/approve-payment";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { acquireCollectionMutationLock, releaseCollectionMutationLock, renewCollectionMutationLock } from "@/lib/billing/collection-mutation-lock";
 
 const objectId = z.string().regex(/^[a-f\d]{24}$/i);
 const bulkApproveBody = z.object({
@@ -47,6 +48,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
 
   await dbConnect();
   const payments = await PaymentModel.find({ _id: { $in: paymentIds }, groupId }).lean();
+  const collections = await CollectionModel.find(
+    { _id: { $in: payments.map((payment) => payment.collectionId) }, groupId },
+    { status: 1 }
+  ).lean();
+  const collectionStatusById = new Map(collections.map((collection) => [String(collection._id), collection.status]));
+  const cancelledPayment = payments.find((payment) => collectionStatusById.get(String(payment.collectionId)) === "cancelled");
+  if (cancelledPayment) {
+    return NextResponse.json(
+      { error: "มีรายการที่เลือกถูกยกเลิกแล้ว กรุณานำออกจากรายการก่อนอนุมัติ", paymentId: String(cancelledPayment._id) },
+      { status: 409 }
+    );
+  }
   const paymentById = new Map(payments.map((payment) => [String(payment._id), payment]));
   const activeSlipIds = payments
     .map((payment) => payment.activeSlipSubmissionId)
@@ -91,16 +104,29 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
       continue;
     }
 
-    const result = await approvePayment({
-      paymentId,
-      groupId,
-      expectedSlipSubmissionId,
-      requireExactAmount: true,
-      paidAmountSatang: activeSlip.submittedPaidAmountSatang,
-      note: null,
-      admin,
-    });
-    results.push(result.ok ? { paymentId, ok: true } : { paymentId, ok: false, error: result.error });
+    const lock = await acquireCollectionMutationLock({ collectionId: payment.collectionId, groupId, mode: "payment" });
+    if (!lock.ok) {
+      results.push({ paymentId, ok: false, error: lock.error });
+      continue;
+    }
+    try {
+      if (!await renewCollectionMutationLock({ collectionId: payment.collectionId, groupId, token: lock.token })) {
+        results.push({ paymentId, ok: false, error: "รายการนี้เพิ่งถูกยกเลิกหรืออัปเดต กรุณารีเฟรชหน้า" });
+        continue;
+      }
+      const result = await approvePayment({
+        paymentId,
+        groupId,
+        expectedSlipSubmissionId,
+        requireExactAmount: true,
+        paidAmountSatang: activeSlip.submittedPaidAmountSatang,
+        note: null,
+        admin,
+      });
+      results.push(result.ok ? { paymentId, ok: true } : { paymentId, ok: false, error: result.error });
+    } finally {
+      await releaseCollectionMutationLock({ collectionId: payment.collectionId, groupId, token: lock.token });
+    }
   }
 
   return NextResponse.json({ ok: true, results });

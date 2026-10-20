@@ -24,6 +24,7 @@ const SOURCE_TYPE_LABELS: Record<BalanceSourceType, string> = {
   overpayment: "จ่ายเกิน",
   underpayment: "จ่ายขาด",
   credit_applied: "ใช้ยอดคงเหลือ",
+  collection_cancelled: "คืนยอดจากรายการที่ยกเลิก",
   admin_adjustment: "แอดมินปรับยอด",
 };
 

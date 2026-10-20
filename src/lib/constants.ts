@@ -68,6 +68,7 @@ export const BALANCE_SOURCE_TYPES = [
   "overpayment",
   "underpayment",
   "credit_applied",
+  "collection_cancelled",
   "admin_adjustment",
 ] as const;
 export type BalanceSourceType = (typeof BALANCE_SOURCE_TYPES)[number];

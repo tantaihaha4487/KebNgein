@@ -39,10 +39,13 @@ export default async function AdminPaymentsPage({
   const queryParams = await searchParams;
 
   await dbConnect();
-  const collections = await CollectionModel.find({ groupId }, { title: 1, memberSnapshot: 1, dueDate: 1 }).sort({ createdAt: -1 }).lean();
+  const collections = await CollectionModel.find(
+    { groupId, status: { $in: ["active", "completed"] } },
+    { title: 1, memberSnapshot: 1, dueDate: 1 }
+  ).sort({ createdAt: -1 }).lean();
   const collectionById = new Map(collections.map((c) => [String(c._id), c]));
 
-  const mongoFilter: Record<string, unknown> = { groupId };
+  const mongoFilter: Record<string, unknown> = { groupId, collectionId: { $in: collections.map((collection) => collection._id) } };
   if (queryParams.collectionId && mongoose.isValidObjectId(queryParams.collectionId)) {
     mongoFilter.collectionId = queryParams.collectionId;
   }

@@ -1,0 +1,119 @@
+import { randomUUID } from "node:crypto";
+import { test, expect, type BrowserContext } from "@playwright/test";
+import { loginAs } from "./helpers/login";
+import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
+import { createActiveLinkedMember, deleteMockUser, deleteCollectionsByTitle } from "./helpers/billing";
+import { connectE2eDb, createRandomTestCohort, randomTestStudentId } from "./helpers/db";
+import { AuditLogModel, CohortGroupModel, CollectionModel, NotificationJobModel, PaymentModel, StudentRecordModel } from "@/lib/db/models";
+
+function futureDateIso(): string {
+  return new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+test.describe("collection edit and cancel", () => {
+  test("edits unpaid amount, then previews and cancels with frozen member actions", async ({ page, context, browser }) => {
+    const cohort = await createRandomTestCohort();
+    const studentId = randomTestStudentId(cohort.cohortCode);
+    const memberEmail = `e2e-collection-ops-member-${randomUUID()}@ubu.ac.th`;
+    const adminEmail = `e2e-collection-ops-admin-${randomUUID()}@ubu.ac.th`;
+    const memberName = "สมาชิกทดสอบแก้ไขและยกเลิก";
+    const title = `E2E Edit Cancel ${randomUUID()}`;
+    const studentRecordId = await createAvailableStudentRecord({ studentId, fullName: memberName });
+    await createActiveLinkedMember({ email: memberEmail, name: memberName, studentRecordId });
+    await loginAs(context, { email: adminEmail, name: "E2E Collection Admin", isGroupAdmin: true, cohortCode: cohort.cohortCode, status: "active" });
+
+    let memberContext: BrowserContext | null = null;
+    let collectionId = "";
+    let paymentId = "";
+    try {
+      await page.goto(`/admin/${cohort.cohortCode}/collections/new`);
+      await page.getByLabel("หัวข้อรายการ").fill(title);
+      await page.getByLabel("เหตุผล").fill("ทดสอบการแก้ไขและยกเลิกรายการ");
+      await page.getByLabel("จำนวนเงินต่อคน (฿)").fill("100");
+      await page.getByLabel("วันครบกำหนด").fill(futureDateIso());
+      await page.getByRole("button", { name: "ตรวจสอบก่อนสร้างรายการ" }).click();
+      const createDialog = page.getByRole("alertdialog");
+      await expect(createDialog).toContainText("1 คน");
+      await createDialog.getByRole("button", { name: "ยืนยันสร้างรายการ" }).click();
+      await expect(page).toHaveURL(new RegExp(`/admin/${cohort.cohortCode}/collections/[a-f0-9]+$`), { timeout: 30_000 });
+      collectionId = page.url().split("/").at(-1)!;
+      await expect(page.getByRole("heading", { name: title })).toBeVisible();
+
+      await connectE2eDb();
+      const payment = await PaymentModel.findOne({ collectionId, groupId: cohort.groupId }).lean();
+      if (!payment) throw new Error("Created collection did not include the test member");
+      paymentId = String(payment._id);
+
+      await page.getByRole("button", { name: "แก้ไขรายการ" }).click();
+      const editDialog = page.getByRole("alertdialog");
+      await editDialog.getByLabel("จำนวนเงินต่อคน (฿)").fill("150");
+      await editDialog.getByRole("button", { name: "ตรวจผลกระทบก่อนบันทึก" }).click();
+      await expect(editDialog).toContainText("ยอดของสมาชิกที่ยังไม่จ่ายจะเปลี่ยน 1 รายการ");
+      await expect(editDialog).toContainText("ไม่มีการส่งอีเมลอัตโนมัติ");
+      await editDialog.getByRole("button", { name: "ยืนยันบันทึก" }).click();
+      const memberRow = page.locator("tbody tr").filter({ hasText: studentId });
+      await expect(memberRow).toContainText("150.00");
+      await expect(page.getByRole("heading", { name: /สมาชิกที่ยอดเปลี่ยน \(1\)/ })).toBeVisible();
+      await expect(page.getByRole("button", { name: "ส่งอีเมลแจ้งเตือนอีกครั้ง" }).first()).toBeVisible();
+
+      await page.getByRole("button", { name: "ยกเลิกรายการ" }).click();
+      const cancelDialog = page.getByRole("alertdialog");
+      await expect(cancelDialog).toContainText(memberName);
+      await expect(cancelDialog).toContainText("จะคืนเครดิต/ยอดค้างให้สมาชิกต่อไปนี้");
+      await expect(cancelDialog).toContainText("สมาชิกที่จ่ายเงินสดแล้ว 0 คน");
+      await cancelDialog.getByLabel("เหตุผลการยกเลิก (จำเป็น)").fill("ยกเลิกตามคำขอของกลุ่ม");
+      await cancelDialog.getByRole("button", { name: "ยืนยันยกเลิกรายการ" }).click();
+
+      await expect(page.getByText("รายการนี้ถูกยกเลิกแล้วและถูกแช่แข็ง", { exact: false })).toBeVisible();
+      await expect(page.getByText("ยกเลิกแล้ว", { exact: true })).toBeVisible();
+      await expect(memberRow.getByRole("button", { name: "ส่งอีเมลแจ้งเตือนอีกครั้ง" })).toHaveCount(0);
+
+      memberContext = await browser.newContext();
+      await loginAs(memberContext, { email: memberEmail, name: memberName, status: "active" });
+      const memberPage = await memberContext.newPage();
+      await memberPage.goto(`/payments/${paymentId}`);
+      await expect(memberPage.getByText(/รายการนี้ถูกยกเลิกแล้ว/)).toBeVisible();
+      await expect(memberPage.getByRole("heading", { name: "แนบสลิปโอนเงิน" })).toHaveCount(0);
+      await expect(memberPage.getByRole("button", { name: /ใช้เครดิต/ })).toHaveCount(0);
+
+      await memberPage.goto("/dashboard");
+      await expect(memberPage.getByRole("heading", { name: "รายการที่ยกเลิกแล้ว" })).toBeVisible();
+      await expect(memberPage.getByText(/ยอดรวมที่ต้องจ่าย/)).toHaveCount(0);
+
+      const slipResponse = await memberContext.request.post(`/api/member/payments/${paymentId}/slip`, { multipart: {} });
+      const creditResponse = await memberContext.request.post(`/api/member/payments/${paymentId}/apply-credit`);
+      const approveResponse = await context.request.post(`/api/admin/${cohort.cohortCode}/payments/${paymentId}/approve`, {
+        data: { slipSubmissionId: "a".repeat(24), paidAmountBaht: 150, note: null },
+      });
+      const rejectResponse = await context.request.post(`/api/admin/${cohort.cohortCode}/payments/${paymentId}/reject`, {
+        data: { slipSubmissionId: "a".repeat(24), rejectionReason: "รายการถูกยกเลิกแล้ว" },
+      });
+      const bulkApproveResponse = await context.request.post(`/api/admin/${cohort.cohortCode}/payments/bulk-approve`, {
+        data: { paymentIds: [paymentId], slipSubmissionIds: { [paymentId]: "a".repeat(24) } },
+      });
+      const resendResponse = await context.request.post(`/api/admin/${cohort.cohortCode}/payments/${paymentId}/resend-notice`);
+      expect(slipResponse.status()).toBe(409);
+      expect(creditResponse.status()).toBe(409);
+      expect(approveResponse.status()).toBe(409);
+      expect(rejectResponse.status()).toBe(409);
+      expect(bulkApproveResponse.status()).toBe(409);
+      expect(resendResponse.status()).toBe(409);
+    } finally {
+      await memberContext?.close();
+      await connectE2eDb();
+      if (collectionId) {
+        await NotificationJobModel.deleteMany({ collectionId });
+        await AuditLogModel.deleteMany({ entityId: collectionId });
+        await PaymentModel.deleteMany({ collectionId });
+        await CollectionModel.deleteOne({ _id: collectionId });
+      } else {
+        await deleteCollectionsByTitle(title);
+      }
+      await deleteMockUser(memberEmail);
+      await deleteMockUser(adminEmail);
+      await StudentRecordModel.deleteMany({ groupId: cohort.groupId });
+      await deleteStudentRecord(studentId);
+      await CohortGroupModel.deleteOne({ _id: cohort.groupId });
+    }
+  });
+});

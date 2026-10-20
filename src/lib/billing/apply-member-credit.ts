@@ -24,7 +24,8 @@ export async function applyMemberCredit(userId: string, paymentId: string): Prom
   if (!user.studentRecordId) return { ok: false, status: 400, error: "ไม่พบข้อมูลนักศึกษาของคุณ" };
   const application = computeCreditApplication(payment.netAmountDueSatang, user.balanceSatang);
   if (application.creditAppliedSatang <= 0) return { ok: false, status: 400, error: "คุณไม่มีเครดิตคงเหลือสำหรับรายการนี้" };
-  const collection = await CollectionModel.findOne({ _id: payment.collectionId, groupId: payment.groupId }, { title: 1 }).lean();
+  const collection = await CollectionModel.findOne({ _id: payment.collectionId, groupId: payment.groupId }, { title: 1, status: 1 }).lean();
+  if (collection?.status === "cancelled") return { ok: false, status: 409, error: "รายการนี้ถูกยกเลิกแล้ว ไม่สามารถใช้เครดิตได้" };
   const balanceAfterSatang = await applyCreditBalanceEntry({
     userId: user._id, studentRecordId: user.studentRecordId,
     sourceType: "credit_applied", amountDeltaSatang: -application.creditAppliedSatang,

@@ -39,9 +39,10 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
   const settings = await getCohortSettings(user.groupId);
 
   const status = payment.status as PaymentStatus;
-  const canPay = status === "unpaid" || status === "rejected";
-  const canSubmitSlip = canPay || status === "pending_review";
-  const isReplacingPendingSlip = status === "pending_review";
+  const cancelled = collection.status === "cancelled";
+  const canPay = !cancelled && (status === "unpaid" || status === "rejected");
+  const canSubmitSlip = !cancelled && (canPay || status === "pending_review");
+  const isReplacingPendingSlip = !cancelled && status === "pending_review";
   const { creditAppliedSatang, carriedDebtSatang } = splitBalanceApplied(payment.balanceAppliedSatang);
 
   // Credit is only offered while the payment is still open. It reaches a payment created
@@ -75,7 +76,17 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
         </div>
       </FadeIn>
 
-      {status === "pending_review" && (
+      {cancelled && (
+        <FadeIn delay={0.05}>
+          <Alert role="status" className="border-destructive/30 bg-destructive/[0.06]">
+            <AlertDescription className="text-destructive-hover">
+              รายการนี้ถูกยกเลิกแล้ว จึงไม่สามารถส่งสลิป ใช้เครดิต หรือดำเนินการชำระเงินต่อได้ คุณยังดูยอดและประวัติเดิมได้
+            </AlertDescription>
+          </Alert>
+        </FadeIn>
+      )}
+
+      {!cancelled && status === "pending_review" && (
         <FadeIn delay={0.05}>
           <Alert role="status" aria-live="polite">
             <AlertDescription className="flex flex-col gap-1">

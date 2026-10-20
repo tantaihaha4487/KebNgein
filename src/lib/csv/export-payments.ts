@@ -1,7 +1,7 @@
 import { splitBalanceApplied } from "@/lib/billing/balance-breakdown";
 import { formatBaht } from "@/lib/validation/amount";
 import { formatDateTime } from "@/lib/format-date";
-import type { PaymentStatus } from "@/lib/constants";
+import type { CollectionStatus, PaymentStatus } from "@/lib/constants";
 
 export type PaymentExportRow = {
   cohortCode?: string;
@@ -10,6 +10,7 @@ export type PaymentExportRow = {
   studentRecordFullName: string;
   email: string;
   collectionTitle: string;
+  collectionStatus?: CollectionStatus;
   originalAmountSatang: number;
   balanceAppliedSatang: number;
   netAmountDueSatang: number;
@@ -39,6 +40,13 @@ const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
   overdue: "เกินกำหนด",
 };
 
+const COLLECTION_STATUS_LABELS: Record<CollectionStatus, string> = {
+  draft: "ร่าง",
+  active: "กำลังเก็บเงิน",
+  completed: "เสร็จสิ้น",
+  cancelled: "ยกเลิกแล้ว",
+};
+
 function money(satang: number | null): string {
   return satang == null ? "" : formatBaht(satang);
 }
@@ -62,6 +70,7 @@ export const EXPORT_FIELD_DEFINITIONS: ExportFieldDefinition[] = [
   { key: "studentRecordFullName", label: "ชื่อ-นามสกุล (ทะเบียน)", defaultSelected: true, getValue: (r) => r.studentRecordFullName },
   { key: "email", label: "อีเมล", defaultSelected: true, getValue: (r) => r.email },
   { key: "collectionTitle", label: "รายการเก็บเงิน", defaultSelected: true, getValue: (r) => r.collectionTitle },
+  { key: "collectionStatus", label: "สถานะรายการ", defaultSelected: true, getValue: (r) => r.collectionStatus ? COLLECTION_STATUS_LABELS[r.collectionStatus] : "" },
   { key: "originalAmount", label: "ยอดตั้งต้น", defaultSelected: true, getValue: (r) => money(r.originalAmountSatang) },
   {
     key: "creditApplied",

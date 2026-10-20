@@ -1,7 +1,7 @@
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
-import { PaymentStatusBadge } from "@/components/ui/status-badge";
+import { CollectionStatusBadge, PaymentStatusBadge } from "@/components/ui/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -58,10 +58,19 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <ManualResendButton paymentId={String(payment._id)} cohortCode={cohortCode} />
+          {collection.status !== "cancelled" && <ManualResendButton paymentId={String(payment._id)} cohortCode={cohortCode} />}
           <PaymentStatusBadge status={payment.status as PaymentStatus} dueDate={collection.dueDate} />
         </div>
       </div>
+
+      {collection.status === "cancelled" && (
+        <Alert role="status" className="border-destructive/30 bg-destructive/[0.06]">
+          <AlertDescription className="flex flex-col gap-1 text-destructive-hover">
+            <CollectionStatusBadge status="cancelled" />
+            <span>รายการนี้ถูกยกเลิกแล้วและถูกแช่แข็ง จึงไม่สามารถอนุมัติ ปฏิเสธ หรือส่งแจ้งเตือนซ้ำได้</span>
+          </AlertDescription>
+        </Alert>
+      )}
 
       {(payment.duplicateWarning?.imageHash || payment.duplicateWarning?.referenceId) && (
         <Alert variant="destructive">
@@ -155,7 +164,7 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
               )}
             </div>
           </CardContent>
-          {status === "pending_review" && (
+          {collection.status !== "cancelled" && status === "pending_review" && (
             <CardContent>
               <PaymentReviewActions
                 key={String(activeSlip._id)}

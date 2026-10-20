@@ -10,6 +10,8 @@ import { ManualResendButton } from "@/components/admin/manual-resend-button";
 import { ArchivedCohortBanner } from "@/components/cohort/archived-cohort-banner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { CollectionEditCancelControls, ResumeCollectionCancellationButton } from "@/components/admin/collection-edit-cancel-controls";
+import { LockedBatchNotice } from "@/components/admin/locked-batch-notice";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel } from "@/lib/db/models";
 import { splitBalanceApplied } from "@/lib/billing/balance-breakdown";
@@ -22,7 +24,7 @@ export default async function AdminCollectionDetailPage({
   params: Promise<{ cohort: string; collectionId: string }>;
 }) {
   const { cohort: cohortCode, collectionId } = await params;
-  const { cohort: adminCohort, groupId } = await requireCohortAdminPage(cohortCode);
+  const { cohort: adminCohort, groupId, user } = await requireCohortAdminPage(cohortCode);
   if (!mongoose.isValidObjectId(collectionId)) notFound();
 
   await dbConnect();
@@ -31,6 +33,7 @@ export default async function AdminCollectionDetailPage({
 
   const payments = await PaymentModel.find({ collectionId, groupId }).sort({ createdAt: 1 }).lean();
   const nameByStudentRecordId = new Map(collection.memberSnapshot.map((m) => [String(m.studentRecordId), m]));
+  const editDraft = collection.pendingEdit?.after ?? collection;
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
@@ -43,12 +46,45 @@ export default async function AdminCollectionDetailPage({
         <ExportCsvDialog collectionId={String(collection._id)} cohortCode={cohortCode} />
       </div>
 
-      {collection.batchId && (
-        <Alert className="border-info/30 bg-info/[0.08]">
-          <AlertDescription className="text-info-foreground">
-            รายการนี้สร้างโดย Super admin — แก้ไขหรือยกเลิกได้เฉพาะ Super admin
+      {collection.batchId && !user.isSuperAdmin && <LockedBatchNotice />}
+
+      {collection.status === "cancelled" && (
+        <Alert role="status" className="border-destructive/30 bg-destructive/[0.06]">
+          <AlertDescription className="flex flex-col gap-1 text-destructive-hover">
+            <span className="font-medium">รายการนี้ถูกยกเลิกแล้วและถูกแช่แข็ง การชำระเงินและประวัติเดิมยังคงอยู่</span>
+            {collection.cancellation?.reason && <span>เหตุผล: {collection.cancellation.reason}</span>}
+            <span>ผู้ที่จ่ายเงินสดแล้วจะไม่ได้รับเงินคืนอัตโนมัติ หากมีการคืนเงินจริงให้บันทึกรายจ่ายกองกลางแยกต่างหาก</span>
           </AlertDescription>
         </Alert>
+      )}
+
+      {collection.status === "cancelled" && collection.pendingCancellation && (
+        <Alert role="status">
+          <AlertDescription className="flex flex-col items-start gap-2">
+            <span>การคืนเครดิตและยอดค้างยังทำไม่เสร็จ รายการถูกแช่แข็งแล้ว ให้กดดำเนินการต่อเพื่อตรวจและกู้คืนยอดอย่างปลอดภัย</span>
+            {(!collection.batchId || user.isSuperAdmin) && (
+              <ResumeCollectionCancellationButton
+                cohortCode={cohortCode}
+                collectionId={String(collection._id)}
+                reason={collection.pendingCancellation.reason}
+                previewHash={collection.pendingCancellation.previewHash}
+              />
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {collection.status === "active" && (!collection.batchId || user.isSuperAdmin) && (
+        <CollectionEditCancelControls
+          cohortCode={cohortCode}
+          collectionId={String(collection._id)}
+          title={editDraft.title}
+          reason={editDraft.reason ?? null}
+          dueDate={editDraft.dueDate.toISOString()}
+          amountPerMemberSatang={editDraft.amountPerMemberSatang}
+          urgent={collection.type === "urgent"}
+          editRecoveryPending={Boolean(collection.pendingEdit)}
+        />
       )}
 
       <Card>
@@ -121,7 +157,9 @@ export default async function AdminCollectionDetailPage({
                       />
                     </TableCell>
                     <TableCell className="text-right">
-                    <ManualResendButton paymentId={String(payment._id)} cohortCode={cohortCode} />
+                      {collection.status !== "cancelled" && (
+                        <ManualResendButton paymentId={String(payment._id)} cohortCode={cohortCode} />
+                      )}
                     </TableCell>
                   </TableRow>
                 );
