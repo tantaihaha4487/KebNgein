@@ -677,11 +677,14 @@ The UI should show affected members and provide manual resend action.
 
 If admin cancels a collection:
 
+- Before confirming, show a preview listing every member who will get credit or debt back, with the amounts and totals
+- Return balance effects for payments where no cash was approved (`unpaid`, `rejected`, `pending_review`, `paid_by_credit`): credit that was consumed goes back to the member, and debt that was carried in is restored as debt. These go through the balance ledger, once per payment.
+- `paid` payments (cash approved) are not changed; that money stays in the cohort fund, and any real refund is recorded manually as a treasury expense
 - Mark collection as cancelled
-- Freeze payment records as read-only
+- Freeze payment records as read-only (no slip upload, credit use, approval, or rejection)
 - Keep slips/history/audit logs
 - Exclude cancelled collection from unpaid totals
-- Require AuditLog entry
+- Require a cancellation reason and an AuditLog entry
 
 ### 15.4 Completion
 
