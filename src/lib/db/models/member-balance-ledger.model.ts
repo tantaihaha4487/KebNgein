@@ -3,6 +3,7 @@ import { BALANCE_SOURCE_TYPES } from "@/lib/constants";
 
 const memberBalanceLedgerSchema = new Schema(
   {
+    groupId: { type: Schema.Types.ObjectId, ref: "CohortGroup", required: true, index: true },
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
     studentRecordId: { type: Schema.Types.ObjectId, ref: "StudentRecord", required: true },
     sourceType: { type: String, enum: BALANCE_SOURCE_TYPES, required: true },
@@ -16,7 +17,7 @@ const memberBalanceLedgerSchema = new Schema(
   { timestamps: { createdAt: true, updatedAt: false } }
 );
 
-memberBalanceLedgerSchema.index({ userId: 1, createdAt: -1 });
+memberBalanceLedgerSchema.index({ groupId: 1, userId: 1, createdAt: -1 });
 
 export type MemberBalanceLedgerDoc = InferSchemaType<typeof memberBalanceLedgerSchema>;
 

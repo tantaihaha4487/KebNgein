@@ -1,12 +1,11 @@
 import { test, describe, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
-import { connectTestDb, disconnectTestDb, clearCollections } from "../setup/test-db";
+import { connectTestDb, disconnectTestDb, clearCollections, TEST_GROUP_ID } from "../setup/test-db";
 import { createCollectionWithPayments } from "@/lib/billing/create-collection";
 import { nextSendTime } from "@/lib/notifications/send-window";
 import {
-  APP_SETTINGS_ID,
-  AppSettingsModel,
+  CohortGroupModel,
   NotificationJobModel,
   StudentRecordModel,
   UserModel,
@@ -33,7 +32,6 @@ describe("recurring collection notice scheduling", () => {
       "notificationjobs",
       "users",
       "studentrecords",
-      "appsettings",
       "memberbalanceledgers",
       "auditlogs"
     );
@@ -42,33 +40,33 @@ describe("recurring collection notice scheduling", () => {
 
   async function seedEligibleMember() {
     const record = await StudentRecordModel.create({
+      groupId: TEST_GROUP_ID,
       studentId: "60123456789",
       fullName: "ทดสอบ ตั้งเวลา",
       status: "linked",
     });
     await UserModel.create({
+      groupId: TEST_GROUP_ID,
       googleId: String(new mongoose.Types.ObjectId()),
       email: `schedule-${new mongoose.Types.ObjectId()}@ubu.ac.th`,
       name: "ทดสอบ ตั้งเวลา",
-      role: "member",
       status: "active",
       studentRecordId: record._id,
-      studentId: record.studentId,
       balanceSatang: 0,
-      pdpaAcceptedAt: new Date(),
+      pdpaConsentAt: new Date(),
     });
   }
 
   async function setSendMode(instant: boolean, time: string) {
-    await AppSettingsModel.findOneAndUpdate(
-      { _id: APP_SETTINGS_ID },
-      { $set: { sendCycleNoticesInstantly: instant, defaultCycleSendTime: time } },
-      { upsert: true, returnDocument: "after" }
+    await CohortGroupModel.updateOne(
+      { _id: TEST_GROUP_ID },
+      { $set: { "settings.sendCycleNoticesInstantly": instant, "settings.defaultCycleSendTime": time } }
     );
   }
 
   async function create(type: "recurring" | "urgent") {
     return createCollectionWithPayments({
+      groupId: TEST_GROUP_ID,
       type,
       title: `ค่าส่วนกลาง ${new mongoose.Types.ObjectId()}`,
       reason: "ทดสอบการตั้งเวลาส่ง",
@@ -130,22 +128,22 @@ describe("recurring collection notice scheduling", () => {
   test("excludes an active user whose linked Student Record is disabled", async () => {
     const userId = new mongoose.Types.ObjectId();
     const disabledRecord = await StudentRecordModel.create({
+      groupId: TEST_GROUP_ID,
       studentId: "60123456780",
       fullName: "ทดสอบ ปิดสถานะ",
       status: "disabled",
       linkedUserId: userId,
     });
     await UserModel.create({
+      groupId: TEST_GROUP_ID,
       _id: userId,
       googleId: String(new mongoose.Types.ObjectId()),
       email: `disabled-roster-${new mongoose.Types.ObjectId()}@ubu.ac.th`,
       name: "ทดสอบ ปิดสถานะ",
-      role: "member",
       status: "active",
       studentRecordId: disabledRecord._id,
-      studentId: disabledRecord.studentId,
       balanceSatang: 0,
-      pdpaAcceptedAt: new Date(),
+      pdpaConsentAt: new Date(),
     });
 
     const result = await create("urgent");
@@ -155,10 +153,9 @@ describe("recurring collection notice scheduling", () => {
   });
 
   test("defaults to sending instantly when the field is missing (pre-existing settings doc)", async () => {
-    await AppSettingsModel.findOneAndUpdate(
-      { _id: APP_SETTINGS_ID },
-      { $set: { defaultCycleSendTime: "08:00" }, $unset: { sendCycleNoticesInstantly: "" } },
-      { upsert: true, returnDocument: "after" }
+    await CohortGroupModel.updateOne(
+      { _id: TEST_GROUP_ID },
+      { $set: { "settings.defaultCycleSendTime": "08:00" }, $unset: { "settings.sendCycleNoticesInstantly": "" } }
     );
     const before = new Date();
 

@@ -34,6 +34,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
   const { email, name, role, status, studentRecordId } = parsed.data;
+  const isSuperAdmin = role === "admin";
 
   await dbConnect();
   const user = await UserModel.findOneAndUpdate(
@@ -42,7 +43,10 @@ export async function POST(request: Request) {
       $set: {
         email: email.toLowerCase(),
         name,
-        role,
+        isSuperAdmin,
+        superAdminSource: isSuperAdmin ? "ui" : null,
+        isGroupAdmin: false,
+        groupId: null,
         status,
         studentRecordId,
         emailVerified: true,
@@ -66,7 +70,10 @@ export async function POST(request: Request) {
     salt: SESSION_COOKIE_NAME,
     token: {
       uid: String(user._id),
-      role: user.role,
+      role: user.isSuperAdmin || user.isGroupAdmin ? "admin" : "member",
+      isSuperAdmin: user.isSuperAdmin,
+      isGroupAdmin: user.isGroupAdmin,
+      groupId: user.groupId ? String(user.groupId) : null,
       status: user.status,
       studentRecordId: user.studentRecordId ? String(user.studentRecordId) : null,
       name: user.name,

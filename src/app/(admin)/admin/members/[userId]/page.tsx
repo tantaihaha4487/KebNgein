@@ -1,4 +1,4 @@
-import { requireAdminPage } from "@/lib/auth/page-session";
+import { requireLegacyAdminCohortPage } from "@/lib/auth/page-session";
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,18 +33,18 @@ export default async function AdminMemberDetailPage({
   params: Promise<{ userId: string }>;
   searchParams: Promise<{ error?: string; success?: string }>;
 }) {
-  await requireAdminPage();
+  const { groupId } = await requireLegacyAdminCohortPage();
   const { userId } = await params;
   const { error, success } = await searchParams;
   if (!mongoose.isValidObjectId(userId)) notFound();
 
   await dbConnect();
-  const user = await UserModel.findById(userId).lean();
+  const user = await UserModel.findOne({ _id: userId, groupId }).lean();
   if (!user) notFound();
 
-  const ledgerEntries = await MemberBalanceLedgerModel.find({ userId }).sort({ createdAt: -1 }).limit(100).lean();
+  const ledgerEntries = await MemberBalanceLedgerModel.find({ userId, groupId }).sort({ createdAt: -1 }).limit(100).lean();
   const collectionIds = ledgerEntries.map((e) => e.collectionId).filter((id): id is NonNullable<typeof id> => !!id);
-  const collections = await CollectionModel.find({ _id: { $in: collectionIds } }, { title: 1 }).lean();
+  const collections = await CollectionModel.find({ _id: { $in: collectionIds }, groupId }, { title: 1 }).lean();
   const collectionTitleById = new Map(collections.map((c) => [String(c._id), c.title]));
 
   return (

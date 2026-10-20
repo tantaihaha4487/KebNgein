@@ -1,10 +1,11 @@
 import { readFormBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
-import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { AuthorizationError, requireSuperAdmin } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
-import { StudentRecordModel } from "@/lib/db/models";
+import { CohortGroupModel, StudentRecordModel } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
 import { isValidStudentId, normalizeStudentId } from "@/lib/validation/student-id";
+import { deriveCohortCode } from "@/lib/cohorts";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 /** Requirement §11.2: admins can manually add a Student Record; studentId must be unique. */
@@ -14,7 +15,7 @@ export async function POST(request: Request) {
 
   let admin;
   try {
-    admin = await requireAdmin();
+    admin = await requireSuperAdmin();
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -40,6 +41,9 @@ export async function POST(request: Request) {
   if (!fullName) return errorRedirect("missing-full-name");
 
   await dbConnect();
+  const cohortCode = deriveCohortCode(studentId);
+  const cohort = await CohortGroupModel.findOne({ cohortCode }).lean();
+  if (!cohort) return errorRedirect("unknown-cohort");
   const existing = await StudentRecordModel.findOne({ studentId }).lean();
   if (existing) return errorRedirect("duplicate-student-id");
 
@@ -47,6 +51,7 @@ export async function POST(request: Request) {
   try {
     created = await StudentRecordModel.create({
       studentId,
+      groupId: cohort._id,
       fullName,
       nickname: nickname || null,
       rosterEmail: rosterEmail || null,
@@ -59,6 +64,7 @@ export async function POST(request: Request) {
   await writeAuditLog({
     actorUserId: admin.id,
     actorEmail: admin.email ?? "",
+    groupId: cohort._id,
     category: "student_record",
     action: "created",
     entityType: "StudentRecord",

@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { PaymentModel } from "@/lib/db/models";
 import { dbConnect } from "@/lib/db/connect";
 import { OVERDUE_PERSISTED_STATUSES } from "@/lib/billing/overdue";
@@ -21,9 +22,10 @@ type PaymentSummaryGroup = {
  * deliberately mirrors isOverdue(): due date has passed and persisted status is unpaid/rejected.
  * It is derived here for the dashboard and is never written back to Payment.status.
  */
-export async function getAdminDashboardSummary(now: Date = new Date()): Promise<AdminDashboardSummary> {
+export async function getAdminDashboardSummary(groupId: string, now: Date = new Date()): Promise<AdminDashboardSummary> {
   await dbConnect();
   const groups = await PaymentModel.aggregate<PaymentSummaryGroup>([
+    { $match: { groupId: new mongoose.Types.ObjectId(groupId) } },
     {
       $lookup: {
         from: "collections",

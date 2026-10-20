@@ -23,7 +23,7 @@ export function isValidPromptPayId(raw: string): boolean {
 
 /**
  * An empty PromptPay ID is treated as "not configured yet" rather than
- * invalid — the AppSettings singleton starts with `promptPayId: ""`, and
+ * invalid — cohort settings start with `promptPayId: ""`, and
  * other settings (email template, toggles) must still be saveable before an
  * admin has gotten around to entering one. Format validation only applies
  * once a value is actually present.

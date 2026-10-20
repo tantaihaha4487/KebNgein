@@ -4,7 +4,7 @@ import { isDuplicateKeyError } from "@/lib/db/duplicate-key-error";
 
 export async function linkStudentRecord(userId: string, studentRecordId: string) {
   await dbConnect();
-  const user = await UserModel.findById(userId, { status: 1, studentRecordId: 1 }).lean();
+  const user = await UserModel.findById(userId, { status: 1, studentRecordId: 1, groupId: 1 }).lean();
   if (!user || user.status !== "active") return { ok: false, error: "not-active" } as const;
   if (user.studentRecordId) return { ok: false, error: "already-has-student-record" } as const;
 
@@ -23,7 +23,7 @@ export async function linkStudentRecord(userId: string, studentRecordId: string)
 
   const linked = await UserModel.findOneAndUpdate(
     { _id: user._id, status: "active", studentRecordId: null },
-    { $set: { studentRecordId: claimed._id, submittedStudentId: claimed.studentId } },
+    { $set: { studentRecordId: claimed._id, submittedStudentId: claimed.studentId, groupId: claimed.groupId, isGroupAdmin: false } },
     { returnDocument: "after" }
   );
   if (!linked) {

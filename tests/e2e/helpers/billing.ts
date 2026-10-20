@@ -1,5 +1,5 @@
 import { connectE2eDb } from "./db";
-import { UserModel, BillingCycleModel, CollectionModel, PaymentModel, MemberBalanceLedgerModel } from "@/lib/db/models";
+import { UserModel, StudentRecordModel, BillingCycleModel, CollectionModel, PaymentModel, MemberBalanceLedgerModel } from "@/lib/db/models";
 
 export async function setUserBalance(email: string, balanceSatang: number): Promise<void> {
   await connectE2eDb();
@@ -18,11 +18,13 @@ export async function createActiveLinkedMember(input: {
   studentRecordId: string;
 }): Promise<void> {
   await connectE2eDb();
+  const record = await StudentRecordModel.findById(input.studentRecordId, { groupId: 1 }).lean();
+  if (!record?.groupId) throw new Error(`Student record ${input.studentRecordId} has no cohort`);
   await UserModel.create({
     googleId: `mock-${input.email.toLowerCase()}`,
     email: input.email.toLowerCase(),
     name: input.name,
-    role: "member",
+    groupId: record.groupId,
     status: "active",
     studentRecordId: input.studentRecordId,
     emailVerified: true,

@@ -8,6 +8,7 @@ export type AuditLogEntry = {
   operationId?: Types.ObjectId | string;
   actorUserId: string | null;
   actorEmail: string;
+  groupId?: Types.ObjectId | string | null;
   category: AuditLogCategory;
   action: string;
   entityType: string;
@@ -21,6 +22,7 @@ export async function writeAuditLog(entry: AuditLogEntry): Promise<void> {
   const row = {
     actorUserId: entry.actorUserId,
     actorEmail: entry.actorEmail,
+    groupId: entry.groupId ? new mongoose.Types.ObjectId(String(entry.groupId)) : null,
     category: entry.category,
     action: entry.action,
     entityType: entry.entityType,
@@ -40,7 +42,8 @@ export async function writeAuditLog(entry: AuditLogEntry): Promise<void> {
   const existing = await AuditLogModel.findById(id).lean();
   if (!existing || existing.action !== row.action || existing.category !== row.category ||
       existing.entityType !== row.entityType || String(existing.entityId) !== String(row.entityId) ||
-      String(existing.actorUserId) !== String(row.actorUserId) || existing.actorEmail !== row.actorEmail) {
+      String(existing.actorUserId) !== String(row.actorUserId) || existing.actorEmail !== row.actorEmail ||
+      String(existing.groupId) !== String(row.groupId)) {
     throw new Error("Audit operation id was reused for different input");
   }
 }

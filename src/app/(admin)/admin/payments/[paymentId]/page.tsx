@@ -1,4 +1,4 @@
-import { requireAdminPage } from "@/lib/auth/page-session";
+import { requireLegacyAdminCohortPage } from "@/lib/auth/page-session";
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
 import { PaymentStatusBadge } from "@/components/ui/status-badge";
@@ -15,15 +15,15 @@ import { formatDateTime } from "@/lib/format-date";
 import type { PaymentStatus } from "@/lib/constants";
 
 export default async function AdminPaymentDetailPage({ params }: { params: Promise<{ paymentId: string }> }) {
-  await requireAdminPage();
+  const { groupId } = await requireLegacyAdminCohortPage();
   const { paymentId } = await params;
   if (!mongoose.isValidObjectId(paymentId)) notFound();
 
   await dbConnect();
-  const payment = await PaymentModel.findById(paymentId).lean();
+  const payment = await PaymentModel.findOne({ _id: paymentId, groupId }).lean();
   if (!payment) notFound();
 
-  const collection = await CollectionModel.findById(payment.collectionId).lean();
+  const collection = await CollectionModel.findOne({ _id: payment.collectionId, groupId }).lean();
   if (!collection) notFound();
 
   const member = collection.memberSnapshot.find(

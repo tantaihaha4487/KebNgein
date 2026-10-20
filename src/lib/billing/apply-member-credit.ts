@@ -12,17 +12,19 @@ type CreditResult =
 export async function applyMemberCredit(userId: string, paymentId: string): Promise<CreditResult> {
   await dbConnect();
   await recoverPendingBalanceEntry(userId);
-  const payment = await PaymentModel.findById(paymentId).lean();
-  if (!payment || String(payment.userId) !== userId) return { ok: false, status: 404, error: "ไม่พบรายการที่ต้องชำระ" };
+  // Ownership first, so a non-owner gets the same 404 whether or not the payment exists.
+  const payment = await PaymentModel.findOne({ _id: paymentId, userId }).lean();
+  if (!payment) return { ok: false, status: 404, error: "ไม่พบรายการที่ต้องชำระ" };
+  const user = await UserModel.findById(userId, { balanceSatang: 1, studentRecordId: 1, status: 1, email: 1, groupId: 1 }).lean();
+  if (user?.status !== "active" || !user.groupId) return { ok: false, status: 403, error: "บัญชีของคุณไม่สามารถทำรายการได้" };
+  if (String(payment.groupId) !== String(user.groupId)) return { ok: false, status: 404, error: "ไม่พบรายการที่ต้องชำระ" };
   if (payment.balanceInitializationPending) return { ok: false, status: 409, error: "กำลังตั้งยอดเรียกเก็บเงิน กรุณารีเฟรชแล้วลองใหม่" };
   if (payment.status === "pending_review") return { ok: false, status: 400, error: "มีสลิปที่รอตรวจสอบอยู่แล้ว กรุณารอผลการตรวจสอบ" };
   if (payment.status !== "unpaid" && payment.status !== "rejected") return { ok: false, status: 400, error: "รายการนี้ชำระเงินแล้ว" };
-  const user = await UserModel.findById(userId, { balanceSatang: 1, studentRecordId: 1, status: 1, email: 1 }).lean();
-  if (user?.status !== "active") return { ok: false, status: 403, error: "บัญชีของคุณไม่สามารถทำรายการได้" };
   if (!user.studentRecordId) return { ok: false, status: 400, error: "ไม่พบข้อมูลนักศึกษาของคุณ" };
   const application = computeCreditApplication(payment.netAmountDueSatang, user.balanceSatang);
   if (application.creditAppliedSatang <= 0) return { ok: false, status: 400, error: "คุณไม่มีเครดิตคงเหลือสำหรับรายการนี้" };
-  const collection = await CollectionModel.findById(payment.collectionId, { title: 1 }).lean();
+  const collection = await CollectionModel.findOne({ _id: payment.collectionId, groupId: payment.groupId }, { title: 1 }).lean();
   const balanceAfterSatang = await applyCreditBalanceEntry({
     userId: user._id, studentRecordId: user.studentRecordId,
     sourceType: "credit_applied", amountDeltaSatang: -application.creditAppliedSatang,

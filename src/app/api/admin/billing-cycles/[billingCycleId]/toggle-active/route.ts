@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { AuthorizationError } from "@/lib/auth/session";
+import { requireLegacyAdminCohort } from "@/lib/auth/legacy-cohort";
 import { dbConnect } from "@/lib/db/connect";
 import { BillingCycleModel } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
@@ -11,8 +12,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ bil
   if (crossSite) return crossSite;
 
   let admin;
+  let groupId: string;
+  let cohortStatus: "active" | "archived";
   try {
-    admin = await requireAdmin();
+    const context = await requireLegacyAdminCohort();
+    admin = context.user;
+    groupId = context.groupId;
+    cohortStatus = context.cohort.status;
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -23,10 +29,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ bil
   const { billingCycleId } = await params;
 
   await dbConnect();
-  const cycle = await BillingCycleModel.findById(billingCycleId);
+  const cycle = await BillingCycleModel.findOne({ _id: billingCycleId, groupId });
   if (!cycle) {
     const url = new URL("/admin/collections", request.url);
     url.searchParams.set("error", "not-found");
+    return NextResponse.redirect(url, 303);
+  }
+
+  if (cohortStatus === "archived" && !cycle.active) {
+    const url = new URL("/admin/collections", request.url);
+    url.searchParams.set("error", "cohort-closed");
     return NextResponse.redirect(url, 303);
   }
 
@@ -36,6 +48,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ bil
   await writeAuditLog({
     actorUserId: admin.id,
     actorEmail: admin.email ?? "",
+    groupId,
     category: "billing",
     action: cycle.active ? "resumed" : "paused",
     entityType: "BillingCycle",

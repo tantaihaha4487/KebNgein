@@ -3,6 +3,7 @@ import { AUDIT_LOG_CATEGORIES } from "@/lib/constants";
 
 const auditLogSchema = new Schema(
   {
+    groupId: { type: Schema.Types.ObjectId, ref: "CohortGroup", default: null, index: true },
     actorUserId: { type: Schema.Types.ObjectId, ref: "User", default: null },
     actorEmail: { type: String, required: true },
     category: { type: String, enum: AUDIT_LOG_CATEGORIES, required: true, index: true },
@@ -14,7 +15,7 @@ const auditLogSchema = new Schema(
   { timestamps: { createdAt: true, updatedAt: false } }
 );
 
-auditLogSchema.index({ category: 1, createdAt: -1 });
+auditLogSchema.index({ groupId: 1, category: 1, createdAt: -1 });
 auditLogSchema.index({ entityType: 1, entityId: 1 });
 
 export type AuditLogDoc = InferSchemaType<typeof auditLogSchema>;

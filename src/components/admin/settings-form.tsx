@@ -47,7 +47,7 @@ export type SettingsFormValues = {
   treasuryOpeningBalanceBaht: number;
 };
 
-export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
+export function SettingsForm({ initial, isSuperAdmin }: { initial: SettingsFormValues; isSuperAdmin: boolean }) {
   const router = useRouter();
   const [values, setValues] = useState<SettingsFormValues>(initial);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -205,14 +205,16 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
           <CardTitle>ค่าเริ่มต้นระบบ</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="appDisplayName">ชื่อแอปที่แสดงผล</Label>
-            <Input
-              id="appDisplayName"
-              value={values.appDisplayName}
-              onChange={(e) => set("appDisplayName", e.target.value)}
-            />
-          </div>
+          {isSuperAdmin && (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="appDisplayName">ชื่อแอปที่แสดงผล</Label>
+              <Input
+                id="appDisplayName"
+                value={values.appDisplayName}
+                onChange={(e) => set("appDisplayName", e.target.value)}
+              />
+            </div>
+          )}
           <div className="flex flex-col gap-2">
             <Label htmlFor="treasuryOpeningBalanceBaht">ยอดยกมา (฿)</Label>
             <Input
@@ -250,24 +252,28 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
             checked={values.adminSlipEmailsEnabled}
             onChange={(v) => set("adminSlipEmailsEnabled", v)}
           />
-          <SettingToggle
-            label="เปิดใช้งานการส่งอีเมล"
-            description="ปิดไว้ได้ระหว่างพัฒนา/ทดสอบเพื่อไม่ให้ส่งอีเมลจริง"
-            checked={values.emailSendingEnabled}
-            onChange={(v) => set("emailSendingEnabled", v)}
-          />
-          <SettingToggle
-            label="เปิดใช้งาน OCR ช่วยอ่านสลิป"
-            description="ระบบจะพยายามอ่านยอดจากสลิปให้อัตโนมัติ (ยังต้องยืนยันโดยแอดมิน)"
-            checked={values.ocrEnabled}
-            onChange={(v) => set("ocrEnabled", v)}
-          />
-          <SettingToggle
-            label="สร้างรอบเก็บเงินประจำอัตโนมัติ"
-            description="ระบบจะสร้างรายการเก็บเงินตามรอบที่ตั้งไว้โดยไม่ต้องกดเอง"
-            checked={values.autoCyclesEnabled}
-            onChange={(v) => set("autoCyclesEnabled", v)}
-          />
+          {isSuperAdmin && (
+            <>
+              <SettingToggle
+                label="เปิดใช้งานการส่งอีเมล"
+                description="ปิดไว้ได้ระหว่างพัฒนา/ทดสอบเพื่อไม่ให้ส่งอีเมลจริง"
+                checked={values.emailSendingEnabled}
+                onChange={(v) => set("emailSendingEnabled", v)}
+              />
+              <SettingToggle
+                label="เปิดใช้งาน OCR ช่วยอ่านสลิป"
+                description="ระบบจะพยายามอ่านยอดจากสลิปให้อัตโนมัติ (ยังต้องยืนยันโดยแอดมิน)"
+                checked={values.ocrEnabled}
+                onChange={(v) => set("ocrEnabled", v)}
+              />
+              <SettingToggle
+                label="สร้างรอบเก็บเงินประจำอัตโนมัติ"
+                description="ระบบจะสร้างรายการเก็บเงินตามรอบที่ตั้งไว้โดยไม่ต้องกดเอง"
+                checked={values.autoCyclesEnabled}
+                onChange={(v) => set("autoCyclesEnabled", v)}
+              />
+            </>
+          )}
         </CardContent>
       </Card>
 

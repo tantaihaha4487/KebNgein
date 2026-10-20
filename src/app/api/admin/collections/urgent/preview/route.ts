@@ -1,9 +1,11 @@
 import { readJsonBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
-import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { AuthorizationError } from "@/lib/auth/session";
+import { requireLegacyAdminCohort } from "@/lib/auth/legacy-cohort";
 import { getEligibleMembers } from "@/lib/billing/collection-snapshot";
 import { validateUrgentCollectionInput } from "@/lib/billing/validate-urgent-collection-input";
 import { getSettings } from "@/lib/settings/get-settings";
+import { getCohortSettings } from "@/lib/cohorts";
 import { renderEmailTemplate } from "@/lib/email/template";
 import { satangToBaht } from "@/lib/validation/amount";
 import { maskPromptPayId } from "@/lib/validation/promptpay-id";
@@ -15,8 +17,9 @@ export async function POST(request: Request) {
   const crossSite = rejectCrossSiteRequest(request);
   if (crossSite) return crossSite;
 
+  let groupId: string;
   try {
-    await requireAdmin();
+    groupId = (await requireLegacyAdminCohort()).groupId;
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -32,10 +35,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error }, { status: 400 });
   }
 
-  const [members, settings] = await Promise.all([getEligibleMembers(), getSettings()]);
+  const [members, cohortSettings, systemSettings] = await Promise.all([
+    getEligibleMembers(groupId), getCohortSettings(groupId), getSettings(),
+  ]);
 
   const amountLabel = satangToBaht(parsed.value.amountSatang).toFixed(2);
-  const emailPreview = renderEmailTemplate(settings.emailTemplateSubject, settings.emailTemplateBody, {
+  const emailPreview = renderEmailTemplate(cohortSettings.emailTemplateSubject, cohortSettings.emailTemplateBody, {
     memberName: "(ชื่อสมาชิกแต่ละคน)",
     amount: amountLabel,
     originalAmount: amountLabel,
@@ -47,8 +52,8 @@ export async function POST(request: Request) {
     reason: parsed.value.reason,
     dueDate: formatDateTime(parsed.value.dueDate),
     paymentUrl: "(ลิงก์เฉพาะของแต่ละคน)",
-    promptPayId: settings.promptPayId ? maskPromptPayId(settings.promptPayId) : "(ยังไม่ได้ตั้งค่า)",
-    appName: settings.appDisplayName,
+    promptPayId: cohortSettings.promptPayId ? maskPromptPayId(cohortSettings.promptPayId) : "(ยังไม่ได้ตั้งค่า)",
+    appName: systemSettings.appDisplayName,
     cycleName: "",
     studentId: "(รหัสนักศึกษา)",
   });

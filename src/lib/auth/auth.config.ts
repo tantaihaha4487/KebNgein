@@ -24,7 +24,10 @@ export const authConfig = {
     session({ session, token }) {
       if (token.uid) {
         session.user.id = token.uid as string;
-        session.user.role = token.role as typeof session.user.role;
+        session.user.isSuperAdmin = Boolean(token.isSuperAdmin);
+        session.user.isGroupAdmin = Boolean(token.isGroupAdmin);
+        session.user.groupId = (token.groupId as string | null) ?? null;
+        session.user.role = session.user.isSuperAdmin || session.user.isGroupAdmin ? "admin" : "member";
         session.user.status = token.status as typeof session.user.status;
         session.user.studentRecordId = (token.studentRecordId as string | null) ?? null;
       }

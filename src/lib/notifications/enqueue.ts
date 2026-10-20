@@ -16,6 +16,7 @@ export type CollectionNoticeTemplateData = {
 };
 
 export type EnqueueCollectionNoticeInput = {
+  groupId: Types.ObjectId | string;
   paymentId: Types.ObjectId | string;
   collectionId: Types.ObjectId | string;
   recipientUserId: Types.ObjectId | string;
@@ -30,9 +31,9 @@ export type EnqueueCollectionNoticeInput = {
 };
 
 /**
- * Enqueues a `collection_notice` NotificationJob for a payment. Global,
- * settings-dependent values (promptPayId, appName) are deliberately NOT
- * frozen into templateData here — they're resolved from live AppSettings
+ * Enqueues a `collection_notice` NotificationJob for a payment. Settings-
+ * dependent values (promptPayId, appName) are deliberately NOT frozen into
+ * templateData here — they're resolved from live cohort/system settings
  * when the queue is actually processed (Phase 7), so an admin settings
  * change between enqueue and send is reflected in the email.
  *
@@ -44,6 +45,7 @@ export async function enqueueCollectionNotice(input: EnqueueCollectionNoticeInpu
   await dbConnect();
   try {
     await NotificationJobModel.create({
+      groupId: input.groupId,
       type: "collection_notice",
       recipientEmail: input.recipientEmail,
       recipientUserId: input.recipientUserId,
@@ -60,6 +62,7 @@ export async function enqueueCollectionNotice(input: EnqueueCollectionNoticeInpu
 }
 
 export type EnqueueManualResendInput = {
+  groupId: Types.ObjectId | string;
   paymentId: Types.ObjectId | string;
   collectionId: Types.ObjectId | string;
   recipientUserId: Types.ObjectId | string;
@@ -71,6 +74,7 @@ export type EnqueueManualResendInput = {
 export async function enqueueManualResend(input: EnqueueManualResendInput): Promise<void> {
   await dbConnect();
   await NotificationJobModel.create({
+    groupId: input.groupId,
     type: "manual_resend",
     recipientEmail: input.recipientEmail,
     recipientUserId: input.recipientUserId,
@@ -89,6 +93,7 @@ export type PaymentRejectedTemplateData = {
 };
 
 export type EnqueuePaymentRejectedNoticeInput = {
+  groupId: Types.ObjectId | string;
   paymentId: Types.ObjectId | string;
   collectionId: Types.ObjectId | string;
   recipientUserId: Types.ObjectId | string;
@@ -100,6 +105,7 @@ export type EnqueuePaymentRejectedNoticeInput = {
 export async function enqueuePaymentRejectedNotice(input: EnqueuePaymentRejectedNoticeInput): Promise<void> {
   await dbConnect();
   await NotificationJobModel.create({
+    groupId: input.groupId,
     type: "payment_rejected",
     recipientEmail: input.recipientEmail,
     recipientUserId: input.recipientUserId,
@@ -118,6 +124,7 @@ export type CreditAvailableTemplateData = {
 };
 
 export type EnqueueCreditAvailableNoticeInput = {
+  groupId: Types.ObjectId | string;
   operationId?: Types.ObjectId | string;
   recipientUserId: Types.ObjectId | string;
   recipientEmail: string;
@@ -138,6 +145,7 @@ export async function enqueueCreditAvailableNotice(
 ): Promise<void> {
   await dbConnect();
   const row = {
+    groupId: input.groupId,
     type: "credit_available" as const,
     recipientEmail: input.recipientEmail,
     recipientUserId: input.recipientUserId,
@@ -154,8 +162,8 @@ export async function enqueueCreditAvailableNotice(
   } catch (error) {
     if (!isDuplicateKeyError(error)) throw error;
   }
-  const stored = await NotificationJobModel.findById(id, { type: 1, recipientUserId: 1 }).lean();
-  if (!stored || stored.type !== "credit_available" || String(stored.recipientUserId) !== String(input.recipientUserId)) {
+  const stored = await NotificationJobModel.findById(id, { type: 1, recipientUserId: 1, groupId: 1 }).lean();
+  if (!stored || stored.type !== "credit_available" || String(stored.recipientUserId) !== String(input.recipientUserId) || String(stored.groupId) !== String(input.groupId)) {
     throw new Error("Notification operation id was reused for different input");
   }
 }
@@ -168,6 +176,7 @@ export type AdminSlipSubmittedTemplateData = {
 };
 
 export type EnqueueAdminSlipSubmittedNoticeInput = {
+  groupId: Types.ObjectId | string;
   paymentId: Types.ObjectId | string;
   collectionId: Types.ObjectId | string;
   templateData: AdminSlipSubmittedTemplateData;
@@ -175,7 +184,7 @@ export type EnqueueAdminSlipSubmittedNoticeInput = {
 
 /**
  * Requirement §17.6: notify all active admins that a member submitted a slip. Whether this
- * actually sends is governed by AppSettings.adminSlipEmailsEnabled, checked at send time
+ * actually sends is governed by CohortGroup.settings.adminSlipEmailsEnabled, checked at send time
  * (Phase 7) rather than here — same deferred-settings-resolution pattern as collection
  * notices defer promptPayId/appName. Recipients (which admins exist right now) ARE snapshot
  * at enqueue time, same as a collection's member list is snapshot at creation time.
@@ -183,10 +192,17 @@ export type EnqueueAdminSlipSubmittedNoticeInput = {
 export async function enqueueAdminSlipSubmittedNotice(input: EnqueueAdminSlipSubmittedNoticeInput): Promise<void> {
   await dbConnect();
 
-  const admins = await UserModel.find({ role: "admin", status: "active" }, { email: 1 }).lean();
+  let admins = await UserModel.find(
+    { groupId: input.groupId, isGroupAdmin: true, status: "active" },
+    { email: 1 }
+  ).lean();
+  if (admins.length === 0) {
+    admins = await UserModel.find({ isSuperAdmin: true, status: "active" }, { email: 1 }).lean();
+  }
   await Promise.all(
     admins.map((admin) =>
       NotificationJobModel.create({
+        groupId: input.groupId,
         type: "admin_slip_submitted",
         recipientEmail: admin.email,
         recipientUserId: admin._id,

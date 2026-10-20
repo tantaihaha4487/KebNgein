@@ -1,7 +1,8 @@
 import { readJsonBody } from "@/lib/http/request-body";
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
-import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { AuthorizationError } from "@/lib/auth/session";
+import { requireLegacyAdminCohort } from "@/lib/auth/legacy-cohort";
 import { writeAuditLog } from "@/lib/audit/log";
 import { voidTreasuryEntry } from "@/lib/treasury/entries";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
@@ -14,8 +15,11 @@ export async function POST(
   if (crossSite) return crossSite;
 
   let admin;
+  let groupId: string;
   try {
-    admin = await requireAdmin();
+    const context = await requireLegacyAdminCohort();
+    admin = context.user;
+    groupId = context.groupId;
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -37,7 +41,7 @@ export async function POST(
     return NextResponse.json({ error: "กรุณาระบุเหตุผลที่ยกเลิกรายการ" }, { status: 400 });
   }
 
-  const entry = await voidTreasuryEntry(entryId, { id: admin.id }, voidReason);
+  const entry = await voidTreasuryEntry(groupId, entryId, { id: admin.id }, voidReason);
   if (!entry) {
     return NextResponse.json({ error: "รายการนี้ถูกยกเลิกไปแล้วหรือไม่พบรายการ" }, { status: 409 });
   }
@@ -45,6 +49,7 @@ export async function POST(
   await writeAuditLog({
     actorUserId: admin.id,
     actorEmail: admin.email ?? "",
+    groupId,
     category: "treasury",
     action: "entry_voided",
     entityType: "TreasuryEntry",

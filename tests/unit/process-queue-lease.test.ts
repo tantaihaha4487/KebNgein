@@ -15,6 +15,7 @@ import {
   clearCollections,
   connectTestDb,
   disconnectTestDb,
+  TEST_GROUP_ID,
 } from "../setup/test-db";
 
 describe("processNotificationQueue leases and live payment data", () => {
@@ -35,7 +36,6 @@ describe("processNotificationQueue leases and live payment data", () => {
     await AppSettingsModel.create({
       _id: "app-settings",
       emailSendingEnabled: true,
-      promptPayId: "",
     });
   });
 
@@ -46,6 +46,7 @@ describe("processNotificationQueue leases and live payment data", () => {
     overrides: Record<string, unknown> = {}
   ) {
     return NotificationJobModel.create({
+      groupId: TEST_GROUP_ID,
       type: "credit_available",
       recipientEmail: "member@ubu.ac.th",
       templateData: {
@@ -151,6 +152,7 @@ describe("processNotificationQueue leases and live payment data", () => {
 
   async function makeCollectionNotice(status: "unpaid" | "paid_by_credit") {
     const collection = await CollectionModel.create({
+      groupId: TEST_GROUP_ID,
       type: "urgent",
       title: "ค่ากิจกรรม",
       amountPerMemberSatang: 10000,
@@ -160,17 +162,18 @@ describe("processNotificationQueue leases and live payment data", () => {
     });
     const userId = new mongoose.Types.ObjectId();
     await UserModel.create({
+      groupId: TEST_GROUP_ID,
       _id: userId,
       googleId: String(new mongoose.Types.ObjectId()),
       email: "member@ubu.ac.th",
       name: "สมาชิก",
-      role: "member",
       status: "active",
       studentRecordId: new mongoose.Types.ObjectId(),
       balanceSatang: 0,
-      pdpaAcceptedAt: new Date(),
+      pdpaConsentAt: new Date(),
     });
     const payment = await PaymentModel.create({
+      groupId: TEST_GROUP_ID,
       collectionId: collection._id,
       userId,
       studentRecordId: new mongoose.Types.ObjectId(),
@@ -180,6 +183,7 @@ describe("processNotificationQueue leases and live payment data", () => {
       status,
     });
     const job = await NotificationJobModel.create({
+      groupId: TEST_GROUP_ID,
       type: "collection_notice",
       recipientEmail: "member@ubu.ac.th",
       recipientUserId: userId,

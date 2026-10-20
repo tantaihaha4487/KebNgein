@@ -1,10 +1,11 @@
 import { readFormBody, UPLOAD_FORM_OVERHEAD_BYTES } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
-import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { AuthorizationError, requireSuperAdmin } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
-import { StudentRecordModel } from "@/lib/db/models";
+import { CohortGroupModel, StudentRecordModel } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
-import { CSV_IMPORT_MAX_BYTES, validateCsvImport, type CsvImportRowError } from "@/lib/validation/csv-import";
+import { CSV_IMPORT_MAX_BYTES, validateCsvCohortAssignments, validateCsvImport, type CsvImportRowError } from "@/lib/validation/csv-import";
+import { deriveCohortCode } from "@/lib/cohorts";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 /**
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
 
   let admin;
   try {
-    admin = await requireAdmin();
+    admin = await requireSuperAdmin();
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -47,6 +48,11 @@ export async function POST(request: Request) {
 
   await dbConnect();
   const studentIds = parsed.rows.map((row) => row.studentId);
+  const cohortCodes = [...new Set(studentIds.map(deriveCohortCode))];
+  const cohorts = await CohortGroupModel.find({ cohortCode: { $in: cohortCodes } }).lean();
+  const cohortByCode = new Map(cohorts.map((cohort) => [cohort.cohortCode, cohort]));
+  const cohortErrors = validateCsvCohortAssignments(parsed.rows, new Set(cohortByCode.keys()));
+  if (cohortErrors.length > 0) return NextResponse.json({ errors: cohortErrors }, { status: 400 });
   const existingRecords = await StudentRecordModel.find({ studentId: { $in: studentIds } })
     .select("studentId")
     .lean();
@@ -63,6 +69,7 @@ export async function POST(request: Request) {
   await StudentRecordModel.insertMany(
     parsed.rows.map((row) => ({
       studentId: row.studentId,
+      groupId: cohortByCode.get(deriveCohortCode(row.studentId))!._id,
       fullName: row.fullName,
       nickname: row.nickname,
       rosterEmail: row.rosterEmail,
@@ -73,10 +80,10 @@ export async function POST(request: Request) {
   await writeAuditLog({
     actorUserId: admin.id,
     actorEmail: admin.email ?? "",
+    metadata: { count: parsed.rows.length, cohortCodes },
     category: "import_export",
     action: "students_imported",
     entityType: "StudentRecord",
-    metadata: { count: parsed.rows.length },
   });
 
   return NextResponse.json({ ok: true, count: parsed.rows.length });

@@ -3,9 +3,10 @@ import { NextResponse } from "next/server";
 import { unstable_update } from "@/auth";
 import { AuthorizationError, requireUser } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
-import { StudentRecordModel, UserModel } from "@/lib/db/models";
+import { CohortGroupModel, StudentRecordModel, UserModel } from "@/lib/db/models";
 import { validateStudentId } from "@/lib/validation/student-id";
-import { determineStudentIdOutcome } from "@/lib/onboarding/match-student-id";
+import { canOnboardIntoCohort, determineStudentIdOutcome } from "@/lib/onboarding/match-student-id";
+import { deriveCohortCode } from "@/lib/cohorts";
 import { claimOnboardingStudentRecord } from "@/lib/onboarding/claim-student-record";
 import { writeAuditLog } from "@/lib/audit/log";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
@@ -60,7 +61,9 @@ export async function POST(request: Request) {
   }
 
   const record = await StudentRecordModel.findOne({ studentId: validation.value });
-  const isBootstrapAdmin = dbUser.role === "admin" && getAdminEmails().has(dbUser.email);
+  const cohortCode = deriveCohortCode(validation.value);
+  dbUser.submittedCohortCode = cohortCode;
+  const isBootstrapAdmin = dbUser.isSuperAdmin && getAdminEmails().has(dbUser.email);
 
   const outcome = determineStudentIdOutcome({
     studentRecord: record
@@ -78,6 +81,12 @@ export async function POST(request: Request) {
   dbUser.rejectionReason = null;
 
   if (outcome.outcome === "matched") {
+    const cohort = await CohortGroupModel.findById(record?.groupId, { status: 1 }).lean();
+    if (!canOnboardIntoCohort(cohort?.status)) {
+      dbUser.submittedStudentId = validation.value;
+      await dbUser.save();
+      return NextResponse.redirect(new URL("/onboarding/cohort-closed", request.url), 303);
+    }
     const claimed = await claimOnboardingStudentRecord(outcome.studentRecordId, dbUser._id);
 
     if (!claimed) {
@@ -87,10 +96,12 @@ export async function POST(request: Request) {
     } else {
       dbUser.status = "active";
       dbUser.studentRecordId = claimed._id;
+      dbUser.groupId = claimed.groupId;
       await dbUser.save();
       await writeAuditLog({
         actorUserId: String(dbUser._id),
         actorEmail: dbUser.email,
+        groupId: claimed.groupId,
         category: "student_record",
         action: "linked",
         entityType: "StudentRecord",
@@ -120,7 +131,7 @@ export async function POST(request: Request) {
   await unstable_update({});
 
   const destination =
-    dbUser.status === "active" ? (dbUser.role === "admin" ? "/admin" : "/dashboard") : "/onboarding/pending";
+    dbUser.status === "active" ? (dbUser.isSuperAdmin || dbUser.isGroupAdmin ? "/admin" : "/dashboard") : "/onboarding/pending";
   const destinationUrl = new URL(destination, request.url);
   if (dbUser.status === "active") {
     destinationUrl.searchParams.set("ok", outcome.outcome === "matched" ? "student-id-linked" : "admin-ready");

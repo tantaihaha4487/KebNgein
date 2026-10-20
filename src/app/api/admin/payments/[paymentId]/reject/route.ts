@@ -2,7 +2,8 @@ import { readJsonBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { z } from "zod";
-import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { AuthorizationError } from "@/lib/auth/session";
+import { requireLegacyAdminCohort } from "@/lib/auth/legacy-cohort";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, UserModel } from "@/lib/db/models";
 import { syncCollectionCompletion } from "@/lib/billing/collection-completion";
@@ -21,8 +22,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   if (crossSite) return crossSite;
 
   let admin;
+  let groupId: string;
   try {
-    admin = await requireAdmin();
+    const context = await requireLegacyAdminCohort();
+    admin = context.user;
+    groupId = context.groupId;
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -36,7 +40,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   }
 
   await dbConnect();
-  const payment = await PaymentModel.findById(paymentId);
+  const payment = await PaymentModel.findOne({ _id: paymentId, groupId });
   if (!payment) {
     return NextResponse.json({ error: "ไม่พบรายการที่ต้องตรวจสอบ" }, { status: 404 });
   }
@@ -54,7 +58,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   // a concurrent approve/reject can't leave the ledger credit from one and the rejection email
   // from the other. See the comment in the approve route.
   const rejected = await PaymentModel.findOneAndUpdate(
-    { _id: payment._id, status: "pending_review", activeSlipSubmissionId: slipSubmissionId },
+    { _id: payment._id, groupId, status: "pending_review", activeSlipSubmissionId: slipSubmissionId },
     {
       $inc: { mutationRevision: 1 },
       $set: {
@@ -80,6 +84,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   await writeAuditLog({
     actorUserId: admin.id,
     actorEmail: admin.email ?? "",
+    groupId,
     category: "payment",
     action: "rejected",
     entityType: "Payment",
@@ -88,13 +93,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   });
 
   const [member, collection] = await Promise.all([
-    UserModel.findById(rejected.userId, { name: 1, email: 1 }).lean(),
-    CollectionModel.findById(rejected.collectionId, { title: 1 }).lean(),
+    UserModel.findOne({ _id: rejected.userId, groupId }, { name: 1, email: 1 }).lean(),
+    CollectionModel.findOne({ _id: rejected.collectionId, groupId }, { title: 1 }).lean(),
   ]);
 
   if (member) {
     const appUrl = process.env.APP_URL ?? "";
     await enqueuePaymentRejectedNotice({
+      groupId,
       paymentId: rejected._id,
       collectionId: rejected.collectionId,
       recipientUserId: rejected.userId,

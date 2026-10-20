@@ -1,6 +1,7 @@
 import { readJsonBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
-import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { AuthorizationError } from "@/lib/auth/session";
+import { requireLegacyAdminCohort } from "@/lib/auth/legacy-cohort";
 import { createCollectionWithPayments, NoEligibleMembersError } from "@/lib/billing/create-collection";
 import { validateUrgentCollectionInput } from "@/lib/billing/validate-urgent-collection-input";
 import { writeAuditLog } from "@/lib/audit/log";
@@ -12,8 +13,11 @@ export async function POST(request: Request) {
   if (crossSite) return crossSite;
 
   let admin;
+  let groupId: string;
   try {
-    admin = await requireAdmin();
+    const context = await requireLegacyAdminCohort();
+    admin = context.user;
+    groupId = context.groupId;
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -32,6 +36,7 @@ export async function POST(request: Request) {
   let result;
   try {
     result = await createCollectionWithPayments({
+      groupId,
       type: "urgent",
       title: parsed.value.title,
       reason: parsed.value.reason,
@@ -49,6 +54,7 @@ export async function POST(request: Request) {
   await writeAuditLog({
     actorUserId: admin.id,
     actorEmail: admin.email ?? "",
+    groupId,
     category: "collection",
     action: "created",
     entityType: "Collection",

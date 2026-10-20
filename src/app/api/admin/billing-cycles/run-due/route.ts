@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { AuthorizationError } from "@/lib/auth/session";
+import { requireLegacyAdminCohort } from "@/lib/auth/legacy-cohort";
 import { runDueCycles } from "@/lib/billing/run-due-cycles";
 import { reconcileCollectionStatuses } from "@/lib/billing/collection-completion";
 import { writeAuditLog } from "@/lib/audit/log";
@@ -11,8 +12,11 @@ export async function POST(request: Request) {
   if (crossSite) return crossSite;
 
   let admin;
+  let groupId: string;
   try {
-    admin = await requireAdmin();
+    const context = await requireLegacyAdminCohort();
+    admin = context.user;
+    groupId = context.groupId;
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -20,8 +24,8 @@ export async function POST(request: Request) {
     throw err;
   }
 
-  const result = await runDueCycles(admin.id);
-  await reconcileCollectionStatuses();
+  const result = await runDueCycles(admin.id, { groupId });
+  await reconcileCollectionStatuses({ groupId });
   const incomplete = result.skipped.filter(
     (item) => item.reason === "incomplete-collection"
   ).length;
@@ -29,6 +33,7 @@ export async function POST(request: Request) {
   await writeAuditLog({
     actorUserId: admin.id,
     actorEmail: admin.email ?? "",
+    groupId,
     category: "billing",
     action: "manual_run_due_cycles",
     entityType: "BillingCycle",

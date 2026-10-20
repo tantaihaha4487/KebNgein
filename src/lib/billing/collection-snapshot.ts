@@ -1,11 +1,12 @@
 import { dbConnect } from "@/lib/db/connect";
 import { UserModel } from "@/lib/db/models";
-import { getSettings } from "@/lib/settings/get-settings";
-import type { StudentRecordStatus, UserRole, UserStatus } from "@/lib/constants";
+import { getCohortById, getCohortSettings } from "@/lib/cohorts";
+import type { StudentRecordStatus, UserStatus } from "@/lib/constants";
 
 export type EligibilityInput = {
   status: UserStatus;
-  role: UserRole;
+  isSuperAdmin: boolean;
+  isGroupAdmin: boolean;
   studentRecordId: unknown;
   studentRecordStatus: StudentRecordStatus | null;
 };
@@ -24,7 +25,7 @@ export function isEligibleForCollection(
   if (user.status !== "active") return false;
   if (user.studentRecordId == null) return false;
   if (user.studentRecordStatus === "disabled") return false;
-  if (user.role === "admin") return settings.includeAdminsInCollections;
+  if (user.isSuperAdmin || user.isGroupAdmin) return settings.includeAdminsInCollections;
   return true;
 }
 
@@ -38,17 +39,17 @@ export type MemberSnapshotEntry = {
 };
 
 /** Queries the current eligible-member set for a new collection's membership snapshot. */
-export async function getEligibleMembers(): Promise<MemberSnapshotEntry[]> {
+export async function getEligibleMembers(groupId: string): Promise<MemberSnapshotEntry[]> {
   await dbConnect();
-  const settings = await getSettings();
-
-  const roleFilter: { role?: UserRole } = settings.includeAdminsInCollections ? {} : { role: "member" };
+  const [cohort, settings] = await Promise.all([getCohortById(groupId), getCohortSettings(groupId)]);
+  if (!cohort || cohort.status !== "active") return [];
   const users = await UserModel.find({
     status: "active",
+    groupId,
     studentRecordId: { $ne: null },
-    ...roleFilter,
+    ...(settings.includeAdminsInCollections ? {} : { isSuperAdmin: false, isGroupAdmin: false }),
   })
-    .populate("studentRecordId", "studentId status")
+    .populate("studentRecordId", "studentId status groupId")
     .lean();
 
   const snapshots: MemberSnapshotEntry[] = [];
@@ -60,11 +61,14 @@ export async function getEligibleMembers(): Promise<MemberSnapshotEntry[]> {
       _id: unknown;
       studentId: string;
       status: StudentRecordStatus;
+      groupId: unknown;
     } | null;
     if (!studentRecord) continue;
+    if (String(studentRecord.groupId) !== String(groupId)) continue;
     if (!isEligibleForCollection({
       status: user.status,
-      role: user.role,
+      isSuperAdmin: user.isSuperAdmin,
+      isGroupAdmin: user.isGroupAdmin,
       studentRecordId: studentRecord._id,
       studentRecordStatus: studentRecord.status,
     }, settings)) continue;

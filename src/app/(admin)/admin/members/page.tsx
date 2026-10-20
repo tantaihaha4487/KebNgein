@@ -1,4 +1,5 @@
-import { requireAdminPage } from "@/lib/auth/page-session";
+import { requireSuperAdminPage } from "@/lib/auth/page-session";
+import { resolveLegacyAdminCohort } from "@/lib/auth/legacy-cohort";
 import Link from "next/link";
 import { UserCheckIcon, UsersIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +16,7 @@ import { RoleToggleDialog } from "@/components/admin/role-toggle-dialog";
 import { LinkStudentRecordDialog, type LinkableStudentRecord } from "@/components/admin/link-student-record-dialog";
 import { dbConnect } from "@/lib/db/connect";
 import { StudentRecordModel, UserModel } from "@/lib/db/models";
-import { getSettings } from "@/lib/settings/get-settings";
+import { getCohortSettings } from "@/lib/cohorts";
 import { formatDateTime } from "@/lib/format-date";
 import type { UserRole } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -44,6 +45,8 @@ type MemberRow = {
   email: string;
   studentId: string | null;
   role: UserRole;
+  isSuperAdmin: boolean;
+  isGroupAdmin: boolean;
   balanceSatang: number;
 };
 
@@ -52,6 +55,7 @@ type PendingRow = {
   name: string;
   email: string;
   submittedStudentId: string | null;
+  submittedCohortCode: string | null;
   createdAt: Date;
   hasConflict: boolean;
 };
@@ -61,20 +65,21 @@ export default async function AdminMembersPage({
 }: {
   searchParams: Promise<{ tab?: string; error?: string }>;
 }) {
-  await requireAdminPage();
+  const admin = await requireSuperAdminPage();
+  const cohort = await resolveLegacyAdminCohort(admin);
   const { tab: tabParam, error } = await searchParams;
 
   await dbConnect();
-  const [activeUsers, pendingUsers, availableRecordDocs, settings] = await Promise.all([
-    UserModel.find({ status: "active" }).sort({ name: 1 }).populate("studentRecordId", "studentId").lean(),
+  const [activeUsers, pendingUsers, availableRecordDocs, cohortSettings] = await Promise.all([
+    UserModel.find({ status: "active", groupId: cohort._id }).sort({ name: 1 }).populate("studentRecordId", "studentId").lean(),
     UserModel.find({ status: "pending" }).sort({ createdAt: 1 }).lean(),
     StudentRecordModel.find(
-      { status: "available", linkedUserId: null },
+      { groupId: cohort._id, status: "available", linkedUserId: null },
       { studentId: 1, fullName: 1, rosterEmail: 1 }
     )
       .sort({ studentId: 1 })
       .lean(),
-    getSettings(),
+    getCohortSettings(cohort._id),
   ]);
 
   const submittedIds = pendingUsers
@@ -102,7 +107,9 @@ export default async function AdminMembersPage({
     name: user.name,
     email: user.email,
     studentId: (user.studentRecordId as unknown as { studentId: string } | null)?.studentId ?? null,
-    role: user.role,
+    role: user.isSuperAdmin || user.isGroupAdmin ? "admin" : "member",
+    isSuperAdmin: user.isSuperAdmin,
+    isGroupAdmin: user.isGroupAdmin,
     balanceSatang: user.balanceSatang,
   }));
 
@@ -111,11 +118,11 @@ export default async function AdminMembersPage({
     name: user.name,
     email: user.email,
     submittedStudentId: user.submittedStudentId ?? null,
+    submittedCohortCode: user.submittedCohortCode ?? user.submittedStudentId?.slice(0, 2) ?? null,
     createdAt: user.createdAt,
     hasConflict: Boolean(user.submittedStudentId && conflictingStudentIds.has(user.submittedStudentId)),
   }));
 
-  const adminCount = memberRows.filter((u) => u.role === "admin").length;
   const availableRecords: LinkableStudentRecord[] = availableRecordDocs.map((r) => ({
     id: String(r._id),
     studentId: r.studentId,
@@ -152,7 +159,7 @@ export default async function AdminMembersPage({
               <AlertDescription>
                 มีผู้ใช้ {unlinkedUsers.length} คนที่ยังไม่ได้เชื่อมรหัสนักศึกษา (
                 {unlinkedUsers.map((u) => u.name).join(", ")}) จึงยังไม่ถูกรวมในรายการเก็บเงินใด ๆ
-                {settings.includeAdminsInCollections
+                {cohortSettings.includeAdminsInCollections
                   ? " แม้จะเปิด “รวมแอดมินในรายการเก็บเงิน” ไว้แล้วก็ตาม"
                   : ""}{" "}
                 กด &ldquo;เชื่อมรหัสนักศึกษา&rdquo; ในตารางด้านล่างเพื่อให้ถูกเรียกเก็บเงินในรายการที่สร้างหลังจากนี้
@@ -163,12 +170,11 @@ export default async function AdminMembersPage({
           <Card>
             <CardHeader>
               <CardTitle>สมาชิกที่ใช้งานอยู่ ({memberRows.length})</CardTitle>
-              <CardDescription>ให้/ถอดสิทธิ์แอดมิน ระบบจะป้องกันไม่ให้ถอดสิทธิ์แอดมินคนสุดท้าย</CardDescription>
+              <CardDescription>กำหนดผู้ดูแลรุ่นให้สมาชิกที่มีรหัสนักศึกษาในรุ่นนี้</CardDescription>
             </CardHeader>
             <CardContent>
               <MembersTable
                 rows={memberRows}
-                adminCount={adminCount}
                 availableRecords={availableRecords}
               />
             </CardContent>
@@ -191,11 +197,9 @@ export default async function AdminMembersPage({
 
 function MembersTable({
   rows,
-  adminCount,
   availableRecords,
 }: {
   rows: MemberRow[];
-  adminCount: number;
   availableRecords: LinkableStudentRecord[];
 }) {
   if (rows.length === 0) {
@@ -254,12 +258,14 @@ function MembersTable({
                 >
                   ยอดคงเหลือ
                 </Link>
-                <RoleToggleDialog
-                  userId={user.id}
-                  userName={user.name}
-                  currentRole={user.role}
-                  disableRevoke={adminCount <= 1}
-                />
+                {!user.isSuperAdmin && (
+                  <RoleToggleDialog
+                    userId={user.id}
+                    userName={user.name}
+                    currentRole={user.isGroupAdmin ? "admin" : "member"}
+                    disableRevoke={false}
+                  />
+                )}
               </div>
             </TableCell>
           </TableRow>
@@ -287,6 +293,7 @@ function PendingTable({ rows }: { rows: PendingRow[] }) {
           <TableHead>ชื่อ</TableHead>
           <TableHead>อีเมล</TableHead>
           <TableHead>รหัสนักศึกษา</TableHead>
+          <TableHead>รุ่น</TableHead>
           <TableHead>ส่งเมื่อ</TableHead>
           <TableHead className="text-right">การดำเนินการ</TableHead>
         </TableRow>
@@ -302,6 +309,7 @@ function PendingTable({ rows }: { rows: PendingRow[] }) {
                 {user.hasConflict && <Badge variant="destructive">รหัสถูกใช้แล้ว</Badge>}
               </div>
             </TableCell>
+            <TableCell>{user.submittedCohortCode ? `รุ่น ${user.submittedCohortCode}` : "-"}</TableCell>
             <TableCell>{formatDateTime(user.createdAt)}</TableCell>
             <TableCell>
               <div className="flex justify-end gap-2">

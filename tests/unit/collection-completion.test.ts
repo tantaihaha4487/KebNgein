@@ -1,7 +1,7 @@
 import { test, describe, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
-import { connectTestDb, disconnectTestDb, clearCollections } from "../setup/test-db";
+import { connectTestDb, disconnectTestDb, clearCollections, TEST_GROUP_ID } from "../setup/test-db";
 import {
   reconcileCollectionStatuses,
   recoverPendingCollectionCompletion,
@@ -34,6 +34,7 @@ describe("syncCollectionCompletion", () => {
     }[] = []
   ) {
     return CollectionModel.create({
+      groupId: TEST_GROUP_ID,
       type: "urgent",
       title: "ค่ากิจกรรม",
       reason: "ทดสอบ",
@@ -47,6 +48,7 @@ describe("syncCollectionCompletion", () => {
 
   async function makePayment(collectionId: mongoose.Types.ObjectId, status: PaymentStatus) {
     return PaymentModel.create({
+      groupId: TEST_GROUP_ID,
       collectionId,
       userId: new mongoose.Types.ObjectId(),
       studentRecordId: new mongoose.Types.ObjectId(),
@@ -129,6 +131,7 @@ describe("syncCollectionCompletion", () => {
     const collection = await makeCollection("active", snapshot);
     for (const member of snapshot.slice(0, 2)) {
       await PaymentModel.create({
+        groupId: TEST_GROUP_ID,
         collectionId: collection._id,
         userId: member.userId,
         studentRecordId: member.studentRecordId,
@@ -144,6 +147,7 @@ describe("syncCollectionCompletion", () => {
 
     const last = snapshot[2];
     await PaymentModel.create({
+      groupId: TEST_GROUP_ID,
       collectionId: collection._id,
       userId: last.userId,
       studentRecordId: last.studentRecordId,
@@ -255,7 +259,7 @@ describe("syncCollectionCompletion", () => {
     const blocked = (await CollectionModel.findById(collections[0]._id).lean())!.pendingCompletionAudit!.operationId;
     const original = AuditLogModel.updateOne.bind(AuditLogModel);
     const failOne = t.mock.method(AuditLogModel, "updateOne", (...args: Parameters<typeof AuditLogModel.updateOne>) => {
-      if (String(args[0]?._id) === String(blocked)) throw new Error("injected one-record outage");
+      if (String((args[0] as unknown as Record<string, unknown>)._id) === String(blocked)) throw new Error("injected one-record outage");
       return original(...args);
     });
     const result = await recoverPendingCollectionCompletions();
@@ -271,6 +275,7 @@ describe("syncCollectionCompletion", () => {
   test("reconcile makes no writes for 200 consistent collections", async () => {
     const collectionIds = await CollectionModel.insertMany(
       Array.from({ length: 200 }, (_, index) => ({
+        groupId: TEST_GROUP_ID,
         type: "urgent",
         title: `สม่ำเสมอ ${index}`,
         reason: null,
@@ -282,6 +287,7 @@ describe("syncCollectionCompletion", () => {
     );
     await PaymentModel.insertMany(
       collectionIds.map((collection) => ({
+        groupId: TEST_GROUP_ID,
         collectionId: collection._id,
         userId: new mongoose.Types.ObjectId(),
         studentRecordId: new mongoose.Types.ObjectId(),

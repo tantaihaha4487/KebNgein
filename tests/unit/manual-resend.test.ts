@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import { enqueueManualResend } from "@/lib/notifications/enqueue";
 import { CollectionModel, NotificationJobModel, PaymentModel, UserModel } from "@/lib/db/models";
-import { clearCollections, connectTestDb, disconnectTestDb } from "../setup/test-db";
+import { clearCollections, connectTestDb, disconnectTestDb, TEST_GROUP_ID } from "../setup/test-db";
 
 describe("enqueueManualResend", () => {
   before(connectTestDb);
@@ -13,6 +13,7 @@ describe("enqueueManualResend", () => {
   test("uses the reserved manual_resend type without collection notice dedup", async () => {
     const studentRecordId = new mongoose.Types.ObjectId();
     const user = await UserModel.create({
+      groupId: TEST_GROUP_ID,
       googleId: new mongoose.Types.ObjectId().toString(),
       email: "resend@ubu.ac.th",
       name: "สมาชิกทดสอบ",
@@ -20,6 +21,7 @@ describe("enqueueManualResend", () => {
       studentRecordId,
     });
     const collection = await CollectionModel.create({
+      groupId: TEST_GROUP_ID,
       type: "urgent",
       title: "ค่าทดสอบ",
       amountPerMemberSatang: 10000,
@@ -28,6 +30,7 @@ describe("enqueueManualResend", () => {
       memberSnapshot: [],
     });
     const payment = await PaymentModel.create({
+      groupId: TEST_GROUP_ID,
       collectionId: collection._id,
       userId: user._id,
       studentRecordId,
@@ -37,6 +40,7 @@ describe("enqueueManualResend", () => {
     });
 
     await enqueueManualResend({
+      groupId: TEST_GROUP_ID,
       paymentId: payment._id,
       collectionId: collection._id,
       recipientUserId: user._id,

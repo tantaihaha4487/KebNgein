@@ -4,6 +4,7 @@ import { formatDateTime } from "@/lib/format-date";
 import type { PaymentStatus } from "@/lib/constants";
 
 export type PaymentExportRow = {
+  cohortCode?: string;
   studentId: string;
   googleProfileName: string;
   studentRecordFullName: string;
@@ -55,6 +56,7 @@ export type ExportFieldDefinition = {
 
 /** Requirement §25: default-selected fields first, then optional fields — this array's order is the CSV column order. */
 export const EXPORT_FIELD_DEFINITIONS: ExportFieldDefinition[] = [
+  { key: "cohortCode", label: "รุ่น", defaultSelected: false, getValue: (r) => r.cohortCode ?? "" },
   { key: "studentId", label: "รหัสนักศึกษา", defaultSelected: true, getValue: (r) => r.studentId },
   { key: "googleProfileName", label: "ชื่อบัญชี Google", defaultSelected: true, getValue: (r) => r.googleProfileName },
   { key: "studentRecordFullName", label: "ชื่อ-นามสกุล (ทะเบียน)", defaultSelected: true, getValue: (r) => r.studentRecordFullName },

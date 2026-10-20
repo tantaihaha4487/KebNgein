@@ -1,6 +1,6 @@
 import { after, before, beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { clearCollections, connectTestDb, disconnectTestDb } from "../setup/test-db";
+import { clearCollections, connectTestDb, disconnectTestDb, TEST_GROUP_ID } from "../setup/test-db";
 import {
   BillingCycleModel,
   CollectionModel,
@@ -43,15 +43,16 @@ describe("runDueCycles resumes incomplete recurring collections", () => {
     const members = [];
     for (let index = 0; index < 3; index++) {
       const studentRecord = await StudentRecordModel.create({
+        groupId: TEST_GROUP_ID,
         studentId: `6600000010${index}`,
         fullName: `สมาชิก ${index}`,
         status: "linked",
       });
       const user = await UserModel.create({
+        groupId: TEST_GROUP_ID,
         googleId: `resume-google-${index}`,
         email: `resume-${index}@ubu.ac.th`,
         name: `สมาชิก ${index}`,
-        role: "member",
         status: "active",
         studentRecordId: studentRecord._id,
       });
@@ -60,6 +61,7 @@ describe("runDueCycles resumes incomplete recurring collections", () => {
 
     const windowStart = new Date(Date.now() - 60_000);
     const cycle = await BillingCycleModel.create({
+      groupId: TEST_GROUP_ID,
       name: "รอบทดสอบ",
       collectionTitleTemplate: "ค่ากิจกรรม {date}",
       amountSatang: 10000,
@@ -71,6 +73,7 @@ describe("runDueCycles resumes incomplete recurring collections", () => {
       createdBy: members[0].user._id,
     });
     const collection = await CollectionModel.create({
+      groupId: TEST_GROUP_ID,
       type: "recurring",
       billingCycleId: cycle._id,
       cycleRunKey: buildCycleRunKey(cycle._id, windowStart),
@@ -87,6 +90,7 @@ describe("runDueCycles resumes incomplete recurring collections", () => {
     });
     const first = members[0];
     const payment = await PaymentModel.create({
+      groupId: TEST_GROUP_ID,
       collectionId: collection._id,
       userId: first.user._id,
       studentRecordId: first.studentRecord._id,
@@ -96,6 +100,7 @@ describe("runDueCycles resumes incomplete recurring collections", () => {
       status: "unpaid",
     });
     await NotificationJobModel.create({
+      groupId: TEST_GROUP_ID,
       type: "collection_notice",
       recipientEmail: first.user.email,
       recipientUserId: first.user._id,
@@ -135,7 +140,7 @@ describe("runDueCycles resumes incomplete recurring collections", () => {
   test("an expired deadline leaves the cycle window unchanged", async () => {
     const { cycle, windowStart } = await seedFixture();
 
-    const result = await runDueCycles(null, createDeadline(0));
+    const result = await runDueCycles(null, { deadline: createDeadline(0) });
     assert.equal(result.collectionsCreated, 0);
     const freshCycle = await BillingCycleModel.findById(cycle._id).lean();
     assert.equal(freshCycle!.nextRunAt.toISOString(), windowStart.toISOString());

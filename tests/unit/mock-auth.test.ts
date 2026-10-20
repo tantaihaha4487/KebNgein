@@ -4,15 +4,20 @@ import { isMockAuthAllowed, looksLikeTestDatabase } from "@/lib/auth/mock-auth";
 
 describe("mock auth guard", () => {
   const originalEnv = { ...process.env };
+  const mutableEnv = process.env as Record<string, string | undefined>;
 
   beforeEach(() => {
-    delete process.env.NODE_ENV;
-    delete process.env.ALLOW_MOCK_AUTH;
-    delete process.env.MONGODB_URI;
+    delete mutableEnv.NODE_ENV;
+    delete mutableEnv.ALLOW_MOCK_AUTH;
+    delete mutableEnv.MONGODB_URI;
   });
 
   afterEach(() => {
-    process.env = { ...originalEnv };
+    for (const key of ["NODE_ENV", "ALLOW_MOCK_AUTH", "MONGODB_URI"]) {
+      const value = originalEnv[key];
+      if (value === undefined) delete mutableEnv[key];
+      else mutableEnv[key] = value;
+    }
   });
 
   test("looksLikeTestDatabase requires 'test' in the db name", () => {
@@ -21,29 +26,29 @@ describe("mock auth guard", () => {
   });
 
   test("denied when NODE_ENV is production, even with the flag set", () => {
-    process.env.NODE_ENV = "production";
-    process.env.ALLOW_MOCK_AUTH = "true";
-    process.env.MONGODB_URI = "mongodb://127.0.0.1:27017/KebNgein_test";
+    mutableEnv.NODE_ENV = "production";
+    mutableEnv.ALLOW_MOCK_AUTH = "true";
+    mutableEnv.MONGODB_URI = "mongodb://127.0.0.1:27017/KebNgein_test";
     assert.equal(isMockAuthAllowed(), false);
   });
 
   test("denied when ALLOW_MOCK_AUTH flag is missing", () => {
-    process.env.NODE_ENV = "test";
-    process.env.MONGODB_URI = "mongodb://127.0.0.1:27017/KebNgein_test";
+    mutableEnv.NODE_ENV = "test";
+    mutableEnv.MONGODB_URI = "mongodb://127.0.0.1:27017/KebNgein_test";
     assert.equal(isMockAuthAllowed(), false);
   });
 
   test("denied when the resolved Mongo URI doesn't look like a test database", () => {
-    process.env.NODE_ENV = "test";
-    process.env.ALLOW_MOCK_AUTH = "true";
-    process.env.MONGODB_URI = "mongodb://127.0.0.1:27017/KebNgein";
+    mutableEnv.NODE_ENV = "test";
+    mutableEnv.ALLOW_MOCK_AUTH = "true";
+    mutableEnv.MONGODB_URI = "mongodb://127.0.0.1:27017/KebNgein";
     assert.equal(isMockAuthAllowed(), false);
   });
 
   test("allowed only when all three conditions hold", () => {
-    process.env.NODE_ENV = "test";
-    process.env.ALLOW_MOCK_AUTH = "true";
-    process.env.MONGODB_URI = "mongodb://127.0.0.1:27017/KebNgein_test";
+    mutableEnv.NODE_ENV = "test";
+    mutableEnv.ALLOW_MOCK_AUTH = "true";
+    mutableEnv.MONGODB_URI = "mongodb://127.0.0.1:27017/KebNgein_test";
     assert.equal(isMockAuthAllowed(), true);
   });
 });

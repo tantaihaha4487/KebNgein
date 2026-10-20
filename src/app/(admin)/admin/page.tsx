@@ -1,4 +1,4 @@
-import { requireAdminPage } from "@/lib/auth/page-session";
+import { requireLegacyAdminCohortPage } from "@/lib/auth/page-session";
 import Link from "next/link";
 import {
   BanknoteIcon,
@@ -25,10 +25,10 @@ import { cn } from "@/lib/utils";
 import { findBalanceDrift } from "@/lib/balance/detect-balance-drift";
 import { getAdminDashboardSummary } from "@/lib/billing/dashboard-summary";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { getSettings } from "@/lib/settings/get-settings";
+import { getCohortSettings } from "@/lib/cohorts";
 
 export default async function AdminDashboardPage() {
-  await requireAdminPage();
+  const { user: admin, groupId } = await requireLegacyAdminCohortPage();
   await dbConnect();
 
   const [
@@ -39,17 +39,17 @@ export default async function AdminDashboardPage() {
     failedJobs,
     balanceDrift,
     dashboardSummary,
-    settings,
+    cohortSettings,
   ] =
     await Promise.all([
-      UserModel.countDocuments({ status: "pending" }),
-      PaymentModel.countDocuments({ status: "pending_review" }),
-      UserModel.countDocuments({ status: "active" }),
-      CollectionModel.countDocuments({ status: "active" }),
-      NotificationJobModel.countDocuments({ status: "failed" }),
-      findBalanceDrift(),
-      getAdminDashboardSummary(),
-      getSettings(),
+      admin.isSuperAdmin ? UserModel.countDocuments({ status: "pending" }) : 0,
+      PaymentModel.countDocuments({ groupId, status: "pending_review" }),
+      UserModel.countDocuments({ groupId, status: "active" }),
+      CollectionModel.countDocuments({ groupId, status: "active" }),
+      NotificationJobModel.countDocuments({ groupId, status: "failed" }),
+      findBalanceDrift(groupId),
+      getAdminDashboardSummary(groupId),
+      getCohortSettings(groupId),
     ]);
 
   // Ordered by how much each demands of the admin, not alphabetically. A tile with a
@@ -129,7 +129,7 @@ export default async function AdminDashboardPage() {
         </div>
       </FadeIn>
 
-      {!settings.promptPayId && (
+      {!cohortSettings.promptPayId && (
         <Alert className="border-warning/40 bg-warning/[0.08]">
           <TriangleAlertIcon className="text-warning-foreground" aria-hidden />
           <div className="flex flex-col gap-1">

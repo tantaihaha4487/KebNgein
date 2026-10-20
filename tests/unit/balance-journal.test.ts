@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import { MemberBalanceLedgerModel, UserModel } from "@/lib/db/models";
 import { recoverPendingBalanceEntry, recomputeUserBalance, writeLedgerEntry } from "@/lib/balance/ledger";
-import { clearCollections, connectTestDb, disconnectTestDb } from "../setup/test-db";
+import { clearCollections, connectTestDb, disconnectTestDb, TEST_GROUP_ID } from "../setup/test-db";
 
 describe("recoverable balance journal", () => {
   before(connectTestDb);
@@ -11,7 +11,7 @@ describe("recoverable balance journal", () => {
   beforeEach(() => clearCollections("users", "memberbalanceledgers"));
   async function fixture() {
     const id = new mongoose.Types.ObjectId();
-    const user = await UserModel.create({ googleId: `journal-${id}`, email: `journal-${id}@ubu.ac.th`, name: "fixture", status: "active" });
+    const user = await UserModel.create({ googleId: `journal-${id}`, email: `journal-${id}@ubu.ac.th`, name: "fixture", status: "active", groupId: TEST_GROUP_ID });
     return { userId: user._id, studentRecordId: new mongoose.Types.ObjectId(), sourceType: "admin_adjustment" as const, amountDeltaSatang: 1500, operationId: new mongoose.Types.ObjectId() };
   }
 

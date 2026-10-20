@@ -1,12 +1,14 @@
 import { readJsonBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
-import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { AuthorizationError, requireAnyAdmin } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
-import { AppSettingsModel, APP_SETTINGS_ID } from "@/lib/db/models";
+import { AppSettingsModel, APP_SETTINGS_ID, CohortGroupModel } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
 import { validatePromptPayId, maskPromptPayId } from "@/lib/validation/promptpay-id";
 import { validateEmailTemplate, formatEmailTemplateError } from "@/lib/email/template";
 import { getSettings } from "@/lib/settings/get-settings";
+import { getCohortSettings } from "@/lib/cohorts";
+import { resolveLegacyAdminCohort } from "@/lib/auth/legacy-cohort";
 import { bahtToSatang, isValidAmountBaht, satangToBaht } from "@/lib/validation/amount";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
@@ -35,7 +37,7 @@ export async function POST(request: Request) {
 
   let admin;
   try {
-    admin = await requireAdmin();
+    admin = await requireAnyAdmin();
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -46,6 +48,8 @@ export async function POST(request: Request) {
   const bodyRead = await readJsonBody(request);
   if (!bodyRead.ok) return bodyRead.response;
   const body = bodyRead.value as Partial<SettingsPayload>;
+  const cohort = await resolveLegacyAdminCohort(admin);
+  const groupId = String(cohort._id);
 
   const stringFields = ["promptPayId", "emailTemplateSubject", "emailTemplateBody", "defaultCycleSendTime", "appDisplayName"] as const;
   const booleanFields = ["includeAdminsInCollections", "adminSlipEmailsEnabled", "emailSendingEnabled", "ocrEnabled", "autoCyclesEnabled", "sendCycleNoticesInstantly"] as const;
@@ -81,44 +85,66 @@ export async function POST(request: Request) {
   }
 
   await dbConnect();
-  const before = await getSettings();
+  const [beforeSystem, beforeCohort] = await Promise.all([getSettings(), getCohortSettings(groupId)]);
 
   const openingBalanceBaht =
     body.treasuryOpeningBalanceBaht === undefined
-      ? satangToBaht(before.treasuryOpeningBalanceSatang ?? 0)
+      ? satangToBaht(beforeCohort.treasuryOpeningBalanceSatang ?? 0)
       : body.treasuryOpeningBalanceBaht;
   if (!isValidAmountBaht(openingBalanceBaht) || openingBalanceBaht < 0) {
     return NextResponse.json({ error: "ยอดยกมาต้องเป็นตัวเลขตั้งแต่ 0 บาทขึ้นไป และมีทศนิยมไม่เกิน 2 ตำแหน่ง" }, { status: 400 });
   }
 
-  const next = {
+  const nextCohort = {
     promptPayId: promptPayResult.value,
     emailTemplateSubject: body.emailTemplateSubject ?? "",
     emailTemplateBody: body.emailTemplateBody ?? "",
     includeAdminsInCollections: Boolean(body.includeAdminsInCollections),
     adminSlipEmailsEnabled: Boolean(body.adminSlipEmailsEnabled),
-    emailSendingEnabled: Boolean(body.emailSendingEnabled),
-    ocrEnabled: Boolean(body.ocrEnabled),
-    autoCyclesEnabled: Boolean(body.autoCyclesEnabled),
     sendCycleNoticesInstantly: Boolean(body.sendCycleNoticesInstantly),
     defaultCycleSendTime: body.defaultCycleSendTime,
-    appDisplayName,
     treasuryOpeningBalanceSatang: bahtToSatang(openingBalanceBaht),
+  };
+  const nextSystem = {
+    emailSendingEnabled: Boolean(body.emailSendingEnabled),
+    ocrEnabled: Boolean(body.ocrEnabled),
+    automaticCyclesEnabled: Boolean(body.autoCyclesEnabled),
+    appDisplayName,
     updatedBy: admin.id,
   };
 
-  await AppSettingsModel.findOneAndUpdate(
-    { _id: APP_SETTINGS_ID },
-    { $set: next },
-    { upsert: true, returnDocument: "after" }
-  );
+  await dbConnect();
+  await Promise.all([
+    CohortGroupModel.updateOne(
+      { _id: cohort._id },
+      { $set: Object.fromEntries(Object.entries(nextCohort).map(([key, value]) => [`settings.${key}`, value])) }
+    ),
+    ...(admin.isSuperAdmin ? [AppSettingsModel.findOneAndUpdate(
+      { _id: APP_SETTINGS_ID },
+      { $set: nextSystem },
+      { returnDocument: "after" }
+    )] : []),
+  ]);
 
-  const changedFields = (Object.keys(next) as (keyof typeof next)[]).filter((key) => {
-    if (key === "updatedBy") return false;
-    return String(before[key as keyof typeof before] ?? "") !== String(next[key]);
+  const cohortFields = (Object.keys(nextCohort) as (keyof typeof nextCohort)[]).filter((key) => {
+    return String(beforeCohort[key as keyof typeof beforeCohort] ?? "") !== String(nextCohort[key]);
   });
-
-  if (changedFields.length > 0) {
+  const systemFields = admin.isSuperAdmin
+    ? (Object.keys(nextSystem) as (keyof typeof nextSystem)[]).filter((key) => key !== "updatedBy" && String(beforeSystem[key as keyof typeof beforeSystem] ?? "") !== String(nextSystem[key]))
+    : [];
+  if (cohortFields.length > 0) {
+    await writeAuditLog({
+      actorUserId: admin.id,
+      actorEmail: admin.email ?? "",
+      groupId,
+      category: "settings",
+      action: "updated",
+      entityType: "CohortGroup",
+      entityId: cohort._id,
+      metadata: { changedFields: cohortFields },
+    });
+  }
+  if (systemFields.length > 0) {
     await writeAuditLog({
       actorUserId: admin.id,
       actorEmail: admin.email ?? "",
@@ -126,21 +152,22 @@ export async function POST(request: Request) {
       action: "updated",
       entityType: "AppSettings",
       entityId: APP_SETTINGS_ID,
-      metadata: { changedFields },
+      metadata: { changedFields: systemFields },
     });
   }
 
-  if (before.promptPayId !== next.promptPayId) {
+  if (beforeCohort.promptPayId !== nextCohort.promptPayId) {
     await writeAuditLog({
       actorUserId: admin.id,
       actorEmail: admin.email ?? "",
+      groupId,
       category: "settings",
       action: "promptpay_id_changed",
-      entityType: "AppSettings",
-      entityId: APP_SETTINGS_ID,
+      entityType: "CohortGroup",
+      entityId: cohort._id,
       metadata: {
-        previous: maskPromptPayId(before.promptPayId ?? ""),
-        next: maskPromptPayId(next.promptPayId),
+        previous: maskPromptPayId(beforeCohort.promptPayId ?? ""),
+        next: maskPromptPayId(nextCohort.promptPayId),
       },
     });
   }

@@ -15,7 +15,7 @@ import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
 import { computeCreditApplication } from "@/lib/billing/apply-balance";
 import { splitBalanceApplied } from "@/lib/billing/balance-breakdown";
-import { getSettings } from "@/lib/settings/get-settings";
+import { getCohortSettings } from "@/lib/cohorts";
 import { generatePromptPayQrDataUrl } from "@/lib/qr/promptpay";
 import { formatDateTime } from "@/lib/format-date";
 import type { PaymentStatus } from "@/lib/constants";
@@ -25,17 +25,18 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
   if (!mongoose.isValidObjectId(paymentId)) notFound();
 
   const user = await requireActiveMemberPage();
+  if (!user.groupId) notFound();
 
   await dbConnect();
-  const payment = await PaymentModel.findById(paymentId).lean();
+  const payment = await PaymentModel.findOne({ _id: paymentId, groupId: user.groupId, userId: user.id }).lean();
   if (!payment || String(payment.userId) !== user.id) notFound();
 
-  const collection = await CollectionModel.findById(payment.collectionId).lean();
+  const collection = await CollectionModel.findOne({ _id: payment.collectionId, groupId: user.groupId }).lean();
   if (!collection) notFound();
 
-  const slipHistory = await SlipSubmissionModel.find({ paymentId: payment._id }).sort({ createdAt: -1 }).lean();
+  const slipHistory = await SlipSubmissionModel.find({ paymentId: payment._id, groupId: user.groupId }).sort({ createdAt: -1 }).lean();
   const activeSlip = slipHistory.find((slip) => String(slip._id) === String(payment.activeSlipSubmissionId)) ?? null;
-  const settings = await getSettings();
+  const settings = await getCohortSettings(user.groupId);
 
   const status = payment.status as PaymentStatus;
   const canPay = status === "unpaid" || status === "rejected";

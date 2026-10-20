@@ -28,6 +28,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
     }
     throw err;
   }
+  if (!user.groupId) return NextResponse.json({ error: "ไม่พบรายการที่ต้องชำระ" }, { status: 404 });
 
   const { paymentId } = await params;
   if (!mongoose.isValidObjectId(paymentId)) {
@@ -35,8 +36,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   }
 
   await dbConnect();
-  const payment = await PaymentModel.findById(paymentId);
-  if (!payment || String(payment.userId) !== user.id) {
+  const payment = await PaymentModel.findOne({ _id: paymentId, groupId: user.groupId, userId: user.id });
+  if (!payment) {
     return NextResponse.json({ error: "ไม่พบรายการที่ต้องชำระ" }, { status: 404 });
   }
 
@@ -91,10 +92,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
 
   const gridfsFileId = await uploadSlipFile(buffer, file.name || "slip", validation.mimeType);
 
-  const duplicateWarning = await detectDuplicateSlip(validation.fileHash, ocrReferenceId);
+  const duplicateWarning = await detectDuplicateSlip(String(user.groupId), validation.fileHash, ocrReferenceId);
 
   const previousActiveSlipSubmissionId = payment.activeSlipSubmissionId;
   const slipSubmission = await SlipSubmissionModel.create({
+    groupId: payment.groupId,
     paymentId: payment._id,
     userId: user.id,
     gridfsFileId,
@@ -113,6 +115,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   const updatedPayment = await PaymentModel.findOneAndUpdate(
     {
       _id: payment._id,
+      groupId: payment.groupId,
       userId: user.id,
       status: payment.status,
       balanceInitializationPending: { $ne: true },
@@ -154,7 +157,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
 
   if (previousActiveSlipSubmissionId) {
     await SlipSubmissionModel.findOneAndUpdate(
-      { _id: previousActiveSlipSubmissionId, paymentId: payment._id },
+      { _id: previousActiveSlipSubmissionId, paymentId: payment._id, groupId: payment.groupId },
       { $set: { supersededAt: new Date(), supersededBy: slipSubmission._id } },
       { returnDocument: "after" }
     );
@@ -163,6 +166,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   await writeAuditLog({
     actorUserId: user.id,
     actorEmail: user.email ?? "",
+    groupId: payment.groupId,
     category: "payment",
     action: payment.status === "pending_review" ? "slip_replaced" : "slip_submitted",
     entityType: "Payment",
@@ -175,9 +179,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
     },
   });
 
-  const collection = await CollectionModel.findById(updatedPayment.collectionId, { title: 1 }).lean();
+  const collection = await CollectionModel.findOne({ _id: updatedPayment.collectionId, groupId: payment.groupId }, { title: 1 }).lean();
   const appUrl = process.env.APP_URL ?? "";
   await enqueueAdminSlipSubmittedNotice({
+    groupId: payment.groupId,
     paymentId: updatedPayment._id,
     collectionId: updatedPayment.collectionId,
     templateData: {

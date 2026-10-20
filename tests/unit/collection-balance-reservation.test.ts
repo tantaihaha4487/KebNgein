@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 import { CollectionModel, MemberBalanceLedgerModel, NotificationJobModel, PaymentModel, UserModel } from "@/lib/db/models";
 import { tryWriteLedgerEntry, writeLedgerEntry } from "@/lib/balance/ledger";
 import { ensurePaymentsForCollection } from "@/lib/billing/create-collection";
-import { clearCollections, connectTestDb, disconnectTestDb } from "../setup/test-db";
+import { clearCollections, connectTestDb, disconnectTestDb, TEST_GROUP_ID } from "../setup/test-db";
 
 describe("collection balance reservation and recovery", () => {
   before(connectTestDb);
@@ -13,10 +13,10 @@ describe("collection balance reservation and recovery", () => {
   async function fixture(balanceSatang: number) {
     const id = new mongoose.Types.ObjectId();
     const studentRecordId = new mongoose.Types.ObjectId();
-    const user = await UserModel.create({ googleId: `collection-${id}`, email: `collection-${id}@ubu.ac.th`, name: "fixture", status: "active", studentRecordId });
+    const user = await UserModel.create({ groupId: TEST_GROUP_ID, googleId: `collection-${id}`, email: `collection-${id}@ubu.ac.th`, name: "fixture", status: "active", studentRecordId });
     if (balanceSatang) await writeLedgerEntry({ userId: user._id, studentRecordId, sourceType: "admin_adjustment", amountDeltaSatang: balanceSatang });
     async function collection() {
-      return CollectionModel.create({ type: "urgent", title: "fixture", amountPerMemberSatang: 10000, dueDate: new Date("2026-12-31"), memberSnapshot: [{ userId: user._id, studentRecordId, studentId: "65000000001", name: "fixture" }] });
+      return CollectionModel.create({ groupId: TEST_GROUP_ID, type: "urgent", title: "fixture", amountPerMemberSatang: 10000, dueDate: new Date("2026-12-31"), memberSnapshot: [{ userId: user._id, studentRecordId, studentId: "65000000001", name: "fixture" }] });
     }
     await PaymentModel.init();
     await NotificationJobModel.init();

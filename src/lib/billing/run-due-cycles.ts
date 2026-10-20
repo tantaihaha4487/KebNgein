@@ -1,5 +1,7 @@
 import { dbConnect } from "@/lib/db/connect";
 import { BillingCycleModel, CollectionModel } from "@/lib/db/models";
+import { getCohortById, listCohorts } from "@/lib/cohorts";
+import { getSettings } from "@/lib/settings/get-settings";
 import {
   createCollectionWithPayments,
   ensurePaymentsForCollection,
@@ -48,12 +50,26 @@ export type RunDueCyclesResult = {
  */
 export async function runDueCycles(
   actorUserId: string | null,
-  deadline: Deadline = createDeadline()
+  options: { groupId?: string; deadline?: Deadline } = {}
 ): Promise<RunDueCyclesResult> {
   await dbConnect();
+  const deadline = options.deadline ?? createDeadline();
+
+  const systemSettings = await getSettings();
+  if (!systemSettings.automaticCyclesEnabled) {
+    return { cyclesEvaluated: 0, collectionsCreated: 0, skipped: [], errors: [] };
+  }
+
+  const cohorts = options.groupId
+    ? [await getCohortById(options.groupId)].filter((cohort) => cohort?.status === "active")
+    : await listCohorts();
+  const groupIds = cohorts.map((cohort) => cohort!._id);
+  if (groupIds.length === 0) return { cyclesEvaluated: 0, collectionsCreated: 0, skipped: [], errors: [] };
 
   const now = new Date();
-  const dueCycles = await BillingCycleModel.find({ active: true, nextRunAt: { $lte: now } });
+  const dueCycles = await BillingCycleModel.find({
+    groupId: { $in: groupIds }, active: true, nextRunAt: { $lte: now },
+  });
 
   const result: RunDueCyclesResult = {
     cyclesEvaluated: dueCycles.length,
@@ -72,6 +88,7 @@ export async function runDueCycles(
     try {
       await createCollectionWithPayments(
         {
+          groupId: cycle.groupId,
           type: "recurring",
           title,
           reason: cycle.description ?? null,
@@ -86,7 +103,7 @@ export async function runDueCycles(
       result.collectionsCreated++;
     } catch (err) {
       if (isDuplicateKeyError(err)) {
-        const existing = await CollectionModel.findOne({ cycleRunKey });
+        const existing = await CollectionModel.findOne({ groupId: cycle.groupId, cycleRunKey });
         const outcome = existing
           ? await ensurePaymentsForCollection(existing, deadline)
           : null;

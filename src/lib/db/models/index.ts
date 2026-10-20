@@ -1,4 +1,6 @@
 export * from "./user.model";
+export * from "./cohort-group.model";
+export * from "./collection-batch.model";
 export * from "./student-record.model";
 export * from "./app-settings.model";
 export * from "./billing-cycle.model";

@@ -6,6 +6,7 @@ import {
   UserModel,
 } from "@/lib/db/models";
 import { getSettings } from "@/lib/settings/get-settings";
+import { getCohortSettings } from "@/lib/cohorts";
 import { sendEmail } from "@/lib/email/resend-client";
 import {
   renderAdminSlipSubmittedEmail,
@@ -52,6 +53,7 @@ type ProcessQueueDependencies = {
   send?: SendEmail;
   deadline?: Deadline;
   now?: () => Date;
+  groupId?: string;
 };
 
 /**
@@ -69,9 +71,10 @@ export async function processNotificationQueue({
   send = sendEmail,
   deadline = createDeadline(),
   now = () => new Date(),
+  groupId,
 }: ProcessQueueDependencies = {}): Promise<ProcessQueueResult> {
   await dbConnect();
-  const settings = await getSettings();
+  const systemSettings = await getSettings();
 
   const result: ProcessQueueResult = {
     claimed: 0,
@@ -80,7 +83,7 @@ export async function processNotificationQueue({
     cancelled: 0,
     budgetExhausted: false,
   };
-  if (!settings.emailSendingEnabled) return result;
+  if (!systemSettings.emailSendingEnabled) return result;
 
   for (let i = 0; i < MAX_JOBS_PER_RUN; i++) {
     if (deadline.expired()) {
@@ -91,6 +94,7 @@ export async function processNotificationQueue({
     const leaseUntil = new Date(claimTime.getTime() + NOTIFICATION_LEASE_MS);
     const job = await NotificationJobModel.findOneAndUpdate(
       {
+        ...(groupId ? { groupId } : {}),
         scheduledFor: { $lte: claimTime },
         $or: [
           { status: "queued" },
@@ -108,6 +112,7 @@ export async function processNotificationQueue({
     );
     if (!job) break;
     result.claimed++;
+    const settings = await getCohortSettings(job.groupId);
 
     if (job.attempts > job.maxAttempts) {
       job.status = "failed";
@@ -135,13 +140,14 @@ export async function processNotificationQueue({
     try {
       let templateData = job.templateData;
       if ((job.type === "collection_notice" || job.type === "manual_resend") && job.paymentId) {
-        const payment = await PaymentModel.findById(
-          job.paymentId,
-          { status: 1, netAmountDueSatang: 1 }
+        const payment = await PaymentModel.findOne(
+          { _id: job.paymentId, groupId: job.groupId },
+          { status: 1, netAmountDueSatang: 1, groupId: 1 }
         ).lean();
         if (
           job.type === "collection_notice" &&
-          (payment?.status === "paid" || payment?.status === "paid_by_credit")
+          payment?.groupId && String(payment.groupId) === String(job.groupId) &&
+          (payment.status === "paid" || payment.status === "paid_by_credit")
         ) {
           job.status = "cancelled";
           job.leaseExpiresAt = null;
@@ -157,7 +163,7 @@ export async function processNotificationQueue({
         }
       }
 
-      const email = await renderJobEmail(job.type, templateData, settings);
+      const email = await renderJobEmail(job.type, templateData, { ...settings, appDisplayName: systemSettings.appDisplayName });
       let recipientEmail = job.recipientEmail;
       if (job.recipientUserId) {
         const recipient = await UserModel.findById(job.recipientUserId, { email: 1 }).lean();

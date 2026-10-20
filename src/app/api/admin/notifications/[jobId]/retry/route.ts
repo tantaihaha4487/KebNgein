@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { AuthorizationError } from "@/lib/auth/session";
+import { requireLegacyAdminCohort } from "@/lib/auth/legacy-cohort";
 import { dbConnect } from "@/lib/db/connect";
 import { NotificationJobModel } from "@/lib/db/models";
 import { retryNotificationJob } from "@/lib/notifications/retry-job";
@@ -12,8 +13,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ job
   if (crossSite) return crossSite;
 
   let admin;
+  let groupId: string;
   try {
-    admin = await requireAdmin();
+    const context = await requireLegacyAdminCohort();
+    admin = context.user;
+    groupId = context.groupId;
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -30,15 +34,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ job
   };
 
   await dbConnect();
-  const job = await retryNotificationJob(jobId);
+  const job = await retryNotificationJob(jobId, new Date(), groupId);
   if (!job) {
-    const exists = await NotificationJobModel.exists({ _id: jobId });
+    const exists = await NotificationJobModel.exists({ _id: jobId, groupId });
     return errorRedirect(exists ? "not-retryable" : "not-found");
   }
 
   await writeAuditLog({
     actorUserId: admin.id,
     actorEmail: admin.email ?? "",
+    groupId,
     category: "notification",
     action: "manual_retry",
     entityType: "NotificationJob",

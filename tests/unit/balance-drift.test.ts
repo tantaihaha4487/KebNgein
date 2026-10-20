@@ -16,6 +16,7 @@ import {
   clearCollections,
   connectTestDb,
   disconnectTestDb,
+  TEST_GROUP_ID,
 } from "../setup/test-db";
 
 describe("balance drift detection and deliberate repair", () => {
@@ -31,6 +32,7 @@ describe("balance drift detection and deliberate repair", () => {
       googleId: "drift-correct-google",
       email: "drift-correct@ubu.ac.th",
       name: "ยอดตรง",
+      groupId: TEST_GROUP_ID,
       status: "active",
       studentRecordId,
     });
@@ -38,6 +40,7 @@ describe("balance drift detection and deliberate repair", () => {
       googleId: "drift-wrong-google",
       email: "drift-wrong@ubu.ac.th",
       name: "ยอดไม่ตรง",
+      groupId: TEST_GROUP_ID,
       status: "active",
       studentRecordId: new mongoose.Types.ObjectId(),
     });

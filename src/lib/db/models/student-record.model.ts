@@ -7,6 +7,8 @@ const studentRecordSchema = new Schema(
     fullName: { type: String, required: true },
     nickname: { type: String, default: null },
     rosterEmail: { type: String, default: null },
+    cohortOverrideGroupId: { type: Schema.Types.ObjectId, ref: "CohortGroup", default: null },
+    groupId: { type: Schema.Types.ObjectId, ref: "CohortGroup", required: true, index: true },
     status: { type: String, enum: STUDENT_RECORD_STATUSES, default: "available" },
     linkedUserId: {
       type: Schema.Types.ObjectId,

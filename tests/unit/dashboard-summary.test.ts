@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import { getAdminDashboardSummary } from "@/lib/billing/dashboard-summary";
 import { CollectionModel, PaymentModel } from "@/lib/db/models";
-import { clearCollections, connectTestDb, disconnectTestDb } from "../setup/test-db";
+import { clearCollections, connectTestDb, disconnectTestDb, TEST_GROUP_ID } from "../setup/test-db";
 import type { PaymentStatus } from "@/lib/constants";
 
 describe("getAdminDashboardSummary", () => {
@@ -14,6 +14,7 @@ describe("getAdminDashboardSummary", () => {
   test("aggregates active collections and derives overdue only for open persisted statuses", async () => {
     const now = new Date("2026-07-26T00:00:00.000Z");
     const active = await CollectionModel.create({
+      groupId: TEST_GROUP_ID,
       type: "urgent",
       title: "รายการเปิดอยู่",
       amountPerMemberSatang: 10000,
@@ -22,6 +23,7 @@ describe("getAdminDashboardSummary", () => {
       memberSnapshot: [],
     });
     const inactive = await CollectionModel.create({
+      groupId: TEST_GROUP_ID,
       type: "urgent",
       title: "รายการปิดแล้ว",
       amountPerMemberSatang: 50000,
@@ -31,6 +33,7 @@ describe("getAdminDashboardSummary", () => {
     });
     const makePayment = (collectionId: mongoose.Types.ObjectId, status: PaymentStatus, due: number, paid = 0) =>
       PaymentModel.create({
+        groupId: TEST_GROUP_ID,
         collectionId,
         userId: new mongoose.Types.ObjectId(),
         studentRecordId: new mongoose.Types.ObjectId(),
@@ -45,7 +48,7 @@ describe("getAdminDashboardSummary", () => {
     await makePayment(active._id, "paid", 20000, 18000);
     await makePayment(inactive._id, "unpaid", 50000);
 
-    assert.deepEqual(await getAdminDashboardSummary(now), {
+    assert.deepEqual(await getAdminDashboardSummary(String(TEST_GROUP_ID), now), {
       totalExpectedSatang: 35000,
       totalPaidSatang: 18000,
       totalOutstandingSatang: 17000,

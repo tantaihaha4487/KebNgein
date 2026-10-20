@@ -22,25 +22,26 @@ const SYSTEM_ACTOR: CollectionCompletionActor = { userId: null, email: "system" 
 /** Replay the historical transition audit, even if payment state has since changed. */
 export async function recoverPendingCollectionCompletion(collectionId: Types.ObjectId | string): Promise<void> {
   await dbConnect();
-  const collection = await CollectionModel.findById(collectionId, { pendingCompletionAudit: 1 }).lean();
+  const collection = await CollectionModel.findById(collectionId, { pendingCompletionAudit: 1, groupId: 1 }).lean();
   const pending = collection?.pendingCompletionAudit;
   if (!collection || !pending) return;
   await writeAuditLog({
     operationId: pending.operationId,
     actorUserId: pending.actorUserId ? String(pending.actorUserId) : null,
     actorEmail: pending.actorEmail,
+    groupId: collection.groupId,
     category: "collection", action: pending.action,
     entityType: "Collection", entityId: collection._id,
     metadata: { totalPayments: pending.totalPayments, outstandingPayments: pending.outstandingPayments },
   });
   await CollectionModel.updateOne(
-    { _id: collection._id, "pendingCompletionAudit.operationId": pending.operationId },
+    { _id: collection._id, groupId: collection.groupId, "pendingCompletionAudit.operationId": pending.operationId },
     { $set: { pendingCompletionAudit: null } }
   );
 }
 
 /** Bounded recovery includes correctly derived collections that have only an audit pending. */
-export async function recoverPendingCollectionCompletions(deadline: Deadline = createDeadline()) {
+export async function recoverPendingCollectionCompletions(deadline: Deadline = createDeadline(), groupId?: string) {
   await dbConnect();
   let attempted = 0;
   let recovered = 0;
@@ -48,7 +49,11 @@ export async function recoverPendingCollectionCompletions(deadline: Deadline = c
   let afterId: Types.ObjectId | undefined;
   while (!deadline.expired()) {
     const collections = await CollectionModel.find(
-      { pendingCompletionAudit: { $ne: null }, ...(afterId ? { _id: { $gt: afterId } } : {}) },
+      {
+        pendingCompletionAudit: { $ne: null },
+        ...(groupId ? { groupId: new mongoose.Types.ObjectId(groupId) } : {}),
+        ...(afterId ? { _id: { $gt: afterId } } : {}),
+      },
       { pendingCompletionAudit: 1 }
     ).sort({ _id: 1 }).limit(25).lean();
     if (collections.length === 0) break;
@@ -86,15 +91,15 @@ export async function syncCollectionCompletion(
   await dbConnect();
   await recoverPendingCollectionCompletion(collectionId);
 
-  const [meta] = await CollectionModel.aggregate<{ status: string; expected: number }>([
+  const [meta] = await CollectionModel.aggregate<{ status: string; expected: number; groupId: Types.ObjectId }>([
     { $match: { _id: new mongoose.Types.ObjectId(String(collectionId)) } },
-    { $project: { status: 1, expected: { $size: { $ifNull: ["$memberSnapshot", []] } } } },
+    { $project: { status: 1, groupId: 1, expected: { $size: { $ifNull: ["$memberSnapshot", []] } } } },
   ]);
   if (!meta) return "unchanged";
 
   const [totalPayments, outstandingPayments] = await Promise.all([
-    PaymentModel.countDocuments({ collectionId }),
-    PaymentModel.countDocuments({ collectionId, status: { $nin: SETTLED_PAYMENT_STATUSES } }),
+    PaymentModel.countDocuments({ collectionId, groupId: meta.groupId }),
+    PaymentModel.countDocuments({ collectionId, groupId: meta.groupId, status: { $nin: SETTLED_PAYMENT_STATUSES } }),
   ]);
 
   // A collection with no payments at all is mid-creation, not finished.
@@ -105,7 +110,7 @@ export async function syncCollectionCompletion(
   const to = settled ? "completed" : "active";
 
   const updated = await CollectionModel.findOneAndUpdate(
-    { _id: collectionId, status: from, pendingCompletionAudit: null },
+    { _id: collectionId, groupId: meta.groupId, status: from, pendingCompletionAudit: null },
     { $set: { status: to, pendingCompletionAudit: {
       operationId: new mongoose.Types.ObjectId(),
       action: settled ? "completed" : "reopened",
@@ -138,19 +143,22 @@ export type ReconcileCollectionStatusesResult = {
  * alone, since neither is waiting on payments.
  */
 export async function reconcileCollectionStatuses(
-  { limit = 50, deadline = createDeadline() }: { limit?: number; deadline?: Deadline } = {}
+  { limit = 50, deadline = createDeadline(), groupId }: { limit?: number; deadline?: Deadline; groupId?: string } = {}
 ): Promise<ReconcileCollectionStatusesResult> {
   await dbConnect();
-  const recoveredAudits = await recoverPendingCollectionCompletions(deadline);
+  const recoveredAudits = await recoverPendingCollectionCompletions(deadline, groupId);
   if (deadline.expired()) {
     return { evaluated: 0, drifted: 0, completed: 0, reopened: 0, skippedForBudget: true, recoveredAudits };
   }
 
+  const groupMatch = groupId ? { groupId: new mongoose.Types.ObjectId(groupId) } : {};
   const [perCollection, candidates] = await Promise.all([
-    PaymentModel.aggregate<{ _id: Types.ObjectId; total: number; outstanding: number }>([
+    PaymentModel.aggregate<{ _id: Types.ObjectId; groupId: Types.ObjectId; total: number; outstanding: number }>([
+      ...(groupId ? [{ $match: groupMatch }] : []),
       {
         $group: {
           _id: "$collectionId",
+          groupId: { $first: "$groupId" },
           total: { $sum: 1 },
           outstanding: {
             $sum: { $cond: [{ $in: ["$status", SETTLED_PAYMENT_STATUSES] }, 0, 1] },
@@ -160,13 +168,15 @@ export async function reconcileCollectionStatuses(
     ]),
     CollectionModel.aggregate<{
       _id: Types.ObjectId;
+      groupId: Types.ObjectId;
       status: string;
       snapshotSize: number;
     }>([
-      { $match: { status: { $in: ["active", "completed"] } } },
+      { $match: { status: { $in: ["active", "completed"] }, ...groupMatch } },
       {
         $project: {
           status: 1,
+          groupId: 1,
           snapshotSize: { $size: { $ifNull: ["$memberSnapshot", []] } },
         },
       },

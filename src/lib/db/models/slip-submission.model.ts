@@ -2,6 +2,7 @@ import { Schema, model, models, type InferSchemaType, type Model } from "mongoos
 
 const slipSubmissionSchema = new Schema(
   {
+    groupId: { type: Schema.Types.ObjectId, ref: "CohortGroup", required: true, index: true },
     paymentId: { type: Schema.Types.ObjectId, ref: "Payment", required: true, index: true },
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     gridfsFileId: { type: Schema.Types.ObjectId, required: true },

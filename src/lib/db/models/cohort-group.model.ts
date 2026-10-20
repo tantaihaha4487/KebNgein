@@ -1,0 +1,99 @@
+import { Schema, model, models, type InferSchemaType, type Model } from "mongoose";
+import { DEFAULT_CYCLE_SEND_TIME } from "@/lib/constants";
+
+export const DEFAULT_EMAIL_SUBJECT = "เก็บเงิน: {collectionTitle} จำนวน {netAmountDue} บาท";
+
+export const DEFAULT_EMAIL_BODY = `สวัสดี {memberName}
+
+มีรายการเก็บเงินใหม่: {collectionTitle}
+
+ยอดเรียกเก็บรอบนี้: {originalAmount} บาท
+ใช้เครดิต: {creditApplied} บาท
+ยอดค้างจากรอบก่อน: {carriedDebt} บาท
+ยอดที่ต้องจ่าย: {netAmountDue} บาท
+
+กำหนดจ่ายภายใน: {dueDate}
+เหตุผล: {reason}
+
+จ่ายผ่าน PromptPay: {promptPayId}
+เปิดหน้าจ่ายเงินและอัปโหลดสลิปได้ที่: {paymentUrl}
+
+จ่ายแล้วอย่าลืมอัปโหลดสลิปในระบบนะ
+ขอบคุณมาก`;
+
+/** Previously shipped defaults are upgraded only when the stored body matches exactly. */
+export const LEGACY_DEFAULT_EMAIL_BODIES: readonly string[] = [
+  `สวัสดี {memberName}
+
+มีรายการเก็บเงินใหม่: {collectionTitle}
+
+ยอดเรียกเก็บรอบนี้: {originalAmount} บาท
+หักด้วยเครดิตคงเหลือของคุณ: {creditApplied} บาท
+บวกด้วยยอดค้างชำระยกมาจากรอบก่อน: {carriedDebt} บาท
+รวมยอดที่ต้องจ่ายครั้งนี้: {netAmountDue} บาท
+
+กำหนดจ่ายภายใน: {dueDate}
+เหตุผล: {reason}
+
+จ่ายผ่าน PromptPay: {promptPayId}
+เปิดหน้าจ่ายเงินและอัปโหลดสลิปได้ที่: {paymentUrl}
+
+จ่ายแล้วอย่าลืมอัปโหลดสลิปในระบบนะ
+ขอบคุณมาก`,
+  `สวัสดี {memberName}
+
+มีรายการเก็บเงินใหม่: {collectionTitle}
+ยอดตั้งต้น: {originalAmount} บาท
+ยอดปรับจากเครดิต/ยอดค้าง: {balanceApplied} บาท
+ยอดที่ต้องจ่าย: {netAmountDue} บาท
+กำหนดจ่ายภายใน: {dueDate}
+
+เหตุผล: {reason}
+
+จ่ายผ่าน PromptPay: {promptPayId}
+เปิดหน้าจ่ายเงินและอัปโหลดสลิปได้ที่: {paymentUrl}
+
+จ่ายแล้วอย่าลืมอัปโหลดสลิปในระบบนะ
+ขอบคุณมาก`,
+];
+
+const cohortSettingsSchema = new Schema(
+  {
+    promptPayId: { type: String, default: "" },
+    emailTemplateSubject: { type: String, default: DEFAULT_EMAIL_SUBJECT },
+    emailTemplateBody: { type: String, default: DEFAULT_EMAIL_BODY },
+    includeAdminsInCollections: { type: Boolean, default: true },
+    adminSlipEmailsEnabled: { type: Boolean, default: true },
+    // Existing installs exposed an immediate-send switch in addition to the specified time.
+    sendCycleNoticesInstantly: { type: Boolean, default: true },
+    defaultCycleSendTime: { type: String, default: DEFAULT_CYCLE_SEND_TIME },
+    // Urgent collection forms prefill today's date; admins can still choose another date.
+    defaultUrgentDueBehavior: { type: String, default: "today" },
+    treasuryOpeningBalanceSatang: { type: Number, default: 0 },
+  },
+  { _id: false }
+);
+
+const cohortGroupSchema = new Schema(
+  {
+    cohortCode: {
+      type: String,
+      required: true,
+      unique: true,
+      match: /^\d{2}$/,
+      immutable: true,
+    },
+    nickname: { type: String, trim: true, default: null },
+    status: { type: String, enum: ["active", "archived"], default: "active", index: true },
+    archivedAt: { type: Date, default: null },
+    archivedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    settings: { type: cohortSettingsSchema, default: () => ({}) },
+  },
+  { timestamps: true }
+);
+
+export type CohortSettingsDoc = InferSchemaType<typeof cohortSettingsSchema>;
+export type CohortGroupDoc = InferSchemaType<typeof cohortGroupSchema>;
+
+export const CohortGroupModel: Model<CohortGroupDoc> =
+  (models.CohortGroup as Model<CohortGroupDoc>) || model<CohortGroupDoc>("CohortGroup", cohortGroupSchema);

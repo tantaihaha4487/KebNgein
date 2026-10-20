@@ -3,6 +3,7 @@ import { DEFAULT_DUE_IN_DAYS } from "@/lib/constants";
 
 const billingCycleSchema = new Schema(
   {
+    groupId: { type: Schema.Types.ObjectId, ref: "CohortGroup", required: true, index: true },
     name: { type: String, required: true },
     collectionTitleTemplate: { type: String, required: true },
     amountSatang: { type: Number, required: true, min: 1 },
@@ -18,7 +19,7 @@ const billingCycleSchema = new Schema(
   { timestamps: true }
 );
 
-billingCycleSchema.index({ active: 1, nextRunAt: 1 });
+billingCycleSchema.index({ groupId: 1, active: 1, nextRunAt: 1 });
 
 export type BillingCycleDoc = InferSchemaType<typeof billingCycleSchema>;
 

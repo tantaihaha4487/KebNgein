@@ -30,15 +30,15 @@ export function RoleToggleDialog({
   return (
     <AlertDialog>
       <AlertDialogTrigger render={<Button size="sm" variant={isAdmin ? "destructive" : "outline"} disabled={disabled} />}>
-        {isAdmin ? "ถอดสิทธิ์แอดมิน" : "ตั้งเป็นแอดมิน"}
+        {isAdmin ? "ถอดสิทธิ์ผู้ดูแลรุ่น" : "ตั้งเป็นผู้ดูแลรุ่น"}
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{isAdmin ? `ถอดสิทธิ์แอดมินของ ${userName}?` : `ตั้ง ${userName} เป็นแอดมิน?`}</AlertDialogTitle>
+          <AlertDialogTitle>{isAdmin ? `ถอดสิทธิ์ผู้ดูแลรุ่นของ ${userName}?` : `ตั้ง ${userName} เป็นผู้ดูแลรุ่น?`}</AlertDialogTitle>
           <AlertDialogDescription>
             {isAdmin
-              ? "ผู้ใช้จะไม่สามารถเข้าถึงหน้าแอดมินและจัดการระบบได้อีกต่อไป"
-              : "ผู้ใช้จะสามารถจัดการระบบ อนุมัติผู้ใช้ และตั้งค่าต่าง ๆ ได้ทันที"}
+              ? "ผู้ใช้จะไม่สามารถจัดการรายการเก็บเงินและการชำระเงินของรุ่นนี้ได้อีกต่อไป"
+              : "ผู้ใช้จะจัดการรายการเก็บเงินและการชำระเงินได้เฉพาะรุ่นของตนเอง"}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

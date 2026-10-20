@@ -1,10 +1,10 @@
 import { test, describe, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
-import { connectTestDb, disconnectTestDb, clearCollections } from "../setup/test-db";
+import { connectTestDb, disconnectTestDb, clearCollections, TEST_GROUP_ID } from "../setup/test-db";
 import { getTreasurySummary } from "@/lib/treasury/summary";
 import { createTreasuryEntry, voidTreasuryEntry } from "@/lib/treasury/entries";
-import { AppSettingsModel, APP_SETTINGS_ID, PaymentModel, TreasuryEntryModel } from "@/lib/db/models";
+import { CohortGroupModel, PaymentModel, TreasuryEntryModel } from "@/lib/db/models";
 import type { PaymentStatus, TreasuryEntryType } from "@/lib/constants";
 
 /**
@@ -22,20 +22,21 @@ describe("getTreasurySummary — the central fund balance", () => {
   });
 
   beforeEach(async () => {
-    await clearCollections("payments", "treasuryentries", "appsettings");
+    await clearCollections("payments", "treasuryentries");
+    await CohortGroupModel.updateOne({ _id: TEST_GROUP_ID }, { $set: { "settings.treasuryOpeningBalanceSatang": 0 } });
   });
 
   async function setOpeningBalance(satang: number) {
-    await AppSettingsModel.findOneAndUpdate(
-      { _id: APP_SETTINGS_ID },
-      { $set: { treasuryOpeningBalanceSatang: satang } },
-      { upsert: true, returnDocument: "after" }
+    await CohortGroupModel.updateOne(
+      { _id: TEST_GROUP_ID },
+      { $set: { "settings.treasuryOpeningBalanceSatang": satang } }
     );
   }
 
   /** Each payment gets a fresh user/collection pair — {collectionId, userId} is uniquely indexed. */
   async function makePayment(status: PaymentStatus, paidAmountSatang: number, netDue = 10000) {
     return PaymentModel.create({
+      groupId: TEST_GROUP_ID,
       collectionId: new mongoose.Types.ObjectId(),
       userId: new mongoose.Types.ObjectId(),
       studentRecordId: new mongoose.Types.ObjectId(),
@@ -49,6 +50,7 @@ describe("getTreasurySummary — the central fund balance", () => {
 
   async function makeEntry(entryType: TreasuryEntryType, amountSatang: number) {
     return createTreasuryEntry({
+      groupId: TEST_GROUP_ID,
       entryType,
       title: entryType === "expense" ? "ค่าอุปกรณ์" : "เงินบริจาค",
       amountSatang,
@@ -59,7 +61,7 @@ describe("getTreasurySummary — the central fund balance", () => {
   }
 
   test("an empty fund is zero everywhere", async () => {
-    const summary = await getTreasurySummary();
+    const summary = await getTreasurySummary(String(TEST_GROUP_ID));
     assert.deepEqual(summary, {
       openingBalanceSatang: 0,
       collectedSatang: 0,
@@ -77,7 +79,7 @@ describe("getTreasurySummary — the central fund balance", () => {
     await makeEntry("income", 7000);
     await makeEntry("expense", 30000);
 
-    const summary = await getTreasurySummary();
+    const summary = await getTreasurySummary(String(TEST_GROUP_ID));
     assert.equal(summary.openingBalanceSatang, 50000);
     assert.equal(summary.collectedSatang, 35000);
     assert.equal(summary.manualIncomeSatang, 7000);
@@ -98,7 +100,7 @@ describe("getTreasurySummary — the central fund balance", () => {
     // The member settled with credit they had already transferred earlier. Counting it again would
     // inflate the fund by money that was banked once and spent twice.
     await makePayment("paid_by_credit", 0);
-    const summary = await getTreasurySummary();
+    const summary = await getTreasurySummary(String(TEST_GROUP_ID));
     assert.equal(summary.collectedSatang, 0);
     assert.equal(summary.centralBalanceSatang, 0);
   });
@@ -107,13 +109,13 @@ describe("getTreasurySummary — the central fund balance", () => {
     // 150 baht arrived against a 100 baht bill. All 150 is physically in the fund; the extra 50
     // is the member's credit, a liability against the fund, not a reason to under-count the cash.
     await makePayment("paid", 15000, 10000);
-    const summary = await getTreasurySummary();
+    const summary = await getTreasurySummary(String(TEST_GROUP_ID));
     assert.equal(summary.collectedSatang, 15000);
   });
 
   test("an underpaid but approved payment contributes only what arrived", async () => {
     await makePayment("paid", 8000, 10000);
-    const summary = await getTreasurySummary();
+    const summary = await getTreasurySummary(String(TEST_GROUP_ID));
     assert.equal(summary.collectedSatang, 8000);
   });
 
@@ -123,7 +125,7 @@ describe("getTreasurySummary — the central fund balance", () => {
     await makePayment("unpaid", 0);
     await makePayment("pending_review", 0);
     await makePayment("rejected", 9999);
-    const summary = await getTreasurySummary();
+    const summary = await getTreasurySummary(String(TEST_GROUP_ID));
     assert.equal(summary.collectedSatang, 0);
     assert.equal(summary.centralBalanceSatang, 0);
   });
@@ -133,13 +135,13 @@ describe("getTreasurySummary — the central fund balance", () => {
     const income = await makeEntry("income", 5000);
     await setOpeningBalance(100000);
 
-    const before = await getTreasurySummary();
+    const before = await getTreasurySummary(String(TEST_GROUP_ID));
     assert.equal(before.totalExpenseSatang, 40000);
     assert.equal(before.centralBalanceSatang, 65000);
 
-    await voidTreasuryEntry(expense._id, { id: String(new mongoose.Types.ObjectId()) }, "บันทึกผิด");
+    await voidTreasuryEntry(String(TEST_GROUP_ID), expense._id, { id: String(new mongoose.Types.ObjectId()) }, "บันทึกผิด");
 
-    const after = await getTreasurySummary();
+    const after = await getTreasurySummary(String(TEST_GROUP_ID));
     assert.equal(after.totalExpenseSatang, 0, "a voided expense stops counting");
     assert.equal(after.manualIncomeSatang, 5000, "the untouched income entry is unaffected");
     assert.equal(after.centralBalanceSatang, 105000, "the balance returns by exactly the void");
@@ -154,7 +156,7 @@ describe("getTreasurySummary — the central fund balance", () => {
 
   test("expenses may exceed income — the fund is allowed to go negative", async () => {
     await makeEntry("expense", 20000);
-    const summary = await getTreasurySummary();
+    const summary = await getTreasurySummary(String(TEST_GROUP_ID));
     assert.equal(summary.centralBalanceSatang, -20000);
   });
 
@@ -165,14 +167,47 @@ describe("getTreasurySummary — the central fund balance", () => {
     const actor = { id: String(new mongoose.Types.ObjectId()) };
 
     const results = await Promise.all(
-      Array.from({ length: 8 }, () => voidTreasuryEntry(entry._id, actor, "ยกเลิกพร้อมกัน"))
+      Array.from({ length: 8 }, () => voidTreasuryEntry(String(TEST_GROUP_ID), entry._id, actor, "ยกเลิกพร้อมกัน"))
     );
 
     const winners = results.filter((result) => result !== null);
     assert.equal(winners.length, 1, "exactly one void may succeed");
 
-    const summary = await getTreasurySummary();
+    const summary = await getTreasurySummary(String(TEST_GROUP_ID));
     assert.equal(summary.totalExpenseSatang, 0);
     assert.equal(summary.centralBalanceSatang, 0, "the balance moves back exactly once");
+  });
+
+  test("each cohort summary uses only its own opening balance, payments, and entries", async () => {
+    const other = await CohortGroupModel.create({
+      cohortCode: "66",
+      settings: { treasuryOpeningBalanceSatang: 20000 },
+    });
+    await PaymentModel.create({
+      groupId: other._id,
+      collectionId: new mongoose.Types.ObjectId(),
+      userId: new mongoose.Types.ObjectId(),
+      studentRecordId: new mongoose.Types.ObjectId(),
+      originalAmountSatang: 10000,
+      netAmountDueSatang: 10000,
+      paidAmountSatang: 8000,
+      status: "paid",
+    });
+    await TreasuryEntryModel.create({
+      groupId: other._id,
+      entryType: "expense",
+      title: "ค่าอุปกรณ์",
+      amountSatang: 5000,
+      occurredOn: new Date("2026-07-01T00:00:00.000Z"),
+      createdBy: new mongoose.Types.ObjectId(),
+    });
+
+    const ownSummary = await getTreasurySummary(String(TEST_GROUP_ID));
+    const otherSummary = await getTreasurySummary(String(other._id));
+    assert.equal(ownSummary.centralBalanceSatang, 0);
+    assert.equal(otherSummary.openingBalanceSatang, 20000);
+    assert.equal(otherSummary.collectedSatang, 8000);
+    assert.equal(otherSummary.totalExpenseSatang, 5000);
+    assert.equal(otherSummary.centralBalanceSatang, 23000);
   });
 });

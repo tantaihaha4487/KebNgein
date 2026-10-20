@@ -1,4 +1,5 @@
 import { requireActiveMemberPage } from "@/lib/auth/page-session";
+import { notFound } from "next/navigation";
 import Link from "next/link";
 import { TreasuryEntryTable, type TreasuryEntryRow } from "@/components/treasury/treasury-entry-table";
 import { TreasurySummaryCards } from "@/components/treasury/treasury-summary-cards";
@@ -8,10 +9,11 @@ import { listTreasuryEntries } from "@/lib/treasury/entries";
 import { getTreasurySummary } from "@/lib/treasury/summary";
 
 export default async function MemberBalancePage() {
-  await requireActiveMemberPage();
+  const user = await requireActiveMemberPage();
+  if (!user.groupId) notFound();
   const [summary, entries] = await Promise.all([
-    getTreasurySummary(),
-    listTreasuryEntries({ limit: 100, skip: 0 }),
+    getTreasurySummary(user.groupId),
+    listTreasuryEntries({ groupId: user.groupId, limit: 100, skip: 0 }),
   ]);
   const rows: TreasuryEntryRow[] = entries.map((entry) => ({
     id: String(entry._id),

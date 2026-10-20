@@ -16,7 +16,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // in the admin section. The layout is already dynamic (it checks live authority), and the
   // { status, role } compound index covers this count.
   await dbConnect();
-  const pendingUsers = await UserModel.countDocuments({ status: "pending" });
+  const pendingUsers = user.isSuperAdmin
+    ? await UserModel.countDocuments({ status: "pending" })
+    : 0;
 
   const navItems: NavItem[] = [
     { href: "/admin", label: "แดชบอร์ด" },

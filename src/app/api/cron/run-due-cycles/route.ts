@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   const deadline = createDeadline();
   const recoveredBalances = await recoverPendingBalanceEntries(deadline);
   const recoveredApprovals = await recoverPendingApprovals(deadline);
-  const result = await runDueCycles(null, deadline);
+  const result = await runDueCycles(null, { deadline });
   // Safety net for collections whose last payment settled through a write path that
   // died before it could sync — completion is derived, so re-deriving it is free.
   const reconciled = deadline.expired()

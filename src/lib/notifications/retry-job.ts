@@ -5,10 +5,11 @@ import { NotificationJobModel } from "@/lib/db/models";
  * the update protects a concurrently reclaimed job from being reset by a stale
  * admin request.
  */
-export function retryNotificationJob(jobId: string, now = new Date()) {
+export function retryNotificationJob(jobId: string, now: Date, groupId: string) {
   return NotificationJobModel.findOneAndUpdate(
     {
       _id: jobId,
+      groupId,
       $or: [
         { status: "failed" },
         { status: "cancelled" },

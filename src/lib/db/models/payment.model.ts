@@ -17,6 +17,7 @@ const pendingApprovalSchema = new Schema({
 
 const paymentSchema = new Schema(
   {
+    groupId: { type: Schema.Types.ObjectId, ref: "CohortGroup", required: true, index: true },
     collectionId: { type: Schema.Types.ObjectId, ref: "Collection", required: true, index: true },
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
     studentRecordId: { type: Schema.Types.ObjectId, ref: "StudentRecord", required: true },
@@ -46,8 +47,8 @@ const paymentSchema = new Schema(
   { timestamps: true }
 );
 
-paymentSchema.index({ collectionId: 1, userId: 1 }, { unique: true });
-paymentSchema.index({ userId: 1, status: 1 });
+paymentSchema.index({ groupId: 1, collectionId: 1, userId: 1 }, { unique: true });
+paymentSchema.index({ groupId: 1, userId: 1, status: 1 });
 
 export type PaymentDoc = InferSchemaType<typeof paymentSchema>;
 

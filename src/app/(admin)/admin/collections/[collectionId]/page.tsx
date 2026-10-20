@@ -1,4 +1,4 @@
-import { requireAdminPage } from "@/lib/auth/page-session";
+import { requireLegacyAdminCohortPage } from "@/lib/auth/page-session";
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
 import { CollectionStatusBadge, PaymentStatusBadge } from "@/components/ui/status-badge";
@@ -18,15 +18,15 @@ export default async function AdminCollectionDetailPage({
 }: {
   params: Promise<{ collectionId: string }>;
 }) {
-  await requireAdminPage();
+  const { groupId } = await requireLegacyAdminCohortPage();
   const { collectionId } = await params;
   if (!mongoose.isValidObjectId(collectionId)) notFound();
 
   await dbConnect();
-  const collection = await CollectionModel.findById(collectionId).lean();
+  const collection = await CollectionModel.findOne({ _id: collectionId, groupId }).lean();
   if (!collection) notFound();
 
-  const payments = await PaymentModel.find({ collectionId }).sort({ createdAt: 1 }).lean();
+  const payments = await PaymentModel.find({ collectionId, groupId }).sort({ createdAt: 1 }).lean();
   const nameByStudentRecordId = new Map(collection.memberSnapshot.map((m) => [String(m.studentRecordId), m]));
 
   return (

@@ -1,4 +1,4 @@
-import { requireAdminPage } from "@/lib/auth/page-session";
+import { requireLegacyAdminCohortPage } from "@/lib/auth/page-session";
 import { StudentRecordStatusBadge } from "@/components/ui/status-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -22,11 +22,11 @@ export default async function AdminStudentsPage({
 }: {
   searchParams: Promise<{ error?: string; import?: string }>;
 }) {
-  await requireAdminPage();
+  const { user, cohort, groupId } = await requireLegacyAdminCohortPage();
   const { error, import: importParam } = await searchParams;
 
   await dbConnect();
-  const students = await StudentRecordModel.find({})
+  const students = await StudentRecordModel.find({ groupId })
     .sort({ studentId: 1 })
     .populate("linkedUserId", "name email")
     .lean();
@@ -35,10 +35,12 @@ export default async function AdminStudentsPage({
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="font-heading text-h2 text-foreground">รายชื่อนักศึกษา</h1>
-        <div className="flex gap-2">
-          <CsvImportDialog initialOpen={importParam === "1"} />
-          <AddStudentDialog />
-        </div>
+        {user.isSuperAdmin && (
+          <div className="flex gap-2">
+            <CsvImportDialog initialOpen={importParam === "1"} />
+            <AddStudentDialog />
+          </div>
+        )}
       </div>
 
       {error && (
@@ -49,7 +51,7 @@ export default async function AdminStudentsPage({
 
       <Card>
         <CardHeader>
-          <CardTitle>นักศึกษาทั้งหมด ({students.length})</CardTitle>
+          <CardTitle>นักศึกษารุ่น {cohort.cohortCode} ({students.length})</CardTitle>
           <CardDescription>ข้อมูลนี้เป็นข้อมูลสิทธิ์การเก็บเงินเท่านั้น สมาชิกจะใช้งานได้จริงเมื่อเข้าสู่ระบบและเชื่อมบัญชี</CardDescription>
         </CardHeader>
         <CardContent>
@@ -61,7 +63,7 @@ export default async function AdminStudentsPage({
                 <TableHead>อีเมล</TableHead>
                 <TableHead>สถานะ</TableHead>
                 <TableHead>บัญชีที่เชื่อม</TableHead>
-                <TableHead className="text-right">การดำเนินการ</TableHead>
+                {user.isSuperAdmin && <TableHead className="text-right">การดำเนินการ</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -93,23 +95,25 @@ export default async function AdminStudentsPage({
                         <span className="text-sm text-muted-foreground">-</span>
                       )}
                     </TableCell>
-                    <TableCell>
-                      <div className="flex justify-end gap-2">
-                        <EditStudentDialog
-                          studentRecordId={String(student._id)}
-                          studentId={student.studentId}
-                          fullName={student.fullName}
-                          nickname={student.nickname ?? null}
-                          rosterEmail={student.rosterEmail ?? null}
-                          status={student.status as StudentRecordStatus}
-                        />
-                        <ToggleStudentStatusDialog
-                          studentRecordId={String(student._id)}
-                          fullName={student.fullName}
-                          status={student.status as StudentRecordStatus}
-                        />
-                      </div>
-                    </TableCell>
+                    {user.isSuperAdmin && (
+                      <TableCell>
+                        <div className="flex justify-end gap-2">
+                          <EditStudentDialog
+                            studentRecordId={String(student._id)}
+                            studentId={student.studentId}
+                            fullName={student.fullName}
+                            nickname={student.nickname ?? null}
+                            rosterEmail={student.rosterEmail ?? null}
+                            status={student.status as StudentRecordStatus}
+                          />
+                          <ToggleStudentStatusDialog
+                            studentRecordId={String(student._id)}
+                            fullName={student.fullName}
+                            status={student.status as StudentRecordStatus}
+                          />
+                        </div>
+                      </TableCell>
+                    )}
                   </TableRow>
                 );
               })}

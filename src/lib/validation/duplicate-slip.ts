@@ -12,6 +12,7 @@ export type DuplicateWarning = {
  * submission or auto-rejects — this only sets warning flags for the admin review UI.
  */
 export async function detectDuplicateSlip(
+  groupId: string,
   fileHash: string,
   referenceId: string | null,
   excludeSlipSubmissionId?: string
@@ -21,9 +22,9 @@ export async function detectDuplicateSlip(
   const excludeFilter = excludeSlipSubmissionId ? { _id: { $ne: excludeSlipSubmissionId } } : {};
 
   const [hashMatch, referenceMatch] = await Promise.all([
-    SlipSubmissionModel.exists({ fileHash, ...excludeFilter }),
+    SlipSubmissionModel.exists({ groupId, fileHash, ...excludeFilter }),
     referenceId
-      ? SlipSubmissionModel.exists({ ocrExtractedReferenceId: referenceId, ...excludeFilter })
+      ? SlipSubmissionModel.exists({ groupId, ocrExtractedReferenceId: referenceId, ...excludeFilter })
       : Promise.resolve(null),
   ]);
 

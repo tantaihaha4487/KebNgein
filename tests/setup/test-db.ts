@@ -1,4 +1,7 @@
 import mongoose from "mongoose";
+import { CohortGroupModel } from "@/lib/db/models";
+
+export const TEST_GROUP_ID = new mongoose.Types.ObjectId("000000000000000000000065");
 
 /**
  * Refuses to run against anything that doesn't look like a dedicated test database.
@@ -34,6 +37,11 @@ export async function connectTestDb(): Promise<typeof mongoose> {
     await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 });
     connected = true;
   }
+  await CohortGroupModel.updateOne(
+    { _id: TEST_GROUP_ID },
+    { $setOnInsert: { _id: TEST_GROUP_ID, cohortCode: "65" } },
+    { upsert: true }
+  );
   return mongoose;
 }
 

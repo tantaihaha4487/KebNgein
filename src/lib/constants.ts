@@ -24,6 +24,12 @@ export const DEFAULT_CYCLE_SEND_TIME = "08:00";
 export const USER_ROLES = ["member", "admin"] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
+export const COHORT_STATUSES = ["active", "archived"] as const;
+export type CohortStatus = (typeof COHORT_STATUSES)[number];
+
+export const SUPER_ADMIN_SOURCES = ["env", "ui"] as const;
+export type SuperAdminSource = (typeof SUPER_ADMIN_SOURCES)[number];
+
 export const USER_STATUSES = [
   "onboarding",
   "pending",
@@ -97,6 +103,7 @@ export const AUDIT_LOG_CATEGORIES = [
   "settings",
   "import_export",
   "treasury",
+  "cohort",
 ] as const;
 export type AuditLogCategory = (typeof AUDIT_LOG_CATEGORIES)[number];
 

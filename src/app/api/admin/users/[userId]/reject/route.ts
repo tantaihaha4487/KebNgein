@@ -1,6 +1,6 @@
 import { readFormBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
-import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { AuthorizationError, requireSuperAdmin } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
 import { UserModel } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
@@ -13,7 +13,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
 
   let admin;
   try {
-    admin = await requireAdmin();
+    admin = await requireSuperAdmin();
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -52,6 +52,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   await writeAuditLog({
     actorUserId: admin.id,
     actorEmail: admin.email ?? "",
+    groupId: rejectedUser.groupId,
     category: "onboarding",
     action: "user_rejected",
     entityType: "User",

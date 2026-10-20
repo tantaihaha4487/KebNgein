@@ -2,7 +2,10 @@ import { readJsonBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { z } from "zod";
-import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { AuthorizationError } from "@/lib/auth/session";
+import { requireLegacyAdminCohort } from "@/lib/auth/legacy-cohort";
+import { dbConnect } from "@/lib/db/connect";
+import { PaymentModel } from "@/lib/db/models";
 import { isValidPositiveAmountBaht, bahtToSatang } from "@/lib/validation/amount";
 import { approvePayment } from "@/lib/billing/approve-payment";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
@@ -24,8 +27,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   if (crossSite) return crossSite;
 
   let admin;
+  let groupId: string;
   try {
-    admin = await requireAdmin();
+    const context = await requireLegacyAdminCohort();
+    admin = context.user;
+    groupId = context.groupId;
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -43,8 +49,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   const parsed = approveBody.safeParse(bodyRead.value);
   if (!parsed.success) return NextResponse.json({ error: "ข้อมูลการตรวจสลิปไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่" }, { status: 400 });
   const body = parsed.data;
+  await dbConnect();
+  if (!await PaymentModel.exists({ _id: paymentId, groupId })) {
+    return NextResponse.json({ error: "ไม่พบรายการที่ต้องตรวจสอบ" }, { status: 404 });
+  }
   const result = await approvePayment({
     paymentId,
+    groupId,
     expectedSlipSubmissionId: body.slipSubmissionId,
     paidAmountSatang: bahtToSatang(body.paidAmountBaht),
     note: body.note,

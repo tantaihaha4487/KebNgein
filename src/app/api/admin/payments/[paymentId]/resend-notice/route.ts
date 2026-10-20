@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
-import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { AuthorizationError } from "@/lib/auth/session";
+import { requireLegacyAdminCohort } from "@/lib/auth/legacy-cohort";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, UserModel } from "@/lib/db/models";
 import { enqueueManualResend } from "@/lib/notifications/enqueue";
@@ -13,8 +14,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   if (crossSite) return crossSite;
 
   let admin;
+  let groupId: string;
   try {
-    admin = await requireAdmin();
+    const context = await requireLegacyAdminCohort();
+    admin = context.user;
+    groupId = context.groupId;
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -28,12 +32,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   }
 
   await dbConnect();
-  const payment = await PaymentModel.findById(paymentId).lean();
+  const payment = await PaymentModel.findOne({ _id: paymentId, groupId }).lean();
   if (!payment) return NextResponse.json({ error: "ไม่พบรายการชำระเงิน" }, { status: 404 });
 
   const [collection, member] = await Promise.all([
-    CollectionModel.findById(payment.collectionId).lean(),
-    UserModel.findById(payment.userId, { name: 1, email: 1 }).lean(),
+    CollectionModel.findOne({ _id: payment.collectionId, groupId }).lean(),
+    UserModel.findOne({ _id: payment.userId, groupId }, { name: 1, email: 1 }).lean(),
   ]);
   if (!collection || !member) {
     return NextResponse.json({ error: "ไม่พบข้อมูลสมาชิกหรือรายการเก็บเงิน" }, { status: 404 });
@@ -47,6 +51,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   );
   const appUrl = process.env.APP_URL ?? "";
   await enqueueManualResend({
+    groupId,
     paymentId: payment._id,
     collectionId: collection._id,
     recipientUserId: payment.userId,
@@ -67,6 +72,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   await writeAuditLog({
     actorUserId: admin.id,
     actorEmail: admin.email ?? "",
+    groupId,
     category: "notification",
     action: "manual_resend",
     entityType: "Payment",

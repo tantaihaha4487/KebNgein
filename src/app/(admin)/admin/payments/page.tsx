@@ -1,4 +1,4 @@
-import { requireAdminPage } from "@/lib/auth/page-session";
+import { requireLegacyAdminCohortPage } from "@/lib/auth/page-session";
 import mongoose from "mongoose";
 import { PaymentFilters } from "@/components/admin/payment-filters";
 import { BulkApproveBar, type BulkPaymentRow } from "@/components/admin/bulk-approve-bar";
@@ -27,14 +27,14 @@ type SearchParams = {
 
 /** Requirement §17.2/§17.3: pending slip reviews first, with filters for collection/status/member/duplicate/mismatch/overdue. */
 export default async function AdminPaymentsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  await requireAdminPage();
+  const { groupId } = await requireLegacyAdminCohortPage();
   const params = await searchParams;
 
   await dbConnect();
-  const collections = await CollectionModel.find({}, { title: 1, memberSnapshot: 1, dueDate: 1 }).sort({ createdAt: -1 }).lean();
+  const collections = await CollectionModel.find({ groupId }, { title: 1, memberSnapshot: 1, dueDate: 1 }).sort({ createdAt: -1 }).lean();
   const collectionById = new Map(collections.map((c) => [String(c._id), c]));
 
-  const mongoFilter: Record<string, unknown> = {};
+  const mongoFilter: Record<string, unknown> = { groupId };
   if (params.collectionId && mongoose.isValidObjectId(params.collectionId)) {
     mongoFilter.collectionId = params.collectionId;
   }
@@ -46,7 +46,7 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
 
   const activeSlipIds = payments.map((p) => p.activeSlipSubmissionId).filter((id): id is NonNullable<typeof id> => !!id);
   const activeSlips = await SlipSubmissionModel.find(
-    { _id: { $in: activeSlipIds } },
+    { _id: { $in: activeSlipIds }, groupId },
     { paymentId: 1, submittedPaidAmountSatang: 1 }
   ).lean();
   const activeSlipByPaymentId = new Map(activeSlips.map((s) => [String(s.paymentId), s]));

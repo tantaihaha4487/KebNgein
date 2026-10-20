@@ -16,11 +16,11 @@ export async function notifyCreditAvailable(userId: Types.ObjectId | string, opt
   try {
     await dbConnect();
 
-    const user = await UserModel.findById(userId, { email: 1, name: 1, balanceSatang: 1, status: 1 }).lean();
-    if (!user || user.status !== "active" || user.balanceSatang <= 0) return;
+    const user = await UserModel.findById(userId, { email: 1, name: 1, balanceSatang: 1, status: 1, groupId: 1 }).lean();
+    if (!user || user.status !== "active" || user.balanceSatang <= 0 || !user.groupId) return;
 
     const openPayments = await PaymentModel.find(
-      { userId, status: { $in: ["unpaid", "rejected"] }, netAmountDueSatang: { $gt: 0 } },
+      { groupId: user.groupId, userId, status: { $in: ["unpaid", "rejected"] }, netAmountDueSatang: { $gt: 0 } },
       { collectionId: 1, netAmountDueSatang: 1 }
     )
       .sort({ createdAt: 1 })
@@ -28,13 +28,14 @@ export async function notifyCreditAvailable(userId: Types.ObjectId | string, opt
     if (openPayments.length === 0) return;
 
     const collections = await CollectionModel.find(
-      { _id: { $in: openPayments.map((p) => p.collectionId) } },
+      { _id: { $in: openPayments.map((p) => p.collectionId) }, groupId: user.groupId },
       { title: 1 }
     ).lean();
     const titleById = new Map(collections.map((c) => [String(c._id), c.title]));
 
     const appUrl = process.env.APP_URL ?? "";
     await enqueueCreditAvailableNotice({
+      groupId: user.groupId,
       operationId: options.operationId,
       recipientUserId: user._id,
       recipientEmail: user.email,

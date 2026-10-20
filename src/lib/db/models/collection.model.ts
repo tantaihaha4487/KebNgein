@@ -13,7 +13,9 @@ const memberSnapshotSchema = new Schema(
 
 const collectionSchema = new Schema(
   {
+    groupId: { type: Schema.Types.ObjectId, ref: "CohortGroup", required: true, index: true },
     type: { type: String, enum: COLLECTION_TYPES, required: true },
+    batchId: { type: Schema.Types.ObjectId, ref: "CollectionBatch", default: null, index: true },
     billingCycleId: { type: Schema.Types.ObjectId, ref: "BillingCycle", default: null },
     cycleRunKey: { type: String },
     title: { type: String, required: true },
@@ -43,14 +45,14 @@ const collectionSchema = new Schema(
   { timestamps: true }
 );
 
-collectionSchema.index({ status: 1, dueDate: 1 });
+collectionSchema.index({ groupId: 1, status: 1, dueDate: 1 });
 // A partial (not sparse) unique index: sparse only excludes documents where
 // the field is entirely absent, but non-recurring collections still get an
 // explicit cycleRunKey of undefined/null written by Mongoose in some code
 // paths — the $type filter excludes those robustly regardless of how the
 // field ends up set, unlike sparse.
 collectionSchema.index(
-  { cycleRunKey: 1 },
+  { groupId: 1, cycleRunKey: 1 },
   { unique: true, partialFilterExpression: { cycleRunKey: { $type: "string" } } }
 );
 

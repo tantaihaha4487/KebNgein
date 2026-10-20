@@ -1,7 +1,7 @@
 import { test, describe, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
-import { connectTestDb, disconnectTestDb, clearCollections } from "../setup/test-db";
+import { connectTestDb, disconnectTestDb, clearCollections, TEST_GROUP_ID } from "../setup/test-db";
 import { MemberBalanceLedgerModel, UserModel } from "@/lib/db/models";
 import { tryWriteLedgerEntry, writeLedgerEntry, recomputeUserBalance } from "@/lib/balance/ledger";
 
@@ -18,7 +18,7 @@ async function seedUser(balanceSatang: number) {
     googleId: `google-${id}`,
     email: `ledger-${id}@ubu.ac.th`,
     name: "ผู้ใช้ทดสอบ",
-    role: "member",
+    groupId: TEST_GROUP_ID,
     status: "active",
     studentRecordId,
     balanceSatang: 0,

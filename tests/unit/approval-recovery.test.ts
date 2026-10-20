@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import { approvePayment, recoverPendingApproval, recoverPendingApprovals } from "@/lib/billing/approve-payment";
 import { AuditLogModel, CollectionModel, MemberBalanceLedgerModel, NotificationJobModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
-import { clearCollections, connectTestDb, disconnectTestDb } from "../setup/test-db";
+import { clearCollections, connectTestDb, disconnectTestDb, TEST_GROUP_ID } from "../setup/test-db";
 
 describe("approval interruption recovery", () => {
   before(connectTestDb);
@@ -12,16 +12,16 @@ describe("approval interruption recovery", () => {
   async function fixture(paidAmountSatang = 15000) {
     const id = new mongoose.Types.ObjectId();
     const studentRecordId = new mongoose.Types.ObjectId();
-    const user = await UserModel.create({ googleId: `approval-${id}`, email: `approval-${id}@ubu.ac.th`, name: "fixture", status: "active", studentRecordId });
-    const collection = await CollectionModel.create({ type: "urgent", title: "fixture", amountPerMemberSatang: 10000, dueDate: new Date("2026-12-31"), memberSnapshot: [] });
-    const payment = await PaymentModel.create({ collectionId: collection._id, userId: user._id, studentRecordId, originalAmountSatang: 10000, netAmountDueSatang: 10000, status: "pending_review" });
-    const slip = await SlipSubmissionModel.create({ paymentId: payment._id, userId: user._id, gridfsFileId: new mongoose.Types.ObjectId(), fileHash: "fixture", mimeType: "image/png", fileSize: 1, submittedPaidAmountSatang: paidAmountSatang });
+    const user = await UserModel.create({ groupId: TEST_GROUP_ID, googleId: `approval-${id}`, email: `approval-${id}@ubu.ac.th`, name: "fixture", status: "active", studentRecordId });
+    const collection = await CollectionModel.create({ groupId: TEST_GROUP_ID, type: "urgent", title: "fixture", amountPerMemberSatang: 10000, dueDate: new Date("2026-12-31"), memberSnapshot: [] });
+    const payment = await PaymentModel.create({ groupId: TEST_GROUP_ID, collectionId: collection._id, userId: user._id, studentRecordId, originalAmountSatang: 10000, netAmountDueSatang: 10000, status: "pending_review" });
+    const slip = await SlipSubmissionModel.create({ groupId: TEST_GROUP_ID, paymentId: payment._id, userId: user._id, gridfsFileId: new mongoose.Types.ObjectId(), fileHash: "fixture", mimeType: "image/png", fileSize: 1, submittedPaidAmountSatang: paidAmountSatang });
     await PaymentModel.updateOne({ _id: payment._id }, { $set: { activeSlipSubmissionId: slip._id } });
     // An outstanding sibling keeps credit notices applicable without completing the collection.
-    await PaymentModel.create({ collectionId: collection._id, userId: new mongoose.Types.ObjectId(), studentRecordId: new mongoose.Types.ObjectId(), originalAmountSatang: 10000, netAmountDueSatang: 10000 });
-    const openCollection = await CollectionModel.create({ type: "urgent", title: "open", amountPerMemberSatang: 10000, dueDate: new Date("2026-12-31"), memberSnapshot: [] });
-    await PaymentModel.create({ collectionId: openCollection._id, userId: user._id, studentRecordId, originalAmountSatang: 10000, netAmountDueSatang: 10000 });
-    const input = { paymentId: payment._id, expectedSlipSubmissionId: slip._id, paidAmountSatang, correctedOcr: { amountBaht: 150, referenceId: "corrected" }, admin: { id: new mongoose.Types.ObjectId().toString(), email: "admin@ubu.ac.th" } };
+    await PaymentModel.create({ groupId: TEST_GROUP_ID, collectionId: collection._id, userId: new mongoose.Types.ObjectId(), studentRecordId: new mongoose.Types.ObjectId(), originalAmountSatang: 10000, netAmountDueSatang: 10000 });
+    const openCollection = await CollectionModel.create({ groupId: TEST_GROUP_ID, type: "urgent", title: "open", amountPerMemberSatang: 10000, dueDate: new Date("2026-12-31"), memberSnapshot: [] });
+    await PaymentModel.create({ groupId: TEST_GROUP_ID, collectionId: openCollection._id, userId: user._id, studentRecordId, originalAmountSatang: 10000, netAmountDueSatang: 10000 });
+    const input = { paymentId: payment._id, groupId: TEST_GROUP_ID, expectedSlipSubmissionId: slip._id, paidAmountSatang, correctedOcr: { amountBaht: 150, referenceId: "corrected" }, admin: { id: new mongoose.Types.ObjectId().toString(), email: "admin@ubu.ac.th" } };
     return { user, payment, slip, input };
   }
   async function assertRecovered(f: Awaited<ReturnType<typeof fixture>>, delta = 5000) {
@@ -29,7 +29,7 @@ describe("approval interruption recovery", () => {
     assert.equal((await UserModel.findById(f.user._id).lean())?.balanceSatang, delta);
     assert.equal(await MemberBalanceLedgerModel.countDocuments({ paymentId: f.payment._id }), delta === 0 ? 0 : 1);
     assert.equal(await AuditLogModel.countDocuments({ entityId: f.payment._id, action: "approved" }), 1);
-    assert.equal((await SlipSubmissionModel.findById(f.slip._id).lean())?.adminCorrectedFields.referenceId, "corrected");
+    assert.equal((await SlipSubmissionModel.findById(f.slip._id).lean())?.adminCorrectedFields?.referenceId, "corrected");
   }
 
   test("failure before any balance write recovers credit and corrected OCR exactly once", async (t) => {

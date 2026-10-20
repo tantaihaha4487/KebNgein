@@ -1,4 +1,4 @@
-import { requireAdminPage } from "@/lib/auth/page-session";
+import { requireLegacyAdminCohortPage } from "@/lib/auth/page-session";
 import { RepeatIcon, ZapIcon } from "lucide-react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -18,7 +18,7 @@ export default async function NewCollectionPage({
 }: {
   searchParams: Promise<{ type?: string }>;
 }) {
-  await requireAdminPage();
+  await requireLegacyAdminCohortPage();
   const { type } = await searchParams;
   const defaultTab = type === "recurring" ? "recurring" : "urgent";
 

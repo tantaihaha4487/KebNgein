@@ -1,7 +1,7 @@
 import { readFormBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import { unstable_update } from "@/auth";
-import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { AuthorizationError, requireSuperAdmin } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
 import { UserModel } from "@/lib/db/models";
 import { USER_ROLES, type UserRole } from "@/lib/constants";
@@ -12,14 +12,14 @@ function isUserRole(value: string): value is UserRole {
   return (USER_ROLES as readonly string[]).includes(value);
 }
 
-/** Requirement §8.1: grant/revoke admin role for active users, never removing the last admin. */
+/** Super-admin-only appointment/removal of a member as their cohort's Group admin. */
 export async function POST(request: Request, { params }: { params: Promise<{ userId: string }> }) {
   const crossSite = rejectCrossSiteRequest(request);
   if (crossSite) return crossSite;
 
   let admin;
   try {
-    admin = await requireAdmin();
+    admin = await requireSuperAdmin();
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -46,48 +46,33 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
 
   await dbConnect();
   const targetUser = await UserModel.findById(userId);
-  if (!targetUser || targetUser.status !== "active") {
+  if (!targetUser || targetUser.status !== "active" || !targetUser.groupId) {
     return errorRedirect("not-active");
   }
-
-  if (targetUser.role === desiredRole) {
+  if (targetUser.isSuperAdmin) return errorRedirect("super-admin-target");
+  const desiredGroupAdmin = desiredRole === "admin";
+  if (targetUser.isGroupAdmin === desiredGroupAdmin) {
     return NextResponse.redirect(new URL("/admin/members?tab=members", request.url), 303);
   }
-
-  const isRevokingAdmin = targetUser.role === "admin" && desiredRole === "member";
-  if (isRevokingAdmin) {
-    // Fast-path only — this count-then-write is NOT the actual guard, since two
-    // concurrent revokes of two different admins could both read count > 1
-    // before either writes. The real guard is the post-write check below.
-    const adminCount = await UserModel.countDocuments({ role: "admin", status: "active" });
-    if (adminCount <= 1) return errorRedirect("last-admin");
-  }
-
-  targetUser.role = desiredRole;
-  await targetUser.save();
-
-  if (isRevokingAdmin) {
-    const remainingAdmins = await UserModel.countDocuments({ role: "admin", status: "active" });
-    if (remainingAdmins === 0) {
-      // Lost a race with another concurrent revoke — self-heal immediately
-      // rather than leave the app with zero admins (requirement §8.1).
-      targetUser.role = "admin";
-      await targetUser.save();
-      return errorRedirect("last-admin");
-    }
-  }
+  const updated = await UserModel.findOneAndUpdate(
+    { _id: targetUser._id, status: "active", groupId: targetUser.groupId, isGroupAdmin: targetUser.isGroupAdmin },
+    { $set: { isGroupAdmin: desiredGroupAdmin } },
+    { returnDocument: "after" }
+  );
+  if (!updated) return errorRedirect("not-active");
 
   await writeAuditLog({
     actorUserId: admin.id,
     actorEmail: admin.email ?? "",
+    groupId: targetUser.groupId,
     category: "admin",
-    action: desiredRole === "admin" ? "role_granted" : "role_revoked",
+    action: desiredGroupAdmin ? "group_admin_granted" : "group_admin_revoked",
     entityType: "User",
     entityId: targetUser._id,
-    metadata: { targetEmail: targetUser.email },
+    metadata: { targetEmail: targetUser.email, groupAdmin: desiredGroupAdmin },
   });
 
-  if (targetUser.id === admin.id) {
+  if (updated.id === admin.id) {
     await unstable_update({});
   }
 

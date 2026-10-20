@@ -7,12 +7,14 @@ import {
 import type { TreasuryEntryType } from "@/lib/constants";
 
 export type ListTreasuryEntriesOptions = {
+  groupId: string | mongoose.Types.ObjectId;
   entryType?: TreasuryEntryType;
   limit: number;
   skip: number;
 };
 
 export type CreateTreasuryEntryOptions = {
+  groupId: string | mongoose.Types.ObjectId;
   entryType: TreasuryEntryType;
   title: string;
   amountSatang: number;
@@ -28,12 +30,13 @@ export type TreasuryActor = { id: string };
 export type TreasuryEntryRecord = TreasuryEntryDoc & { _id: mongoose.Types.ObjectId };
 
 export async function listTreasuryEntries({
+  groupId,
   entryType,
   limit,
   skip,
 }: ListTreasuryEntriesOptions): Promise<TreasuryEntryRecord[]> {
   await dbConnect();
-  const query = entryType ? { entryType } : {};
+  const query = { groupId, ...(entryType ? { entryType } : {}) };
   return TreasuryEntryModel.find(query).sort({ occurredOn: -1 }).skip(skip).limit(limit).lean() as Promise<TreasuryEntryRecord[]>;
 }
 
@@ -45,13 +48,14 @@ export async function createTreasuryEntry(
 }
 
 export async function voidTreasuryEntry(
+  groupId: string | mongoose.Types.ObjectId,
   entryId: string | mongoose.Types.ObjectId,
   actor: TreasuryActor,
   reason: string
 ): Promise<HydratedDocument<TreasuryEntryDoc> | null> {
   await dbConnect();
   return TreasuryEntryModel.findOneAndUpdate(
-    { _id: entryId, status: "active" },
+    { _id: entryId, groupId, status: "active" },
     {
       $set: {
         status: "voided",

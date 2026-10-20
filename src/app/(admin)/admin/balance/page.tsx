@@ -1,4 +1,4 @@
-import { requireAdminPage } from "@/lib/auth/page-session";
+import { requireLegacyAdminCohortPage } from "@/lib/auth/page-session";
 import { AddTreasuryEntryDialog } from "@/components/treasury/add-treasury-entry-dialog";
 import { TreasuryEntryTable, type TreasuryEntryRow } from "@/components/treasury/treasury-entry-table";
 import { TreasurySummaryCards } from "@/components/treasury/treasury-summary-cards";
@@ -8,10 +8,10 @@ import { getTreasurySummary } from "@/lib/treasury/summary";
 import { WalletCardsIcon } from "lucide-react";
 
 export default async function AdminBalancePage() {
-  await requireAdminPage();
+  const { groupId } = await requireLegacyAdminCohortPage();
   const [summary, entries] = await Promise.all([
-    getTreasurySummary(),
-    listTreasuryEntries({ limit: 100, skip: 0 }),
+    getTreasurySummary(groupId),
+    listTreasuryEntries({ groupId, limit: 100, skip: 0 }),
   ]);
   const rows: TreasuryEntryRow[] = entries.map((entry) => ({
     id: String(entry._id),

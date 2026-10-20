@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { ChevronRightIcon, HistoryIcon, InboxIcon, WalletIcon } from "lucide-react";
 import { requireActiveMemberPage } from "@/lib/auth/page-session";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,18 +27,19 @@ const SOURCE_TYPE_LABELS: Record<BalanceSourceType, string> = {
 
 export default async function MemberDashboardPage() {
   const user = await requireActiveMemberPage();
+  if (!user.groupId) notFound();
 
   await dbConnect();
   const [dbUser, payments, balanceHistory, treasurySummary] = await Promise.all([
     UserModel.findById(user.id, { balanceSatang: 1 }).lean(),
-    PaymentModel.find({ userId: user.id }).lean(),
-    MemberBalanceLedgerModel.find({ userId: user.id }).sort({ createdAt: -1 }).limit(20).lean(),
-    getTreasurySummary(),
+    PaymentModel.find({ groupId: user.groupId, userId: user.id }).lean(),
+    MemberBalanceLedgerModel.find({ groupId: user.groupId, userId: user.id }).sort({ createdAt: -1 }).limit(20).lean(),
+    getTreasurySummary(user.groupId),
   ]);
   const balanceSatang = dbUser?.balanceSatang ?? 0;
 
   const collections = await CollectionModel.find(
-    { _id: { $in: payments.map((p) => p.collectionId) } },
+    { _id: { $in: payments.map((p) => p.collectionId) }, groupId: user.groupId },
     { title: 1, dueDate: 1 }
   ).lean();
   const collectionById = new Map(collections.map((c) => [String(c._id), c]));

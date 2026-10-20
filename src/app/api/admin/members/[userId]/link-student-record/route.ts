@@ -2,7 +2,7 @@ import { readFormBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { unstable_update } from "@/auth";
-import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { AuthorizationError, requireSuperAdmin } from "@/lib/auth/session";
 import { linkStudentRecord } from "@/lib/onboarding/link-student-record";
 import { writeAuditLog } from "@/lib/audit/log";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
@@ -20,7 +20,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
 
   let admin;
   try {
-    admin = await requireAdmin();
+    admin = await requireSuperAdmin();
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -54,6 +54,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   await writeAuditLog({
     actorUserId: admin.id,
     actorEmail: admin.email ?? "",
+    groupId: claimed.groupId,
     category: "student_record",
     action: "linked",
     entityType: "StudentRecord",

@@ -12,6 +12,10 @@ export type StudentIdMatchOutcome =
   | { outcome: "no-match" }
   | { outcome: "bootstrap-active" };
 
+export function canOnboardIntoCohort(status: "active" | "archived" | null | undefined): boolean {
+  return status === "active";
+}
+
 /**
  * Pure decision logic for requirement §10.4-§10.6 + the §8.1 bootstrap-admin
  * carve-out (auto-activate a first admin even with no Student Record yet, so

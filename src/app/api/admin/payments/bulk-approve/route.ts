@@ -2,7 +2,8 @@ import { readJsonBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { z } from "zod";
-import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { AuthorizationError } from "@/lib/auth/session";
+import { requireLegacyAdminCohort } from "@/lib/auth/legacy-cohort";
 import { dbConnect } from "@/lib/db/connect";
 import { PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { approvePayment } from "@/lib/billing/approve-payment";
@@ -20,8 +21,11 @@ export async function POST(request: Request) {
   if (crossSite) return crossSite;
 
   let admin;
+  let groupId: string;
   try {
-    admin = await requireAdmin();
+    const context = await requireLegacyAdminCohort();
+    admin = context.user;
+    groupId = context.groupId;
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -42,13 +46,13 @@ export async function POST(request: Request) {
   }
 
   await dbConnect();
-  const payments = await PaymentModel.find({ _id: { $in: paymentIds } }).lean();
+  const payments = await PaymentModel.find({ _id: { $in: paymentIds }, groupId }).lean();
   const paymentById = new Map(payments.map((payment) => [String(payment._id), payment]));
   const activeSlipIds = payments
     .map((payment) => payment.activeSlipSubmissionId)
     .filter((id): id is NonNullable<typeof id> => !!id);
   const slips = await SlipSubmissionModel.find(
-    { _id: { $in: activeSlipIds } },
+    { _id: { $in: activeSlipIds }, groupId },
     { paymentId: 1, submittedPaidAmountSatang: 1 }
   ).lean();
   const slipByPaymentId = new Map(slips.map((slip) => [String(slip.paymentId), slip]));
@@ -89,6 +93,7 @@ export async function POST(request: Request) {
 
     const result = await approvePayment({
       paymentId,
+      groupId,
       expectedSlipSubmissionId,
       requireExactAmount: true,
       paidAmountSatang: activeSlip.submittedPaidAmountSatang,

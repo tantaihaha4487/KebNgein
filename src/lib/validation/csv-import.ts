@@ -1,4 +1,5 @@
 import { isValidStudentId, normalizeStudentId } from "@/lib/validation/student-id";
+import { deriveCohortCode } from "@/lib/cohorts";
 
 export const CSV_IMPORT_MAX_BYTES = 2 * 1024 * 1024;
 export const CSV_IMPORT_MAX_ROWS = 10_000;
@@ -149,4 +150,17 @@ export function validateCsvImport(csvText: string): CsvImportResult {
   }
 
   return { ok: true, rows };
+}
+
+/** Rejects unknown cohort prefixes before any imported record is written. */
+export function validateCsvCohortAssignments(
+  rows: StudentImportRow[],
+  existingCohortCodes: ReadonlySet<string>
+): CsvImportRowError[] {
+  return rows.flatMap((row, index) => {
+    const cohortCode = deriveCohortCode(row.studentId);
+    return existingCohortCodes.has(cohortCode)
+      ? []
+      : [{ row: index + 2, message: `ไม่พบรุ่น ${cohortCode} สำหรับรหัสนักศึกษา ${row.studentId}` }];
+  });
 }

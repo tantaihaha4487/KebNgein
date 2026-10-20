@@ -7,6 +7,7 @@ import {
   clearCollections,
   connectTestDb,
   disconnectTestDb,
+  TEST_GROUP_ID,
 } from "../setup/test-db";
 
 describe("retryNotificationJob", () => {
@@ -18,6 +19,7 @@ describe("retryNotificationJob", () => {
 
   async function makeJob(overrides: Record<string, unknown> = {}) {
     return NotificationJobModel.create({
+      groupId: TEST_GROUP_ID,
       type: "credit_available",
       recipientEmail: "member@ubu.ac.th",
       templateData: {},
@@ -33,7 +35,7 @@ describe("retryNotificationJob", () => {
       lastError: "provider failed",
     });
 
-    const retried = await retryNotificationJob(String(job._id), now);
+    const retried = await retryNotificationJob(String(job._id), now, String(TEST_GROUP_ID));
 
     assert.equal(retried?.status, "queued");
     assert.equal(retried?.attempts, 0);
@@ -63,7 +65,7 @@ describe("retryNotificationJob", () => {
     );
     assert.ok(reclaimed);
 
-    const retried = await retryNotificationJob(String(job._id), now);
+    const retried = await retryNotificationJob(String(job._id), now, String(TEST_GROUP_ID));
     const fresh = await NotificationJobModel.findById(job._id).lean();
 
     assert.equal(retried, null);
@@ -78,14 +80,14 @@ describe("retryNotificationJob", () => {
       leaseExpiresAt: new Date(now.getTime() + 60_000),
     });
 
-    const retried = await retryNotificationJob(String(job._id), now);
+    const retried = await retryNotificationJob(String(job._id), now, String(TEST_GROUP_ID));
 
     assert.equal(retried, null);
     assert.equal((await NotificationJobModel.findById(job._id).lean())?.status, "processing");
   });
 
   test("does not retry an unknown job id", async () => {
-    const retried = await retryNotificationJob(String(new mongoose.Types.ObjectId()), now);
+    const retried = await retryNotificationJob(String(new mongoose.Types.ObjectId()), now, String(TEST_GROUP_ID));
     assert.equal(retried, null);
   });
 });

@@ -1,8 +1,14 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { determineStudentIdOutcome } from "@/lib/onboarding/match-student-id";
+import { canOnboardIntoCohort, determineStudentIdOutcome } from "@/lib/onboarding/match-student-id";
 
 describe("student ID match outcome", () => {
+  test("only active cohorts can activate a matched onboarding record", () => {
+    assert.equal(canOnboardIntoCohort("active"), true);
+    assert.equal(canOnboardIntoCohort("archived"), false);
+    assert.equal(canOnboardIntoCohort(null), false);
+  });
+
   test("no record + regular user -> no-match", () => {
     const result = determineStudentIdOutcome({
       studentRecord: null,

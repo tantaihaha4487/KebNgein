@@ -1,6 +1,7 @@
+import mongoose from "mongoose";
 import { dbConnect } from "@/lib/db/connect";
 import { PaymentModel, TreasuryEntryModel } from "@/lib/db/models";
-import { getSettings } from "@/lib/settings/get-settings";
+import { getCohortSettings } from "@/lib/cohorts";
 
 export type TreasurySummary = {
   openingBalanceSatang: number;
@@ -11,16 +12,17 @@ export type TreasurySummary = {
   centralBalanceSatang: number;
 };
 
-export async function getTreasurySummary(): Promise<TreasurySummary> {
+export async function getTreasurySummary(groupId: string): Promise<TreasurySummary> {
   await dbConnect();
+  const objectId = new mongoose.Types.ObjectId(groupId);
   const [settings, collectedRows, entryRows] = await Promise.all([
-    getSettings(),
+    getCohortSettings(groupId),
     PaymentModel.aggregate<{ _id: null; total: number }>([
-      { $match: { status: "paid" } },
+      { $match: { groupId: objectId, status: "paid" } },
       { $group: { _id: null, total: { $sum: "$paidAmountSatang" } } },
     ]),
     TreasuryEntryModel.aggregate<{ _id: string; total: number }>([
-      { $match: { status: "active" } },
+      { $match: { groupId: objectId, status: "active" } },
       { $group: { _id: "$entryType", total: { $sum: "$amountSatang" } } },
     ]),
   ]);

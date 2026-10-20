@@ -46,10 +46,11 @@ function revisionFilter(revision: number) {
  */
 export async function recoverPendingBalanceEntry(userId: Types.ObjectId | string): Promise<void> {
   await dbConnect();
-  const user = await UserModel.findById(userId, { balanceSatang: 1, pendingBalanceEntry: 1 }).lean();
+  const user = await UserModel.findById(userId, { balanceSatang: 1, pendingBalanceEntry: 1, groupId: 1 }).lean();
   const pending = user?.pendingBalanceEntry;
   if (!user || !pending) return;
   const row = {
+    groupId: pending.groupId ?? user.groupId,
     userId: user._id,
     studentRecordId: pending.studentRecordId,
     sourceType: pending.sourceType,
@@ -109,6 +110,7 @@ export async function recoverPendingBalanceEntry(userId: Types.ObjectId | string
     }
     const stored = await MemberBalanceLedgerModel.findById(pending.ledgerId).lean();
     if (!stored || String(stored.userId) !== String(user._id) ||
+        String(stored.groupId) !== String(row.groupId) ||
         stored.amountDeltaSatang !== pending.amountDeltaSatang ||
         stored.balanceAfterSatang !== user.balanceSatang ||
         stored.sourceType !== pending.sourceType ||
@@ -142,6 +144,7 @@ export async function recoverPendingBalanceEntry(userId: Types.ObjectId | string
     }
     await writeAuditLog({
       operationId: pending.ledgerId, actorUserId: String(user._id), actorEmail: pending.actorEmail,
+      groupId: pending.groupId ?? user.groupId,
       category: "balance", action: "credit_applied", entityType: "Payment", entityId: pending.paymentId,
       metadata: { creditAppliedSatang: -pending.amountDeltaSatang, netAmountDueSatang, balanceAfterSatang: user.balanceSatang, fullyCovered },
     });
@@ -163,9 +166,10 @@ async function applyEntry(input: WriteLedgerEntryInput, guard: BalanceGuard, ini
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     await recoverPendingBalanceEntry(input.userId);
     const snapshot = await UserModel.findById(input.userId, {
-      balanceSatang: 1, balanceRevision: 1, pendingBalanceEntry: 1, status: 1, studentRecordId: 1,
+      balanceSatang: 1, balanceRevision: 1, pendingBalanceEntry: 1, status: 1, studentRecordId: 1, groupId: 1,
     }).lean();
     if (!snapshot) throw new Error(`Balance user ${input.userId} not found`);
+    if (!snapshot.groupId) throw new Error(`Balance user ${input.userId} has no cohort`);
     if (snapshot.pendingBalanceEntry) continue;
 
     // Read the revision BEFORE this lookup. A concurrent completion between the
@@ -178,6 +182,7 @@ async function applyEntry(input: WriteLedgerEntryInput, guard: BalanceGuard, ini
     const existing = initialization ? null : await MemberBalanceLedgerModel.findById(ledgerId).lean();
     if (existing) {
       if (String(existing.userId) !== String(input.userId) ||
+          String(existing.groupId) !== String(snapshot.groupId) ||
           String(existing.studentRecordId) !== String(input.studentRecordId) ||
           existing.sourceType !== input.sourceType || existing.amountDeltaSatang !== input.amountDeltaSatang ||
           String(existing.paymentId) !== String(input.paymentId ?? null) ||
@@ -203,6 +208,7 @@ async function applyEntry(input: WriteLedgerEntryInput, guard: BalanceGuard, ini
         $inc: { balanceSatang: amountDeltaSatang, balanceRevision: 1 },
         $set: { pendingBalanceEntry: {
           ledgerId, studentRecordId: input.studentRecordId,
+          groupId: snapshot.groupId,
           sourceType: input.sourceType, amountDeltaSatang,
           initializationPaymentId: initialization?.paymentId ?? null,
           creditPaymentEffect: creditPaymentEffect ?? null, actorEmail: input.actorEmail ?? "",
@@ -302,11 +308,11 @@ export async function recomputeUserBalance(userId: Types.ObjectId | string): Pro
   const objectId = new mongoose.Types.ObjectId(String(userId));
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     await recoverPendingBalanceEntry(userId);
-    const snapshot = await UserModel.findById(userId, { balanceRevision: 1, pendingBalanceEntry: 1 }).lean();
+    const snapshot = await UserModel.findById(userId, { balanceRevision: 1, pendingBalanceEntry: 1, groupId: 1 }).lean();
     if (!snapshot) throw new Error(`Balance user ${userId} not found`);
     if (snapshot.pendingBalanceEntry) continue;
     const [result] = await MemberBalanceLedgerModel.aggregate<{ total: number }>([
-      { $match: { userId: objectId } },
+      { $match: { userId: objectId, ...(snapshot.groupId ? { groupId: snapshot.groupId } : {}) } },
       { $group: { _id: null, total: { $sum: "$amountDeltaSatang" } } },
     ]);
     const total = result?.total ?? 0;

@@ -3,6 +3,7 @@ import { TREASURY_ENTRY_STATUSES, TREASURY_ENTRY_TYPES } from "@/lib/constants";
 
 const treasuryEntrySchema = new Schema(
   {
+    groupId: { type: Schema.Types.ObjectId, ref: "CohortGroup", required: true, index: true },
     entryType: { type: String, enum: TREASURY_ENTRY_TYPES, required: true },
     title: { type: String, required: true, trim: true, maxlength: 200 },
     amountSatang: { type: Number, required: true, min: 1 },
@@ -20,8 +21,8 @@ const treasuryEntrySchema = new Schema(
   { timestamps: true }
 );
 
-treasuryEntrySchema.index({ status: 1, occurredOn: -1 });
-treasuryEntrySchema.index({ entryType: 1, status: 1 });
+treasuryEntrySchema.index({ groupId: 1, status: 1, occurredOn: -1 });
+treasuryEntrySchema.index({ groupId: 1, entryType: 1, status: 1 });
 
 export type TreasuryEntryDoc = InferSchemaType<typeof treasuryEntrySchema>;
 

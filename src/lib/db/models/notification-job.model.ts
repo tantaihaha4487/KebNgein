@@ -7,6 +7,7 @@ import {
 
 const notificationJobSchema = new Schema(
   {
+    groupId: { type: Schema.Types.ObjectId, ref: "CohortGroup", required: true, index: true },
     type: { type: String, enum: NOTIFICATION_JOB_TYPES, required: true },
     status: { type: String, enum: NOTIFICATION_JOB_STATUSES, default: "queued" },
     recipientEmail: { type: String, required: true },
@@ -24,9 +25,9 @@ const notificationJobSchema = new Schema(
   { timestamps: true }
 );
 
-notificationJobSchema.index({ status: 1, scheduledFor: 1 });
+notificationJobSchema.index({ groupId: 1, status: 1, scheduledFor: 1 });
 notificationJobSchema.index(
-  { paymentId: 1, type: 1 },
+  { groupId: 1, paymentId: 1, type: 1 },
   { unique: true, partialFilterExpression: { type: "collection_notice" } }
 );
 

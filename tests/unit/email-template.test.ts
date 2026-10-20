@@ -6,7 +6,7 @@ import {
   renderEmailTemplate,
   validateEmailTemplate,
 } from "@/lib/email/template";
-import { DEFAULT_EMAIL_BODY, LEGACY_DEFAULT_EMAIL_BODIES } from "@/lib/db/models/app-settings.model";
+import { DEFAULT_EMAIL_BODY, LEGACY_DEFAULT_EMAIL_BODIES } from "@/lib/db/models/cohort-group.model";
 
 const VALID_SUBJECT = "เก็บเงิน: {collectionTitle} จำนวน {netAmountDue} บาท";
 const VALID_BODY = DEFAULT_EMAIL_BODY;

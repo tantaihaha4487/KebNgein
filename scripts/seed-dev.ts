@@ -1,14 +1,24 @@
 import { dbConnect } from "@/lib/db/connect";
 import { getSettings } from "@/lib/settings/get-settings";
+import { AppSettingsModel, APP_SETTINGS_ID, CohortGroupModel } from "@/lib/db/models";
 
 async function main() {
   await dbConnect();
+  const existingSettings = await AppSettingsModel.exists({ _id: APP_SETTINGS_ID });
   const settings = await getSettings();
-  console.log("AppSettings ready:", {
-    promptPayId: settings.promptPayId || "(not set)",
+  console.log(existingSettings ? "System AppSettings already existed:" : "Created system AppSettings:", {
+    currentAcademicYear: settings.currentAcademicYear,
     emailSendingEnabled: settings.emailSendingEnabled,
     ocrEnabled: settings.ocrEnabled,
   });
+
+  const cohortCount = await CohortGroupModel.countDocuments();
+  if (cohortCount === 0) {
+    const cohort = await CohortGroupModel.create({ cohortCode: "66" });
+    console.log(`Created sample cohort ${cohort.cohortCode} (${cohort._id}).`);
+  } else {
+    console.log(`Cohort groups already present (${cohortCount}); no sample cohort created.`);
+  }
 
   const adminEmails = (process.env.ADMIN_EMAILS ?? "")
     .split(",")

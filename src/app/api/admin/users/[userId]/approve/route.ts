@@ -1,8 +1,9 @@
 import { readFormBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
-import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { AuthorizationError, requireSuperAdmin } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
-import { StudentRecordModel, UserModel } from "@/lib/db/models";
+import { CohortGroupModel, StudentRecordModel, UserModel } from "@/lib/db/models";
+import { deriveCohortCode } from "@/lib/cohorts";
 import { validateStudentId } from "@/lib/validation/student-id";
 import { writeAuditLog } from "@/lib/audit/log";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
@@ -18,7 +19,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
 
   let admin;
   try {
-    admin = await requireAdmin();
+    admin = await requireSuperAdmin();
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -53,9 +54,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
 
   let record = await StudentRecordModel.findOne({ studentId: studentIdValidation.value });
   if (!record) {
+    const cohortCode = deriveCohortCode(studentIdValidation.value);
+    const cohort = await CohortGroupModel.findOne({ cohortCode, status: "active" }).lean();
+    if (!cohort) return errorRedirect("unknown-cohort");
     try {
       record = await StudentRecordModel.create({
         studentId: studentIdValidation.value,
+        groupId: cohort._id,
         fullName: fullName || targetUser.name,
         status: "available",
       });
@@ -65,6 +70,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     }
   }
   if (!record) return errorRedirect("record-lookup-failed");
+  const recordCohort = await CohortGroupModel.findById(record.groupId, { status: 1 }).lean();
+  if (!recordCohort || recordCohort.status !== "active") return errorRedirect("cohort-closed");
 
   /*
     Atomic conditional claim (not check-then-write): guards against a concurrent
@@ -105,6 +112,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
       $set: {
         status: "active",
         studentRecordId: owned._id,
+        groupId: owned.groupId,
         submittedStudentId: studentIdValidation.value,
         rejectionReason: null,
       },
@@ -127,6 +135,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   await writeAuditLog({
     actorUserId: admin.id,
     actorEmail: admin.email ?? "",
+    groupId: owned.groupId,
     category: "onboarding",
     action: "user_approved",
     entityType: "User",
@@ -136,6 +145,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   await writeAuditLog({
     actorUserId: admin.id,
     actorEmail: admin.email ?? "",
+    groupId: owned.groupId,
     category: "student_record",
     action: "linked",
     entityType: "StudentRecord",

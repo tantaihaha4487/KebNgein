@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 import { AuditLogModel, CollectionModel, MemberBalanceLedgerModel, PaymentModel, UserModel } from "@/lib/db/models";
 import { recoverPendingBalanceEntries, recoverPendingBalanceEntry, writeLedgerEntry } from "@/lib/balance/ledger";
 import { applyMemberCredit } from "@/lib/billing/apply-member-credit";
-import { clearCollections, connectTestDb, disconnectTestDb } from "../setup/test-db";
+import { clearCollections, connectTestDb, disconnectTestDb, TEST_GROUP_ID } from "../setup/test-db";
 
 describe("member credit recovery", () => {
   before(connectTestDb);
@@ -13,9 +13,9 @@ describe("member credit recovery", () => {
   async function fixture(balanceSatang = 10000) {
     const id = new mongoose.Types.ObjectId();
     const studentRecordId = new mongoose.Types.ObjectId();
-    const user = await UserModel.create({ googleId: `credit-${id}`, email: `credit-${id}@ubu.ac.th`, name: "fixture", status: "active", studentRecordId });
-    const collection = await CollectionModel.create({ type: "urgent", title: "fixture", amountPerMemberSatang: 10000, dueDate: new Date("2026-12-31"), memberSnapshot: [] });
-    const payment = await PaymentModel.create({ collectionId: collection._id, userId: user._id, studentRecordId, originalAmountSatang: 10000, netAmountDueSatang: 10000 });
+    const user = await UserModel.create({ groupId: TEST_GROUP_ID, googleId: `credit-${id}`, email: `credit-${id}@ubu.ac.th`, name: "fixture", status: "active", studentRecordId });
+    const collection = await CollectionModel.create({ groupId: TEST_GROUP_ID, type: "urgent", title: "fixture", amountPerMemberSatang: 10000, dueDate: new Date("2026-12-31"), memberSnapshot: [] });
+    const payment = await PaymentModel.create({ groupId: TEST_GROUP_ID, collectionId: collection._id, userId: user._id, studentRecordId, originalAmountSatang: 10000, netAmountDueSatang: 10000 });
     await writeLedgerEntry({ userId: user._id, studentRecordId, sourceType: "admin_adjustment", amountDeltaSatang: balanceSatang });
     return { user, payment, collection, studentRecordId };
   }

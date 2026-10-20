@@ -1,4 +1,4 @@
-import { requireAdminPage } from "@/lib/auth/page-session";
+import { requireLegacyAdminCohortPage } from "@/lib/auth/page-session";
 import Link from "next/link";
 import { NotificationStatusBadge } from "@/components/ui/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -46,7 +46,7 @@ export default async function AdminNotificationsPage({
     budgetExhausted?: string;
   }>;
 }) {
-  await requireAdminPage();
+  const { groupId } = await requireLegacyAdminCohortPage();
   const {
     status,
     error,
@@ -60,11 +60,11 @@ export default async function AdminNotificationsPage({
   } = await searchParams;
 
   await dbConnect();
-  const filter: Record<string, unknown> = status ? { status } : {};
+  const filter: Record<string, unknown> = { groupId, ...(status ? { status } : {}) };
   const jobs = await NotificationJobModel.find(filter).sort({ createdAt: -1 }).limit(200).lean();
 
   const collectionIds = jobs.map((j) => j.collectionId).filter((id): id is NonNullable<typeof id> => !!id);
-  const collections = await CollectionModel.find({ _id: { $in: collectionIds } }, { title: 1 }).lean();
+  const collections = await CollectionModel.find({ _id: { $in: collectionIds }, groupId }, { title: 1 }).lean();
   const collectionTitleById = new Map(collections.map((c) => [String(c._id), c.title]));
 
   return (

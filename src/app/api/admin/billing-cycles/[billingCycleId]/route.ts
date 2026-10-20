@@ -1,6 +1,7 @@
 import { readFormBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
-import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { AuthorizationError } from "@/lib/auth/session";
+import { requireLegacyAdminCohort } from "@/lib/auth/legacy-cohort";
 import { dbConnect } from "@/lib/db/connect";
 import { BillingCycleModel } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
@@ -18,8 +19,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ bil
   if (crossSite) return crossSite;
 
   let admin;
+  let groupId: string;
   try {
-    admin = await requireAdmin();
+    const context = await requireLegacyAdminCohort();
+    admin = context.user;
+    groupId = context.groupId;
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -51,7 +55,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ bil
   if (!Number.isInteger(dueInDays) || dueInDays < 1) return errorRedirect("invalid-due-in-days");
 
   await dbConnect();
-  const cycle = await BillingCycleModel.findById(billingCycleId);
+  const cycle = await BillingCycleModel.findOne({ _id: billingCycleId, groupId });
   if (!cycle) return errorRedirect("not-found");
 
   const amountSatang = bahtToSatang(amountBaht);
@@ -75,6 +79,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ bil
     await writeAuditLog({
       actorUserId: admin.id,
       actorEmail: admin.email ?? "",
+      groupId,
       category: "billing",
       action: "updated",
       entityType: "BillingCycle",

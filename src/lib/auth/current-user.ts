@@ -9,7 +9,8 @@ export const getCurrentUser = cache(async (userId: string) => {
   if (!/^[a-f\d]{24}$/i.test(userId)) return null;
   await dbConnect();
   return UserModel.findById(userId, {
-    role: 1, status: 1, studentRecordId: 1, name: 1, email: 1, image: 1,
+    isSuperAdmin: 1, superAdminSource: 1, isGroupAdmin: 1, groupId: 1,
+    status: 1, studentRecordId: 1, name: 1, email: 1, image: 1,
   }).lean();
 });
 
@@ -22,7 +23,10 @@ export async function resolveCurrentSessionUser(user: Session["user"]): Promise<
     name: fresh.name,
     email: fresh.email,
     image: fresh.image,
-    role: fresh.role,
+    isSuperAdmin: fresh.isSuperAdmin,
+    isGroupAdmin: fresh.isGroupAdmin,
+    groupId: fresh.groupId ? String(fresh.groupId) : null,
+    role: fresh.isSuperAdmin || fresh.isGroupAdmin ? "admin" : "member",
     status: fresh.status,
     studentRecordId: fresh.studentRecordId ? String(fresh.studentRecordId) : null,
   };

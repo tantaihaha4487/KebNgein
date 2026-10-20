@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
-import { AuthorizationError, isActiveAdmin, requireUser } from "@/lib/auth/session";
+import { AuthorizationError, requireUser } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
 import { PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { downloadSlipFile } from "@/lib/storage/gridfs";
+import { canAccessSlipForCohort } from "@/lib/auth/cohort-access";
 
 /**
  * Slip-privacy boundary (AGENTS.md): only the payment's owner or an admin may fetch the raw
@@ -32,16 +33,12 @@ export async function GET(_request: Request, { params }: { params: Promise<{ sli
     return NextResponse.json({ error: "ไม่พบไฟล์สลิป" }, { status: 404 });
   }
 
-  const payment = await PaymentModel.findById(slip.paymentId, { userId: 1 }).lean();
+  const payment = await PaymentModel.findOne({ _id: slip.paymentId, groupId: slip.groupId }, { userId: 1, groupId: 1 }).lean();
   if (!payment) {
     return NextResponse.json({ error: "ไม่พบไฟล์สลิป" }, { status: 404 });
   }
 
-  // Admin status is re-read from the database rather than taken from the JWT claim, which can be
-  // up to 12h stale — a demoted admin must not keep pulling every member's slips. Only the
-  // non-owner path pays for it, so a member fetching their own slip adds no query.
-  const isOwner = String(payment.userId) === user.id;
-  if (!isOwner && !(await isActiveAdmin(user.id))) {
+  if (!canAccessSlipForCohort(user, String(payment.userId), String(slip.groupId))) {
     return NextResponse.json({ error: "ไม่พบไฟล์สลิป" }, { status: 404 });
   }
 

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { AuthorizationError } from "@/lib/auth/session";
+import { requireLegacyAdminCohort } from "@/lib/auth/legacy-cohort";
 import { getSettings } from "@/lib/settings/get-settings";
 import { processNotificationQueue } from "@/lib/notifications/process-queue";
 import { writeAuditLog } from "@/lib/audit/log";
@@ -11,8 +12,11 @@ export async function POST(request: Request) {
   if (crossSite) return crossSite;
 
   let admin;
+  let groupId: string;
   try {
-    admin = await requireAdmin();
+    const context = await requireLegacyAdminCohort();
+    admin = context.user;
+    groupId = context.groupId;
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -21,11 +25,12 @@ export async function POST(request: Request) {
   }
 
   const settings = await getSettings();
-  const result = await processNotificationQueue();
+  const result = await processNotificationQueue({ groupId });
 
   await writeAuditLog({
     actorUserId: admin.id,
     actorEmail: admin.email ?? "",
+    groupId,
     category: "notification",
     action: "manual_process_queue",
     entityType: "NotificationJob",

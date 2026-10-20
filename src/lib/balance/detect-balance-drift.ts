@@ -1,4 +1,5 @@
 import type { Types } from "mongoose";
+import mongoose from "mongoose";
 import { dbConnect } from "@/lib/db/connect";
 import { MemberBalanceLedgerModel, UserModel } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
@@ -6,6 +7,7 @@ import { recomputeUserBalance } from "@/lib/balance/ledger";
 
 export type BalanceDrift = {
   userId: Types.ObjectId;
+  groupId: Types.ObjectId | null;
   email: string;
   cachedSatang: number;
   ledgerTotalSatang: number;
@@ -13,36 +15,38 @@ export type BalanceDrift = {
 };
 
 /** Read-only comparison of active users' cached balances against their ledger totals. */
-export async function findBalanceDrift(): Promise<BalanceDrift[]> {
+export async function findBalanceDrift(groupId?: string): Promise<BalanceDrift[]> {
   await dbConnect();
 
   const [ledgerTotals, users] = await Promise.all([
     MemberBalanceLedgerModel.aggregate<{
-      _id: Types.ObjectId;
+      _id: { userId: Types.ObjectId; groupId: Types.ObjectId };
       total: number;
     }>([
+      ...(groupId ? [{ $match: { groupId: new mongoose.Types.ObjectId(groupId) } }] : []),
       {
         $group: {
-          _id: "$userId",
+          _id: { userId: "$userId", groupId: "$groupId" },
           total: { $sum: "$amountDeltaSatang" },
         },
       },
     ]),
     UserModel.find(
-      { status: "active" },
-      { balanceSatang: 1, email: 1 }
+      { status: "active", ...(groupId ? { groupId } : {}) },
+      { balanceSatang: 1, email: 1, groupId: 1 }
     ).lean(),
   ]);
   const totalsByUser = new Map(
-    ledgerTotals.map((entry) => [String(entry._id), entry.total])
+    ledgerTotals.map((entry) => [`${String(entry._id.userId)}:${String(entry._id.groupId)}`, entry.total])
   );
 
   return users.flatMap((user) => {
-    const ledgerTotalSatang = totalsByUser.get(String(user._id)) ?? 0;
+    const ledgerTotalSatang = totalsByUser.get(`${String(user._id)}:${String(user.groupId)}`) ?? 0;
     if (user.balanceSatang === ledgerTotalSatang) return [];
     return [
       {
         userId: user._id,
+        groupId: user.groupId ?? null,
         email: user.email,
         cachedSatang: user.balanceSatang,
         ledgerTotalSatang,
@@ -61,6 +65,7 @@ export async function detectAndAuditBalanceDrift(): Promise<{
     await writeAuditLog({
       actorUserId: null,
       actorEmail: "system",
+      groupId: drift.groupId,
       category: "balance",
       action: "balance_drift_detected",
       entityType: "User",
@@ -88,6 +93,7 @@ export async function recomputeDetectedBalanceDrift(): Promise<{
     await writeAuditLog({
       actorUserId: null,
       actorEmail: "system",
+      groupId: drift.groupId,
       category: "balance",
       action: "balance_recomputed",
       entityType: "User",

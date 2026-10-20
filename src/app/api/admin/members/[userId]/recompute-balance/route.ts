@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
-import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { AuthorizationError } from "@/lib/auth/session";
+import { requireLegacyAdminCohort } from "@/lib/auth/legacy-cohort";
 import { dbConnect } from "@/lib/db/connect";
 import { UserModel } from "@/lib/db/models";
 import { recomputeUserBalance } from "@/lib/balance/ledger";
@@ -16,8 +17,11 @@ export async function POST(
   if (crossSite) return crossSite;
 
   let admin;
+  let groupId: string;
   try {
-    admin = await requireAdmin();
+    const context = await requireLegacyAdminCohort();
+    admin = context.user;
+    groupId = context.groupId;
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -39,6 +43,7 @@ export async function POST(
   const member = await UserModel.findOne({
     _id: userId,
     status: "active",
+    groupId,
   }).lean();
   if (!member) return redirectWith("error", "invalid-member");
 
@@ -47,6 +52,7 @@ export async function POST(
   await writeAuditLog({
     actorUserId: admin.id,
     actorEmail: admin.email ?? "",
+    groupId,
     category: "balance",
     action: "balance_recomputed",
     entityType: "User",

@@ -23,6 +23,7 @@ export type CorrectedApprovalOcr = {
 
 export type ApprovePaymentInput = {
   paymentId: Types.ObjectId | string;
+  groupId: Types.ObjectId | string;
   expectedSlipSubmissionId: Types.ObjectId | string | null;
   paidAmountSatang: number;
   requireExactAmount?: boolean;
@@ -49,8 +50,15 @@ export async function approvePayment(input: ApprovePaymentInput): Promise<Approv
   }
 
   await dbConnect();
+  // Confirm cohort ownership before replaying any accepted side effects. The
+  // recovery routine itself derives scope from its payment for cron use, but an
+  // admin request must not trigger recovery for another cohort by guessed id.
+  const scopedPayment = await PaymentModel.findOne({ _id: paymentId, groupId: input.groupId }, { _id: 1 });
+  if (!scopedPayment) {
+    return { ok: false, status: 404, error: "ไม่พบรายการที่ต้องตรวจสอบ", paymentId };
+  }
   await recoverPendingApproval(paymentId);
-  const payment = await PaymentModel.findById(paymentId);
+  const payment = await PaymentModel.findOne({ _id: paymentId, groupId: input.groupId });
   if (!payment) {
     return { ok: false, status: 404, error: "ไม่พบรายการที่ต้องตรวจสอบ", paymentId };
   }
@@ -61,6 +69,7 @@ export async function approvePayment(input: ApprovePaymentInput): Promise<Approv
   const approved = await PaymentModel.findOneAndUpdate(
     {
       _id: payment._id,
+      groupId: payment.groupId,
       status: "pending_review",
       activeSlipSubmissionId: input.expectedSlipSubmissionId,
       pendingApproval: null,
@@ -124,7 +133,7 @@ export async function recoverPendingApproval(paymentId: Types.ObjectId | string)
   }
   if (pending.slipSubmissionId && pending.correctedOcr) {
     await SlipSubmissionModel.updateOne(
-      { _id: pending.slipSubmissionId, paymentId: payment._id },
+      { _id: pending.slipSubmissionId, paymentId: payment._id, groupId: payment.groupId },
       { $set: {
         "adminCorrectedFields.amountSatang": pending.correctedOcr.amountSatang,
         "adminCorrectedFields.dateTime": pending.correctedOcr.dateTime,
@@ -135,7 +144,7 @@ export async function recoverPendingApproval(paymentId: Types.ObjectId | string)
   const delta = computeReviewBalanceDelta(pending.netAmountDueSatang, pending.paidAmountSatang);
   // Replay the financial effect before messages and derived collection state.
   if (delta.sourceType) {
-    const collection = await CollectionModel.findById(payment.collectionId, { title: 1 }).lean();
+    const collection = await CollectionModel.findOne({ _id: payment.collectionId, groupId: payment.groupId }, { title: 1 }).lean();
     await writeLedgerEntry({
       operationId: pending.operationId,
       userId: payment.userId, studentRecordId: payment.studentRecordId,
@@ -151,6 +160,7 @@ export async function recoverPendingApproval(paymentId: Types.ObjectId | string)
   await writeAuditLog({
     operationId: pending.operationId,
     actorUserId: String(pending.actorUserId), actorEmail: pending.actorEmail,
+    groupId: payment.groupId,
     category: "payment", action: "approved", entityType: "Payment", entityId: payment._id,
     metadata: {
       paidAmountSatang: pending.paidAmountSatang,
@@ -162,7 +172,7 @@ export async function recoverPendingApproval(paymentId: Types.ObjectId | string)
     await notifyCreditAvailable(payment.userId, { operationId: pending.operationId });
   }
   await PaymentModel.updateOne(
-    { _id: payment._id, "pendingApproval.operationId": pending.operationId },
+    { _id: payment._id, groupId: payment.groupId, "pendingApproval.operationId": pending.operationId },
     { $set: { pendingApproval: null } }
   );
 }

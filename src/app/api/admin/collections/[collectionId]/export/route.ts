@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
-import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { AuthorizationError } from "@/lib/auth/session";
+import { requireLegacyAdminCohort } from "@/lib/auth/legacy-cohort";
 import { dbConnect } from "@/lib/db/connect";
 import {
   CollectionModel,
@@ -21,6 +22,7 @@ import {
 import { writeAuditLog } from "@/lib/audit/log";
 import { getDisplayPaymentStatus } from "@/lib/billing/overdue";
 import type { NotificationJobStatus, PaymentStatus } from "@/lib/constants";
+import { getCohortById } from "@/lib/cohorts";
 
 const NOTIFICATION_STATUS_LABELS: Record<NotificationJobStatus, string> = {
   queued: "รอคิว",
@@ -35,8 +37,11 @@ const KNOWN_FIELD_KEYS = new Set(EXPORT_FIELD_DEFINITIONS.map((f) => f.key));
 /** Requirement §25: CSV export of a collection's payments, restricted to admin-selected fields. */
 export async function GET(request: Request, { params }: { params: Promise<{ collectionId: string }> }) {
   let admin;
+  let groupId: string;
   try {
-    admin = await requireAdmin();
+    const context = await requireLegacyAdminCohort();
+    admin = context.user;
+    groupId = context.groupId;
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -56,12 +61,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ coll
     : DEFAULT_EXPORT_FIELD_KEYS;
 
   await dbConnect();
-  const collection = await CollectionModel.findById(collectionId).lean();
+  const collection = await CollectionModel.findOne({ _id: collectionId, groupId }).lean();
   if (!collection) {
     return NextResponse.json({ error: "ไม่พบรายการเก็บเงิน" }, { status: 404 });
   }
 
-  const payments = await PaymentModel.find({ collectionId }).lean();
+  const payments = await PaymentModel.find({ collectionId, groupId }).lean();
+  const cohort = await getCohortById(groupId);
   const paymentIds = payments.map((p) => p._id);
   const studentRecordIds = payments.map((p) => p.studentRecordId);
   const userIds = [
@@ -97,6 +103,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ coll
     const notification = notificationByPaymentId.get(String(payment._id));
 
     return {
+      cohortCode: cohort?.cohortCode ?? "",
       studentId: studentRecord?.studentId ?? "",
       googleProfileName: user?.name ?? "",
       studentRecordFullName: studentRecord?.fullName ?? "",
@@ -128,6 +135,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ coll
   await writeAuditLog({
     actorUserId: admin.id,
     actorEmail: admin.email ?? "",
+    groupId,
     category: "import_export",
     action: "payments_exported",
     entityType: "Collection",

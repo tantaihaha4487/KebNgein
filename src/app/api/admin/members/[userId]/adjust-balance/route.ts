@@ -1,6 +1,7 @@
 import { readFormBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
-import { AuthorizationError, requireAdmin } from "@/lib/auth/session";
+import { AuthorizationError } from "@/lib/auth/session";
+import { requireLegacyAdminCohort } from "@/lib/auth/legacy-cohort";
 import { dbConnect } from "@/lib/db/connect";
 import { UserModel } from "@/lib/db/models";
 import { writeLedgerEntry } from "@/lib/balance/ledger";
@@ -15,8 +16,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   if (crossSite) return crossSite;
 
   let admin;
+  let groupId: string;
   try {
-    admin = await requireAdmin();
+    const context = await requireLegacyAdminCohort();
+    admin = context.user;
+    groupId = context.groupId;
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -43,7 +47,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   if (reason === "") return errorRedirect("reason-required");
 
   await dbConnect();
-  const targetUser = await UserModel.findById(userId);
+  const targetUser = await UserModel.findOne({ _id: userId, groupId });
   if (!targetUser || targetUser.status !== "active") {
     return errorRedirect("not-active");
   }
@@ -64,6 +68,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   await writeAuditLog({
     actorUserId: admin.id,
     actorEmail: admin.email ?? "",
+    groupId,
     category: "balance",
     action: "admin_adjustment",
     entityType: "User",

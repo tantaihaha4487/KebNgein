@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { CSV_IMPORT_MAX_BYTES, CSV_IMPORT_MAX_ROWS, validateCsvImport } from "@/lib/validation/csv-import";
+import { CSV_IMPORT_MAX_BYTES, CSV_IMPORT_MAX_ROWS, validateCsvCohortAssignments, validateCsvImport } from "@/lib/validation/csv-import";
 
 const VALID_ID_1 = "65010012345";
 const VALID_ID_2 = "65010012346";
@@ -42,6 +42,15 @@ describe("CSV student import validation", () => {
         nickname: null,
         rosterEmail: null,
       });
+    }
+  });
+
+  test("unknown cohort codes are row-level errors and reject the whole assignment set", () => {
+    const parsed = validateCsvImport(`studentId,fullName\n${VALID_ID_1},Somchai\n66010012345,Somsri`);
+    assert.equal(parsed.ok, true);
+    if (parsed.ok) {
+      const errors = validateCsvCohortAssignments(parsed.rows, new Set(["65"]));
+      assert.deepEqual(errors, [{ row: 3, message: "ไม่พบรุ่น 66 สำหรับรหัสนักศึกษา 66010012345" }]);
     }
   });
 
