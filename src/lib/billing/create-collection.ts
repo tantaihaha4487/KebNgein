@@ -46,6 +46,7 @@ export type CreateCollectionInput = {
   createdBy: Types.ObjectId | string | null;
   billingCycleId?: Types.ObjectId | string | null;
   cycleRunKey?: string | null;
+  batchId?: Types.ObjectId | string | null;
 };
 
 export type CreateCollectionResult = {
@@ -176,6 +177,7 @@ export async function createCollectionWithPayments(
     type: input.type,
     billingCycleId: input.billingCycleId ?? null,
     ...(input.cycleRunKey ? { cycleRunKey: input.cycleRunKey } : {}),
+    ...(input.batchId ? { batchId: input.batchId } : {}),
     title: input.title,
     reason: input.reason,
     amountPerMemberSatang: input.amountPerMemberSatang,

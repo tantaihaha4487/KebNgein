@@ -55,6 +55,12 @@ collectionSchema.index(
   { groupId: 1, cycleRunKey: 1 },
   { unique: true, partialFilterExpression: { cycleRunKey: { $type: "string" } } }
 );
+// One collection per cohort per cross-cohort batch, so a retried or concurrent
+// createBatch() cannot fan out twice into the same cohort.
+collectionSchema.index(
+  { batchId: 1, groupId: 1 },
+  { unique: true, partialFilterExpression: { batchId: { $type: "objectId" } } }
+);
 
 export type CollectionDoc = InferSchemaType<typeof collectionSchema>;
 
