@@ -4,19 +4,23 @@ import Link from "next/link";
 import { TreasuryEntryTable, type TreasuryEntryRow } from "@/components/treasury/treasury-entry-table";
 import { TreasurySummaryCards } from "@/components/treasury/treasury-summary-cards";
 import { FadeIn } from "@/components/motion/fade-in";
+import { IncomeSourceDonut } from "@/components/charts/income-source-donut";
+import { TreasuryTrendChart } from "@/components/charts/treasury-trend-chart";
 import { ArrowLeftIcon, WalletCardsIcon } from "lucide-react";
 import { listTreasuryEntries } from "@/lib/treasury/entries";
 import { getTreasurySummary } from "@/lib/treasury/summary";
+import { getTreasuryMonthlySeries } from "@/lib/reports/finance-charts";
 import { getCohortById } from "@/lib/cohorts";
 import { formatCohortFundLabel } from "@/components/member/fund-label";
 
 export default async function MemberBalancePage() {
   const user = await requireActiveMemberPage();
   if (!user.groupId) notFound();
-  const [summary, entries, cohort] = await Promise.all([
+  const [summary, entries, cohort, monthlySeries] = await Promise.all([
     getTreasurySummary(user.groupId),
     listTreasuryEntries({ groupId: user.groupId, limit: 100, skip: 0 }),
     getCohortById(user.groupId),
+    getTreasuryMonthlySeries(user.groupId),
   ]);
   if (!cohort) notFound();
   const rows: TreasuryEntryRow[] = entries.map((entry) => ({
@@ -57,6 +61,12 @@ export default async function MemberBalancePage() {
         <TreasurySummaryCards summary={summary} />
       </FadeIn>
       <FadeIn delay={0.1}>
+        <section className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <TreasuryTrendChart points={monthlySeries} />
+          <IncomeSourceDonut breakdown={summary} />
+        </section>
+      </FadeIn>
+      <FadeIn delay={0.15}>
         <section className="flex flex-col gap-4">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
             <div className="flex flex-col gap-1">

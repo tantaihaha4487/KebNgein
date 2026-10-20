@@ -115,6 +115,7 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
     try {
       await page.goto(`/admin/${cohortCode}/balance`);
       await expect(page.getByRole("heading", { name: "ยอดเงินกลาง", level: 1 })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "แนวโน้มเงินกองกลาง" })).toBeVisible();
 
       await addExpense(page, { title, amountBaht: "1234.56", withReceipt: true });
 
@@ -219,6 +220,7 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
       });
       const adminPage = await adminContext.newPage();
       await adminPage.goto(`/admin/${cohortCode}/balance`);
+      await expect(adminPage.getByRole("heading", { name: "แนวโน้มเงินกองกลาง" })).toBeVisible();
       await addExpense(adminPage, { title, amountBaht: "123.45", withReceipt: true });
       await expect(treasuryEntry(adminPage, title)).toBeVisible();
 
@@ -230,6 +232,7 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
       const memberPage = await memberContext.newPage();
       await memberPage.goto("/balance");
       await expect(memberPage.getByRole("heading", { name: `ยอดเงินกลางรุ่น ${cohortCode}`, level: 1 })).toBeVisible();
+      await expect(memberPage.getByRole("heading", { name: "แนวโน้มเงินกองกลาง" })).toBeVisible();
 
       const memberRow = treasuryEntry(memberPage, title);
       await expect(memberRow).toBeVisible();

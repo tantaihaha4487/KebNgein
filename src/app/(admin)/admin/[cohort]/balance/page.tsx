@@ -3,17 +3,21 @@ import { AddTreasuryEntryDialog } from "@/components/treasury/add-treasury-entry
 import { TreasuryEntryTable, type TreasuryEntryRow } from "@/components/treasury/treasury-entry-table";
 import { TreasurySummaryCards } from "@/components/treasury/treasury-summary-cards";
 import { FadeIn } from "@/components/motion/fade-in";
+import { IncomeSourceDonut } from "@/components/charts/income-source-donut";
+import { TreasuryTrendChart } from "@/components/charts/treasury-trend-chart";
 import { listTreasuryEntries } from "@/lib/treasury/entries";
 import { getTreasurySummary } from "@/lib/treasury/summary";
+import { getTreasuryMonthlySeries } from "@/lib/reports/finance-charts";
 import { WalletCardsIcon } from "lucide-react";
 import { ArchivedCohortBanner } from "@/components/cohort/archived-cohort-banner";
 
 export default async function AdminBalancePage({ params }: { params: Promise<{ cohort: string }> }) {
   const { cohort: cohortCode } = await params;
   const { cohort, groupId } = await requireCohortAdminPage(cohortCode);
-  const [summary, entries] = await Promise.all([
+  const [summary, entries, monthlySeries] = await Promise.all([
     getTreasurySummary(groupId),
     listTreasuryEntries({ groupId, limit: 100, skip: 0 }),
+    getTreasuryMonthlySeries(groupId),
   ]);
   const rows: TreasuryEntryRow[] = entries.map((entry) => ({
     id: String(entry._id),
@@ -51,6 +55,12 @@ export default async function AdminBalancePage({ params }: { params: Promise<{ c
         <TreasurySummaryCards summary={summary} />
       </FadeIn>
       <FadeIn delay={0.1}>
+        <section className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <TreasuryTrendChart points={monthlySeries} />
+          <IncomeSourceDonut breakdown={summary} />
+        </section>
+      </FadeIn>
+      <FadeIn delay={0.15}>
         <section className="flex flex-col gap-4">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
             <div className="flex flex-col gap-1">

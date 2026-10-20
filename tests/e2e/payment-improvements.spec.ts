@@ -82,6 +82,7 @@ test.describe("payment workflow improvements", () => {
         await page.goto(`/admin/${cohortCode}`, { waitUntil: "commit" });
       }
       await expect(page.getByRole("heading", { name: "แดชบอร์ดแอดมิน" })).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByRole("heading", { name: "อัตราการชำระ" })).toBeVisible();
       const mobileSlipReviewLink = page.getByRole("link", { name: "ตรวจสอบสลิป" });
       await expect(mobileSlipReviewLink).toBeVisible();
       await expect(mobileSlipReviewLink).toHaveAttribute("href", `/admin/${cohortCode}/payments`);

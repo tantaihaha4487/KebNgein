@@ -12,6 +12,9 @@ function futureDateIso(): string {
 
 test.describe("collection edit and cancel", () => {
   test("edits unpaid amount, then previews and cancels with frozen member actions", async ({ page, context, browser }) => {
+    // One long scenario of ~30 dev-server round trips (create, edit, cancel, member view, six
+    // frozen API calls); none is slow, but together they sit right at the 30s default.
+    test.setTimeout(60_000);
     const cohort = await createRandomTestCohort();
     const studentId = randomTestStudentId(cohort.cohortCode);
     const memberEmail = `e2e-collection-ops-member-${randomUUID()}@ubu.ac.th`;
@@ -39,6 +42,7 @@ test.describe("collection edit and cancel", () => {
       await expect(page).toHaveURL(new RegExp(`/admin/${cohort.cohortCode}/collections/[a-f0-9]+$`), { timeout: 30_000 });
       collectionId = page.url().split("/").at(-1)!;
       await expect(page.getByRole("heading", { name: title })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "การชำระเงินตามเวลา" })).toBeVisible();
 
       await connectE2eDb();
       // The admin is billed too, so pick the member's own payment explicitly.

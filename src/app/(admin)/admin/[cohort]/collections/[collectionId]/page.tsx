@@ -17,6 +17,8 @@ import { CollectionModel, PaymentModel } from "@/lib/db/models";
 import { splitBalanceApplied } from "@/lib/billing/balance-breakdown";
 import { formatDateTime } from "@/lib/format-date";
 import type { CollectionStatus, PaymentStatus } from "@/lib/constants";
+import { buildCollectionChartData } from "@/lib/reports/finance-charts";
+import { CollectionPaymentTimeline } from "@/components/charts/collection-payment-timeline";
 
 export default async function AdminCollectionDetailPage({
   params,
@@ -32,6 +34,21 @@ export default async function AdminCollectionDetailPage({
   if (!collection) notFound();
 
   const payments = await PaymentModel.find({ collectionId, groupId }).sort({ createdAt: 1 }).lean();
+  const collectionChartData =
+    collection.status === "active" ||
+    collection.status === "completed" ||
+    collection.status === "cancelled"
+      ? buildCollectionChartData(
+          { status: collection.status, dueDate: collection.dueDate },
+          payments.map((payment) => ({
+            status: payment.status as PaymentStatus,
+            netAmountDueSatang: payment.netAmountDueSatang,
+            paidAmountSatang: payment.paidAmountSatang,
+            reviewedAt: payment.reviewedAt,
+            updatedAt: payment.updatedAt,
+          })),
+        )
+      : null;
   const nameByStudentRecordId = new Map(collection.memberSnapshot.map((m) => [String(m.studentRecordId), m]));
   const editDraft = collection.pendingEdit?.after ?? collection;
 
@@ -111,6 +128,8 @@ export default async function AdminCollectionDetailPage({
           </div>
         </CardContent>
       </Card>
+
+      {collectionChartData && <CollectionPaymentTimeline data={collectionChartData} />}
 
       <Card>
         <CardHeader>
