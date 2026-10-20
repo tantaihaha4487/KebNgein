@@ -1,0 +1,61 @@
+import { NextResponse } from "next/server";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { readJsonBody } from "@/lib/http/request-body";
+import { dbConnect } from "@/lib/db/connect";
+import { AppSettingsModel, APP_SETTINGS_ID } from "@/lib/db/models";
+import { getSettings } from "@/lib/settings/get-settings";
+import { writeAuditLog } from "@/lib/audit/log";
+import { authorizeSystemSuperAdmin } from "../route-helpers";
+
+export async function GET(request: Request) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+  const { response } = await authorizeSystemSuperAdmin();
+  if (response) return response;
+  const settings = await getSettings();
+  return NextResponse.json({
+    emailSendingEnabled: settings.emailSendingEnabled,
+    ocrEnabled: settings.ocrEnabled,
+    automaticCyclesEnabled: settings.automaticCyclesEnabled,
+    appDisplayName: settings.appDisplayName,
+  });
+}
+
+export async function PATCH(request: Request) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+  const { admin, response } = await authorizeSystemSuperAdmin();
+  if (response) return response;
+  const bodyRead = await readJsonBody(request);
+  if (!bodyRead.ok) return bodyRead.response;
+  const body = bodyRead.value as Record<string, unknown>;
+  const booleans = ["emailSendingEnabled", "ocrEnabled", "automaticCyclesEnabled"] as const;
+  if (booleans.some((key) => body[key] !== undefined && typeof body[key] !== "boolean") ||
+      (body.appDisplayName !== undefined && typeof body.appDisplayName !== "string")) {
+    return NextResponse.json({ error: "ข้อมูลการตั้งค่าไม่ถูกต้อง" }, { status: 400 });
+  }
+  const updates: Record<string, unknown> = {};
+  for (const key of booleans) if (typeof body[key] === "boolean") updates[key] = body[key];
+  if (typeof body.appDisplayName === "string") {
+    const name = body.appDisplayName.trim();
+    if (!name || name.length > 60) return NextResponse.json({ error: "ชื่อแอปต้องมี 1–60 ตัวอักษร" }, { status: 400 });
+    updates.appDisplayName = name;
+  }
+  if (Object.keys(updates).length === 0) return NextResponse.json({ error: "ไม่มีการตั้งค่าที่ต้องการบันทึก" }, { status: 400 });
+  await dbConnect();
+  const before = await getSettings();
+  const changedFields = Object.keys(updates).filter((key) => String(before[key as keyof typeof before] ?? "") !== String(updates[key]));
+  if (changedFields.length === 0) return NextResponse.json({ ok: true });
+  await AppSettingsModel.findOneAndUpdate({ _id: APP_SETTINGS_ID }, { $set: { ...updates, updatedBy: admin.id } }, { returnDocument: "after" });
+  await writeAuditLog({
+    actorUserId: admin.id,
+    actorEmail: admin.email ?? "",
+    groupId: null,
+    category: "settings",
+    action: "updated",
+    entityType: "AppSettings",
+    entityId: APP_SETTINGS_ID,
+    metadata: { changedFields },
+  });
+  return NextResponse.json({ ok: true });
+}

@@ -32,6 +32,7 @@ import { createBatch, isBatchLocked, previewBatch } from "@/lib/batches/create-b
 import { getTreasurySummary } from "@/lib/treasury/summary";
 import { CohortServiceError } from "@/lib/cohorts/service-error";
 import type { ServiceActor } from "@/lib/cohorts/service-types";
+import { systemServiceError } from "@/app/api/admin/system/route-helpers";
 import { clearCollections, connectTestDb, disconnectTestDb, TEST_GROUP_ID } from "../setup/test-db";
 
 before(async () => {
@@ -210,6 +211,27 @@ test("Super admin appointment enforces verified UBU accounts and demotion protec
   const ordinaryCaller = await makeUser();
   await assert.rejects(demoteSuperAdmin(String(onlyOtherAdmin._id), actor(ordinaryCaller)), /อย่างน้อย 1/);
   assert.equal((await UserModel.findById(onlyOtherAdmin._id).lean())?.isSuperAdmin, true);
+});
+
+test("Super admin demotion service rules surface as 409 Thai API responses", async () => {
+  const admin = await makeUser({ superAdmin: true, source: "ui" });
+  const envAdmin = await makeUser({ superAdmin: true, source: "env" });
+  for (const [targetId, expected] of [
+    [String(admin._id), /ตนเอง/],
+    [String(envAdmin._id), /ADMIN_EMAILS/],
+  ] as const) {
+    let failure: unknown;
+    try {
+      await demoteSuperAdmin(targetId, actor(admin));
+    } catch (error) {
+      failure = error;
+    }
+    assert.ok(failure instanceof CohortServiceError);
+    const response = systemServiceError(failure);
+    assert.ok(response);
+    assert.equal(response.status, 409);
+    assert.match((await response.json()).error, expected);
+  }
 });
 
 test("concurrent demotions cannot remove both of the last two UI Super admins", async () => {
