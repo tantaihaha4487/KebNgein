@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers/login";
+import { randomTestCohortCode } from "./helpers/db";
 
 test("cohort destinations stay reachable and the active page stays identifiable", async ({ page, context, isMobile }) => {
-  await loginAs(context, { email: `e2e-ui-admin-${randomUUID()}@ubu.ac.th`, role: "admin" });
-  await page.goto("/admin/65/settings");
+  const cohortCode = randomTestCohortCode();
+  await loginAs(context, { email: `e2e-ui-admin-${randomUUID()}@ubu.ac.th`, isGroupAdmin: true, cohortCode });
+  await page.goto(`/admin/${cohortCode}/settings`);
   const nav = page.getByRole("navigation", { name: "เมนูรุ่น" });
   if (isMobile) {
     const trigger = nav.getByRole("button", { name: /เมนูรุ่น: ตั้งค่ารุ่น/ });
@@ -18,7 +20,7 @@ test("cohort destinations stay reachable and the active page stays identifiable"
     await expect(nav.getByRole("link", { name: "ตั้งค่ารุ่น" })).toHaveAttribute("aria-current", "page");
     await nav.getByRole("link", { name: "รายชื่อนักศึกษา" }).click();
   }
-  await expect(page).toHaveURL(/\/admin\/65\/students$/);
+  await expect(page).toHaveURL(new RegExp(`/admin/${cohortCode}/students$`));
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.keyboard.press("Control+Home");
   await page.getByRole("link", { name: "ไปยังเนื้อหา" }).focus();
@@ -45,9 +47,10 @@ test("member navigation connects personal payments and the shared fund", async (
 });
 
 test("cohort switcher fits a 390px phone viewport and restores focus after Escape", async ({ page, context }) => {
-  await loginAs(context, { email: `e2e-ui-switcher-${randomUUID()}@ubu.ac.th`, role: "admin" });
+  const cohortCode = randomTestCohortCode();
+  await loginAs(context, { email: `e2e-ui-switcher-${randomUUID()}@ubu.ac.th`, isSuperAdmin: true, cohortCode });
   await page.setViewportSize({ width: 390, height: 420 });
-  await page.goto("/admin/65/students");
+  await page.goto(`/admin/${cohortCode}/students`);
   const trigger = page.getByRole("button", { name: /เลือกรุ่นเรียน ปัจจุบัน/ });
   await expect(async () => {
     await trigger.click();
@@ -66,7 +69,7 @@ test("cohort switcher fits a 390px phone viewport and restores focus after Escap
 });
 
 test("empty payment results explain the next step and reset the visible filters", async ({ page, context }) => {
-  await loginAs(context, { email: `e2e-ui-empty-${randomUUID()}@ubu.ac.th`, role: "admin" });
+  await loginAs(context, { email: `e2e-ui-empty-${randomUUID()}@ubu.ac.th`, isSuperAdmin: true, cohortCode: "65" });
   const query = `no-match-${randomUUID()}`;
   await page.goto(`/admin/65/payments?q=${query}`);
   await expect(page.getByLabel("ชื่อ / รหัสนักศึกษา")).toHaveValue(query);

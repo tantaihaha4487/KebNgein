@@ -3,9 +3,10 @@ import { test, expect, type Locator } from "@playwright/test";
 import { loginAs } from "./helpers/login";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { deleteMockUser } from "./helpers/billing";
+import { randomTestStudentId } from "./helpers/db";
 
 function randomStudentId(): string {
-  return `65${Array.from({ length: 9 }, () => Math.floor(Math.random() * 10)).join("")}`;
+  return randomTestStudentId();
 }
 
 /**
@@ -23,7 +24,7 @@ test.describe("admin members — unlinked users", () => {
     const userId = await loginAs(context, {
       email,
       name: "E2E Unlinked Admin",
-      role: "admin",
+      isSuperAdmin: true,
       status: "active",
       studentRecordId: null,
     });
@@ -39,9 +40,9 @@ test.describe("admin members — unlinked users", () => {
         maxRedirects: 0,
       });
       expect(response.status()).toBe(303);
-      expect(response.headers().location).toMatch(/\/admin\/65\/members$/);
+      expect(response.headers().location).toMatch(new RegExp(`/admin/${studentId.slice(0, 2)}/members$`));
 
-      await page.goto("/admin/65/members");
+      await page.goto(`/admin/${studentId.slice(0, 2)}/members`);
       const linkedRow = page.locator("tbody tr").filter({ hasText: email });
       await expect(linkedRow).toContainText(studentId);
     } finally {
@@ -53,12 +54,12 @@ test.describe("admin members — unlinked users", () => {
   test("re-linking a user who already has a Student Record is rejected", async ({ page, context }) => {
     const email = `e2e-relink-admin-${randomUUID()}@ubu.ac.th`;
     const firstStudentId = randomStudentId();
-    const secondStudentId = randomStudentId();
+    const secondStudentId = randomTestStudentId(firstStudentId.slice(0, 2));
 
     const userId = await loginAs(context, {
       email,
       name: "E2E Relink Admin",
-      role: "admin",
+      isSuperAdmin: true,
       status: "active",
       studentRecordId: null,
     });
@@ -87,7 +88,7 @@ test.describe("admin members — unlinked users", () => {
       expect(second.status()).toBe(303);
       expect(second.headers()["location"]).toContain("error=already-has-student-record");
 
-      await page.goto("/admin/65/members");
+      await page.goto(`/admin/${firstStudentId.slice(0, 2)}/members`);
       const row = page.locator("tbody tr").filter({ hasText: email });
       await expect(row).toContainText(firstStudentId);
       await expect(row).not.toContainText(secondStudentId);
@@ -127,7 +128,7 @@ test.describe("admin members — system approval queue link", () => {
     const pendingContext = await browser.newContext();
     try {
       await loginAs(pendingContext, { email: pendingEmail, name: "E2E Nav Badge", status: "pending" });
-      await loginAs(context, { email: adminEmail, name: "E2E Nav Badge Admin", role: "admin", status: "active" });
+      await loginAs(context, { email: adminEmail, name: "E2E Nav Badge Admin", isSuperAdmin: true, cohortCode: "65", status: "active" });
 
       await page.goto("/admin/65/members");
 
@@ -162,7 +163,7 @@ test.describe("admin members — system approval queue link", () => {
     const pendingContext = await browser.newContext();
     try {
       await loginAs(pendingContext, { email: pendingEmail, name: "E2E Default Tab", status: "pending" });
-      await loginAs(context, { email: adminEmail, name: "E2E Default Tab Admin", role: "admin", status: "active" });
+      await loginAs(context, { email: adminEmail, name: "E2E Default Tab Admin", isSuperAdmin: true, cohortCode: "65", status: "active" });
 
       await page.goto("/admin/65/members");
 

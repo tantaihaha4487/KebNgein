@@ -6,6 +6,7 @@ import { loginAs } from "./helpers/login";
 import { clickUntilVisible } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteMockUser, deleteCollectionsByTitle } from "./helpers/billing";
+import { randomTestStudentId } from "./helpers/db";
 
 // Exploratory-QA smoke coverage for the flows verified manually against a
 // running dev server (see QA_REPORT.md). Deliberately does not re-cover
@@ -17,7 +18,7 @@ import { createActiveLinkedMember, deleteMockUser, deleteCollectionsByTitle } fr
 const SLIP_FIXTURE = path.join(__dirname, "..", "..", "public", "icons", "favicon-32.png");
 
 function randomStudentId(): string {
-  return `65${Array.from({ length: 9 }, () => Math.floor(Math.random() * 10)).join("")}`;
+  return randomTestStudentId();
 }
 
 test.describe("smoke", () => {
@@ -46,6 +47,7 @@ test.describe("smoke", () => {
       // title used to throw when building the Content-Disposition header).
       const collectionTitle = `ค่ากิจกรรม E2E Smoke ${randomUUID()}`;
       const studentId = randomStudentId();
+      const cohortCode = studentId.slice(0, 2);
       const adminEmail = `e2e-smoke-admin-${randomUUID()}@ubu.ac.th`;
       const memberEmail = `e2e-smoke-payer-${randomUUID()}@ubu.ac.th`;
       const outsiderEmail = `e2e-smoke-outsider-${randomUUID()}@ubu.ac.th`;
@@ -61,10 +63,11 @@ test.describe("smoke", () => {
         await loginAs(context, {
           email: adminEmail,
           name: "E2E Smoke Admin",
-          role: "admin",
+          isGroupAdmin: true,
+          cohortCode,
           status: "active",
         });
-        await page.goto("/admin/65/collections/new");
+        await page.goto(`/admin/${cohortCode}/collections/new`);
         await page.waitForLoadState("networkidle");
         await page.getByLabel("หัวข้อรายการ").fill(collectionTitle);
         await page.getByLabel("เหตุผล").fill("E2E smoke test reason");
@@ -81,12 +84,12 @@ test.describe("smoke", () => {
           expect timeout instead.
         */
         await confirmDialog.getByRole("button", { name: "ยืนยันสร้างรายการ" }).click();
-        await expect(page).toHaveURL(/\/admin\/collections\/[a-f0-9]+$/, { timeout: 30_000 });
-        const collectionId = page.url().match(/\/admin\/collections\/([a-f0-9]+)$/)?.[1];
+        await expect(page).toHaveURL(new RegExp(`/admin/${cohortCode}/collections/[a-f0-9]+$`), { timeout: 30_000 });
+        const collectionId = page.url().match(new RegExp(`/admin/${cohortCode}/collections/([a-f0-9]+)$`))?.[1];
 
         // Member logs in (replaces the admin session cookie in this context)
         // and follows the dashboard link straight into the payment page.
-        await loginAs(context, { email: memberEmail, name: "E2E Smoke Payer", status: "active" });
+        await loginAs(context, { email: memberEmail, name: "E2E Smoke Payer", status: "active", cohortCode });
         await page.goto("/dashboard");
         await page.getByRole("link", { name: new RegExp(collectionTitle) }).click();
         await expect(page.getByRole("heading", { name: collectionTitle })).toBeVisible({ timeout: 30_000 });
@@ -147,7 +150,7 @@ test.describe("smoke", () => {
         await expect(submitButton).toBeEnabled({ timeout: 20_000 });
         await submitButton.click();
 
-        await expect(page.getByText("สลิปของคุณอยู่ระหว่างการตรวจสอบโดยแอดมิน")).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByText("สลิปรอตรวจสอบ — ไม่ต้องดำเนินการเพิ่ม")).toBeVisible({ timeout: 30_000 });
         const slipLink = page.getByRole("link", { name: /฿\s*100\.00/ });
         await expect(slipLink).toBeVisible();
         const slipHref = await slipLink.getAttribute("href");
@@ -172,11 +175,11 @@ test.describe("smoke", () => {
         // 500 as soon as any payment existed, because of an under-projected
         // Collection query. Log back in as the same admin (replaces the
         // outsider/member session cookie in this context) and load it.
-        await loginAs(context, { email: adminEmail, name: "E2E Smoke Admin", role: "admin", status: "active" });
+        await loginAs(context, { email: adminEmail, name: "E2E Smoke Admin", isGroupAdmin: true, cohortCode, status: "active" });
         // The review table only renders at xl; below that it is a card list, so the 390px
         // viewport from the slip-upload checks would leave every `tbody tr` hidden.
         if (projectViewport) await page.setViewportSize(projectViewport);
-        await page.goto("/admin/65/payments");
+        await page.goto(`/admin/${cohortCode}/payments`);
         await expect(page.getByRole("heading", { name: "ตรวจสอบสลิป" })).toBeVisible({ timeout: 30_000 });
         // Scoped by studentId too: the collection applies to every eligible
         // member in the shared test DB (see admin-collections.spec.ts's own
@@ -189,7 +192,7 @@ test.describe("smoke", () => {
         // Regression for QA_REPORT.md Top Issue #3: exporting a Thai-titled
         // collection's CSV used to 500 building the Content-Disposition header.
         expect(collectionId).toBeTruthy();
-        const exportResponse = await context.request.get(`/api/admin/65/collections/${collectionId}/export`);
+        const exportResponse = await context.request.get(`/api/admin/${cohortCode}/collections/${collectionId}/export`);
         expect(exportResponse.status()).toBe(200);
         expect(exportResponse.headers()["content-disposition"]).toMatch(/filename\*=UTF-8''/);
       } finally {

@@ -3,16 +3,16 @@ import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers/login";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { deleteMockUser } from "./helpers/billing";
-import { connectE2eDb } from "./helpers/db";
+import { connectE2eDb, ensureTestCohortForStudentId, randomTestStudentId } from "./helpers/db";
 import { StudentRecordModel } from "@/lib/db/models";
 
 function randomStudentId(): string {
-  return `65${Array.from({ length: 9 }, () => Math.floor(Math.random() * 10)).join("")}`;
+  return randomTestStudentId();
 }
 
 async function loginAsAdmin(context: import("@playwright/test").BrowserContext): Promise<string> {
   const email = `e2e-students-admin-${randomUUID()}@ubu.ac.th`;
-  await loginAs(context, { email, name: "E2E Students Admin", role: "admin", status: "active" });
+  await loginAs(context, { email, name: "E2E Students Admin", isSuperAdmin: true, status: "active" });
   return email;
 }
 
@@ -20,6 +20,7 @@ test.describe("admin student records", () => {
   test("super admin can add a student through the system endpoint", async ({ page, context }) => {
     const adminEmail = await loginAsAdmin(context);
     const studentId = randomStudentId();
+    await ensureTestCohortForStudentId(studentId);
 
     try {
       const response = await page.request.post("/api/admin/system/students", {
@@ -44,6 +45,7 @@ test.describe("admin student records", () => {
     const studentId = randomStudentId();
     const newStudentId = randomStudentId();
     const recordId = await createAvailableStudentRecord({ studentId, fullName: "E2E Original Name" });
+    await ensureTestCohortForStudentId(newStudentId);
 
     try {
       const response = await page.request.post(`/api/admin/system/students/${recordId}`, {
@@ -92,6 +94,7 @@ test.describe("admin student records", () => {
     const adminEmail = await loginAsAdmin(context);
     const id1 = randomStudentId();
     const id2 = randomStudentId();
+    await Promise.all([ensureTestCohortForStudentId(id1), ensureTestCohortForStudentId(id2)]);
     const csv = `studentId,fullName\n${id1},E2E CSV One\n${id2},E2E CSV Two`;
 
     try {
@@ -122,6 +125,7 @@ test.describe("admin student records", () => {
     const existingId = randomStudentId();
     const newId = randomStudentId();
     await createAvailableStudentRecord({ studentId: existingId, fullName: "E2E Existing" });
+    await ensureTestCohortForStudentId(newId);
     const csv = `studentId,fullName\n${existingId},E2E Existing Dup\n${newId},E2E Should Not Import`;
 
     try {
@@ -152,7 +156,7 @@ test.describe("admin student records", () => {
     await createAvailableStudentRecord({ studentId, fullName: "E2E Read Only Student" });
 
     try {
-      await page.goto("/admin/65/students");
+      await page.goto(`/admin/${studentId.slice(0, 2)}/students`);
       const row = page.locator("tbody tr").filter({ hasText: studentId });
       await expect(row).toContainText("E2E Read Only Student");
       await expect(page.locator("main").getByRole("button")).toHaveCount(0);
@@ -165,7 +169,8 @@ test.describe("admin student records", () => {
   test("a regular member cannot create a system student record", async ({ page, context }) => {
     const email = `e2e-students-member-${randomUUID()}@ubu.ac.th`;
     const studentId = randomStudentId();
-    await loginAs(context, { email, name: "E2E Member", status: "active" });
+    await loginAs(context, { email, name: "E2E Member", status: "active", cohortCode: studentId.slice(0, 2) });
+    await ensureTestCohortForStudentId(studentId);
 
     try {
       const response = await page.request.post("/api/admin/system/students", {

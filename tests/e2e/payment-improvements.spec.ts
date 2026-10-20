@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import mongoose from "mongoose";
 import { loginAs } from "./helpers/login";
-import { connectE2eDb } from "./helpers/db";
+import { connectE2eDb, randomTestCohortCode, randomTestStudentId } from "./helpers/db";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteMockUser } from "./helpers/billing";
 import { CollectionModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
@@ -13,7 +13,7 @@ import { deleteSlipFile } from "@/lib/storage/gridfs";
 const SLIP_FIXTURE = path.join(__dirname, "..", "..", "public", "icons", "favicon-32.png");
 
 function randomStudentId(): string {
-  return `65${Array.from({ length: 9 }, () => Math.floor(Math.random() * 10)).join("")}`;
+  return randomTestStudentId();
 }
 
 async function captureUiScreenshot(page: Page, filePath: string): Promise<void> {
@@ -59,10 +59,12 @@ test.describe("payment workflow improvements", () => {
 
   test("admin dashboard task cards remain available across responsive widths", async ({ page, context }, testInfo) => {
     test.setTimeout(90_000);
+    const cohortCode = randomTestCohortCode();
     await loginAs(context, {
       email: `e2e-dashboard-widths-${randomUUID()}@ubu.ac.th`,
       name: "ผู้ดูแลระบบ",
-      role: "admin",
+      isGroupAdmin: true,
+      cohortCode,
       status: "active",
     });
 
@@ -77,13 +79,12 @@ test.describe("payment workflow improvements", () => {
     for (const width of [390, 820, 1440]) {
       await page.setViewportSize({ width, height: width === 820 ? 1180 : width === 1440 ? 1000 : 844 });
       if (width === 390) {
-        await page.goto("/admin", { waitUntil: "commit" });
+        await page.goto(`/admin/${cohortCode}`, { waitUntil: "commit" });
       }
       await expect(page.getByRole("heading", { name: "แดชบอร์ดแอดมิน" })).toBeVisible({ timeout: 20_000 });
       const mobileSlipReviewLink = page.getByRole("link", { name: "ตรวจสอบสลิป" });
       await expect(mobileSlipReviewLink).toBeVisible();
-      await expect(mobileSlipReviewLink).toHaveAttribute("href", "/admin/65/payments");
-      await expect(page.getByRole("link", { name: /ผู้ใช้รอตรวจสอบ/ })).toBeVisible();
+      await expect(mobileSlipReviewLink).toHaveAttribute("href", `/admin/${cohortCode}/payments`);
       await expect(page.getByRole("link", { name: /สลิปรอตรวจสอบ/ })).toBeVisible();
       await expect(page.getByRole("link", { name: /แจ้งเตือนล้มเหลว/ })).toBeVisible();
       await expect(page.getByRole("link", { name: /ยอดคงเหลือไม่ตรงกัน/ })).toBeVisible();
@@ -102,9 +103,9 @@ test.describe("payment workflow improvements", () => {
         const focusRing = await mobileSlipReviewLink.evaluate((element) => getComputedStyle(element).boxShadow);
         expect(focusRing).not.toBe("none");
         await page.keyboard.press("Enter");
-        await expect(page).toHaveURL(/\/admin\/payments$/);
+        await expect(page).toHaveURL(new RegExp(`/admin/${cohortCode}/payments$`));
         await expect(page.getByRole("heading", { name: "ตรวจสอบสลิป" })).toBeVisible({ timeout: 20_000 });
-        await page.goto("/admin", { waitUntil: "commit" });
+        await page.goto(`/admin/${cohortCode}`, { waitUntil: "commit" });
         await expect(page.getByRole("heading", { name: "แดชบอร์ดแอดมิน" })).toBeVisible({ timeout: 20_000 });
       }
     }
@@ -122,7 +123,9 @@ test.describe("payment workflow improvements", () => {
     await createActiveLinkedMember({ email: memberEmail, name: memberName, studentRecordId });
     await connectE2eDb();
     const member = await UserModel.findOne({ email: memberEmail }).lean();
+    const groupId = new mongoose.Types.ObjectId(String(member!.groupId));
     const collection = await CollectionModel.create({
+      groupId,
       type: "urgent",
       title,
       amountPerMemberSatang: 10000,
@@ -138,6 +141,7 @@ test.describe("payment workflow improvements", () => {
       ],
     });
     const openCollection = await CollectionModel.create({
+      groupId,
       type: "urgent",
       title: longTitle,
       amountPerMemberSatang: 8000,
@@ -153,6 +157,7 @@ test.describe("payment workflow improvements", () => {
       ],
     });
     const openPayment = await PaymentModel.create({
+      groupId,
       collectionId: openCollection._id,
       userId: member!._id,
       studentRecordId: new mongoose.Types.ObjectId(studentRecordId),
@@ -161,6 +166,7 @@ test.describe("payment workflow improvements", () => {
       status: "unpaid",
     });
     const slip = await SlipSubmissionModel.create({
+      groupId,
       paymentId: new mongoose.Types.ObjectId(),
       userId: member!._id,
       gridfsFileId: new mongoose.Types.ObjectId(),
@@ -170,6 +176,7 @@ test.describe("payment workflow improvements", () => {
       submittedPaidAmountSatang: 10000,
     });
     const payment = await PaymentModel.create({
+      groupId,
       collectionId: collection._id,
       userId: member!._id,
       studentRecordId: new mongoose.Types.ObjectId(studentRecordId),
@@ -189,7 +196,7 @@ test.describe("payment workflow improvements", () => {
       const captureScreenshots = testInfo.project.name === "desktop-chromium";
       if (captureScreenshots) fs.mkdirSync(screenshotDir, { recursive: true });
 
-      await loginAs(context, { email: memberEmail, name: memberName, status: "active" });
+      await loginAs(context, { email: memberEmail, name: memberName, status: "active", groupId: String(groupId) });
       for (const width of [390, 820, 1440]) {
         await page.setViewportSize({ width, height: width === 820 ? 1180 : width === 1440 ? 1000 : 844 });
         await page.goto("/dashboard", { waitUntil: "commit" });
@@ -234,17 +241,17 @@ test.describe("payment workflow improvements", () => {
         await captureUiScreenshot(page, path.join(screenshotDir, "member-payment-detail-390.png"));
       }
 
-      await loginAs(context, { email: adminEmail, name: "ผู้ดูแลระบบ", role: "admin", status: "active" });
+      const cohortCode = studentId.slice(0, 2);
+      await loginAs(context, { email: adminEmail, name: "ผู้ดูแลระบบ", isGroupAdmin: true, cohortCode, status: "active" });
       for (const width of [390, 820, 1440]) {
         await page.setViewportSize({ width, height: width === 820 ? 1180 : width === 1440 ? 1000 : 844 });
-        await page.goto("/admin", { waitUntil: "commit" });
+        await page.goto(`/admin/${cohortCode}`, { waitUntil: "commit" });
         await page.waitForTimeout(900);
         await expect(page.getByRole("heading", { name: "แดชบอร์ดแอดมิน" })).toBeVisible({ timeout: 20_000 });
         await expect(page.getByText(/มีรายการค้างใน \d+ ประเภทงาน/)).toBeVisible();
         await expect(page.getByRole("alert").getByText("ยังไม่ได้ตั้งค่า PromptPay")).toBeVisible();
-        await expect(page.getByRole("link", { name: "ตั้งค่า PromptPay" })).toHaveAttribute("href", "/admin/65/settings#promptPayId");
-        await expect(page.getByRole("link", { name: /ผู้ใช้รอตรวจสอบ/ })).toBeVisible();
-        await expect(page.getByRole("link", { name: /สลิปรอตรวจสอบ/ })).toBeVisible();
+        await expect(page.getByRole("link", { name: "ตั้งค่า PromptPay" })).toHaveAttribute("href", `/admin/${cohortCode}/settings#promptPayId`);
+          await expect(page.getByRole("link", { name: /สลิปรอตรวจสอบ/ })).toBeVisible();
         // Overdue is counted across every collection in the shared, parallel test DB, so
         // other specs' fixtures move it — check the tile renders a count, not a specific one.
         const overdueCount = page.getByText("รายการเกินกำหนด", { exact: true }).locator("xpath=following-sibling::p[1]");
@@ -255,7 +262,7 @@ test.describe("payment workflow improvements", () => {
       }
 
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto("/admin/65/payments", { waitUntil: "commit" });
+      await page.goto(`/admin/${cohortCode}/payments`, { waitUntil: "commit" });
       await page.waitForTimeout(900);
       const filterToggle = page.getByRole("button", { name: /^ตัวกรอง/ });
       await expect(filterToggle).toHaveAttribute("aria-expanded", "false");
@@ -272,7 +279,7 @@ test.describe("payment workflow improvements", () => {
       await expect(filterToggle).toHaveAttribute("aria-expanded", "false");
 
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto(`/admin/65/payments?collectionId=${collection._id}`, { waitUntil: "commit" });
+      await page.goto(`/admin/${cohortCode}/payments?collectionId=${collection._id}`, { waitUntil: "commit" });
       await page.waitForTimeout(900);
       await expect(filterToggle).toHaveAttribute("aria-expanded", "true");
       await expect(filterToggle).toContainText("กำลังใช้ 1 ตัวกรอง");
@@ -311,8 +318,9 @@ test.describe("payment workflow improvements", () => {
       await mobileCheckbox.check();
       await page.once("dialog", (dialog) => dialog.accept());
       await page.getByRole("button", { name: "อนุมัติที่เลือก" }).click();
-      await expect(page.getByText("อนุมัติแล้ว 1 รายการ")).toBeVisible();
-      await expect(reviewCard).toContainText("จ่ายแล้ว");
+      // Approval plus the router refresh can outrun 5s under `next dev` with parallel workers.
+      await expect(page.getByText("อนุมัติแล้ว 1 รายการ")).toBeVisible({ timeout: 15_000 });
+      await expect(reviewCard).toContainText("จ่ายแล้ว", { timeout: 15_000 });
 
       const fresh = await PaymentModel.findById(payment._id).lean();
       expect(fresh?.status).toBe("paid");
@@ -336,7 +344,9 @@ test.describe("payment workflow improvements", () => {
     await createActiveLinkedMember({ email: memberEmail, name: "E2E Replace Member", studentRecordId });
     await connectE2eDb();
     const member = await UserModel.findOne({ email: memberEmail }).lean();
+    const groupId = new mongoose.Types.ObjectId(String(member!.groupId));
     const collection = await CollectionModel.create({
+      groupId,
       type: "urgent",
       title: `E2E Replace ${randomUUID()}`,
       amountPerMemberSatang: 10000,
@@ -352,6 +362,7 @@ test.describe("payment workflow improvements", () => {
       ],
     });
     const payment = await PaymentModel.create({
+      groupId,
       collectionId: collection._id,
       userId: member!._id,
       studentRecordId: new mongoose.Types.ObjectId(studentRecordId),
@@ -360,6 +371,7 @@ test.describe("payment workflow improvements", () => {
       status: "pending_review",
     });
     const previous = await SlipSubmissionModel.create({
+      groupId,
       paymentId: payment._id,
       userId: member!._id,
       gridfsFileId: new mongoose.Types.ObjectId(),

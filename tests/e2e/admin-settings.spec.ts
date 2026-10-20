@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers/login";
+import { randomTestCohortCode } from "./helpers/db";
 
 test.describe("admin settings", () => {
   test("non-admin is redirected away from the settings page", async ({ page, context }) => {
@@ -12,8 +13,9 @@ test.describe("admin settings", () => {
 
   test("admin sees settings sections and client-side validation blocks bad input", async ({ page, context }) => {
     const email = `e2e-settings-admin-${randomUUID()}@ubu.ac.th`;
-    await loginAs(context, { email, name: "E2E Settings Admin", role: "admin", status: "active" });
-    await page.goto("/admin/65/settings");
+    const cohortCode = randomTestCohortCode();
+    await loginAs(context, { email, name: "E2E Settings Admin", isGroupAdmin: true, cohortCode, status: "active" });
+    await page.goto(`/admin/${cohortCode}/settings`);
 
     await expect(page.getByRole("heading", { name: "ตั้งค่ารุ่น" })).toBeVisible();
     await expect(page.getByText("PromptPay", { exact: true })).toBeVisible();
@@ -35,8 +37,9 @@ test.describe("admin settings", () => {
 
   test("the PromptPay QR preview tracks the ID being typed", async ({ page, context }) => {
     const email = `e2e-settings-qr-${randomUUID()}@ubu.ac.th`;
-    await loginAs(context, { email, name: "E2E Settings QR", role: "admin", status: "active" });
-    await page.goto("/admin/65/settings");
+    const cohortCode = randomTestCohortCode();
+    await loginAs(context, { email, name: "E2E Settings QR", isGroupAdmin: true, cohortCode, status: "active" });
+    await page.goto(`/admin/${cohortCode}/settings`);
 
     const promptPayInput = page.getByLabel("PromptPay ID");
     const qr = page.getByRole("img", { name: /^ตัวอย่าง QR PromptPay/ });
@@ -63,28 +66,28 @@ test.describe("admin settings", () => {
 
   // Guarded to a single project since AppSettings is a global singleton — running this
   // save-and-revert flow from both desktop/mobile projects concurrently would race.
-  test("admin can save a settings change and it persists", async ({ page, context }, testInfo) => {
+  test("super admin can save a system display-name change and it persists", async ({ page, context }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-chromium", "singleton AppSettings write — run once");
 
     const email = `e2e-settings-save-${randomUUID()}@ubu.ac.th`;
-    await loginAs(context, { email, name: "E2E Settings Save", role: "admin", status: "active" });
-    await page.goto("/admin/65/settings");
+    await loginAs(context, { email, name: "E2E Settings Save", isSuperAdmin: true, status: "active" });
+    await page.goto("/admin/system/settings");
 
-    const appNameInput = page.getByLabel("ชื่อแอปที่แสดงผล");
+    const appNameInput = page.getByLabel("ชื่อแอป PWA");
     const original = await appNameInput.inputValue();
     const updated = `${original}-e2e-${Date.now()}`;
 
     try {
       await appNameInput.fill(updated);
       await page.getByRole("button", { name: "บันทึกการตั้งค่า" }).click();
-      await expect(page.getByText("บันทึกการตั้งค่าเรียบร้อย")).toBeVisible();
+      await expect(page.getByText("บันทึกการตั้งค่าระบบแล้ว")).toBeVisible();
 
       await page.reload();
-      await expect(page.getByLabel("ชื่อแอปที่แสดงผล")).toHaveValue(updated);
+      await expect(page.getByLabel("ชื่อแอป PWA")).toHaveValue(updated);
     } finally {
       await appNameInput.fill(original);
       await page.getByRole("button", { name: "บันทึกการตั้งค่า" }).click();
-      await expect(page.getByText("บันทึกการตั้งค่าเรียบร้อย")).toBeVisible();
+      await expect(page.getByText("บันทึกการตั้งค่าระบบแล้ว")).toBeVisible();
     }
   });
 });

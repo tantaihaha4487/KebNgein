@@ -1,12 +1,10 @@
-import { connectE2eDb } from "./db";
-import { CohortGroupModel, StudentRecordModel } from "@/lib/db/models";
+import { connectE2eDb, ensureTestCohortForStudentId } from "./db";
+import { StudentRecordModel } from "@/lib/db/models";
 import mongoose from "mongoose";
-import { deriveCohortCode } from "@/lib/cohorts";
 
 async function groupIdForStudent(studentId: string): Promise<mongoose.Types.ObjectId> {
-  const cohort = await CohortGroupModel.findOne({ cohortCode: deriveCohortCode(studentId) }).select("_id").lean();
-  if (!cohort) throw new Error(`Missing E2E cohort ${deriveCohortCode(studentId)} for ${studentId}`);
-  return cohort._id;
+  const groupId = await ensureTestCohortForStudentId(studentId);
+  return new mongoose.Types.ObjectId(groupId);
 }
 
 export async function createAvailableStudentRecord(input: {

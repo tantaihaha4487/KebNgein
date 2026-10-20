@@ -3,9 +3,10 @@ import { test, expect, type Page } from "@playwright/test";
 import { loginAs } from "./helpers/login";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { deleteMockUser } from "./helpers/billing";
+import { ensureTestCohortForStudentId, randomTestStudentId } from "./helpers/db";
 
 function randomStudentId(): string {
-  return `65${Array.from({ length: 9 }, () => Math.floor(Math.random() * 10)).join("")}`;
+  return randomTestStudentId();
 }
 
 async function acceptPdpa(page: Page): Promise<void> {
@@ -67,6 +68,7 @@ test.describe("onboarding", () => {
   }) => {
     const email = `e2e-approve-${randomUUID()}@ubu.ac.th`;
     const studentId = randomStudentId(); // intentionally not seeded -> no-match -> pending
+    await ensureTestCohortForStudentId(studentId);
 
     const pendingUserId = await loginAs(context, { email, name: "E2E Approve Me", status: "onboarding" });
     await acceptPdpa(page);
@@ -78,7 +80,7 @@ test.describe("onboarding", () => {
     const adminContext = await browser.newContext();
     try {
       const adminEmail = `e2e-admin-approver-${randomUUID()}@ubu.ac.th`;
-      await loginAs(adminContext, { email: adminEmail, name: "E2E Approver", role: "admin", status: "active" });
+      await loginAs(adminContext, { email: adminEmail, name: "E2E Approver", isSuperAdmin: true, status: "active" });
       const adminPage = await adminContext.newPage();
       const response = await adminPage.request.post(`/api/admin/system/users/${pendingUserId}/approve`, {
         form: { studentId, fullName: "E2E Approve Me" },
@@ -115,7 +117,7 @@ test.describe("onboarding", () => {
     const adminContext = await browser.newContext();
     try {
       const adminEmail = `e2e-admin-rejector-${randomUUID()}@ubu.ac.th`;
-      await loginAs(adminContext, { email: adminEmail, name: "E2E Rejector", role: "admin", status: "active" });
+      await loginAs(adminContext, { email: adminEmail, name: "E2E Rejector", isSuperAdmin: true, status: "active" });
       const adminPage = await adminContext.newPage();
       const response = await adminPage.request.post(`/api/admin/system/users/${pendingUserId}/reject`, {
         form: { reason },
@@ -133,6 +135,7 @@ test.describe("onboarding", () => {
 
     // Retry: resubmitting a fresh (unseeded) student ID should send them back to pending.
     const retryStudentId = randomStudentId();
+    await ensureTestCohortForStudentId(retryStudentId);
     await page.getByLabel("กรอกรหัสนักศึกษาใหม่อีกครั้ง").fill(retryStudentId);
     await page.getByRole("button", { name: "ส่งคำขออีกครั้ง" }).click();
     await expect(page).toHaveURL(/\/onboarding\/pending$/);

@@ -10,9 +10,10 @@ import {
   deleteBillingCycle,
   deleteCollectionsByTitle,
 } from "./helpers/billing";
+import { randomTestCohortCode, randomTestStudentId } from "./helpers/db";
 
 function randomStudentId(): string {
-  return `65${Array.from({ length: 9 }, () => Math.floor(Math.random() * 10)).join("")}`;
+  return randomTestStudentId();
 }
 
 /** A due date comfortably in the future, so payments never render as overdue mid-test. */
@@ -20,11 +21,12 @@ function futureDateIso(): string {
   return new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
-async function loginAsAdmin(context: BrowserContext): Promise<void> {
+async function loginAsAdmin(context: BrowserContext, cohortCode: string): Promise<void> {
   await loginAs(context, {
     email: `e2e-collections-admin-${randomUUID()}@ubu.ac.th`,
     name: "E2E Collections Admin",
-    role: "admin",
+    isGroupAdmin: true,
+    cohortCode,
     status: "active",
   });
 }
@@ -33,27 +35,28 @@ async function loginAsAdmin(context: BrowserContext): Promise<void> {
  * Seeds one active, linked, billable member (directly via DB, no session)
  * so collection-creation flows have a deterministic eligible set to include.
  */
-async function seedEligibleMember(fullName: string): Promise<{ email: string; studentId: string }> {
+async function seedEligibleMember(fullName: string): Promise<{ email: string; studentId: string; cohortCode: string }> {
   const studentId = randomStudentId();
   const email = `e2e-collections-member-${randomUUID()}@ubu.ac.th`;
   const studentRecordId = await createAvailableStudentRecord({ studentId, fullName });
   await createActiveLinkedMember({ email, name: fullName, studentRecordId });
-  return { email, studentId };
+  return { email, studentId, cohortCode: studentId.slice(0, 2) };
 }
 
 test.describe("admin billing cycle CRUD", () => {
   test("admin can create, edit, pause, and resume a billing cycle", async ({ page, context }) => {
-    await loginAsAdmin(context);
+    const cohortCode = randomTestCohortCode();
+    await loginAsAdmin(context, cohortCode);
     const name = `E2E Cycle ${randomUUID()}`;
 
     try {
-      await page.goto("/admin/65/collections/new?type=recurring");
+      await page.goto(`/admin/${cohortCode}/collections/new?type=recurring`);
       await page.getByLabel("ชื่อรอบ").fill(name);
       await page.getByLabel("หัวข้อรายการเก็บเงิน").fill("E2E Cycle Title");
       await page.getByLabel("จำนวนเงินต่อคน (฿)").fill("50");
       await page.getByRole("button", { name: "สร้างรอบเก็บเงิน" }).click();
 
-      await expect(page).toHaveURL(/\/admin\/collections$/);
+      await expect(page).toHaveURL(new RegExp(`/admin/${cohortCode}/collections$`));
       const row = page.locator("tbody tr").filter({ hasText: name });
       await expect(row).toContainText("50.00");
       await expect(row).toContainText("ใช้งานอยู่");
@@ -100,20 +103,20 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
   });
 
   test("manual 'run due cycles' creates a collection for an already-due cycle", async ({ page, context }) => {
-    await loginAsAdmin(context);
     const cycleName = `E2E Due Cycle ${randomUUID()}`;
     const collectionTitle = `E2E Due Cycle Title ${randomUUID()}`;
     const member = await seedEligibleMember("E2E Due Cycle Member");
+    await loginAsAdmin(context, member.cohortCode);
 
     try {
-      await page.goto("/admin/65/collections/new?type=recurring");
+      await page.goto(`/admin/${member.cohortCode}/collections/new?type=recurring`);
       await page.getByLabel("ชื่อรอบ").fill(cycleName);
       await page.getByLabel("หัวข้อรายการเก็บเงิน").fill(collectionTitle);
       await page.getByLabel("จำนวนเงินต่อคน (฿)").fill("20");
       const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
       await page.getByLabel("วันที่เริ่มรอบแรก").fill(yesterday);
       await page.getByRole("button", { name: "สร้างรอบเก็บเงิน" }).click();
-      await expect(page).toHaveURL(/\/admin\/collections$/);
+      await expect(page).toHaveURL(new RegExp(`/admin/${member.cohortCode}/collections$`));
 
       await page.getByRole("button", { name: "รันรอบที่ครบกำหนดตอนนี้" }).click();
       // The run-due redirect lands back on the merged page, whose lower table already
@@ -129,12 +132,12 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
   });
 
   test("admin can preview and create an urgent collection", async ({ page, context }) => {
-    await loginAsAdmin(context);
     const title = `E2E Urgent ${randomUUID()}`;
     const member = await seedEligibleMember("E2E Urgent Unpaid Member");
+    await loginAsAdmin(context, member.cohortCode);
 
     try {
-      await page.goto("/admin/65/collections/new");
+      await page.goto(`/admin/${member.cohortCode}/collections/new`);
       await page.waitForLoadState("networkidle");
       await page.getByLabel("หัวข้อรายการ").fill(title);
       await page.getByLabel("เหตุผล").fill("E2E test reason");
@@ -151,7 +154,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
       await confirmDialog.getByRole("button", { name: "ยืนยันสร้างรายการ" }).click();
 
       // Creating bills every eligible member, then dev-compiles the detail route — see smoke.spec.ts.
-      await expect(page).toHaveURL(/\/admin\/collections\/[a-f0-9]+$/, { timeout: 30_000 });
+      await expect(page).toHaveURL(new RegExp(`/admin/${member.cohortCode}/collections/[a-f0-9]+$`), { timeout: 30_000 });
       await expect(page.getByRole("heading", { name: title })).toBeVisible();
       const memberRow = page.locator("tbody tr").filter({ hasText: member.studentId });
       await expect(memberRow).toContainText("ยังไม่จ่าย");
@@ -173,13 +176,13 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
    * cleanup-before-next-test pattern is exactly what let the bug hide.
    */
   test("creating a second urgent collection succeeds without deleting the first", async ({ page, context }) => {
-    await loginAsAdmin(context);
     const firstTitle = `E2E Urgent First ${randomUUID()}`;
     const secondTitle = `E2E Urgent Second ${randomUUID()}`;
     const member = await seedEligibleMember("E2E Urgent Repeat Member");
+    await loginAsAdmin(context, member.cohortCode);
 
     async function createUrgentCollection(title: string): Promise<void> {
-      await page.goto("/admin/65/collections/new");
+      await page.goto(`/admin/${member.cohortCode}/collections/new`);
       await page.waitForLoadState("networkidle");
       await page.getByLabel("หัวข้อรายการ").fill(title);
       await page.getByLabel("เหตุผล").fill("E2E repeat-creation regression test");
@@ -188,7 +191,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
       await clickUntilVisible(page.getByRole("button", { name: "ตรวจสอบก่อนสร้างรายการ" }), confirmDialog);
       await confirmDialog.getByRole("button", { name: "ยืนยันสร้างรายการ" }).click();
       // Creating bills every eligible member, then dev-compiles the detail route — see smoke.spec.ts.
-      await expect(page).toHaveURL(/\/admin\/collections\/[a-f0-9]+$/, { timeout: 30_000 });
+      await expect(page).toHaveURL(new RegExp(`/admin/${member.cohortCode}/collections/[a-f0-9]+$`), { timeout: 30_000 });
       await expect(page.getByRole("heading", { name: title })).toBeVisible();
     }
 
@@ -196,7 +199,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
       await createUrgentCollection(firstTitle);
       await createUrgentCollection(secondTitle);
 
-      await page.goto("/admin/65/collections");
+      await page.goto(`/admin/${member.cohortCode}/collections`);
       await expect(page.locator("tbody tr").filter({ hasText: firstTitle })).toBeVisible();
       await expect(page.locator("tbody tr").filter({ hasText: secondTitle })).toBeVisible();
     } finally {
@@ -208,13 +211,13 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
   });
 
   test("existing credit balance auto-covers the payment as paid_by_credit", async ({ page, context }) => {
-    await loginAsAdmin(context);
     const title = `E2E Urgent Credit ${randomUUID()}`;
     const member = await seedEligibleMember("E2E Urgent Credit Member");
+    await loginAsAdmin(context, member.cohortCode);
     await setUserBalance(member.email, 10000); // 100.00 THB credit
 
     try {
-      await page.goto("/admin/65/collections/new");
+      await page.goto(`/admin/${member.cohortCode}/collections/new`);
       await page.waitForLoadState("networkidle");
       await page.getByLabel("หัวข้อรายการ").fill(title);
       await page.getByLabel("เหตุผล").fill("E2E credit test reason");
@@ -224,7 +227,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
       await confirmDialog.getByRole("button", { name: "ยืนยันสร้างรายการ" }).click();
 
       // Creating bills every eligible member, then dev-compiles the detail route — see smoke.spec.ts.
-      await expect(page).toHaveURL(/\/admin\/collections\/[a-f0-9]+$/, { timeout: 30_000 });
+      await expect(page).toHaveURL(new RegExp(`/admin/${member.cohortCode}/collections/[a-f0-9]+$`), { timeout: 30_000 });
       const memberRow = page.locator("tbody tr").filter({ hasText: member.studentId });
       await expect(memberRow).toContainText("จ่ายด้วยเครดิต");
     } finally {

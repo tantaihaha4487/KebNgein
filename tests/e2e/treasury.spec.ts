@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
-import { connectE2eDb } from "./helpers/db";
+import { connectE2eDb, randomTestCohortCode } from "./helpers/db";
 import { loginAs } from "./helpers/login";
 
 /**
@@ -102,16 +102,18 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
     context,
   }) => {
     const title = `ค่าอุปกรณ์ ${randomUUID().slice(0, 8)}`;
+    const cohortCode = randomTestCohortCode();
 
     await loginAs(context, {
       email: `treasury-admin-${randomUUID()}@ubu.ac.th`,
       name: "Treasury Admin",
-      role: "admin",
+      isGroupAdmin: true,
+      cohortCode,
       status: "active",
     });
 
     try {
-      await page.goto("/admin/65/balance");
+      await page.goto(`/admin/${cohortCode}/balance`);
       await expect(page.getByRole("heading", { name: "ยอดเงินกลาง", level: 1 })).toBeVisible();
 
       await addExpense(page, { title, amountBaht: "1234.56", withReceipt: true });
@@ -139,15 +141,17 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
 
   test("an expense without a bill is allowed and shows no receipt link", async ({ page, context }) => {
     const title = `ค่าเดินทาง ${randomUUID().slice(0, 8)}`;
+    const cohortCode = randomTestCohortCode();
 
     await loginAs(context, {
       email: `treasury-admin-${randomUUID()}@ubu.ac.th`,
-      role: "admin",
+      isGroupAdmin: true,
+      cohortCode,
       status: "active",
     });
 
     try {
-      await page.goto("/admin/65/balance");
+      await page.goto(`/admin/${cohortCode}/balance`);
       await addExpense(page, { title, amountBaht: "80.00", withReceipt: false });
 
       const row = treasuryEntry(page, title);
@@ -163,15 +167,17 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
     context,
   }) => {
     const title = `ค่าจัดงาน ${randomUUID().slice(0, 8)}`;
+    const cohortCode = randomTestCohortCode();
 
     await loginAs(context, {
       email: `treasury-admin-${randomUUID()}@ubu.ac.th`,
-      role: "admin",
+      isGroupAdmin: true,
+      cohortCode,
       status: "active",
     });
 
     try {
-      await page.goto("/admin/65/balance");
+      await page.goto(`/admin/${cohortCode}/balance`);
       await addExpense(page, { title, amountBaht: "555.55", withReceipt: false });
 
       const row = treasuryEntry(page, title);
@@ -200,28 +206,30 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
 
   test("a member sees an expense and its bill without any admin controls", async ({ browser }) => {
     const title = `ค่าถ่ายเอกสาร ${randomUUID().slice(0, 8)}`;
+    const cohortCode = randomTestCohortCode();
     const adminContext = await browser.newContext();
     const memberContext = await browser.newContext();
 
     try {
       await loginAs(adminContext, {
         email: `treasury-admin-${randomUUID()}@ubu.ac.th`,
-        role: "admin",
+        isGroupAdmin: true,
+        cohortCode,
         status: "active",
       });
       const adminPage = await adminContext.newPage();
-      await adminPage.goto("/admin/65/balance");
+      await adminPage.goto(`/admin/${cohortCode}/balance`);
       await addExpense(adminPage, { title, amountBaht: "123.45", withReceipt: true });
       await expect(treasuryEntry(adminPage, title)).toBeVisible();
 
       await loginAs(memberContext, {
         email: `treasury-member-${randomUUID()}@ubu.ac.th`,
-        role: "member",
+        cohortCode,
         status: "active",
       });
       const memberPage = await memberContext.newPage();
       await memberPage.goto("/balance");
-      await expect(memberPage.getByRole("heading", { name: "ยอดเงินกลาง", level: 1 })).toBeVisible();
+      await expect(memberPage.getByRole("heading", { name: `ยอดเงินกลางรุ่น ${cohortCode}`, level: 1 })).toBeVisible();
 
       const memberRow = treasuryEntry(memberPage, title);
       await expect(memberRow).toBeVisible();
@@ -249,13 +257,14 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
   }) => {
     // DESIGN.md: a layout that breaks at 412px breaks CI. Entries use an in-flow card layout on
     // phones, so the page stays readable without forcing the member to discover a sideways table.
+    const cohortCode = randomTestCohortCode();
     await loginAs(context, {
       email: `treasury-member-${randomUUID()}@ubu.ac.th`,
-      role: "member",
       status: "active",
+      cohortCode,
     });
     await page.goto("/balance");
-    await expect(page.getByRole("heading", { name: "ยอดเงินกลาง", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: `ยอดเงินกลางรุ่น ${cohortCode}`, level: 1 })).toBeVisible();
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -265,12 +274,13 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
 
   test("a non-admin member cannot create a treasury entry through the API", async ({ context }) => {
     // The page hides the buttons, but the route is the actual boundary.
+    const cohortCode = randomTestCohortCode();
     await loginAs(context, {
       email: `treasury-member-${randomUUID()}@ubu.ac.th`,
-      role: "member",
       status: "active",
+      cohortCode,
     });
-    const response = await context.request.post("/api/admin/65/treasury/entries", {
+    const response = await context.request.post(`/api/admin/${cohortCode}/treasury/entries`, {
       multipart: { entryType: "expense", title: "ไม่ควรสำเร็จ", amountBaht: "10", occurredOn: "2026-07-01" },
       maxRedirects: 0,
     });
