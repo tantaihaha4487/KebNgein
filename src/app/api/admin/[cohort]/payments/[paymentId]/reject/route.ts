@@ -10,6 +10,7 @@ import { syncCollectionCompletion } from "@/lib/billing/collection-completion";
 import { writeAuditLog } from "@/lib/audit/log";
 import { enqueuePaymentRejectedNotice } from "@/lib/notifications/enqueue";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { acquireCollectionMutationLock, releaseCollectionMutationLock, renewCollectionMutationLock } from "@/lib/billing/collection-mutation-lock";
 
 const rejectBody = z.object({
   slipSubmissionId: z.string().regex(/^[a-f\d]{24}$/i),
@@ -44,6 +45,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
   if (!payment) {
     return NextResponse.json({ error: "ไม่พบรายการที่ต้องตรวจสอบ" }, { status: 404 });
   }
+  const collectionState = await CollectionModel.findOne(
+    { _id: payment.collectionId, groupId },
+    { status: 1 }
+  ).lean();
+  if (collectionState?.status === "cancelled") {
+    return NextResponse.json({ error: "รายการนี้ถูกยกเลิกแล้ว ไม่สามารถตรวจสอบหรือเปลี่ยนสถานะได้" }, { status: 409 });
+  }
   if (payment.status !== "pending_review") {
     return NextResponse.json({ error: "รายการนี้ไม่ได้อยู่ในสถานะรอตรวจสอบ" }, { status: 400 });
   }
@@ -53,6 +61,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
   const parsed = rejectBody.safeParse(bodyRead.value);
   if (!parsed.success) return NextResponse.json({ error: "ข้อมูลการตรวจสลิปไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่" }, { status: 400 });
   const { rejectionReason, slipSubmissionId } = parsed.data;
+
+  const lock = await acquireCollectionMutationLock({ collectionId: payment.collectionId, groupId, mode: "payment" });
+  if (!lock.ok) return NextResponse.json({ error: lock.error }, { status: lock.status });
+  try {
+    if (!await renewCollectionMutationLock({ collectionId: payment.collectionId, groupId, token: lock.token })) {
+      return NextResponse.json({ error: "รายการนี้เพิ่งถูกยกเลิกหรืออัปเดต กรุณารีเฟรชหน้า" }, { status: 409 });
+    }
 
   // Same conditional transition as approve: whichever of the two lands first owns the outcome, so
   // a concurrent approve/reject can't leave the ledger credit from one and the rejection email
@@ -115,5 +130,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
     });
   }
 
-  return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true });
+  } finally {
+    await releaseCollectionMutationLock({ collectionId: payment.collectionId, groupId, token: lock.token });
+  }
 }

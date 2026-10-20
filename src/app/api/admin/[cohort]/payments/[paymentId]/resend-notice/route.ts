@@ -7,6 +7,7 @@ import { CollectionModel, PaymentModel, UserModel } from "@/lib/db/models";
 import { enqueueManualResend } from "@/lib/notifications/enqueue";
 import { writeAuditLog } from "@/lib/audit/log";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { acquireCollectionMutationLock, releaseCollectionMutationLock, renewCollectionMutationLock } from "@/lib/billing/collection-mutation-lock";
 
 /** Rebuilds and queues the editable collection notice from current payment/collection data. */
 export async function POST(request: Request, { params }: { params: Promise<{ cohort: string; paymentId: string }> }) {
@@ -39,12 +40,22 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
     CollectionModel.findOne({ _id: payment.collectionId, groupId }).lean(),
     UserModel.findOne({ _id: payment.userId, groupId }, { name: 1, email: 1 }).lean(),
   ]);
+  if (collection?.status === "cancelled") {
+    return NextResponse.json({ error: "รายการนี้ถูกยกเลิกแล้ว ไม่สามารถส่งอีเมลแจ้งเตือนได้" }, { status: 409 });
+  }
   if (!collection || !member) {
     return NextResponse.json({ error: "ไม่พบข้อมูลสมาชิกหรือรายการเก็บเงิน" }, { status: 404 });
   }
   if (!member.email) {
     return NextResponse.json({ error: "สมาชิกไม่มีอีเมลสำหรับรับแจ้งเตือน" }, { status: 400 });
   }
+
+  const lock = await acquireCollectionMutationLock({ collectionId: collection._id, groupId, mode: "payment" });
+  if (!lock.ok) return NextResponse.json({ error: lock.error }, { status: lock.status });
+  try {
+    if (!await renewCollectionMutationLock({ collectionId: collection._id, groupId, token: lock.token })) {
+      return NextResponse.json({ error: "รายการนี้เพิ่งถูกยกเลิกหรืออัปเดต กรุณารีเฟรชหน้า" }, { status: 409 });
+    }
 
   const snapshotMember = collection.memberSnapshot.find(
     (candidate) => String(candidate.studentRecordId) === String(payment.studentRecordId)
@@ -80,5 +91,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
     metadata: { recipientEmail: member.email },
   });
 
-  return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true });
+  } finally {
+    await releaseCollectionMutationLock({ collectionId: collection._id, groupId, token: lock.token });
+  }
 }

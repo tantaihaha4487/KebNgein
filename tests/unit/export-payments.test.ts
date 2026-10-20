@@ -62,6 +62,12 @@ describe("buildPaymentsCsv", () => {
     assert.equal(row, "65000000001,500.00");
   });
 
+  test("marks a cancelled collection explicitly in its CSV row", () => {
+    const csv = buildPaymentsCsv([makeRow({ collectionStatus: "cancelled", status: "unpaid" })], ["collectionStatus", "status"]);
+    assert.equal(csv.split("\r\n")[0], "สถานะรายการ,สถานะการจ่าย");
+    assert.equal(csv.split("\r\n")[1], "ยกเลิกแล้ว,ยังไม่จ่าย");
+  });
+
   test("quotes and escapes fields containing commas or quotes (RFC4180)", () => {
     const row = makeRow({ studentRecordFullName: `สมชาย, "ใจดี"` });
     const csv = buildPaymentsCsv([row], ["studentRecordFullName"]);

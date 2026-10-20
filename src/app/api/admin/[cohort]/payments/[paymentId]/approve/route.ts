@@ -6,6 +6,7 @@ import { AuthorizationError } from "@/lib/auth/session";
 import { requireCohortAdminForRoute } from "@/lib/auth/cohort-route";
 import { dbConnect } from "@/lib/db/connect";
 import { PaymentModel } from "@/lib/db/models";
+import { acquireCollectionMutationLock, releaseCollectionMutationLock, renewCollectionMutationLock } from "@/lib/billing/collection-mutation-lock";
 import { isValidPositiveAmountBaht, bahtToSatang } from "@/lib/validation/amount";
 import { approvePayment } from "@/lib/billing/approve-payment";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
@@ -50,18 +51,28 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
   if (!parsed.success) return NextResponse.json({ error: "ข้อมูลการตรวจสลิปไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่" }, { status: 400 });
   const body = parsed.data;
   await dbConnect();
-  if (!await PaymentModel.exists({ _id: paymentId, groupId })) {
+  const payment = await PaymentModel.findOne({ _id: paymentId, groupId }, { collectionId: 1 }).lean();
+  if (!payment) {
     return NextResponse.json({ error: "ไม่พบรายการที่ต้องตรวจสอบ" }, { status: 404 });
   }
-  const result = await approvePayment({
-    paymentId,
-    groupId,
-    expectedSlipSubmissionId: body.slipSubmissionId,
-    paidAmountSatang: bahtToSatang(body.paidAmountBaht),
-    note: body.note,
-    correctedOcr: body.correctedOcr,
-    admin,
-  });
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-  return NextResponse.json({ ok: true });
+  const lock = await acquireCollectionMutationLock({ collectionId: payment.collectionId, groupId, mode: "payment" });
+  if (!lock.ok) return NextResponse.json({ error: lock.error }, { status: lock.status });
+  try {
+    if (!await renewCollectionMutationLock({ collectionId: payment.collectionId, groupId, token: lock.token })) {
+      return NextResponse.json({ error: "รายการนี้เพิ่งถูกยกเลิกหรืออัปเดต กรุณารีเฟรชหน้า" }, { status: 409 });
+    }
+    const result = await approvePayment({
+      paymentId,
+      groupId,
+      expectedSlipSubmissionId: body.slipSubmissionId,
+      paidAmountSatang: bahtToSatang(body.paidAmountBaht),
+      note: body.note,
+      correctedOcr: body.correctedOcr,
+      admin,
+    });
+    if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+    return NextResponse.json({ ok: true });
+  } finally {
+    await releaseCollectionMutationLock({ collectionId: payment.collectionId, groupId, token: lock.token });
+  }
 }

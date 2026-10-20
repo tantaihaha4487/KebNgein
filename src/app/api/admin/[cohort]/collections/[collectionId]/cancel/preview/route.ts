@@ -1,0 +1,40 @@
+import { NextResponse } from "next/server";
+import mongoose from "mongoose";
+import { AuthorizationError } from "@/lib/auth/session";
+import { requireCohortAdminForRoute } from "@/lib/auth/cohort-route";
+import { dbConnect } from "@/lib/db/connect";
+import { CollectionModel } from "@/lib/db/models";
+import { collectionMutationAccessStatus } from "@/lib/billing/collection-admin-access";
+import { CollectionOperationError, getCancellationPreview } from "@/lib/billing/edit-cancel-collection";
+import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+
+export async function GET(request: Request, { params }: { params: Promise<{ cohort: string; collectionId: string }> }) {
+  const crossSite = rejectCrossSiteRequest(request);
+  if (crossSite) return crossSite;
+
+  let admin;
+  let groupId: string;
+  try {
+    const context = await requireCohortAdminForRoute(params);
+    admin = context.user;
+    groupId = context.groupId;
+  } catch (error) {
+    if (error instanceof AuthorizationError) return NextResponse.json({ error: error.message }, { status: error.status });
+    throw error;
+  }
+
+  const { collectionId } = await params;
+  if (!mongoose.isValidObjectId(collectionId)) return NextResponse.json({ error: "ไม่พบรายการเก็บเงิน" }, { status: 404 });
+  await dbConnect();
+  const collection = await CollectionModel.findOne({ _id: collectionId, groupId }).lean();
+  if (!collection) return NextResponse.json({ error: "ไม่พบรายการเก็บเงิน" }, { status: 404 });
+  if (collectionMutationAccessStatus(collection, Boolean(admin.isSuperAdmin)) === 403) {
+    return NextResponse.json({ error: "รายการข้ามรุ่นนี้ยกเลิกได้เฉพาะ Super admin" }, { status: 403 });
+  }
+  try {
+    return NextResponse.json(await getCancellationPreview({ collectionId, groupId }));
+  } catch (error) {
+    if (error instanceof CollectionOperationError) return NextResponse.json({ error: error.message }, { status: error.status });
+    throw error;
+  }
+}

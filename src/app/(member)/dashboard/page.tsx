@@ -5,7 +5,7 @@ import { requireActiveMemberPage } from "@/lib/auth/page-session";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MoneyAmount } from "@/components/ui/money-amount";
-import { PaymentStatusBadge } from "@/components/ui/status-badge";
+import { CollectionStatusBadge, PaymentStatusBadge } from "@/components/ui/status-badge";
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import { FadeIn } from "@/components/motion/fade-in";
 import { StaggerItem, StaggerList } from "@/components/motion/stagger";
@@ -18,12 +18,13 @@ import { getTreasurySummary } from "@/lib/treasury/summary";
 import { getCohortById } from "@/lib/cohorts";
 import { formatCohortFundLabel } from "@/components/member/fund-label";
 import { cn } from "@/lib/utils";
-import type { BalanceSourceType, PaymentStatus } from "@/lib/constants";
+import type { BalanceSourceType, CollectionStatus, PaymentStatus } from "@/lib/constants";
 
 const SOURCE_TYPE_LABELS: Record<BalanceSourceType, string> = {
   overpayment: "จ่ายเกิน",
   underpayment: "จ่ายขาด",
   credit_applied: "ใช้ยอดคงเหลือ",
+  collection_cancelled: "คืนยอดจากรายการที่ยกเลิก",
   admin_adjustment: "แอดมินปรับยอด",
 };
 
@@ -44,7 +45,7 @@ export default async function MemberDashboardPage() {
 
   const collections = await CollectionModel.find(
     { _id: { $in: payments.map((p) => p.collectionId) }, groupId: user.groupId },
-    { title: 1, dueDate: 1 }
+    { title: 1, dueDate: 1, status: 1 }
   ).lean();
   const collectionById = new Map(collections.map((c) => [String(c._id), c]));
 
@@ -58,17 +59,19 @@ export default async function MemberDashboardPage() {
         title: collection?.title ?? "-",
         dueDate,
         status,
+        collectionStatus: (collection?.status ?? "active") as CollectionStatus,
         netAmountDueSatang: payment.netAmountDueSatang,
       };
     })
     .sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime());
 
-  const actionable = rows.filter((r) => r.status === "unpaid" || r.status === "rejected");
+  const actionable = rows.filter((r) => r.collectionStatus !== "cancelled" && (r.status === "unpaid" || r.status === "rejected"));
   const totalOwedSatang = actionable.reduce((sum, r) => sum + r.netAmountDueSatang, 0);
   const overdueCount = actionable.filter((r) => isOverdue(r.status, r.dueDate)).length;
-  const pendingReview = rows.filter((r) => r.status === "pending_review");
+  const pendingReview = rows.filter((r) => r.collectionStatus !== "cancelled" && r.status === "pending_review");
+  const cancelledRows = rows.filter((r) => r.collectionStatus === "cancelled");
   const paidHistory = rows
-    .filter((r) => r.status === "paid" || r.status === "paid_by_credit")
+    .filter((r) => r.collectionStatus !== "cancelled" && (r.status === "paid" || r.status === "paid_by_credit"))
     .sort((a, b) => b.dueDate.getTime() - a.dueDate.getTime());
 
   return (
@@ -150,6 +153,24 @@ export default async function MemberDashboardPage() {
                   <StaggerItem key={row.id}>
                     <PaymentRow row={row} />
                   </StaggerItem>
+                ))}
+              </StaggerList>
+            </CardContent>
+          </Card>
+        </FadeIn>
+      )}
+
+      {cancelledRows.length > 0 && (
+        <FadeIn delay={0.18}>
+          <Card>
+            <CardHeader>
+              <CardTitle>รายการที่ยกเลิกแล้ว</CardTitle>
+              <CardDescription>รายการเหล่านี้ไม่รวมในยอดค้างหรือจำนวนรายการเกินกำหนด</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <StaggerList className="gap-2">
+                {cancelledRows.map((row) => (
+                  <StaggerItem key={row.id}><PaymentRow row={row} /></StaggerItem>
                 ))}
               </StaggerList>
             </CardContent>
@@ -280,6 +301,7 @@ function PaymentRow({
     title: string;
     dueDate: Date;
     status: PaymentStatus;
+    collectionStatus: CollectionStatus;
     netAmountDueSatang: number;
   };
 }) {
@@ -292,13 +314,15 @@ function PaymentRow({
         <span className="flex min-w-0 flex-col items-start gap-1 text-left">
           <span className="w-full min-w-0 truncate text-body-sm font-medium text-foreground">{row.title}</span>
           <span className="text-caption text-subtle-foreground">
-            ครบกำหนด {formatDateTime(row.dueDate)}
+            {row.collectionStatus === "cancelled" ? "รายการนี้ถูกยกเลิกแล้ว" : `ครบกำหนด ${formatDateTime(row.dueDate)}`}
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-3">
           <span className="flex flex-col items-end gap-1">
             <MoneyAmount satang={row.netAmountDueSatang} className="text-body-sm font-medium text-foreground" />
-            <PaymentStatusBadge status={row.status} dueDate={row.dueDate} />
+            {row.collectionStatus === "cancelled"
+              ? <CollectionStatusBadge status="cancelled" />
+              : <PaymentStatusBadge status={row.status} dueDate={row.dueDate} />}
           </span>
           <ChevronRightIcon className="size-4 text-subtle-foreground" aria-hidden />
         </span>

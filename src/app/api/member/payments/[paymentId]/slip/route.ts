@@ -14,6 +14,7 @@ import { enqueueAdminSlipSubmittedNotice } from "@/lib/notifications/enqueue";
 import { getCohortById } from "@/lib/cohorts";
 import { SLIP_MAX_SIZE_BYTES, SLIP_MAX_SIZE_MB } from "@/lib/constants";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { acquireCollectionMutationLock, releaseCollectionMutationLock, renewCollectionMutationLock } from "@/lib/billing/collection-mutation-lock";
 
 /** Requirement §16.4/§16.5/§16.6: member submits a slip (image + paid amount + optional note + client-side OCR fields). */
 export async function POST(request: Request, { params }: { params: Promise<{ paymentId: string }> }) {
@@ -41,6 +42,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   if (!payment) {
     return NextResponse.json({ error: "ไม่พบรายการที่ต้องชำระ" }, { status: 404 });
   }
+
+  const collection = await CollectionModel.findOne(
+    { _id: payment.collectionId, groupId: payment.groupId },
+    { title: 1, status: 1 }
+  ).lean();
+  if (!collection) return NextResponse.json({ error: "ไม่พบรายการที่ต้องชำระ" }, { status: 404 });
+  if (collection.status === "cancelled") {
+    return NextResponse.json({ error: "รายการนี้ถูกยกเลิกแล้ว ไม่สามารถส่งหรือแทนที่สลิปได้" }, { status: 409 });
+  }
+  const lock = await acquireCollectionMutationLock({ collectionId: payment.collectionId, groupId: payment.groupId, mode: "payment" });
+  if (!lock.ok) return NextResponse.json({ error: lock.error }, { status: lock.status });
+
+  try {
 
   if (payment.balanceInitializationPending) {
     return NextResponse.json({ error: "กำลังตั้งยอดเรียกเก็บเงิน กรุณารีเฟรชแล้วลองใหม่" }, { status: 409 });
@@ -113,6 +127,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
     ocrExtractedReceiverText: ocrReceiverText,
   });
 
+  if (!await renewCollectionMutationLock({ collectionId: payment.collectionId, groupId: payment.groupId, token: lock.token })) {
+    await SlipSubmissionModel.deleteOne({ _id: slipSubmission._id });
+    try {
+      await deleteSlipFile(gridfsFileId);
+    } catch {
+      // A cleanup failure leaves only an unreachable file; no payment was changed.
+    }
+    return NextResponse.json({ error: "รายการนี้เพิ่งถูกยกเลิกหรืออัปเดต กรุณารีเฟรชหน้า" }, { status: 409 });
+  }
+
   const updatedPayment = await PaymentModel.findOneAndUpdate(
     {
       _id: payment._id,
@@ -180,7 +204,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
     },
   });
 
-  const collection = await CollectionModel.findOne({ _id: updatedPayment.collectionId, groupId: payment.groupId }, { title: 1 }).lean();
   const cohort = await getCohortById(payment.groupId);
   const appUrl = process.env.APP_URL ?? "";
   await enqueueAdminSlipSubmittedNotice({
@@ -196,6 +219,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   });
 
   return NextResponse.json({ ok: true, slipSubmissionId: String(slipSubmission._id), duplicateWarning });
+  } finally {
+    await releaseCollectionMutationLock({ collectionId: payment.collectionId, groupId: payment.groupId, token: lock.token });
+  }
 }
 
 function readOptionalString(value: FormDataEntryValue | null, maxLength: number): string | null {

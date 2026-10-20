@@ -19,8 +19,13 @@ export async function notifyCreditAvailable(userId: Types.ObjectId | string, opt
     const user = await UserModel.findById(userId, { email: 1, name: 1, balanceSatang: 1, status: 1, groupId: 1 }).lean();
     if (!user || user.status !== "active" || user.balanceSatang <= 0 || !user.groupId) return;
 
+    const availableCollectionIds = await CollectionModel.find(
+      { groupId: user.groupId, status: { $ne: "cancelled" } },
+      { _id: 1 }
+    ).lean();
+    if (availableCollectionIds.length === 0) return;
     const openPayments = await PaymentModel.find(
-      { groupId: user.groupId, userId, status: { $in: ["unpaid", "rejected"] }, netAmountDueSatang: { $gt: 0 } },
+      { groupId: user.groupId, userId, collectionId: { $in: availableCollectionIds.map((collection) => collection._id) }, status: { $in: ["unpaid", "rejected"] }, netAmountDueSatang: { $gt: 0 } },
       { collectionId: 1, netAmountDueSatang: 1 }
     )
       .sort({ createdAt: 1 })

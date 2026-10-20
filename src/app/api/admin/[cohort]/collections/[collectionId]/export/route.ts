@@ -116,12 +116,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ coho
       studentRecordFullName: studentRecord?.fullName ?? "",
       email: user?.email ?? "",
       collectionTitle: collection.title,
+      collectionStatus: collection.status as PaymentExportRow["collectionStatus"],
       originalAmountSatang: payment.originalAmountSatang,
       balanceAppliedSatang: payment.balanceAppliedSatang,
       netAmountDueSatang: payment.netAmountDueSatang,
       paidAmountSatang: payment.paidAmountSatang,
       resultingBalanceSatang: lastLedgerBalanceByPaymentId.get(String(payment._id)) ?? null,
-      status: getDisplayPaymentStatus(payment.status as PaymentStatus, collection.dueDate),
+      status: collection.status === "cancelled"
+        ? payment.status as PaymentStatus
+        : getDisplayPaymentStatus(payment.status as PaymentStatus, collection.dueDate),
       dueDate: collection.dueDate,
       submittedAt: slip?.createdAt ?? null,
       reviewedAt: payment.reviewedAt ?? null,
