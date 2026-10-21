@@ -88,7 +88,7 @@ export default async function AdminCollectionDetailPage({
           ? [{ href: "/admin", label: "ทุกรุ่น" }, { href: `/admin/${cohortCode}/collections`, label: "รายการเก็บเงิน" }]
           : [{ href: `/admin/${cohortCode}/collections`, label: "รายการเก็บเงิน" }]}
         title={collection.title}
-        description={collection.reason ?? `เฉพาะรุ่น ${cohortCode}`}
+        description={collection.reason || undefined}
         meta={(
           <>
             <CollectionStatusBadge status={collection.status as CollectionStatus} />
@@ -143,7 +143,6 @@ export default async function AdminCollectionDetailPage({
         elevated
         label="สรุปรายการ"
         columns={4}
-        caption={`เฉพาะรุ่น ${cohortCode}`}
         items={[
           { label: "จำนวนเงิน/คน", value: <MoneyAmount satang={collection.amountPerMemberSatang} className="text-h2" /> },
           { label: "ครบกำหนด", value: <span className="text-body-sm font-medium">{formatDateTime(collection.dueDate)}</span> },
@@ -154,7 +153,7 @@ export default async function AdminCollectionDetailPage({
 
       {collectionChartData && <CollectionPaymentTimeline data={collectionChartData} />}
 
-      <DataPanel title="รายการจ่ายเงิน" count={payments.length} description="ยอดเครดิตและยอดค้างแสดงแยกกันในแต่ละรายการ" footer={`เฉพาะรุ่น ${cohortCode}`}>
+      <DataPanel title="รายการจ่ายเงิน" count={payments.length} description="ยอดเครดิตและยอดค้างแสดงแยกกันในแต่ละรายการ">
         {payments.length === 0 ? (
           <EmptyState icon={ReceiptTextIcon} title="ยังไม่มีรายการจ่ายเงิน" description="รายชื่อสมาชิกและสถานะการจ่ายจะแสดงที่นี่" />
         ) : (

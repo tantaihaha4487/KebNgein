@@ -11,7 +11,6 @@ import { CohortBadge } from "@/components/cohort/cohort-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { UserStatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { dbConnect } from "@/lib/db/connect";
 import { CohortGroupModel, UserModel } from "@/lib/db/models";
@@ -34,7 +33,6 @@ export default async function SystemPendingPage() {
       <AdminPageHeader
         scope={{ kind: "system" }}
         title="คิวผู้ใช้รอตรวจสอบ"
-        description={`${users.length.toLocaleString("th-TH")} คำขอ · เรียงจากส่งก่อน`}
       />
       <DataPanel
         title="รายการรออนุมัติ"
@@ -56,7 +54,6 @@ export default async function SystemPendingPage() {
                     <TableHead>รหัสที่ส่งมา</TableHead>
                     <TableHead>รุ่นที่คาดหมาย</TableHead>
                     <TableHead>ส่งเมื่อ</TableHead>
-                    <TableHead>สถานะ</TableHead>
                     <TableHead className="text-right">ดำเนินการ</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -79,7 +76,6 @@ export default async function SystemPendingPage() {
                         <TableCell className="font-mono text-body-sm">{submitted || "ยังไม่ได้ส่ง"}</TableCell>
                         <TableCell>{cohort ? <CohortBadge cohort={cohort} currentAcademicYear={settings.currentAcademicYear} /> : <MissingCohort code={code} />}</TableCell>
                         <TableCell className="whitespace-nowrap text-body-sm text-subtle-foreground">{formatDateTime(user.createdAt)}</TableCell>
-                        <TableCell><UserStatusBadge status="pending" /></TableCell>
                         <TableCell className="w-48">
                           <div className="flex flex-col items-end gap-2">
                             <ApproveUserDialog userId={String(user._id)} userName={user.name} defaultStudentId={submitted} triggerClassName="w-full" />
@@ -111,7 +107,6 @@ export default async function SystemPendingPage() {
                         <span>ส่งเมื่อ {formatDateTime(user.createdAt)}</span>
                       </div>
                     )}
-                    status={<UserStatusBadge status="pending" />}
                   >
                     <div className="flex flex-col gap-2">
                       <ApproveUserDialog userId={String(user._id)} userName={user.name} defaultStudentId={submitted} triggerClassName="w-full" />

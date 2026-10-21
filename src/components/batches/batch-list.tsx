@@ -28,7 +28,7 @@ export type BatchListRow = {
 
 export function BatchList({ batches }: { batches: BatchListRow[]; currentAcademicYear: number }) {
   return (
-    <DataPanel title="ชุดรายการ" count={batches.length} description="แต่ละชุดสร้างรายการเก็บเงินแยกในแต่ละรุ่น">
+    <DataPanel title="ชุดรายการ" count={batches.length}>
       {batches.length === 0 ? (
         <div className="px-4 pb-5 sm:px-6">
           <EmptyState

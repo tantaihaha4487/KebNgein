@@ -579,18 +579,19 @@ there was rejected: the admin shell is a top bar. This section is the durable su
 Import shared pieces directly from `src/components/admin-ui/`:
 
 - `AdminPage` supplies a container-query page at `max-w-6xl`, or `max-w-3xl` for a form.
-  `AdminPageHeader` puts ancestor crumbs above the title (`ทุกรุ่น › [ScopeChip]` on cohort
-  pages, a back crumb such as `‹ รายการข้ามรุ่น` on system pages). System pages show no
-  scope chip, because the top bar already names the scope. Archived cohort notices sit
-  directly below the header.
+  `AdminPageHeader` puts ancestor crumbs above the title (`ทุกรุ่น ›` on cohort pages, a
+  back crumb such as `‹ รายการข้ามรุ่น` on system pages). The top bar owns cohort scope;
+  page content does not repeat the cohort name. Archived cohort notices sit directly below
+  the header.
 - `CohortMonogram` uses the cohort's two-digit code as a recurring scope mark. Active
   marks use the pale navy tint; archived marks use muted neutrals. A system-scope mark uses
   `Layers3Icon` instead of a fabricated cohort code. In lists, use `CohortName`
   (monogram, label, and quieter nickname line) rather than a bordered badge next to a
   monogram, which repeats the code.
 - `StatStrip` groups related measures with one-pixel hairlines and accepts a specific
-  accessible `label` (default `สรุปตัวเลข`); `WorkQueue` makes each
-  pending task a labelled link with its count and optional cohort mark; `DataPanel`
+  accessible `label` (default `สรุปตัวเลข`); `WorkQueue` makes each pending task a labelled
+  link with its count and optional cohort mark. Keep its description only when it adds an
+  action fact; `DataPanel`
   groups tables, forms, or disclosures under a heading and optional footer. Each panel
   stays flat by default. A screen may elevate only its single answer surface with
   `shadow-md`.
@@ -613,12 +614,12 @@ Import shared pieces directly from `src/components/admin-ui/`:
 ### System overview and money scope
 
 `/admin` is a system-scope cohort ledger, and the ledger is the page's elevated surface.
-When nothing is pending, the queue collapses to one quiet success line. Otherwise a
-`WorkQueue` lists pending user requests and active cohorts with slips to review; each cohort task uses its full cohort
-label as the description beneath the concise task label. The active cohort ledger shows one row
-per cohort with member, collection, pending-slip, outstanding, and central-fund figures;
-the archived disclosure reuses that row pattern with muted scope marks. On narrow
-containers, rows become tappable `RowCard`s.
+When no user request is pending, the queue collapses to one quiet success line. Otherwise
+the `WorkQueue` lists system-wide user requests; cohort slip counts live in the ledger's
+highlighted pending-slip column. The active cohort ledger shows one row per cohort with
+member, collection, pending-slip, outstanding, and central-fund figures; the archived
+disclosure reuses that row pattern with muted scope marks and no repeated state badge. On
+narrow containers, rows become tappable `RowCard`s.
 
 Every financial value stays inside its cohort's own row and uses `MoneyAmount` from
 integer satang. The overview has no cross-cohort money total. Its panel footer states

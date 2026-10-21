@@ -23,7 +23,7 @@ const sources = [
   { key: "manual", label: "รายรับที่บันทึกเอง", color: "var(--chart-3)" },
 ] as const;
 
-export function IncomeSourceDonut({ breakdown }: { breakdown: IncomeSourceBreakdown }) {
+export function IncomeSourceDonut({ breakdown, showDescription = true }: { breakdown: IncomeSourceBreakdown; showDescription?: boolean }) {
   const animation = useChartAnimation();
   const values = {
     opening: Math.max(0, breakdown.openingBalanceSatang),
@@ -44,7 +44,7 @@ export function IncomeSourceDonut({ breakdown }: { breakdown: IncomeSourceBreakd
     <Card className="min-w-0">
       <CardHeader>
         <CardTitle>ที่มาของรายรับ</CardTitle>
-        <CardDescription>สัดส่วนจากยอดยกมา เงินสมาชิก และรายรับที่บันทึกเอง</CardDescription>
+        {showDescription && <CardDescription>สัดส่วนจากยอดยกมา เงินสมาชิก และรายรับที่บันทึกเอง</CardDescription>}
       </CardHeader>
       <CardContent className="@container grid gap-4">
         <ChartFigure

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ChevronLeftIcon } from "lucide-react";
 import { ArchivedCohortBanner } from "@/components/cohort/archived-cohort-banner";
-import { ScopeChip } from "@/components/admin-ui/scope-chip";
 import type { AdminScope } from "@/components/admin-ui/scope";
 import { cn } from "@/lib/utils";
 
@@ -27,8 +26,8 @@ export function AdminPageHeader({
   return (
     <>
       <header className={cn("flex min-w-0 flex-col gap-4", className)}>
-        {/* Crumbs are ancestors (ทุกรุ่น › รุ่น 60, รายการข้ามรุ่น › …). System pages skip the chip: the top bar already names the scope. */}
-        {(scope.kind === "cohort" || crumbs.length > 0) && (
+        {/* The top bar owns cohort scope; crumbs show only the path back to an ancestor. */}
+        {crumbs.length > 0 && (
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             {crumbs.map((crumb, index) => (
               <span key={`${crumb.href}:${crumb.label}`} className="flex min-w-0 items-center gap-2">
@@ -36,7 +35,6 @@ export function AdminPageHeader({
                 {(scope.kind === "cohort" || index < crumbs.length - 1) && <span aria-hidden="true" className="text-subtle-foreground">›</span>}
               </span>
             ))}
-            {scope.kind === "cohort" && <ScopeChip scope={scope} />}
           </div>
         )}
         <div className="grid items-end gap-4 @2xl/page:grid-cols-[minmax(0,1fr)_auto]">

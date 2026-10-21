@@ -110,7 +110,6 @@ export default async function AdminNotificationsPage({
         scope={scope}
         crumbs={user.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
         title="บันทึกการแจ้งเตือน"
-        description={`เฉพาะรุ่น ${cohort.cohortCode} · แสดง ${jobs.length} รายการล่าสุด`}
         actions={(
           <form action={`/api/admin/${cohortCode}/notifications/process`} method="POST">
             <Button type="submit" variant="outline">ประมวลผลคิวตอนนี้</Button>
@@ -132,7 +131,6 @@ export default async function AdminNotificationsPage({
         count={jobs.length}
         description="รายการที่ล้มเหลวหลังส่งครบ 3 ครั้งสามารถลองส่งใหม่ได้"
         toolbar={filterToolbar}
-        footer={`เฉพาะรุ่น ${cohort.cohortCode}`}
       >
         {jobs.length === 0 ? (
           <EmptyState icon={MailIcon} title="ไม่พบรายการแจ้งเตือน" description="ยังไม่มีรายการในสถานะนี้" />

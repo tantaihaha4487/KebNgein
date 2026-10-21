@@ -64,7 +64,7 @@ export function SystemSettingsForm({ initial }: { initial: SystemSettingValues }
 
   return (
     <div className="flex flex-col gap-6 pb-24">
-      <DataPanel title="บริการของระบบ" description="เปิดหรือปิดบริการที่ทำงานร่วมกันทุกรุ่น">
+      <DataPanel title="บริการของระบบ">
         {fields.map((field) => <SettingRow key={field.key} label={field.label} description={field.description} control={<Switch checked={values[field.key]} onCheckedChange={(checked) => change(field.key, checked)} aria-label={field.label} />} className="border-t border-border first:border-t-0" />)}
       </DataPanel>
 

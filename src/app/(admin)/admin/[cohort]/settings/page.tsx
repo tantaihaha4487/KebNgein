@@ -42,7 +42,7 @@ export default async function AdminSettingsPage({ params }: { params: Promise<{ 
       <AdminPageHeader
         scope={scope}
         title="ตั้งค่ารุ่น"
-        description={`มีผลเฉพาะรุ่น ${cohort.cohortCode} · บันทึกประวัติการเปลี่ยนแปลง`}
+        description="บันทึกประวัติการเปลี่ยนแปลง"
       />
       <SettingsForm initial={initial} cohortCode={cohortCode} />
     </AdminPage>

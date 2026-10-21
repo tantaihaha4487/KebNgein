@@ -47,7 +47,6 @@ export default async function AdminBalancePage({ params }: { params: Promise<{ c
         scope={scope}
         crumbs={user.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
         title="ยอดเงินกลาง"
-        description={`เฉพาะรุ่น ${cohort.cohortCode} · จัดการเงินกองกลางและบันทึกที่มาของรายรับรายจ่าย`}
         actions={(
           <>
             <AddTreasuryEntryDialog entryType="income" cohortCode={cohortCode} />
@@ -62,8 +61,8 @@ export default async function AdminBalancePage({ params }: { params: Promise<{ c
 
       <FadeIn delay={0.05}>
         <section className="grid min-w-0 gap-6 @4xl/page:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-          <TreasuryTrendChart points={monthlySeries} />
-          <IncomeSourceDonut breakdown={summary} />
+          <TreasuryTrendChart points={monthlySeries} showDescription={false} />
+          <IncomeSourceDonut breakdown={summary} showDescription={false} />
         </section>
       </FadeIn>
 
@@ -72,7 +71,7 @@ export default async function AdminBalancePage({ params }: { params: Promise<{ c
           title="รายการกองกลาง"
           count={rows.length}
           description="รายการที่ยกเลิกแล้วจะแสดงไว้เพื่อความโปร่งใส แต่ไม่รวมในยอดรวม"
-          footer={`เฉพาะรุ่น ${cohort.cohortCode} · แสดง ${rows.length} รายการล่าสุด`}
+          footer={`แสดง ${rows.length} รายการล่าสุด`}
         >
           <TreasuryEntryTable entries={rows} canManage cohortCode={cohortCode} />
         </DataPanel>

@@ -128,8 +128,7 @@ export default async function AdminMembersPage({
       <AdminPageHeader
         scope={scope}
         crumbs={admin.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
-        title={`สมาชิกในรุ่น ${cohort.cohortCode}`}
-        description={`เฉพาะรุ่น ${cohort.cohortCode} · สมาชิกและยอดคงเหลือ`}
+        title="สมาชิก"
       />
 
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{ERROR_MESSAGES[error] ?? "เกิดข้อผิดพลาด กรุณาลองใหม่"}</AlertDescription></Alert>}
@@ -183,7 +182,6 @@ export default async function AdminMembersPage({
         description={searchQuery
           ? `ผลการค้นหา “${searchQuery}” · พบ ${memberRows.length.toLocaleString("th-TH")} จาก ${totalMemberCount.toLocaleString("th-TH")} คน`
           : "ยอดคงเหลือแสดงแยกตามสมาชิก ค่าบวกคือเครดิตและค่าลบคือยอดค้าง"}
-        footer={`เฉพาะรุ่น ${cohort.cohortCode}`}
       >
         {memberRows.length === 0 ? (
           <EmptyState

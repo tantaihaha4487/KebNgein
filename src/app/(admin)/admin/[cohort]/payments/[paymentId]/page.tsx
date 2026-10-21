@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import mongoose from "mongoose";
 import Link from "next/link";
 import { ExternalLinkIcon, InfoIcon, TriangleAlertIcon } from "lucide-react";
-import { CollectionStatusBadge, PaymentStatusBadge } from "@/components/ui/status-badge";
+import { PaymentStatusBadge } from "@/components/ui/status-badge";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -85,7 +85,6 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
               {collection.status === "cancelled" && (
                 <Alert role="status" className="border-destructive/30 bg-destructive/[0.06]">
                   <AlertDescription className="flex flex-col gap-2 text-destructive-hover">
-                    <CollectionStatusBadge status="cancelled" />
                     <span>รายการนี้ถูกยกเลิกและถูกแช่แข็ง จึงไม่สามารถอนุมัติ ปฏิเสธ หรือส่งแจ้งเตือนซ้ำได้</span>
                   </AlertDescription>
                 </Alert>
@@ -126,12 +125,12 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
             </div>
           </DataPanel>
 
-          <DataPanel
+          {collection.status !== "cancelled" && <DataPanel
             title="การตัดสินใจ"
             className="order-3 @4xl/page:order-none"
           >
             <div className="flex flex-col gap-4 p-4 sm:p-6">
-              {collection.status !== "cancelled" && status === "pending_review" && activeSlip && (
+              {status === "pending_review" && activeSlip && (
                 <PaymentReviewActions
                   key={String(activeSlip._id)}
                   slipSubmissionId={String(activeSlip._id)}
@@ -152,14 +151,11 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
                   {payment.adminReviewNote ? " · หมายเหตุ: " + payment.adminReviewNote : ""}
                 </p>
               )}
-              {collection.status !== "cancelled" && status !== "pending_review" && status !== "paid" && status !== "rejected" && (
+              {status !== "pending_review" && status !== "paid" && status !== "rejected" && (
                 <p className="text-body-sm text-subtle-foreground">ยังไม่มีการตัดสินใจที่ต้องดำเนินการสำหรับรายการนี้</p>
               )}
-              {collection.status === "cancelled" && (
-                <p className="text-body-sm text-subtle-foreground">ไม่มีการดำเนินการที่ต้องทำสำหรับรายการที่ถูกยกเลิก</p>
-              )}
             </div>
-          </DataPanel>
+          </DataPanel>}
         </div>
 
         <DataPanel

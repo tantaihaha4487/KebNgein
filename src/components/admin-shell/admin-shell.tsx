@@ -7,6 +7,7 @@ import { CohortMonogram } from "@/components/admin-ui/cohort-monogram";
 import { CohortSwitcher, type CohortSwitcherOption } from "@/components/nav/cohort-switcher";
 import { PageTransition } from "@/components/motion/page-transition";
 import { AdminNavBar } from "@/components/admin-shell/admin-nav-bar";
+import { cohortNameWithoutCode } from "@/lib/cohorts/label";
 
 export function AdminShell({
   children,
@@ -63,8 +64,7 @@ export function AdminShell({
             >
               <CohortMonogram code={groupCohort.cohortCode} status={groupCohort.status} size="sm" />
               <span className="min-w-0 truncate text-body-sm font-medium text-foreground">
-                รุ่น {groupCohort.cohortCode}
-                {groupCohort.status === "archived" && <span className="text-subtle-foreground"> · เก็บถาวร</span>}
+                {cohortNameWithoutCode(groupCohort.cohortCode, groupCohort.label)}
               </span>
             </div>
           ) : null}

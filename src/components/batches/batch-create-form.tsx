@@ -165,7 +165,7 @@ export function BatchCreateForm({
   }
 
   const stepRail = <StepRail
-    steps={[{ id: "details", label: "รายละเอียด" }, { id: "confirm", label: "ตรวจสอบก่อนยืนยัน" }, { id: "result", label: "ผลลัพธ์" }]}
+    steps={[{ id: "details", label: "ตั้งรายการ" }, { id: "confirm", label: "ตรวจสอบก่อนยืนยัน" }, { id: "result", label: "ผลลัพธ์" }]}
     current={step}
     completed={step === "details" ? [] : step === "confirm" ? ["details"] : ["details", "confirm"]}
   />;

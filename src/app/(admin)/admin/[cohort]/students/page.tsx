@@ -76,8 +76,7 @@ export default async function AdminStudentsPage({
       <AdminPageHeader
         scope={scope}
         crumbs={admin.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
-        title="รายชื่อนักศึกษา"
-        description={`ข้อมูลรายชื่อและสิทธิ์การเก็บเงินของรุ่น ${cohort.cohortCode}`}
+        title="นักศึกษา"
         actions={admin.isSuperAdmin ? (
           <Link href={manageHref} className={cn(buttonVariants({ variant: "outline" }))}>จัดการในนักศึกษาทั้งหมด</Link>
         ) : undefined}
@@ -117,12 +116,12 @@ export default async function AdminStudentsPage({
       </form>
 
       <DataPanel
-        title={`นักศึกษารุ่น ${cohort.cohortCode}`}
+        title="รายชื่อนักศึกษา"
         count={students.length}
         description={searchQuery
           ? `ผลการค้นหา “${searchQuery}” · พบ ${students.length.toLocaleString("th-TH")} จาก ${totalStudentCount.toLocaleString("th-TH")} ระเบียน`
           : "สมาชิกใช้งานได้เมื่อเข้าสู่ระบบและเชื่อมบัญชี"}
-        footer={`เฉพาะรุ่น ${cohort.cohortCode} · รายชื่อนี้เป็นข้อมูลอ่านอย่างเดียว`}
+        footer="รายชื่อนี้เป็นข้อมูลอ่านอย่างเดียว"
       >
         {students.length === 0 ? (
           <EmptyState

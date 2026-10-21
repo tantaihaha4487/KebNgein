@@ -40,7 +40,7 @@ export function WorkQueue({
   title: string;
   items: WorkQueueItem[];
   emptyTitle: string;
-  emptyDescription: string;
+  emptyDescription?: string;
   elevated?: boolean;
   persistItems?: boolean;
   className?: string;
@@ -67,7 +67,7 @@ export function WorkQueue({
                 </span>
                 <span>
                   <span className="block text-body-sm font-medium text-success-foreground">{emptyTitle}</span>
-                  <span className="mt-0.5 block text-caption text-subtle-foreground">{emptyDescription}</span>
+                  {emptyDescription && <span className="mt-0.5 block text-caption text-subtle-foreground">{emptyDescription}</span>}
                 </span>
               </div>
             </li>
@@ -113,7 +113,7 @@ export function WorkQueue({
           </span>
           <span>
             <span className="block text-body-sm font-medium text-success-foreground">{emptyTitle}</span>
-            <span className="mt-0.5 block text-caption text-subtle-foreground">{emptyDescription}</span>
+            {emptyDescription && <span className="mt-0.5 block text-caption text-subtle-foreground">{emptyDescription}</span>}
           </span>
         </div>
       )}

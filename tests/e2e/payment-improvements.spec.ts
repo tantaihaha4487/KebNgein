@@ -84,7 +84,7 @@ test.describe("payment workflow improvements", () => {
       if (width === 390) {
         await page.goto(`/admin/${cohortCode}`, { waitUntil: "commit" });
       }
-      await expect(page.getByRole("heading", { name: "แดชบอร์ดแอดมิน" })).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByRole("heading", { name: "ภาพรวม" })).toBeVisible({ timeout: 20_000 });
       if (width === 390) {
         const adminNav = page.getByRole("navigation", { name: "เมนูรุ่น" });
         const sectionMenu = adminNav.getByRole("button");
@@ -116,7 +116,7 @@ test.describe("payment workflow improvements", () => {
         await expect(page).toHaveURL(new RegExp(`/admin/${cohortCode}/payments\\?status=pending_review$`));
         await expect(page.getByRole("heading", { name: "ตรวจสอบสลิป" })).toBeVisible({ timeout: 20_000 });
         await page.goto(`/admin/${cohortCode}`, { waitUntil: "commit" });
-        await expect(page.getByRole("heading", { name: "แดชบอร์ดแอดมิน" })).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByRole("heading", { name: "ภาพรวม" })).toBeVisible({ timeout: 20_000 });
       }
       const chartHeading = page.getByRole("heading", { name: "อัตราการชำระ" });
       const workHeading = page.getByRole("heading", { name: "งานที่ต้องทำ" });
@@ -131,7 +131,7 @@ test.describe("payment workflow improvements", () => {
         await expect(chartHeading).toBeVisible();
         const expandedHeadingOrder = await page.getByRole("heading").allTextContents();
         expect(expandedHeadingOrder.indexOf("งานที่ต้องทำ")).toBeLessThan(expandedHeadingOrder.indexOf("อัตราการชำระ"));
-        await expect(page.locator("caption").filter({ hasText: "อัตราการชำระและจำนวนตามสถานะ" })).toBeAttached();
+        await expect(page.locator("caption").filter({ hasText: "อัตราการชำระ" })).toBeAttached();
         await page.getByRole("button", { name: "ซ่อนกราฟและตารางข้อมูล" }).click();
         await expect(chartHeading).toBeHidden();
       } else {
@@ -429,8 +429,8 @@ test.describe("payment workflow improvements", () => {
         await page.setViewportSize({ width, height: width === 820 ? 1180 : width === 1440 ? 1000 : 844 });
         await page.goto(`/admin/${cohortCode}`, { waitUntil: "commit" });
         await page.waitForTimeout(900);
-        await expect(page.getByRole("heading", { name: "แดชบอร์ดแอดมิน" })).toBeVisible({ timeout: 20_000 });
-        await expect(page.getByText(/มีรายการค้างใน \d+ ประเภทงาน/)).toBeVisible();
+        await expect(page.getByRole("heading", { name: "ภาพรวม" })).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByText(/มีรายการค้างใน \d+ ประเภทงาน/)).toHaveCount(0);
         await expect(page.getByRole("alert").getByText("ยังไม่ได้ตั้งค่า PromptPay")).toBeVisible();
         await expect(page.getByRole("link", { name: "ตั้งค่า PromptPay" })).toHaveAttribute("href", `/admin/${cohortCode}/settings#promptPayId`);
         const reviewTask = page.getByRole("link", { name: /^สลิปรอตรวจสอบ / });

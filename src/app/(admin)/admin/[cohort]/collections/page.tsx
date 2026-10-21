@@ -61,7 +61,7 @@ export default async function AdminCollectionsPage({
         scope={scope}
         crumbs={user.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
         title="รายการเก็บเงิน"
-        description={`เฉพาะรุ่น ${cohort.cohortCode} · รายการเก็บเงินและรอบประจำ`}
+        description="รายการเก็บเงินและรอบประจำ"
         actions={cohort.status === "active" ? (
           <Link href={`${cohortPath}/collections/new`} className={cn(buttonVariants())}>สร้างรายการเก็บเงิน</Link>
         ) : undefined}
@@ -92,7 +92,6 @@ export default async function AdminCollectionsPage({
       <DataPanel
         title="รายการทั้งหมด"
         count={collections.length}
-        description="รายการเก็บเงินทั้งจากรอบประจำและรายการเร่งด่วน"
       >
         {collections.length === 0 ? (
           <EmptyState icon={PauseCircleIcon} title="ยังไม่มีรายการเก็บเงิน" description="รายการที่สร้างให้รุ่นนี้จะแสดงที่นี่" />

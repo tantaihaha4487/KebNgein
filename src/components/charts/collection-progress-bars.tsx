@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ChartNoAxesColumnIncreasingIcon } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { CollectionProgressRow } from "@/lib/reports/finance-chart-types";
 import { formatBahtWithUnit } from "@/lib/validation/amount";
@@ -36,7 +36,6 @@ export function CollectionProgressBars({
     <Card className="min-w-0">
       <CardHeader>
         <CardTitle>ความคืบหน้าการเก็บเงิน</CardTitle>
-        <CardDescription>ยอดของแต่ละรายการ แบ่งตามสถานะการชำระ</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
         {rows.length === 0 ? (

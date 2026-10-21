@@ -249,7 +249,6 @@ export function SettingsForm({
                 <MailIcon className="size-4 shrink-0 text-subtle-foreground" aria-hidden />
                 <p className="truncate text-body-sm font-medium">ตัวอย่างอีเมล</p>
               </div>
-              <Badge variant="outline">ข้อมูลตัวอย่าง</Badge>
             </div>
             <div className="p-4 sm:p-6">
               <article className="mx-auto w-full max-w-2xl overflow-hidden rounded-lg border border-border border-t-4 border-t-primary bg-card">
@@ -281,7 +280,6 @@ export function SettingsForm({
           </div>
           <SettingToggle
             label="แจ้งเตือนแอดมินเมื่อมีการส่งสลิป"
-            description="ส่งอีเมลแจ้งแอดมินทุกครั้งที่สมาชิกอัปโหลดสลิปใหม่"
             checked={values.adminSlipEmailsEnabled}
             onChange={(v) => set("adminSlipEmailsEnabled", v)}
           />

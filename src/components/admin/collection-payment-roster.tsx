@@ -119,8 +119,8 @@ export function CollectionPaymentRoster({
                   <TableHead className="text-right">หักเครดิต</TableHead>
                   <TableHead className="text-right">ยอดค้างยกมา</TableHead>
                   <TableHead className="text-right">ยอดที่ต้องจ่าย</TableHead>
-                  <TableHead>สถานะ</TableHead>
-                  <TableHead className="text-right">การดำเนินการ</TableHead>
+                  {collectionStatus !== "cancelled" && <TableHead>สถานะ</TableHead>}
+                  {collectionStatus !== "cancelled" && <TableHead className="text-right">การดำเนินการ</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -136,8 +136,12 @@ export function CollectionPaymentRoster({
                     <TableCell className="text-right text-success-foreground">{row.creditAppliedSatang === 0 ? "—" : <MoneyAmount satang={row.creditAppliedSatang} />}</TableCell>
                     <TableCell className="text-right text-destructive">{row.carriedDebtSatang === 0 ? "—" : <MoneyAmount satang={row.carriedDebtSatang} />}</TableCell>
                     <TableCell className="text-right"><MoneyAmount satang={row.netAmountDueSatang} /></TableCell>
-                    <TableCell><PaymentStatusBadge status={row.status} dueDate={dueAt} collectionStatus={collectionStatus} /></TableCell>
-                    <TableCell className="text-right">{collectionStatus !== "cancelled" && <ManualResendButton paymentId={row.id} cohortCode={cohortCode} />}</TableCell>
+                    {collectionStatus !== "cancelled" && (
+                      <TableCell><PaymentStatusBadge status={row.status} dueDate={dueAt} collectionStatus={collectionStatus} /></TableCell>
+                    )}
+                    {collectionStatus !== "cancelled" && (
+                      <TableCell className="text-right"><ManualResendButton paymentId={row.id} cohortCode={cohortCode} /></TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>
@@ -150,7 +154,7 @@ export function CollectionPaymentRoster({
                 data-payment-row-id={row.id}
                 title={row.memberName}
                 subtitle={<span className="font-mono">{row.studentId}</span>}
-                status={<PaymentStatusBadge status={row.status} dueDate={dueAt} collectionStatus={collectionStatus} />}
+                status={collectionStatus === "cancelled" ? undefined : <PaymentStatusBadge status={row.status} dueDate={dueAt} collectionStatus={collectionStatus} />}
                 amount={<MoneyAmount satang={row.netAmountDueSatang} />}
               >
                 <dl className="grid grid-cols-2 gap-x-3 gap-y-2 border-y border-border py-3 text-body-sm">
