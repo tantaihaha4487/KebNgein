@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
+import mongoose from "mongoose";
 import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers/login";
-import { randomTestCohortCode } from "./helpers/db";
+import { connectE2eDb, randomTestCohortCode, randomTestStudentId } from "./helpers/db";
+import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
+import { createActiveLinkedMember, deleteMockUser } from "./helpers/billing";
+import { CohortGroupModel, CollectionModel, PaymentModel, UserModel } from "@/lib/db/models";
 
 test.describe("admin settings", () => {
   test("non-admin is redirected away from the settings page", async ({ page, context }) => {
@@ -18,8 +22,8 @@ test.describe("admin settings", () => {
     await page.goto(`/admin/${cohortCode}/settings`);
 
     await expect(page.getByRole("heading", { name: "ตั้งค่ารุ่น" })).toBeVisible();
-    await expect(page.getByText("PromptPay", { exact: true })).toBeVisible();
-    await expect(page.getByText("เทมเพลตอีเมล", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "PromptPay", level: 2 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "เทมเพลตอีเมล", level: 2 })).toBeVisible();
 
     const switches = page.getByRole("switch");
     await expect(switches).toHaveCount(3);
@@ -131,6 +135,104 @@ test.describe("admin settings", () => {
           await expect(saveRegion.getByRole("status")).toHaveText("บันทึกการตั้งค่าแล้ว");
         }
       }
+    }
+  });
+
+  test("group admin saves the optional PromptPay recipient name and the member can verify it", async ({ page, context }, testInfo) => {
+    test.setTimeout(120_000);
+    const cohortCode = randomTestCohortCode();
+    const adminEmail = `e2e-recipient-admin-${randomUUID()}@ubu.ac.th`;
+    const memberEmail = `e2e-recipient-member-${randomUUID()}@ubu.ac.th`;
+    const studentId = randomTestStudentId(cohortCode);
+    const recipientName = "ร้านทดสอบ PromptPay";
+    const title = `E2E recipient ${randomUUID()}`;
+    await loginAs(context, {
+      email: adminEmail,
+      name: "E2E Recipient Admin",
+      isGroupAdmin: true,
+      cohortCode,
+      status: "active",
+    });
+    const originalSettings = (await CohortGroupModel.findOne(
+      { cohortCode },
+      { "settings.promptPayId": 1, "settings.promptPayRecipientName": 1 },
+    ).lean())?.settings;
+    let collectionId: mongoose.Types.ObjectId | null = null;
+    let paymentId: mongoose.Types.ObjectId | null = null;
+    let studentRecordId: string | null = null;
+
+    try {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/admin/${cohortCode}/settings`);
+      await page.getByLabel("PromptPay ID").fill("0812345678");
+      await page.getByLabel("ชื่อผู้รับเงิน (ไม่บังคับ)").fill(`  ${recipientName}  `);
+      const saveRegion = page.getByRole("region", { name: "การบันทึกการตั้งค่ารุ่น" });
+      await expect(saveRegion.getByRole("status")).toHaveText("มีการเปลี่ยนแปลงที่ยังไม่บันทึก");
+      await saveRegion.getByRole("button", { name: "บันทึกการตั้งค่า" }).click();
+      const confirmation = page.getByRole("alertdialog");
+      await expect(confirmation.getByRole("heading", { name: "ยืนยันการเปลี่ยน PromptPay ID?" })).toBeVisible();
+      await confirmation.getByRole("button", { name: "ยืนยันบันทึก" }).click();
+      await expect(saveRegion.getByRole("status")).toHaveText("บันทึกการตั้งค่าแล้ว");
+      await expect(page.getByLabel("ชื่อผู้รับเงิน (ไม่บังคับ)")).toHaveValue(recipientName);
+      await page.reload();
+      await expect(page.getByLabel("ชื่อผู้รับเงิน (ไม่บังคับ)")).toHaveValue(recipientName);
+      await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
+      await page.screenshot({ path: testInfo.outputPath("cohort-promptpay-recipient-390.png"), fullPage: true });
+
+      studentRecordId = await createAvailableStudentRecord({ studentId, fullName: "E2E Recipient Member" });
+      await createActiveLinkedMember({ email: memberEmail, name: "E2E Recipient Member", studentRecordId });
+      await connectE2eDb();
+      const member = await UserModel.findOne({ email: memberEmail }).lean();
+      expect(member).not.toBeNull();
+      const groupId = new mongoose.Types.ObjectId(String(member!.groupId));
+      const recordObjectId = new mongoose.Types.ObjectId(studentRecordId);
+      const collection = await CollectionModel.create({
+        groupId,
+        type: "urgent",
+        title,
+        amountPerMemberSatang: 12500,
+        dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        status: "active",
+        memberSnapshot: [{ userId: member!._id, studentRecordId: recordObjectId, studentId, name: member!.name }],
+      });
+      collectionId = collection._id;
+      const payment = await PaymentModel.create({
+        groupId,
+        collectionId: collection._id,
+        userId: member!._id,
+        studentRecordId: recordObjectId,
+        originalAmountSatang: 12500,
+        netAmountDueSatang: 12500,
+        status: "unpaid",
+      });
+      paymentId = payment._id;
+
+      await loginAs(context, { email: memberEmail, name: "E2E Recipient Member", studentRecordId, status: "active" });
+      await page.goto(`/payments/${payment._id}`);
+      await expect(page.getByText(`ผู้รับเงิน: ${recipientName}`, { exact: true })).toBeVisible();
+      await expect(page.getByText("ตรวจสอบชื่อผู้รับเงินให้ตรงกับที่แสดงในแอปธนาคารก่อนยืนยันโอน", { exact: true })).toBeVisible();
+      await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
+      await page.screenshot({ path: testInfo.outputPath("member-promptpay-recipient-390.png"), fullPage: true });
+      await page.getByRole("link", { name: "โอนแล้ว ไปแนบสลิป" }).click();
+      await expect(page.getByText(`ผู้รับเงิน: ${recipientName}`, { exact: true })).toBeHidden();
+      await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
+      await page.screenshot({ path: testInfo.outputPath("member-promptpay-recipient-qr-collapsed-390.png"), fullPage: true });
+      const showPromptPayButton = page.getByRole("button", { name: "แสดง QR และวิธีโอน" });
+      await expect(showPromptPayButton).toBeVisible();
+      await showPromptPayButton.click();
+      await expect(page.getByText(`ผู้รับเงิน: ${recipientName}`, { exact: true })).toBeVisible();
+      await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
+      await page.screenshot({ path: testInfo.outputPath("member-promptpay-recipient-qr-reopened-390.png"), fullPage: true });
+    } finally {
+      if (paymentId) await PaymentModel.deleteOne({ _id: paymentId });
+      if (collectionId) await CollectionModel.deleteOne({ _id: collectionId });
+      if (studentRecordId) await deleteStudentRecord(studentId);
+      await deleteMockUser(memberEmail);
+      await deleteMockUser(adminEmail);
+      await CohortGroupModel.updateOne(
+        { cohortCode },
+        { $set: { "settings.promptPayId": originalSettings?.promptPayId ?? "", "settings.promptPayRecipientName": originalSettings?.promptPayRecipientName ?? "" } },
+      );
     }
   });
 

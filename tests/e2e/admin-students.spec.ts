@@ -79,9 +79,17 @@ test.describe("admin student records", () => {
       await expect(visibleRecord(page, studentId)).toBeVisible();
       await searchFor(rosterEmail);
       await expect(visibleRecord(page, studentId)).toBeVisible();
-      const deactivateButton = page.getByRole("button", { name: "ปิดใช้งาน" });
-      await expect(deactivateButton).toHaveClass(/border-destructive\/40/);
-      await deactivateButton.click();
+      const targetRow = visibleRecord(page, studentId);
+      const manageButton = targetRow.getByRole("button", { name: "จัดการ E2E Searchable Student" });
+      if (await manageButton.count()) {
+        await manageButton.click();
+        await expect(page.getByRole("menuitem", { name: "ปิดใช้งาน", exact: true })).toBeVisible();
+        await page.getByRole("menuitem", { name: "ปิดใช้งาน", exact: true }).click();
+      } else {
+        const deactivateButton = targetRow.getByRole("button", { name: "ปิดใช้งาน", exact: true });
+        await expect(deactivateButton).toHaveClass(/border-destructive\/40/);
+        await deactivateButton.click();
+      }
       await expect(page.getByRole("alertdialog")).toBeVisible();
       await page.keyboard.press("Escape");
       await searchFor(linkedEmail);
@@ -102,7 +110,7 @@ test.describe("admin student records", () => {
     }
   });
 
-  test("mobile system roster groups every student action under the manage menu", async ({ page, context }) => {
+  test("mobile system roster groups every student action under the manage menu", async ({ page, context }, testInfo) => {
     const adminEmail = await loginAsAdmin(context);
     const studentId = randomStudentId();
     const fullName = "E2E Mobile Manage Student";
@@ -124,6 +132,8 @@ test.describe("admin student records", () => {
       await expect(page.getByRole("menuitem", { name: "แก้ไข", exact: true })).toBeVisible();
       await expect(page.getByRole("menuitem", { name: "ปิดใช้งาน", exact: true })).toBeVisible();
       await expect(page.getByRole("menuitem", { name: "ย้ายรุ่น", exact: true })).toBeEnabled();
+      await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
+      await page.screenshot({ path: testInfo.outputPath("system-students-manage-menu-390.png"), fullPage: true });
       await page.getByRole("menuitem", { name: "แก้ไข", exact: true }).click();
       const editDialog = page.getByRole("dialog");
       await expect(editDialog.getByRole("heading", { name: "แก้ไขข้อมูลนักศึกษา" })).toBeVisible();

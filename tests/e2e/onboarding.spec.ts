@@ -43,7 +43,9 @@ test.describe("onboarding", () => {
     await expect(continueButton).toBeInViewport();
 
     const fullTextDisclosure = page.getByText("อ่านฉบับเต็ม", { exact: true });
-    const consentRegion = page.getByRole("region", { name: "ข้อความแจ้งการเก็บและใช้ข้อมูลส่วนบุคคล" });
+    // The region is hidden inside native <details> until the summary is expanded, so
+    // locate it in the DOM rather than the accessibility tree while it is collapsed.
+    const consentRegion = page.locator('[role="region"][aria-label="ข้อความแจ้งการเก็บและใช้ข้อมูลส่วนบุคคล"]');
     await expect(fullTextDisclosure).toBeVisible();
     await expect(consentRegion).not.toBeVisible();
     await expect(consentRegion).toHaveAttribute("tabindex", "0");

@@ -237,6 +237,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
             <CardContent className="flex flex-col gap-4">
               <PromptPayActions
                 promptPayId={settings.promptPayId ?? null}
+                promptPayRecipientName={settings.promptPayRecipientName ?? null}
                 amountSatang={payment.netAmountDueSatang}
                 qrDataUrl={qrDataUrl}
               />

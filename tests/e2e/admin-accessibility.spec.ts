@@ -76,7 +76,7 @@ test.describe("admin accessibility polish", () => {
     }
   });
 
-  test("system switches and batch cohort selectors have visible phone-sized controls", async ({ page, context }) => {
+  test("system switches and batch cohort selectors have visible phone-sized controls", async ({ page, context }, testInfo) => {
     const adminEmail = `e2e-accessibility-controls-${randomUUID()}@ubu.ac.th`;
     const cohort = await createRandomTestCohort();
     await loginAs(context, { email: adminEmail, name: "E2E Accessibility Admin", isSuperAdmin: true, status: "active" });
@@ -95,10 +95,16 @@ test.describe("admin accessibility polish", () => {
     await page.goto("/admin/system/batches/new");
     const checkbox = page.getByRole("checkbox", { name: new RegExp(`รุ่น ${cohort.cohortCode}`) });
     await expect(checkbox).toBeVisible();
+    await expect(checkbox).not.toBeChecked();
+    for (const cohortCheckbox of await page.getByRole("checkbox").all()) {
+      await expect(cohortCheckbox).not.toBeChecked();
+    }
     const checkboxBox = await checkbox.boundingBox();
     expect(checkboxBox?.width).toBeGreaterThanOrEqual(22);
     expect(checkboxBox?.height).toBeGreaterThanOrEqual(22);
     await expectKeyboardFocusIndicator(page, checkbox);
+    await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
+    await page.screenshot({ path: testInfo.outputPath("batch-new-none-selected-390.png"), fullPage: true });
 
     await page.goto("/admin");
     const cohortSwitcher = page.getByRole("button", { name: /^ทุกรุ่น/ });
@@ -143,7 +149,7 @@ test.describe("admin accessibility polish", () => {
     expect(await batchDueDate.evaluate((element) => getComputedStyle(element).outlineWidth)).toBe("3px");
   });
 
-  test("admin nav and work-queue links pass axe label-content-name-mismatch", async ({ page, context }) => {
+  test("admin nav and work-queue links pass axe label-content-name-mismatch", async ({ page, context }, testInfo) => {
     test.setTimeout(180_000);
     const cohort = await createRandomTestCohort();
     const adminEmail = `e2e-accessibility-axe-${randomUUID()}@ubu.ac.th`;
@@ -182,6 +188,28 @@ test.describe("admin accessibility polish", () => {
         for (const route of routes) {
           await page.goto(route);
           await expect(page.locator("#main-content")).toBeVisible();
+          if (width === 390 && route === "/admin") {
+            const nav = page.getByRole("navigation", { name: "เมนูระบบ" });
+            const pendingShortcut = nav.getByRole("link", { name: /^คำขอรอตรวจสอบ/ });
+            await expect(pendingShortcut).toBeVisible();
+            const label = pendingShortcut.locator("span").first();
+            await expect(label).toHaveText("คำขอรอตรวจสอบ");
+            const labelLayout = await label.evaluate((element) => {
+              const style = getComputedStyle(element);
+              return {
+                textOverflow: style.textOverflow,
+                scrollWidth: element.scrollWidth,
+                clientWidth: element.clientWidth,
+                scrollHeight: element.scrollHeight,
+                clientHeight: element.clientHeight,
+              };
+            });
+            expect(labelLayout.textOverflow).not.toBe("ellipsis");
+            expect(labelLayout.scrollWidth).toBeLessThanOrEqual(labelLayout.clientWidth + 1);
+            expect(labelLayout.scrollHeight).toBeLessThanOrEqual(labelLayout.clientHeight + 1);
+            await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
+            await page.screenshot({ path: testInfo.outputPath("super-admin-nav-pending-390.png"), fullPage: true });
+          }
           await expectNoLabelContentNameMismatch(page);
         }
       }

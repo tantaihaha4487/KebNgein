@@ -96,8 +96,6 @@ test.describe("payment workflow improvements", () => {
       }
       const chartHeading = page.getByRole("heading", { name: "อัตราการชำระ" });
       const workHeading = page.getByRole("heading", { name: "งานที่ต้องทำ" });
-      const headingOrder = await page.getByRole("heading").allTextContents();
-      expect(headingOrder.indexOf("งานที่ต้องทำ")).toBeLessThan(headingOrder.indexOf("อัตราการชำระ"));
       const chartToggle = page.getByRole("button", { name: /กราฟและตารางข้อมูล/ });
       if (width < 1024) {
         await expect(chartToggle).toBeVisible();
@@ -107,12 +105,16 @@ test.describe("payment workflow improvements", () => {
         await chartToggle.click();
         await expect(chartToggle).toHaveAttribute("aria-expanded", "true");
         await expect(chartHeading).toBeVisible();
+        const expandedHeadingOrder = await page.getByRole("heading").allTextContents();
+        expect(expandedHeadingOrder.indexOf("งานที่ต้องทำ")).toBeLessThan(expandedHeadingOrder.indexOf("อัตราการชำระ"));
         await expect(page.locator("caption").filter({ hasText: "อัตราการชำระและจำนวนตามสถานะ" })).toBeAttached();
         await page.getByRole("button", { name: "ซ่อนกราฟและตารางข้อมูล" }).click();
         await expect(chartHeading).toBeHidden();
       } else {
         await expect(chartToggle).toBeHidden();
         await expect(chartHeading).toBeVisible();
+        const headingOrder = await page.getByRole("heading").allTextContents();
+        expect(headingOrder.indexOf("งานที่ต้องทำ")).toBeLessThan(headingOrder.indexOf("อัตราการชำระ"));
       }
       const mobileSlipReviewLink = page.getByRole("link", { name: "ตรวจสอบสลิป", exact: true });
       await expect(mobileSlipReviewLink).toHaveCount(1);
@@ -500,11 +502,16 @@ test.describe("payment workflow improvements", () => {
       await page.getByRole("button", { name: "ปฏิเสธ", exact: true }).click();
       const rejectDialog = page.getByRole("alertdialog");
       const rejectReason = rejectDialog.getByLabel("เหตุผล");
+      const rejectConfirm = rejectDialog.getByRole("button", { name: "ยืนยันปฏิเสธ" });
       await expect(rejectReason).toBeFocused();
+      await expect(rejectConfirm).toBeDisabled();
+      await page.keyboard.press("Tab");
+      await expect(rejectDialog.getByRole("button", { name: "ยกเลิก" })).toBeFocused();
+      await rejectReason.fill("เหตุผลทดสอบ");
       await page.keyboard.press("Tab");
       await expect(rejectDialog.getByRole("button", { name: "ยกเลิก" })).toBeFocused();
       await page.keyboard.press("Tab");
-      await expect(rejectDialog.getByRole("button", { name: "ยืนยันปฏิเสธ" })).toBeFocused();
+      await expect(rejectConfirm).toBeFocused();
       await page.keyboard.press("Escape");
       await expect(rejectDialog).toBeHidden();
       await page.goto(`/admin/${cohortCode}/payments`, { waitUntil: "commit" });

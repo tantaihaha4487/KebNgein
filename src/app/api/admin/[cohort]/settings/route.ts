@@ -10,9 +10,11 @@ import { validateEmailTemplate, formatEmailTemplateError } from "@/lib/email/tem
 import { getCohortSettings } from "@/lib/cohorts";
 import { bahtToSatang, isValidAmountBaht, satangToBaht } from "@/lib/validation/amount";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { normalizePromptPayRecipientName } from "@/lib/validation/promptpay-recipient-name";
 
 type SettingsPayload = {
   promptPayId: string;
+  promptPayRecipientName?: string;
   emailTemplateSubject: string;
   emailTemplateBody: string;
   includeAdminsInCollections: boolean;
@@ -35,6 +37,7 @@ const SYSTEM_SETTINGS_FIELDS = new Set([
 
 const COHORT_SETTINGS_FIELDS = new Set([
   "promptPayId",
+  "promptPayRecipientName",
   "emailTemplateSubject",
   "emailTemplateBody",
   "includeAdminsInCollections",
@@ -95,6 +98,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
 
   const stringFields = [
     "promptPayId",
+    "promptPayRecipientName",
     "emailTemplateSubject",
     "emailTemplateBody",
     "defaultCycleSendTime",
@@ -137,6 +141,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
 
   await dbConnect();
   const beforeCohort = await getCohortSettings(groupId);
+  const recipientNameResult = normalizePromptPayRecipientName(
+    body.promptPayRecipientName ?? beforeCohort.promptPayRecipientName ?? ""
+  );
+  if (!recipientNameResult.valid) {
+    return NextResponse.json({ error: recipientNameResult.error }, { status: 400 });
+  }
+
   const openingBalanceBaht = body.treasuryOpeningBalanceBaht === undefined
     ? satangToBaht(beforeCohort.treasuryOpeningBalanceSatang ?? 0)
     : body.treasuryOpeningBalanceBaht;
@@ -149,6 +160,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
 
   const nextCohort = {
     promptPayId: promptPayResult.value,
+    promptPayRecipientName: recipientNameResult.value,
     emailTemplateSubject: body.emailTemplateSubject ?? "",
     emailTemplateBody: body.emailTemplateBody ?? "",
     includeAdminsInCollections: body.includeAdminsInCollections ?? Boolean(beforeCohort.includeAdminsInCollections),

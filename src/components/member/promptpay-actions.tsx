@@ -9,10 +9,12 @@ import { formatBaht } from "@/lib/validation/amount";
 
 export function PromptPayActions({
   promptPayId,
+  promptPayRecipientName,
   amountSatang,
   qrDataUrl,
 }: {
   promptPayId: string | null;
+  promptPayRecipientName?: string | null;
   amountSatang: number;
   qrDataUrl: string | null;
 }) {
@@ -58,6 +60,16 @@ export function PromptPayActions({
           )}
           {promptPayId && (
             <>
+              {promptPayRecipientName?.trim() && (
+                <div className="flex flex-col gap-1 text-body-sm">
+                  <p className="text-foreground">
+                    ผู้รับเงิน: <span className="font-medium">{promptPayRecipientName.trim()}</span>
+                  </p>
+                  <p className="text-caption text-subtle-foreground">
+                    ตรวจสอบชื่อผู้รับเงินให้ตรงกับที่แสดงในแอปธนาคารก่อนยืนยันโอน
+                  </p>
+                </div>
+              )}
               <p className="flex flex-wrap items-center gap-1.5 text-body-sm text-subtle-foreground">
                 <QrCodeIcon className="size-4" aria-hidden />
                 PromptPay: <span className="font-money text-foreground">{promptPayId}</span>

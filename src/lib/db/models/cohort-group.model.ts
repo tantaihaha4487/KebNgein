@@ -60,6 +60,7 @@ export const LEGACY_DEFAULT_EMAIL_BODIES: readonly string[] = [
 const cohortSettingsSchema = new Schema(
   {
     promptPayId: { type: String, default: "" },
+    promptPayRecipientName: { type: String, default: "", trim: true, maxlength: 100 },
     emailTemplateSubject: { type: String, default: DEFAULT_EMAIL_SUBJECT },
     emailTemplateBody: { type: String, default: DEFAULT_EMAIL_BODY },
     includeAdminsInCollections: { type: Boolean, default: true },

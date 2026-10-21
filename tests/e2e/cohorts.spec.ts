@@ -150,14 +150,20 @@ test.describe("multi-cohort authorization and workflows", () => {
       );
 
       await page.goto(`/admin/${cohortA.cohortCode}`);
-      const progressCard = page
-        .getByRole("heading", { name: "ความคืบหน้าการเก็บเงิน" })
-        .locator("xpath=ancestor::div[@data-slot='card'][1]");
-      const progressLink = progressCard.locator("a").filter({ hasText: title });
-      await expect(progressLink).toBeVisible();
-      const visibleProgressLabel = (await progressLink.innerText()).replace(/\s+/g, " ").trim();
-      const visibleLabelPattern = new RegExp(`^${escapeRegExp(visibleProgressLabel)}`);
-      await expect(progressLink).toHaveAccessibleName(visibleLabelPattern);
+      if ((page.viewportSize()?.width ?? 1280) < 1024) {
+        // The phone dashboard uses the compact active-collection link instead of the
+        // desktop progress card; the cohort's collection list below verifies the batch row.
+        await expect(page.getByRole("link", { name: "รายการเก็บเงินที่เปิดอยู่ 1" })).toBeVisible();
+      } else {
+        const progressCard = page
+          .getByRole("heading", { name: "ความคืบหน้าการเก็บเงิน" })
+          .locator("xpath=ancestor::div[@data-slot='card'][1]");
+        const progressLink = progressCard.locator("a").filter({ hasText: title });
+        await expect(progressLink).toBeVisible();
+        const visibleProgressLabel = (await progressLink.innerText()).replace(/\s+/g, " ").trim();
+        const visibleLabelPattern = new RegExp(`^${escapeRegExp(visibleProgressLabel)}`);
+        await expect(progressLink).toHaveAccessibleName(visibleLabelPattern);
+      }
 
       for (const cohort of [cohortA, cohortB]) {
         await page.goto(`/admin/${cohort.cohortCode}/collections`);
@@ -243,7 +249,13 @@ test.describe("multi-cohort authorization and workflows", () => {
       await page.goto(`/admin/system/students?cohort=${cohortA.cohortCode}`);
       const row = visibleRecord(page, memberFixture.studentId);
       await expect(row).toBeVisible();
-      await row.getByRole("button", { name: "ย้ายรุ่น" }).click();
+      const manageButton = row.getByRole("button", { name: "จัดการ E2E Move Blocked Member" });
+      if (await manageButton.count()) {
+        await manageButton.click();
+        await page.getByRole("menuitem", { name: "ย้ายรุ่น", exact: true }).click();
+      } else {
+        await row.getByRole("button", { name: "ย้ายรุ่น" }).click();
+      }
 
       const dialog = page.getByRole("dialog");
       await dialog.getByLabel("รุ่นปลายทาง").selectOption(cohortB.groupId);

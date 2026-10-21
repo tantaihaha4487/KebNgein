@@ -30,12 +30,14 @@ import {
   validateEmailTemplate,
 } from "@/lib/email/template";
 import { maskPromptPayId, normalizePromptPayId, validatePromptPayId } from "@/lib/validation/promptpay-id";
+import { normalizePromptPayRecipientName } from "@/lib/validation/promptpay-recipient-name";
 import { isValidAmountBaht } from "@/lib/validation/amount";
 import { DataPanel } from "@/components/admin-ui/data-panel";
 import { StickyActionBar } from "@/components/admin-ui/sticky-action-bar";
 
 export type SettingsFormValues = {
   promptPayId: string;
+  promptPayRecipientName: string;
   emailTemplateSubject: string;
   emailTemplateBody: string;
   includeAdminsInCollections: boolean;
@@ -54,10 +56,14 @@ export function SettingsForm({
   cohortCode: string;
 }) {
   const router = useRouter();
+  const initialRecipientName = normalizePromptPayRecipientName(initial.promptPayRecipientName);
   const [values, setValues] = useState<SettingsFormValues>(initial);
   const [savedValues, setSavedValues] = useState<SettingsFormValues>(() => ({
     ...initial,
     promptPayId: normalizePromptPayId(initial.promptPayId),
+    promptPayRecipientName: initialRecipientName.valid
+      ? initialRecipientName.value
+      : initial.promptPayRecipientName,
   }));
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -65,6 +71,8 @@ export function SettingsForm({
 
   const promptPayResult = useMemo(() => validatePromptPayId(values.promptPayId), [values.promptPayId]);
   const comparablePromptPayId = promptPayResult.valid ? promptPayResult.value : values.promptPayId;
+  const recipientNameResult = normalizePromptPayRecipientName(values.promptPayRecipientName);
+  const comparableRecipientName = recipientNameResult.valid ? recipientNameResult.value : values.promptPayRecipientName;
   const templateResult = useMemo(
     () => validateEmailTemplate(values.emailTemplateSubject, values.emailTemplateBody),
     [values.emailTemplateSubject, values.emailTemplateBody]
@@ -80,9 +88,13 @@ export function SettingsForm({
   const sendTimeValid =
     values.sendCycleNoticesInstantly || /^([01]\d|2[0-3]):[0-5]\d$/.test(values.defaultCycleSendTime);
   const openingBalanceValid = isValidAmountBaht(values.treasuryOpeningBalanceBaht) && values.treasuryOpeningBalanceBaht >= 0;
-  const canSave = promptPayResult.valid && templateResult.valid && sendTimeValid && openingBalanceValid;
+  const canSave = promptPayResult.valid && recipientNameResult.valid && templateResult.valid && sendTimeValid && openingBalanceValid;
   const hasChanges = (Object.keys(values) as (keyof SettingsFormValues)[]).some((key) =>
-    key === "promptPayId" ? comparablePromptPayId !== savedValues.promptPayId : values[key] !== savedValues[key]
+    key === "promptPayId"
+      ? comparablePromptPayId !== savedValues.promptPayId
+      : key === "promptPayRecipientName"
+        ? comparableRecipientName !== savedValues.promptPayRecipientName
+        : values[key] !== savedValues[key]
   );
 
   function set<K extends keyof SettingsFormValues>(key: K, value: SettingsFormValues[K]) {
@@ -103,7 +115,11 @@ export function SettingsForm({
         toast.error(data.error ?? "บันทึกไม่สำเร็จ");
         return;
       }
-      const saved = { ...values, promptPayId: normalizePromptPayId(values.promptPayId) };
+      const saved = {
+        ...values,
+        promptPayId: normalizePromptPayId(values.promptPayId),
+        promptPayRecipientName: recipientNameResult.valid ? recipientNameResult.value : values.promptPayRecipientName,
+      };
       setValues(saved);
       setSavedValues(saved);
       setShowSavedFeedback(true);
@@ -157,6 +173,22 @@ export function SettingsForm({
             ) : (
               <p className="text-body-sm text-subtle-foreground">ตัวอย่างที่ปิดบัง: {maskPromptPayId(promptPayResult.value)}</p>
             )}
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="promptPayRecipientName">ชื่อผู้รับเงิน (ไม่บังคับ)</Label>
+            <Input
+              id="promptPayRecipientName"
+              value={values.promptPayRecipientName}
+              maxLength={100}
+              onChange={(e) => set("promptPayRecipientName", e.target.value)}
+              aria-invalid={!recipientNameResult.valid}
+              aria-describedby="promptPayRecipientName-hint"
+            />
+            <p id="promptPayRecipientName-hint" className={recipientNameResult.valid ? "text-body-sm text-subtle-foreground" : "text-body-sm text-destructive"}>
+              {recipientNameResult.valid
+                ? "ชื่อบัญชีที่ผู้โอนจะเห็นในแอปธนาคาร เพื่อให้สมาชิกตรวจสอบก่อนโอน"
+                : recipientNameResult.error}
+            </p>
           </div>
           <PromptPayQrPreview
             promptPayId={promptPayResult.valid ? promptPayResult.value : ""}
