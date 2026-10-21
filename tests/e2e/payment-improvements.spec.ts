@@ -286,6 +286,7 @@ test.describe("payment workflow improvements", () => {
       await page.waitForTimeout(900);
       await expect(page.getByRole("heading", { name: openCollection.title })).toBeVisible();
       await expect(page.getByRole("alert").getByText("ยังไม่ได้ตั้งค่า PromptPay กรุณาติดต่อแอดมิน")).toBeVisible();
+      await expect(page.getByText(/ส่งสลิปแล้วรอแอดมินตรวจ เมื่ออนุมัติแล้ว/)).toBeVisible();
 
       const amountInput = page.getByLabel("ยอดที่จ่ายจริง (฿)");
       await amountInput.focus();
@@ -324,17 +325,42 @@ test.describe("payment workflow improvements", () => {
 
       await CohortGroupModel.updateOne({ _id: groupId }, { $set: { "settings.promptPayId": "0812345678" } });
       await page.goto(`/payments/${openPayment._id}`, { waitUntil: "commit" });
-      await expect(page.getByRole("img", { name: "QR PromptPay สำหรับยอดที่ต้องจ่าย" })).toBeVisible({ timeout: 20_000 });
+      const promptPayQr = page.getByRole("img", { name: "QR PromptPay สำหรับยอดที่ต้องจ่าย" });
+      await expect(promptPayQr).toBeVisible({ timeout: 20_000 });
+      const qrBounds = await promptPayQr.boundingBox();
+      expect(qrBounds?.width).toBeGreaterThanOrEqual(190);
+      expect(qrBounds?.width).toBeLessThanOrEqual(200);
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-      await page.getByRole("button", { name: "คัดลอกเลข PromptPay" }).click();
+      const copyPromptPayButton = page.getByRole("button", { name: "คัดลอกเลข PromptPay" });
+      const copyAmountButton = page.getByRole("button", { name: "คัดลอกจำนวนเงิน" });
+      const saveQrLink = page.getByRole("link", { name: "บันทึกรูป QR" });
+      const [copyIdBounds, copyAmountBounds, saveQrBounds] = await Promise.all([
+        copyPromptPayButton.boundingBox(),
+        copyAmountButton.boundingBox(),
+        saveQrLink.boundingBox(),
+      ]);
+      expect(Math.abs((copyIdBounds?.y ?? -1) - (copyAmountBounds?.y ?? -2))).toBeLessThanOrEqual(1);
+      expect(Math.abs((copyIdBounds?.y ?? -1) - (saveQrBounds?.y ?? -2))).toBeLessThanOrEqual(1);
+
+      await copyPromptPayButton.click();
       await expect(page.locator('p[role="status"][aria-live="polite"]').filter({ hasText: "คัดลอกเลข PromptPayแล้ว" })).toHaveText("คัดลอกเลข PromptPayแล้ว");
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("0812345678");
-      await page.getByRole("button", { name: "คัดลอกจำนวนเงิน" }).click();
+      await copyAmountButton.click();
       await expect(page.locator('p[role="status"][aria-live="polite"]').filter({ hasText: "คัดลอกจำนวนเงินแล้ว" })).toHaveText("คัดลอกจำนวนเงินแล้ว");
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("80.00");
       const qrDownloadPromise = page.waitForEvent("download");
-      await page.getByRole("link", { name: "บันทึกรูป QR" }).click();
+      await saveQrLink.click();
       expect((await qrDownloadPromise).suggestedFilename()).toBe("promptpay-qr.png");
+
+      await page.getByRole("link", { name: "โอนแล้ว ไปแนบสลิป" }).click();
+      await expect(page).toHaveURL(/#slip-upload-step$/);
+      await expect(page.locator("#slip-upload-step")).toBeInViewport();
+      await expect(promptPayQr).not.toBeVisible();
+      const showPromptPayButton = page.getByRole("button", { name: "แสดง QR และวิธีโอน" });
+      await expect(showPromptPayButton).toBeVisible();
+      await showPromptPayButton.click();
+      await expect(promptPayQr).toBeVisible();
+      await page.getByRole("link", { name: "โอนแล้ว ไปแนบสลิป" }).click();
 
       const slipFile = page.locator("#slip-file");
       await slipFile.setInputFiles(SLIP_FIXTURE);
@@ -346,7 +372,7 @@ test.describe("payment workflow improvements", () => {
       await expect(slipSubmitButton).toBeDisabled();
       await expect(page.getByText("กรุณากรอกยอดที่จ่ายมากกว่า ฿0.00 และมีทศนิยมไม่เกิน 2 ตำแหน่ง", { exact: true })).toBeVisible();
       await expect(amountInput).toHaveAttribute("aria-invalid", "true");
-      await expect(amountInput).toHaveAttribute("aria-describedby", "paid-amount-error paid-amount-hint");
+      await expect(amountInput).toHaveAttribute("aria-describedby", "paid-amount-error paid-amount-hint paid-amount-review-hint");
       await expect(amountInput).toBeFocused();
 
       if (originalPromptPayId) {

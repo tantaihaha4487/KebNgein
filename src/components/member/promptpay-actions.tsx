@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { ClipboardIcon, DownloadIcon, QrCodeIcon } from "lucide-react";
+import { ArrowDownIcon, ClipboardIcon, DownloadIcon, QrCodeIcon } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { formatBaht } from "@/lib/validation/amount";
 
 export function PromptPayActions({
@@ -11,11 +12,12 @@ export function PromptPayActions({
   amountSatang,
   qrDataUrl,
 }: {
-  promptPayId: string;
+  promptPayId: string | null;
   amountSatang: number;
   qrDataUrl: string | null;
 }) {
   const [announcement, setAnnouncement] = useState("");
+  const [transferDetailsOpen, setTransferDetailsOpen] = useState(true);
   const amount = formatBaht(amountSatang).replaceAll(",", "");
 
   async function copyValue(value: string, label: string) {
@@ -34,30 +36,83 @@ export function PromptPayActions({
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="flex flex-wrap items-center gap-1.5 text-body-sm text-subtle-foreground">
-        <QrCodeIcon className="size-4" aria-hidden />
-        PromptPay: <span className="font-money text-foreground">{promptPayId}</span>
-      </p>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => copyValue(promptPayId, "เลข PromptPay")}>
-          <ClipboardIcon aria-hidden />
-          คัดลอกเลข PromptPay
-        </Button>
-        <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => copyValue(amount, "จำนวนเงิน")}>
-          <ClipboardIcon aria-hidden />
-          คัดลอกจำนวนเงิน
-        </Button>
-        {qrDataUrl && (
+      {transferDetailsOpen ? (
+        <>
+          {qrDataUrl ? (
+            <div className="flex justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={qrDataUrl}
+                alt="QR PromptPay สำหรับยอดที่ต้องจ่าย"
+                className="size-48 rounded-md border border-border bg-white p-3 shadow-sm sm:size-60"
+              />
+            </div>
+          ) : (
+            <Alert>
+              <AlertDescription>
+                {promptPayId
+                  ? "ไม่สามารถสร้าง QR ได้ในขณะนี้ กรุณาโอนเงินตามเลข PromptPay ด้านล่างแล้วแนบสลิป"
+                  : "ยังไม่ได้ตั้งค่า PromptPay กรุณาติดต่อแอดมิน"}
+              </AlertDescription>
+            </Alert>
+          )}
+          {promptPayId && (
+            <>
+              <p className="flex flex-wrap items-center gap-1.5 text-body-sm text-subtle-foreground">
+                <QrCodeIcon className="size-4" aria-hidden />
+                PromptPay: <span className="font-money text-foreground">{promptPayId}</span>
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  className="w-full min-w-0 gap-1.5 px-2 text-caption"
+                  aria-label="คัดลอกเลข PromptPay"
+                  onClick={() => copyValue(promptPayId, "เลข PromptPay")}
+                >
+                  <ClipboardIcon className="size-4 shrink-0" aria-hidden />
+                  <span>คัดลอกเลข</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  className="w-full min-w-0 gap-1.5 px-2 text-caption"
+                  aria-label="คัดลอกจำนวนเงิน"
+                  onClick={() => copyValue(amount, "จำนวนเงิน")}
+                >
+                  <ClipboardIcon className="size-4 shrink-0" aria-hidden />
+                  <span>คัดลอกยอด</span>
+                </Button>
+                {qrDataUrl && (
+                  <a
+                    href={qrDataUrl}
+                    download="promptpay-qr.png"
+                    aria-label="บันทึกรูป QR"
+                    className={buttonVariants({ variant: "outline", size: "lg", className: "w-full min-w-0 gap-1.5 px-2 text-caption" })}
+                  >
+                    <DownloadIcon className="size-4 shrink-0" aria-hidden />
+                    <span>บันทึก QR</span>
+                  </a>
+                )}
+              </div>
+            </>
+          )}
           <a
-            href={qrDataUrl}
-            download="promptpay-qr.png"
-            className={buttonVariants({ variant: "outline", size: "lg", className: "w-full sm:col-span-2" })}
+            href="#slip-upload-step"
+            onClick={() => setTransferDetailsOpen(false)}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-border px-4 text-body-sm font-medium text-foreground outline-none transition-colors hover:bg-secondary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25"
           >
-            <DownloadIcon aria-hidden />
-            บันทึกรูป QR
+            <ArrowDownIcon className="size-4" aria-hidden />
+            โอนแล้ว ไปแนบสลิป
           </a>
-        )}
-      </div>
+        </>
+      ) : (
+        <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => setTransferDetailsOpen(true)}>
+          แสดง{qrDataUrl ? " QR และวิธีโอน" : "ข้อมูลการโอน"}
+        </Button>
+      )}
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {announcement}
       </p>

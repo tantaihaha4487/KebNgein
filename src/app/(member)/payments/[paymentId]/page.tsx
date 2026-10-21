@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
-import { ArrowDownIcon, ArrowLeftIcon, ExternalLinkIcon } from "lucide-react";
+import { ArrowLeftIcon, ExternalLinkIcon } from "lucide-react";
 import { requireActiveMemberPage } from "@/lib/auth/page-session";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -235,40 +235,11 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
               <CardDescription>สแกน QR หรือโอนผ่าน PromptPay แล้วแนบสลิปด้านล่าง</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
-              {qrDataUrl ? (
-                <div className="flex flex-col items-center gap-3">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={qrDataUrl}
-                    alt="QR PromptPay สำหรับยอดที่ต้องจ่าย"
-                    className="size-60 rounded-md border border-border bg-white p-3 shadow-sm"
-                  />
-                </div>
-              ) : (
-                <Alert>
-                  <AlertDescription>
-                    {settings.promptPayId
-                      ? "ไม่สามารถสร้าง QR ได้ในขณะนี้ กรุณาโอนเงินตามเลข PromptPay ด้านล่างแล้วแนบสลิป"
-                      : "ยังไม่ได้ตั้งค่า PromptPay กรุณาติดต่อแอดมิน"}
-                  </AlertDescription>
-                </Alert>
-              )}
-              {settings.promptPayId && (
-                <PromptPayActions
-                  promptPayId={settings.promptPayId}
-                  amountSatang={payment.netAmountDueSatang}
-                  qrDataUrl={qrDataUrl}
-                />
-              )}
-              {canSubmitSlip && !isReplacingPendingSlip && (
-                <a
-                  href="#slip-upload-step"
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-border px-4 text-body-sm font-medium text-foreground outline-none transition-colors hover:bg-secondary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25"
-                >
-                  <ArrowDownIcon className="size-4" aria-hidden />
-                  โอนแล้ว ไปแนบสลิป
-                </a>
-              )}
+              <PromptPayActions
+                promptPayId={settings.promptPayId ?? null}
+                amountSatang={payment.netAmountDueSatang}
+                qrDataUrl={qrDataUrl}
+              />
             </CardContent>
           </Card>
         </FadeIn>

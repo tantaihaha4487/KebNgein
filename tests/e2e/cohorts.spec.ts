@@ -283,7 +283,8 @@ test.describe("multi-cohort authorization and workflows", () => {
         .getByRole("main")
         .locator('[data-slot="card-description"]:visible')
         .filter({ hasText: /รุ่นนี้ปิดการใช้งานแล้ว/ });
-      await expect(closedCohortMessage).toHaveText("รุ่นนี้ปิดการใช้งานแล้ว กรุณาติดต่อแอดมิน");
+      await expect(closedCohortMessage).toContainText("รุ่นนี้ปิดการใช้งานแล้ว");
+      await expect(closedCohortMessage).toContainText("ติดต่อผู้ดูแลรุ่นผ่านช่องทางที่คุณใช้อยู่");
       await connectE2eDb();
       const user = await UserModel.findOne({ email }).lean();
       const record = await StudentRecordModel.findOne({ studentId }).lean();
