@@ -33,6 +33,17 @@ export default async function PdpaConsentPage() {
           <CardDescription>ตรวจสอบข้อมูลที่ระบบเก็บและใช้ รวมถึงหัวข้อที่ยังไม่ได้ระบุ ก่อนให้ความยินยอม</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
+          <section
+            aria-label="สรุปการใช้ข้อมูลส่วนบุคคล"
+            className="rounded-md border border-info/30 bg-info/[0.06] p-4 text-body-sm text-foreground"
+          >
+            <h2 className="mb-2 font-medium">สรุปก่อนให้ความยินยอม</h2>
+            <ul className="list-disc space-y-2 pl-5 marker:text-info-foreground">
+              <li>เก็บบัญชี Google อีเมล ชื่อ รหัสนักศึกษา รายการเก็บเงิน สถานะชำระ และสลิป</li>
+              <li>ผู้ดูแลระบบใช้ข้อมูลเพื่อยืนยันตัวตน ติดตามการชำระ ตรวจสลิป และจัดทำรายงาน</li>
+              <li>คุณยังไม่ต้องยินยอมจนกว่าจะพร้อม ส่วนระยะเวลาเก็บ ช่องทางติดต่อ และวิธีขอลบหรือส่งออกข้อมูลยังไม่ระบุ โปรดสอบถามผู้ดูแลก่อน</li>
+            </ul>
+          </section>
           <div
             role="region"
             aria-label="ข้อความแจ้งการเก็บและใช้ข้อมูลส่วนบุคคล"

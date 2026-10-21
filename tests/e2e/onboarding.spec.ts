@@ -28,6 +28,12 @@ test.describe("onboarding", () => {
     const expectedDisplay = (page.viewportSize()?.width ?? 1280) < 640 ? "block" : "inline";
     await expect(accountEmail).toHaveCSS("display", expectedDisplay);
 
+    const consentSummary = page.getByRole("region", { name: "สรุปการใช้ข้อมูลส่วนบุคคล" });
+    await expect(consentSummary.getByRole("listitem")).toHaveCount(3);
+    await expect(consentSummary).toContainText("บัญชี Google อีเมล ชื่อ รหัสนักศึกษา");
+    await expect(consentSummary).toContainText("ติดตามการชำระ ตรวจสลิป และจัดทำรายงาน");
+    await expect(consentSummary).toContainText("วิธีขอลบหรือส่งออกข้อมูลยังไม่ระบุ");
+
     const consentRegion = page.getByRole("region", { name: "ข้อความแจ้งการเก็บและใช้ข้อมูลส่วนบุคคล" });
     await expect(consentRegion).toHaveAttribute("tabindex", "0");
     await page.keyboard.press("Tab");
@@ -99,6 +105,8 @@ test.describe("onboarding", () => {
     await page.goto("/dashboard");
     await expect(page).toHaveURL(/\/onboarding\/disabled$/);
     await expect(page.getByText("บัญชีถูกปิดใช้งาน")).toBeVisible();
+    await expect(page.getByRole("button", { name: "ออกจากระบบ / เปลี่ยนบัญชี" })).toBeVisible();
+    await expect(page.getByText(/ติดต่อผู้ดูแลรุ่นผ่านช่องทางที่คุณใช้อยู่/)).toBeVisible();
     await expect(page.getByText("ยินยอมนโยบายความเป็นส่วนตัว (PDPA)")).not.toBeVisible();
   });
 

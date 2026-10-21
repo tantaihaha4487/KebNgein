@@ -62,7 +62,12 @@ export default async function MemberBalancePage() {
       </FadeIn>
       <FadeIn delay={0.1}>
         <section className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-          <TreasuryTrendChart points={monthlySeries} />
+          <div
+            data-member-balance-chart
+            className="min-w-0 rounded-lg focus-within:ring-3 focus-within:ring-ring/25"
+          >
+            <TreasuryTrendChart points={monthlySeries} />
+          </div>
           <IncomeSourceDonut breakdown={summary} />
         </section>
       </FadeIn>
