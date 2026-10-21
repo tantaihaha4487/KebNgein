@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -52,19 +52,24 @@ export function PaymentReviewActions({
   const [note, setNote] = useState("");
   const [rejectionReason, setRejectionReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [approvalError, setApprovalError] = useState("");
+  const amountRef = useRef<HTMLInputElement>(null);
 
-  const enteredBaht = Number.parseFloat(paidAmountBaht);
+  const enteredBaht = Number(paidAmountBaht);
   const mismatchSatang =
     Number.isFinite(enteredBaht) && enteredBaht > 0
       ? bahtToSatang(enteredBaht) - netAmountDueSatang
       : 0;
 
-  async function approve() {
-    const amount = Number.parseFloat(paidAmountBaht);
+  async function approve(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const amount = Number(paidAmountBaht);
     if (!Number.isFinite(amount) || amount <= 0) {
-      toast.error("กรุณากรอกยอดที่จ่ายจริงให้ถูกต้อง");
+      setApprovalError("กรุณากรอกยอดที่จ่ายจริงให้มากกว่า 0 บาท");
+      amountRef.current?.focus();
       return;
     }
+    setApprovalError("");
     setSubmitting(true);
     try {
       const res = await fetch(`/api/admin/${cohortCode}/payments/${paymentId}/approve`, {
@@ -74,12 +79,21 @@ export function PaymentReviewActions({
       });
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) {
-        toast.error(data.error ?? "อนุมัติไม่สำเร็จ");
-        if (res.status === 409) router.refresh();
+        const message = data.error ?? "อนุมัติไม่สำเร็จ กรุณาตรวจสอบสถานะล่าสุด";
+        if (res.status === 400 && /ยอด|จำนวนเงิน/.test(message)) {
+          setApprovalError(message);
+          amountRef.current?.focus();
+        } else {
+          toast.error(message);
+        }
+        router.refresh();
         return;
       }
       toast.success("อนุมัติการชำระเงินแล้ว");
       setApproveOpen(false);
+      router.refresh();
+    } catch {
+      toast.error("อนุมัติไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
       router.refresh();
     } finally {
       setSubmitting(false);
@@ -101,10 +115,13 @@ export function PaymentReviewActions({
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) {
         toast.error(data.error ?? "ปฏิเสธไม่สำเร็จ");
-        if (res.status === 409) router.refresh();
+        router.refresh();
         return;
       }
       toast.success("ปฏิเสธรายการแล้ว");
+      router.refresh();
+    } catch {
+      toast.error("ปฏิเสธรายการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
       router.refresh();
     } finally {
       setSubmitting(false);
@@ -122,52 +139,66 @@ export function PaymentReviewActions({
               ยอดที่ต้องจ่าย <MoneyAmount satang={netAmountDueSatang} />
             </DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="approve-amount">ยอดที่จ่ายจริง (฿)</Label>
-              <Input
-                id="approve-amount"
-                type="number"
-                min="0"
-                step="0.01"
-                inputMode="decimal"
-                value={paidAmountBaht}
-                onChange={(e) => setPaidAmountBaht(e.target.value)}
-                className="font-money"
-              />
-              {mismatchSatang !== 0 && (
-                <p className="flex items-start gap-1.5 rounded-md bg-warning/[0.12] px-3 py-2 text-caption text-warning-foreground">
-                  <TriangleAlertIcon className="mt-px size-3.5 shrink-0" aria-hidden />
-                  <span>
-                    {mismatchSatang > 0 ? (
-                      <>จ่ายเกิน <MoneyAmount satang={mismatchSatang} /> — ระบบจะบันทึกเป็นเครดิตให้สมาชิก</>
-                    ) : (
-                      <>จ่ายขาด <MoneyAmount satang={Math.abs(mismatchSatang)} /> — ระบบจะบันทึกเป็นยอดค้างของสมาชิก</>
-                    )}
-                  </span>
-                </p>
-              )}
+          <form onSubmit={approve}>
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="approve-amount">ยอดที่จ่ายจริง (฿)</Label>
+                <Input
+                  ref={amountRef}
+                  id="approve-amount"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  inputMode="decimal"
+                  value={paidAmountBaht}
+                  onChange={(e) => {
+                    setPaidAmountBaht(e.target.value);
+                    setApprovalError("");
+                  }}
+                  onInvalid={() => setApprovalError("กรุณากรอกยอดที่จ่ายจริงให้มากกว่า 0 บาท")}
+                  aria-invalid={Boolean(approvalError)}
+                  aria-describedby={[
+                    approvalError ? "approve-amount-error" : "",
+                    mismatchSatang !== 0 ? "approve-amount-mismatch" : "",
+                  ].filter(Boolean).join(" ") || undefined}
+                  className="font-money"
+                  required
+                />
+                {approvalError && <p id="approve-amount-error" role="alert" className="text-body-sm text-destructive">{approvalError}</p>}
+                {mismatchSatang !== 0 && (
+                  <p id="approve-amount-mismatch" className="flex items-start gap-1.5 rounded-md bg-warning/[0.12] px-3 py-2 text-caption text-warning-foreground">
+                    <TriangleAlertIcon className="mt-px size-3.5 shrink-0" aria-hidden />
+                    <span>
+                      {mismatchSatang > 0 ? (
+                        <>จ่ายเกิน <MoneyAmount satang={mismatchSatang} /> — ระบบจะบันทึกเป็นเครดิตให้สมาชิก</>
+                      ) : (
+                        <>จ่ายขาด <MoneyAmount satang={Math.abs(mismatchSatang)} /> — ระบบจะบันทึกเป็นยอดค้างของสมาชิก</>
+                      )}
+                    </span>
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="approve-note">หมายเหตุ (ถ้ามี)</Label>
+                <Textarea id="approve-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
+              </div>
             </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="approve-note">หมายเหตุ (ถ้ามี)</Label>
-              <Textarea id="approve-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button onClick={approve} disabled={submitting} className="w-full">
-              {submitting ? (
-                <>
-                  <Loader2Icon className="animate-spin" aria-hidden />
-                  กำลังบันทึก...
-                </>
-              ) : (
-                <>
-                  <CheckIcon aria-hidden />
-                  ยืนยันอนุมัติ
-                </>
-              )}
-            </Button>
-          </DialogFooter>
+            <DialogFooter>
+              <Button type="submit" disabled={submitting} className="w-full">
+                {submitting ? (
+                  <>
+                    <Loader2Icon className="animate-spin" aria-hidden />
+                    กำลังบันทึก...
+                  </>
+                ) : (
+                  <>
+                    <CheckIcon aria-hidden />
+                    ยืนยันอนุมัติ
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 

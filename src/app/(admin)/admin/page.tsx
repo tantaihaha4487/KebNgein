@@ -195,7 +195,7 @@ export default async function AdminOverviewPage() {
 function CohortLedger({ rows, academicYear, showState = false }: { rows: CohortOverview[]; academicYear: number; showState?: boolean }) {
   return (
     <>
-      <div className="hidden @2xl/page:block">
+      <div className="hidden @4xl/page:block">
         <Table aria-label="ภาพรวมแยกตามรุ่น">
           <TableHeader>
             <TableRow>
@@ -215,7 +215,7 @@ function CohortLedger({ rows, academicYear, showState = false }: { rows: CohortO
           </TableBody>
         </Table>
       </div>
-      <RowCardList className="@2xl/page:hidden">
+      <RowCardList className="@4xl/page:hidden">
         {rows.map((row) => (
           <LedgerRowCard key={String(row.cohort._id)} row={row} academicYear={academicYear} showState={showState} />
         ))}

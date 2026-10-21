@@ -45,14 +45,22 @@ export function PaymentFilters({
   const pathname = usePathname();
   const [values, setValues] = useState(initial);
   const appliedFilterCount = [
-    initial.collectionId,
-    initial.status,
-    initial.q,
-    initial.duplicate,
-    initial.mismatch,
-    initial.overdue,
+    values.collectionId,
+    values.status,
+    values.q,
+    values.duplicate,
+    values.mismatch,
+    values.overdue,
   ].filter(Boolean).length;
-  const [filtersOpen, setFiltersOpen] = useState(appliedFilterCount > 0);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilterSummary = [
+    values.status && STATUS_OPTIONS.find((option) => option.value === values.status)?.label,
+    values.collectionId && collections.find((collection) => collection.id === values.collectionId)?.title,
+    values.q && `คำค้นหา ${values.q}`,
+    values.duplicate && "สงสัยว่าซ้ำ",
+    values.mismatch && "ยอดไม่ตรง",
+    values.overdue && "เกินกำหนด",
+  ].filter((label): label is string => Boolean(label));
 
   function apply(next: PaymentFiltersValue) {
     setValues(next);
@@ -79,7 +87,9 @@ export function PaymentFilters({
           <SlidersHorizontalIcon className="size-4 shrink-0 text-subtle-foreground" aria-hidden />
           <span>ตัวกรอง</span>
           <span className="truncate font-normal text-subtle-foreground">
-            {appliedFilterCount > 0 ? `กำลังใช้ ${appliedFilterCount} ตัวกรอง` : "ยังไม่ใช้ตัวกรอง"}
+            {appliedFilterCount > 0
+              ? `กำลังใช้ ${appliedFilterCount} ตัวกรอง: ${activeFilterSummary.join(", ")}`
+              : "ยังไม่ใช้ตัวกรอง"}
           </span>
         </span>
         <ChevronDownIcon

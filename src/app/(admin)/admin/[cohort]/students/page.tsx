@@ -58,7 +58,7 @@ export default async function AdminStudentsPage({ params }: { params: Promise<{ 
           <EmptyState icon={UsersIcon} title="ยังไม่มีรายชื่อนักศึกษาในรุ่นนี้" />
         ) : (
           <>
-            <div className="hidden @2xl/page:block">
+            <div className="hidden @4xl/page:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -97,7 +97,7 @@ export default async function AdminStudentsPage({ params }: { params: Promise<{ 
                 </TableBody>
               </Table>
             </div>
-            <RowCardList className="@2xl/page:hidden">
+            <RowCardList className="@4xl/page:hidden">
               {students.map((student) => {
                 const linkedUser = student.linkedUserId as unknown as
                   | { name?: string; email?: string }

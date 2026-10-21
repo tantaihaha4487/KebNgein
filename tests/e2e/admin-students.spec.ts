@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers/login";
 import { visibleRecord } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
-import { deleteMockUser } from "./helpers/billing";
+import { createActiveLinkedMember, deleteMockUser } from "./helpers/billing";
 import { connectE2eDb, ensureTestCohortForStudentId, randomTestStudentId } from "./helpers/db";
 import { StudentRecordModel } from "@/lib/db/models";
 
@@ -18,6 +18,51 @@ async function loginAsAdmin(context: import("@playwright/test").BrowserContext):
 }
 
 test.describe("admin student records", () => {
+  test("searches student register by name, student ID, and email and clears empty results", async ({ page, context }) => {
+    test.setTimeout(90_000);
+    const adminEmail = await loginAsAdmin(context);
+    const studentId = randomStudentId();
+    const rosterEmail = `e2e-search-roster-${randomUUID()}@ubu.ac.th`;
+    const linkedStudentId = randomStudentId();
+    const linkedEmail = `e2e-search-linked-${randomUUID()}@ubu.ac.th`;
+    const linkedRecordId = await createAvailableStudentRecord({ studentId: linkedStudentId, fullName: "E2E Linked Search Student" });
+    await createActiveLinkedMember({ email: linkedEmail, name: "E2E Linked Search Account", studentRecordId: linkedRecordId });
+    await createAvailableStudentRecord({ studentId, fullName: "E2E Searchable Student", rosterEmail });
+
+    try {
+      await page.goto("/admin/system/students");
+
+      async function searchFor(value: string) {
+        const form = page.getByRole("search");
+        await form.getByRole("searchbox").fill(value);
+        await form.getByRole("button", { name: "กรองและค้นหา" }).click();
+        await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(value);
+      }
+
+      await searchFor("E2E Searchable Student");
+      await expect(visibleRecord(page, studentId)).toBeVisible();
+      await searchFor(studentId);
+      await expect(visibleRecord(page, studentId)).toBeVisible();
+      await searchFor(rosterEmail);
+      await expect(visibleRecord(page, studentId)).toBeVisible();
+      await searchFor(linkedEmail);
+      await expect(visibleRecord(page, linkedStudentId)).toBeVisible();
+      await searchFor("E2E Linked Search Account");
+      await expect(visibleRecord(page, linkedStudentId)).toBeVisible();
+
+      await searchFor(`no-student-${randomUUID()}`);
+      await expect(page.getByText("ไม่พบรายชื่อนักศึกษาที่ตรงกับคำค้น", { exact: true })).toBeVisible();
+      await page.getByRole("link", { name: "ล้างตัวกรอง" }).last().click();
+      await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBeNull();
+      await expect(visibleRecord(page, studentId)).toBeVisible();
+    } finally {
+      await deleteStudentRecord(studentId);
+      await deleteStudentRecord(linkedStudentId);
+      await deleteMockUser(adminEmail);
+      await deleteMockUser(linkedEmail);
+    }
+  });
+
   test("super admin can add a student through the system endpoint", async ({ page, context }) => {
     const adminEmail = await loginAsAdmin(context);
     const studentId = randomStudentId();

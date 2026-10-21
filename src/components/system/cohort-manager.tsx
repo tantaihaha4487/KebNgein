@@ -158,7 +158,7 @@ function CohortRows({ cohorts, academicYear, onRename, onArchive, onUnarchive }:
   onUnarchive: (cohort: CohortAdminRow) => void;
 }) {
   return <>
-    <div className="hidden @2xl/page:block">
+    <div className="hidden @4xl/page:block">
       <Table><TableHeader><TableRow><TableHead>รุ่น</TableHead><TableHead>สถานะ</TableHead><TableHead className="text-right">สมาชิก</TableHead><TableHead>Group admin</TableHead><TableHead className="text-right">จัดการ</TableHead></TableRow></TableHeader><TableBody>
         {cohorts.map((cohort) => <TableRow key={cohort.id}>
           <TableCell><CohortName cohort={cohort} currentAcademicYear={academicYear} size="md" /></TableCell>
@@ -169,7 +169,7 @@ function CohortRows({ cohorts, academicYear, onRename, onArchive, onUnarchive }:
         </TableRow>)}
       </TableBody></Table>
     </div>
-    <div className="@2xl/page:hidden"><RowCardList>{cohorts.map((cohort) => <RowCard key={cohort.id} title={<CohortName cohort={cohort} currentAcademicYear={academicYear} />} subtitle={<span>{cohort.members.toLocaleString("th-TH")} สมาชิก · {cohort.groupAdmins === 0 ? "Super admin ดูแลแทน" : `${cohort.groupAdmins.toLocaleString("th-TH")} Group admin`}</span>} status={<CohortStateBadge status={cohort.status} />}><CohortActions cohort={cohort} onRename={onRename} onArchive={onArchive} onUnarchive={onUnarchive} compact /></RowCard>)}</RowCardList></div>
+    <div className="@4xl/page:hidden"><RowCardList>{cohorts.map((cohort) => <RowCard key={cohort.id} title={<CohortName cohort={cohort} currentAcademicYear={academicYear} />} subtitle={<span>{cohort.members.toLocaleString("th-TH")} สมาชิก · {cohort.groupAdmins === 0 ? "Super admin ดูแลแทน" : `${cohort.groupAdmins.toLocaleString("th-TH")} Group admin`}</span>} status={<CohortStateBadge status={cohort.status} />}><CohortActions cohort={cohort} onRename={onRename} onArchive={onArchive} onUnarchive={onUnarchive} compact /></RowCard>)}</RowCardList></div>
   </>;
 }
 

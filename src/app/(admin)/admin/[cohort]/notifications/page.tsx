@@ -138,7 +138,7 @@ export default async function AdminNotificationsPage({
           <EmptyState icon={MailIcon} title="ไม่พบรายการแจ้งเตือน" description="ยังไม่มีรายการในสถานะนี้" />
         ) : (
           <>
-            <div className="hidden @2xl/page:block">
+            <div className="hidden @4xl/page:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -170,7 +170,7 @@ export default async function AdminNotificationsPage({
                 </TableBody>
               </Table>
             </div>
-            <RowCardList className="@2xl/page:hidden">
+            <RowCardList className="@4xl/page:hidden">
               {jobs.map((job) => (
                 <RowCard
                   key={String(job._id)}

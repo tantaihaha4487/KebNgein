@@ -113,7 +113,7 @@ export function AdminsManager({ superAdmins, cohorts, currentUserId }: { superAd
       <TabsContent value="super" className="grid min-w-0 gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem] @5xl/page:items-start">
         <DataPanel title="รายชื่อ Super admin" count={superAdmins.length} description="บัญชีจาก ADMIN_EMAILS ต้องถอดอีเมลออกจากค่าระบบ จึงจะลดสิทธิ์ได้">
           {superAdmins.length === 0 ? <div className="px-4 pb-5 sm:px-6"><EmptyState icon={ShieldCheckIcon} title="ยังไม่มี Super admin" /></div> : <>
-            <div className="hidden @2xl/page:block">
+            <div className="hidden @4xl/page:block">
               <Table>
                 <TableHeader><TableRow><TableHead>ผู้ดูแล</TableHead><TableHead>แหล่งที่มา</TableHead><TableHead>สถานะ</TableHead><TableHead className="text-right">จัดการ</TableHead></TableRow></TableHeader>
                 <TableBody>{superAdmins.map((user) => {
@@ -127,7 +127,7 @@ export function AdminsManager({ superAdmins, cohorts, currentUserId }: { superAd
                 })}</TableBody>
               </Table>
             </div>
-            <div className="@2xl/page:hidden">
+            <div className="@4xl/page:hidden">
               <RowCardList>{superAdmins.map((user) => {
                 const reason = demotionBlock(user, currentUserId, activeSuperCount);
                 return <RowCard key={user.id} title={user.name} subtitle={user.email} status={<UserStatusBadge status={user.status} />}>
@@ -160,8 +160,8 @@ export function AdminsManager({ superAdmins, cohorts, currentUserId }: { superAd
             : loadedCohortId !== selectedCohort ? <GroupMembersSkeleton />
               : members.length === 0 ? <div className="p-4 sm:p-6"><EmptyState icon={UsersIcon} title="ไม่พบสมาชิกที่เปิดใช้งาน" description="สมาชิกที่เชื่อมกับรุ่นนี้จะแสดงที่นี่" /></div>
                 : <>
-                  <div className="hidden @2xl/page:block"><Table><TableHeader><TableRow><TableHead>สมาชิก</TableHead><TableHead>รหัสนักศึกษา</TableHead><TableHead>Group admin</TableHead><TableHead className="text-right">สิทธิ์</TableHead></TableRow></TableHeader><TableBody>{members.map((member) => <TableRow key={member.id}><TableCell><span className="block font-medium">{member.name}</span><span className="text-caption text-subtle-foreground">{member.email}</span></TableCell><TableCell className="font-mono text-body-sm">{member.student?.studentId ?? "—"}</TableCell><TableCell>{member.isGroupAdmin ? <Badge variant="secondary">Group admin</Badge> : <Badge variant="outline">สมาชิก</Badge>}</TableCell><TableCell className="text-right"><GroupRoleSwitch member={member} disabled={Boolean(busyUser)} onChange={changeGroupAdmin} /></TableCell></TableRow>)}</TableBody></Table></div>
-                  <RowCardList className="@2xl/page:hidden">{members.map((member) => <RowCard key={member.id} title={member.name} subtitle={<div className="flex flex-col gap-1"><span>{member.email}</span><span className="font-mono text-body-sm text-foreground">{member.student?.studentId ?? "—"}</span></div>} status={member.isGroupAdmin ? <Badge variant="secondary">Group admin</Badge> : <Badge variant="outline">สมาชิก</Badge>}><GroupRoleSwitch member={member} disabled={Boolean(busyUser)} onChange={changeGroupAdmin} /></RowCard>)}</RowCardList>
+                  <div className="hidden @4xl/page:block"><Table><TableHeader><TableRow><TableHead>สมาชิก</TableHead><TableHead>รหัสนักศึกษา</TableHead><TableHead>Group admin</TableHead><TableHead className="text-right">สิทธิ์</TableHead></TableRow></TableHeader><TableBody>{members.map((member) => <TableRow key={member.id}><TableCell><span className="block font-medium">{member.name}</span><span className="text-caption text-subtle-foreground">{member.email}</span></TableCell><TableCell className="font-mono text-body-sm">{member.student?.studentId ?? "—"}</TableCell><TableCell>{member.isGroupAdmin ? <Badge variant="secondary">Group admin</Badge> : <Badge variant="outline">สมาชิก</Badge>}</TableCell><TableCell className="text-right"><GroupRoleSwitch member={member} disabled={Boolean(busyUser)} onChange={changeGroupAdmin} /></TableCell></TableRow>)}</TableBody></Table></div>
+                  <RowCardList className="@4xl/page:hidden">{members.map((member) => <RowCard key={member.id} title={member.name} subtitle={<div className="flex flex-col gap-1"><span>{member.email}</span><span className="font-mono text-body-sm text-foreground">{member.student?.studentId ?? "—"}</span></div>} status={member.isGroupAdmin ? <Badge variant="secondary">Group admin</Badge> : <Badge variant="outline">สมาชิก</Badge>}><GroupRoleSwitch member={member} disabled={Boolean(busyUser)} onChange={changeGroupAdmin} /></RowCard>)}</RowCardList>
                 </>}
         </DataPanel>
       </TabsContent>

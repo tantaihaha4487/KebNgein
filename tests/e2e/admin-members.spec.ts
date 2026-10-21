@@ -136,16 +136,33 @@ test.describe("admin members — system approval queue link", () => {
       const nav = page.getByRole("navigation", { name: "เมนูระบบ" });
       let navLink: Locator;
       if (isMobile) {
-        navLink = nav.getByRole("link", { name: /^คำขอรอตรวจสอบ \(\d+ คำขอรอตรวจสอบ\)$/ });
+        navLink = nav.getByRole("link", { name: /^คำขอรอตรวจสอบ \d+ \(คำขอรอตรวจสอบ\)$/ });
       } else {
-        navLink = nav.getByRole("link", { name: /^คำขอรอตรวจสอบ \(\d+ คำขอรอตรวจสอบ\)$/ });
+        navLink = nav.getByRole("link", { name: /^คำขอรอตรวจสอบ \d+ \(คำขอรอตรวจสอบ\)$/ });
       }
       await expect(navLink).toBeVisible();
 
       // The accessible name carries the number *and* what it counts — a bare digit next to
       // a nav label is meaningless to a screen reader.
       const label = await navLink.getAttribute("aria-label");
-      expect(Number(label?.match(/\((\d+)/)?.[1])).toBeGreaterThanOrEqual(1);
+      expect(Number(label?.match(/^คำขอรอตรวจสอบ (\d+)/)?.[1])).toBeGreaterThanOrEqual(1);
+
+      await page.setViewportSize({ width: 820, height: 1180 });
+      await page.goto("/admin/system/pending");
+      await expect(page.getByRole("heading", { name: "คิวผู้ใช้รอตรวจสอบ" })).toBeVisible();
+      await expect(page.getByRole("table")).toHaveCount(0);
+      await expect(visibleRecord(page, pendingEmail)).toBeVisible();
+
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await expect(page.getByRole("table")).toBeVisible();
+      await expect(visibleRecord(page, pendingEmail)).toBeVisible();
+
+      await page.goto("/admin");
+      await expect(page.getByRole("heading", { name: "ภาพรวมทุกรุ่น" })).toBeVisible();
+      await page.setViewportSize({ width: 820, height: 1180 });
+      await expect(page.getByRole("table")).toHaveCount(0);
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await expect(page.getByRole("table")).toBeVisible();
     } finally {
       await pendingContext.close();
       await deleteMockUser(pendingEmail);
@@ -176,6 +193,68 @@ test.describe("admin members — system approval queue link", () => {
       await pendingContext.close();
       await deleteMockUser(pendingEmail);
       await deleteMockUser(adminEmail);
+    }
+  });
+});
+
+test.describe("admin members search", () => {
+  test("searches by name, student ID, and email within the server-resolved cohort", async ({ page, context, browser }) => {
+    test.setTimeout(90_000);
+    const studentId = randomStudentId();
+    const cohortCode = studentId.slice(0, 2);
+    const otherCohortCode = String(Number(cohortCode) + 1).padStart(2, "0");
+    const otherStudentId = randomTestStudentId(otherCohortCode);
+    const memberEmail = `e2e-search-member-${randomUUID()}@ubu.ac.th`;
+    const outsideEmail = `e2e-search-outside-${randomUUID()}@ubu.ac.th`;
+    const adminEmail = `e2e-search-admin-${randomUUID()}@ubu.ac.th`;
+    const name = "E2E Searchable Member";
+    const memberRecordId = await createAvailableStudentRecord({ studentId, fullName: name });
+    const outsideRecordId = await createAvailableStudentRecord({ studentId: otherStudentId, fullName: name });
+    const memberContext = await browser.newContext();
+
+    try {
+      await loginAs(memberContext, { email: memberEmail, name, status: "active", studentRecordId: memberRecordId, cohortCode });
+      await loginAs(memberContext, { email: outsideEmail, name, status: "active", studentRecordId: outsideRecordId, cohortCode: otherCohortCode });
+      await loginAs(context, { email: adminEmail, name: "E2E Search Admin", isSuperAdmin: true, status: "active", cohortCode });
+      await page.goto(`/admin/${cohortCode}/members`);
+
+      async function searchFor(value: string) {
+        const form = page.getByRole("search");
+        await form.getByRole("searchbox").fill(value);
+        await form.getByRole("button", { name: "ค้นหา" }).click();
+        await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(value);
+      }
+
+      await searchFor(name);
+      await expect(visibleRecord(page, memberEmail)).toBeVisible();
+      await expect(visibleRecord(page, outsideEmail)).toHaveCount(0);
+      await expect(page.getByRole("status").last()).toContainText("1 จาก");
+
+      await searchFor(studentId);
+      await expect(visibleRecord(page, memberEmail)).toBeVisible();
+      await searchFor(memberEmail);
+      await expect(visibleRecord(page, memberEmail)).toBeVisible();
+
+      await searchFor(`no-member-${randomUUID()}`);
+      await expect(page.getByText("ไม่พบสมาชิกที่ตรงกับคำค้น", { exact: true })).toBeVisible();
+      await page.getByRole("link", { name: "ล้างคำค้น" }).click();
+      await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBeNull();
+      await expect(visibleRecord(page, memberEmail)).toBeVisible();
+
+      await page.setViewportSize({ width: 820, height: 1180 });
+      await expect(page.getByRole("table")).toHaveCount(0);
+      await expect(visibleRecord(page, memberEmail)).toBeVisible();
+
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await expect(page.getByRole("table")).toBeVisible();
+      await expect(visibleRecord(page, memberEmail)).toBeVisible();
+    } finally {
+      await memberContext.close();
+      await deleteMockUser(memberEmail);
+      await deleteMockUser(outsideEmail);
+      await deleteMockUser(adminEmail);
+      await deleteStudentRecord(studentId);
+      await deleteStudentRecord(otherStudentId);
     }
   });
 });

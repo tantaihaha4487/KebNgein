@@ -284,8 +284,13 @@ test.describe("payment workflow improvements", () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(`/admin/${cohortCode}/payments?collectionId=${collection._id}`, { waitUntil: "commit" });
       await page.waitForTimeout(900);
-      await expect(filterToggle).toHaveAttribute("aria-expanded", "true");
+      await expect(filterToggle).toHaveAttribute("aria-expanded", "false");
       await expect(filterToggle).toContainText("กำลังใช้ 1 ตัวกรอง");
+      await expect(page.locator("#payment-filters-panel")).toBeHidden();
+      await expect(page.getByLabel("สถานะ")).toBeHidden();
+      await expect(page.getByRole("list", { name: "รายการชำระเงิน" })).toBeVisible();
+      await filterToggle.click();
+      await expect(filterToggle).toHaveAttribute("aria-expanded", "true");
       await expect(page.getByLabel("สถานะ")).toBeVisible();
       const mobileList = page.getByRole("list", { name: "รายการชำระเงิน" });
       const reviewCard = mobileList.getByRole("listitem").filter({ hasText: title });
@@ -299,6 +304,21 @@ test.describe("payment workflow improvements", () => {
       }
       const mobileCheckbox = reviewCard.getByRole("checkbox", { name: `เลือกสลิปของ ${memberName}` });
       await expect(mobileCheckbox).toBeEnabled();
+
+      await page.goto(`/admin/${cohortCode}/payments/${payment._id}`);
+      await page.getByRole("button", { name: "อนุมัติ" }).click();
+      const approveDialog = page.getByRole("dialog");
+      const approveAmount = approveDialog.getByLabel("ยอดที่จ่ายจริง (฿)");
+      await approveAmount.fill("0");
+      await approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" }).click();
+      await expect(approveAmount).toHaveAttribute("aria-invalid", "true");
+      await expect(approveAmount).toBeFocused();
+      await expect(approveDialog.locator("#approve-amount-error")).toContainText("กรุณากรอกยอดที่จ่ายจริงให้มากกว่า 0 บาท");
+      expect((await PaymentModel.findById(payment._id).lean())?.status).toBe("pending_review");
+      await page.keyboard.press("Escape");
+      await expect(approveDialog).toBeHidden();
+      await page.goto(`/admin/${cohortCode}/payments`, { waitUntil: "commit" });
+      await expect(page.getByRole("heading", { name: "ตรวจสอบสลิป" })).toBeVisible();
 
       await page.setViewportSize({ width: 820, height: 1180 });
       await expect(mobileList).toBeVisible();
