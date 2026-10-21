@@ -48,10 +48,10 @@ export function NavLinks({
             aria-label={itemLabel(mobilePrimaryItem)}
             className={buttonVariants({
               variant: "outline",
-              className: "w-full min-w-0 justify-between px-3",
+              className: "w-full min-w-0 justify-between gap-2 px-3 whitespace-nowrap",
             })}
           >
-            <span className="truncate">{mobilePrimaryItem.label}</span>
+            <span className="min-w-0 flex-1 truncate whitespace-nowrap">{mobilePrimaryItem.label}</span>
             {Boolean(mobilePrimaryItem.badge && mobilePrimaryItem.badge > 0) && (
               <Badge variant="warning" aria-hidden>{mobilePrimaryItem.badge}</Badge>
             )}
@@ -62,9 +62,9 @@ export function NavLinks({
             render={<Button variant="outline" className="w-full min-w-0 justify-between" />}
             aria-label={`${label}: ${activeItem?.label ?? "เลือกหน้า"}${pendingCount > 0 ? ` (${pendingCount} รายการรอดำเนินการ)` : ""}`}
           >
-            <span className="flex min-w-0 items-center gap-2">
+            <span className="flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap">
               <MenuIcon aria-hidden />
-              <span className="truncate">{activeItem?.label ?? "เลือกหน้า"}</span>
+              <span className="min-w-0 flex-1 truncate whitespace-nowrap">{activeItem?.label ?? "เลือกหน้า"}</span>
               {pendingCount > 0 && <Badge variant="warning" aria-hidden>{pendingCount}</Badge>}
             </span>
             <ChevronDownIcon aria-hidden />
@@ -76,9 +76,9 @@ export function NavLinks({
                 render={<Link href={item.href} />}
                 aria-current={item.href === activeItem?.href ? "page" : undefined}
                 aria-label={itemLabel(item)}
-                className={cn("min-h-11 gap-2 px-3 text-body-sm", item.href === activeItem?.href && "bg-secondary font-medium")}
+                className={cn("min-h-11 min-w-0 gap-2 px-3 text-body-sm whitespace-nowrap", item.href === activeItem?.href && "bg-secondary font-medium")}
               >
-                <span className="flex-1">{item.label}</span>
+                <span className="min-w-0 flex-1 truncate whitespace-nowrap">{item.label}</span>
                 {Boolean(item.badge && item.badge > 0) && <Badge variant="warning" aria-hidden>{item.badge}</Badge>}
                 {item.href === activeItem?.href && <CheckIcon aria-hidden />}
               </DropdownMenuItem>

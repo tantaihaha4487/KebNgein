@@ -193,7 +193,7 @@ export function CollectionEditCancelControls({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-start gap-4">
       {editRecoveryPending && (
         <div role="status" className="flex basis-full items-start gap-2 rounded-md border border-warning/40 bg-warning/[0.08] px-3 py-2.5 text-body-sm">
           <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-warning-foreground" aria-hidden />
@@ -267,6 +267,10 @@ export function CollectionEditCancelControls({
         </AlertDialogContent>
       </AlertDialog>
 
+      <section aria-labelledby="collection-danger-zone-title" className="basis-full border-t border-border pt-4">
+        <h2 id="collection-danger-zone-title" className="font-heading text-body-sm font-medium text-foreground">โซนอันตราย</h2>
+        <p className="mt-1 text-caption text-subtle-foreground">การยกเลิกจะแช่แข็งรายการและเก็บประวัติการชำระเงินไว้</p>
+        <div className="mt-3 w-fit rounded-md border border-destructive/20 bg-destructive/[0.04] p-3">
       <AlertDialog open={cancelOpen} onOpenChange={(open) => {
         setCancelOpen(open);
         if (open) {
@@ -275,7 +279,10 @@ export function CollectionEditCancelControls({
           void loadCancelPreview();
         }
       }}>
-        <AlertDialogTrigger render={<Button variant="destructive" className="min-h-11" />}>
+        <AlertDialogTrigger render={<Button
+          variant="outline"
+          className="min-h-11 border-destructive/40 text-destructive hover:border-destructive hover:bg-destructive/10 hover:text-destructive"
+        />}>
           <XCircleIcon aria-hidden />ยกเลิกรายการ
         </AlertDialogTrigger>
         <AlertDialogContent className="gap-5 sm:max-w-2xl">
@@ -339,6 +346,8 @@ export function CollectionEditCancelControls({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+        </div>
+      </section>
 
       {affectedMembers.length > 0 && (
         <Card className="basis-full">

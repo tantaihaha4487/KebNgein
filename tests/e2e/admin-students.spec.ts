@@ -4,7 +4,7 @@ import { loginAs } from "./helpers/login";
 import { visibleRecord } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteMockUser } from "./helpers/billing";
-import { connectE2eDb, ensureTestCohortForStudentId, randomTestStudentId } from "./helpers/db";
+import { connectE2eDb, ensureTestCohortForStudentId, randomTestCohortCode, randomTestStudentId } from "./helpers/db";
 import { StudentRecordModel } from "@/lib/db/models";
 
 function randomStudentId(): string {
@@ -18,6 +18,40 @@ async function loginAsAdmin(context: import("@playwright/test").BrowserContext):
 }
 
 test.describe("admin student records", () => {
+  test("cohort roster search stays reachable while browsing a long phone list", async ({ page, context }) => {
+    const adminEmail = `e2e-cohort-roster-admin-${randomUUID()}@ubu.ac.th`;
+    const cohortCode = randomTestCohortCode();
+    const studentIds = Array.from({ length: 8 }, () => randomTestStudentId(cohortCode));
+    const targetStudentId = studentIds[3];
+
+    try {
+      for (const [index, studentId] of studentIds.entries()) {
+        await createAvailableStudentRecord({ studentId, fullName: `E2E Cohort Student ${index + 1}` });
+      }
+      await loginAs(context, { email: adminEmail, name: "E2E Cohort Roster Admin", isSuperAdmin: true, cohortCode, status: "active" });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/admin/${cohortCode}/students`);
+
+      const search = page.getByRole("search");
+      await expect(search).toHaveCSS("position", "sticky");
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      const searchBox = await search.boundingBox();
+      expect(searchBox?.y).toBeGreaterThan(0);
+      expect(searchBox?.y).toBeLessThan(180);
+
+      await search.getByRole("searchbox").fill(targetStudentId);
+      await search.getByRole("button", { name: "ค้นหา" }).click();
+      await expect(page.locator('[data-slot="row-card"]').filter({ hasText: targetStudentId })).toBeVisible();
+      await expect(page.locator('[data-slot="row-card"]')).toHaveCount(1);
+      await page.getByRole("link", { name: "ล้างคำค้น" }).click();
+      await expect(page).toHaveURL(new RegExp(`/admin/${cohortCode}/students$`));
+      await expect(page.locator('[data-slot="row-card"]')).toHaveCount(8);
+    } finally {
+      for (const studentId of studentIds) await deleteStudentRecord(studentId);
+      await deleteMockUser(adminEmail);
+    }
+  });
+
   test("searches student register by name, student ID, and email and clears empty results", async ({ page, context }) => {
     test.setTimeout(90_000);
     const adminEmail = await loginAsAdmin(context);
@@ -45,6 +79,11 @@ test.describe("admin student records", () => {
       await expect(visibleRecord(page, studentId)).toBeVisible();
       await searchFor(rosterEmail);
       await expect(visibleRecord(page, studentId)).toBeVisible();
+      const deactivateButton = page.getByRole("button", { name: "ปิดใช้งาน" });
+      await expect(deactivateButton).toHaveClass(/border-destructive\/40/);
+      await deactivateButton.click();
+      await expect(page.getByRole("alertdialog")).toBeVisible();
+      await page.keyboard.press("Escape");
       await searchFor(linkedEmail);
       await expect(visibleRecord(page, linkedStudentId)).toBeVisible();
       await searchFor("E2E Linked Search Account");

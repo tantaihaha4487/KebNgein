@@ -3,8 +3,8 @@ import { test, expect, type Locator } from "@playwright/test";
 import { loginAs } from "./helpers/login";
 import { visibleRecord } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
-import { deleteMockUser } from "./helpers/billing";
-import { randomTestStudentId } from "./helpers/db";
+import { createActiveLinkedMember, deleteMockUser } from "./helpers/billing";
+import { randomTestCohortCode, randomTestStudentId } from "./helpers/db";
 
 function randomStudentId(): string {
   return randomTestStudentId();
@@ -120,6 +120,51 @@ test.describe("admin members — unlinked users", () => {
   });
 });
 
+test.describe("admin members — phone roster", () => {
+  test("keeps search reachable and prioritizes member name, student ID, and role", async ({ page, context }) => {
+    test.setTimeout(90_000);
+    const adminEmail = `e2e-members-roster-admin-${randomUUID()}@ubu.ac.th`;
+    const cohortCode = randomTestCohortCode();
+    const members = Array.from({ length: 8 }, (_, index) => ({
+      email: `e2e-members-roster-${index}-${randomUUID()}@ubu.ac.th`,
+      name: `E2E Member Roster ${index + 1}`,
+      studentId: randomTestStudentId(cohortCode),
+    }));
+    const studentIds = members.map((member) => member.studentId);
+    const target = members[3];
+
+    try {
+      for (const member of members) {
+        const studentRecordId = await createAvailableStudentRecord({ studentId: member.studentId, fullName: member.name });
+        await createActiveLinkedMember({ email: member.email, name: member.name, studentRecordId });
+      }
+      await loginAs(context, { email: adminEmail, name: "E2E Members Roster Admin", isGroupAdmin: true, cohortCode, status: "active" });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/admin/${cohortCode}/members`);
+
+      const search = page.getByRole("search");
+      await expect(search).toHaveCSS("position", "sticky");
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      const searchBox = await search.boundingBox();
+      expect(searchBox?.y).toBeGreaterThan(0);
+      expect(searchBox?.y).toBeLessThan(180);
+
+      await search.getByRole("searchbox").fill(target.studentId);
+      await search.getByRole("button", { name: "ค้นหา" }).click();
+      const row = page.locator('[data-slot="row-card"]').filter({ hasText: target.studentId });
+      await expect(row).toContainText(target.name);
+      const rowText = await row.innerText();
+      expect(rowText.indexOf(target.name)).toBeLessThan(rowText.indexOf(target.studentId));
+      expect(rowText).toContain("สมาชิก");
+      await expect(row).toContainText(target.email);
+    } finally {
+      for (const member of members) await deleteMockUser(member.email);
+      for (const studentId of studentIds) await deleteStudentRecord(studentId);
+      await deleteMockUser(adminEmail);
+    }
+  });
+});
+
 /** Pending onboarding review is surfaced in the super-admin system navigation. */
 test.describe("admin members — system approval queue link", () => {
   test("a waiting request shows a count on the system pending nav item", async ({ page, context, browser, isMobile }) => {
@@ -147,6 +192,7 @@ test.describe("admin members — system approval queue link", () => {
       await expect(navLink).toContainText("คำขอรอตรวจสอบ");
       if (isMobile) {
         expect(await navLink.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+        expect(await navLink.locator("span.truncate").evaluate((element) => element.getBoundingClientRect().height)).toBeLessThanOrEqual(22);
       }
       const badgeText = await navLink.locator('[data-slot="badge"]').innerText();
       expect(Number(badgeText)).toBeGreaterThanOrEqual(1);
@@ -187,12 +233,14 @@ test.describe("admin members — system approval queue link", () => {
       await loginAs(pendingContext, { email: pendingEmail, name: "E2E Default Tab", status: "pending" });
       await loginAs(context, { email: adminEmail, name: "E2E Default Tab Admin", isSuperAdmin: true, cohortCode: "65", status: "active" });
 
+      await page.setViewportSize({ width: 390, height: 844 });
       await page.goto("/admin/65/members");
 
       await expect(page.getByRole("navigation", { name: "มุมมองสมาชิก" })).toHaveCount(0);
       await expect(visibleRecord(page, pendingEmail)).toHaveCount(0);
       await expect(visibleRecord(page, adminEmail)).toBeVisible();
       await expect(page.getByRole("navigation", { name: "เมนูระบบ" })).toHaveCount(0);
+      await expect(page.getByRole("search")).toHaveCSS("position", "sticky");
     } finally {
       await pendingContext.close();
       await deleteMockUser(pendingEmail);
