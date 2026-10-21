@@ -22,6 +22,7 @@ import { MoneyAmount } from "@/components/ui/money-amount";
 import { Textarea } from "@/components/ui/textarea";
 import { formatAdminDateInputValue } from "@/components/admin/admin-date-format";
 import { TIMEZONE } from "@/lib/constants";
+import { bahtToSatang, isValidPositiveAmountBaht } from "@/lib/validation/amount";
 
 type PreviewResult = {
   memberCount: number;
@@ -44,9 +45,11 @@ function defaultDueDate(daysFromToday: number): string {
 export function UrgentCollectionForm({
   cohortCode,
   defaultUrgentDueBehavior,
+  expectedMemberCount,
 }: {
   cohortCode: string;
   defaultUrgentDueBehavior: "today" | "tomorrow";
+  expectedMemberCount: number;
 }) {
   const router = useRouter();
   const [title, setTitle] = useState("");
@@ -59,6 +62,13 @@ export function UrgentCollectionForm({
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [creating, setCreating] = useState(false);
   const amountRef = useRef<HTMLInputElement>(null);
+  const amountNumber = Number(amountBaht);
+  const expectedAmountSatang = isValidPositiveAmountBaht(amountNumber)
+    ? bahtToSatang(amountNumber)
+    : null;
+  const expectedTotalSatang = expectedAmountSatang == null
+    ? null
+    : expectedAmountSatang * expectedMemberCount;
 
   async function handlePreview(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -152,6 +162,19 @@ export function UrgentCollectionForm({
                 aria-describedby={amountError ? "urgent-amount-error" : undefined}
                 required
               />
+              <div
+                aria-live="polite"
+                data-expected-member-count={expectedMemberCount}
+                data-expected-total-satang={expectedTotalSatang == null ? "" : expectedTotalSatang}
+                className="grid grid-cols-2 gap-2 rounded-md bg-muted/50 px-3 py-2 text-caption text-subtle-foreground"
+              >
+                <span>คาดว่าจะเก็บจาก <span className="font-medium text-foreground">{expectedMemberCount.toLocaleString("th-TH")} คน</span></span>
+                <span className="text-right">
+                  {expectedTotalSatang == null || !Number.isSafeInteger(expectedTotalSatang)
+                    ? "ยอดรวมจะแสดงเมื่อกรอกจำนวนเงิน"
+                    : <>ยอดรวม <MoneyAmount satang={expectedTotalSatang} className="font-medium text-foreground" /></>}
+                </span>
+              </div>
               {amountError && <p id="urgent-amount-error" role="alert" className="text-body-sm text-destructive">{amountError}</p>}
             </div>
             <div className="flex flex-col gap-2">

@@ -1,5 +1,7 @@
 import mongoose from "mongoose";
-import { randomInt } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
+import type { Collection, Document } from "mongodb";
+import { test } from "@playwright/test";
 import {
   AuditLogModel,
   BillingCycleModel,
@@ -51,7 +53,8 @@ export function randomTestStudentId(cohortCode = randomTestCohortCode()): string
 }
 
 /**
- * Shared-cohort specs draw from 10–59; createRandomTestCohort() owns 60–99 exclusively.
+ * Shared-cohort specs draw from 10–59; createRandomTestCohort() owns 00–09 and 60–99.
+ * The extra ten isolated slots cover both Playwright projects sharing one test database.
  * Otherwise a shared spec's fixture upsert can land in a cross-cohort scenario's cohort
  * mid-run (e.g. adding an eligible member to a batch target), which only shows up when
  * the full parallel suite runs.
@@ -60,8 +63,67 @@ export function randomTestCohortCode(): string {
   return String(randomInt(10, 60));
 }
 
-const isolatedCohortCodes = Array.from({ length: 40 }, (_, index) => String(index + 60));
+const isolatedCohortCodes = [
+  ...Array.from({ length: 10 }, (_, index) => String(index).padStart(2, "0")),
+  ...Array.from({ length: 40 }, (_, index) => String(index + 60)),
+];
 const recentlyAllocatedIsolatedCodes: string[] = [];
+const RESERVATION_LEASE_MS = 6 * 60 * 60 * 1000;
+type CohortReservation = Document & { _id: string; ownerToken: string; expiresAt: Date };
+const heldIsolatedCodeReservations = new Map<string, string>();
+
+export function registerTestCohortReservationCleanup(): void {
+  test.afterEach(async () => {
+    const reservations = [...heldIsolatedCodeReservations.entries()];
+    heldIsolatedCodeReservations.clear();
+    await Promise.all(reservations.map(([cohortCode, ownerToken]) => releaseIsolatedCode(cohortCode, ownerToken)));
+  });
+}
+
+function getCohortReservations(): Collection<CohortReservation> {
+  return mongoose.connection.collection("e2eCohortReservations") as unknown as Collection<CohortReservation>;
+}
+
+/** Atomically leases a cohort code across Playwright workers without deleting fixture data. */
+async function reserveIsolatedCode(cohortCode: string): Promise<string | null> {
+  const now = new Date();
+  const ownerToken = randomUUID();
+  const expiresAt = new Date(now.getTime() + RESERVATION_LEASE_MS);
+  const reservations = getCohortReservations();
+
+  try {
+    const result = await reservations.updateOne(
+      {
+        _id: cohortCode,
+        $or: [
+          { expiresAt: { $lte: now } },
+          { expiresAt: { $exists: false } },
+        ],
+      },
+      { $set: { ownerToken, expiresAt } },
+      { upsert: true },
+    );
+    return result.matchedCount === 1 || result.upsertedCount === 1 ? ownerToken : null;
+  } catch (error) {
+    // Another worker either owns the live lease or won the initial upsert.
+    if ((error as { code?: number }).code === 11000) return null;
+    throw error;
+  }
+}
+
+async function releaseIsolatedCode(cohortCode: string, ownerToken: string): Promise<void> {
+  await getCohortReservations().updateOne(
+    { _id: cohortCode, ownerToken },
+    { $set: { expiresAt: new Date(0) } },
+  );
+  if (heldIsolatedCodeReservations.get(cohortCode) === ownerToken) {
+    heldIsolatedCodeReservations.delete(cohortCode);
+  }
+}
+
+function holdIsolatedCode(cohortCode: string, ownerToken: string): void {
+  heldIsolatedCodeReservations.set(cohortCode, ownerToken);
+}
 
 async function hasCohortFixtureData(groupId: mongoose.Types.ObjectId): Promise<boolean> {
   const records = await Promise.all([
@@ -126,9 +188,8 @@ export async function ensureTestCohort(
 }
 
 /**
- * Creates a cohort slot for cross-cohort E2E scenarios. In a sequential run,
- * once all 40 two-digit slots have been used by earlier runs, an empty isolated
- * cohort can be reused after verifying it has no cohort-owned fixture records.
+ * Creates a cohort slot for cross-cohort E2E scenarios. When all isolated two-digit
+ * slots exist, only an empty cohort protected by a database-backed lease can be reused.
  */
 export async function createRandomTestCohort(): Promise<{ cohortCode: string; groupId: string }> {
   await connectE2eDb();
@@ -141,22 +202,33 @@ export async function createRandomTestCohort(): Promise<{ cohortCode: string; gr
     await CohortGroupModel.distinct("cohortCode", { cohortCode: { $in: isolatedCohortCodes } })
   );
   for (const cohortCode of shuffledCodes.filter((code) => !existingCodes.has(code))) {
+    const ownerToken = await reserveIsolatedCode(cohortCode);
+    if (!ownerToken) continue;
     try {
       const cohort = await CohortGroupModel.create({ cohortCode, status: "active" });
+      holdIsolatedCode(cohortCode, ownerToken);
       rememberIsolatedCode(cohortCode);
       return { cohortCode, groupId: String(cohort._id) };
     } catch (error) {
+      await releaseIsolatedCode(cohortCode, ownerToken);
       if ((error as { code?: number }).code !== 11000) throw error;
     }
   }
 
-  // The requested workflow always runs E2E sequentially on this host. Recent
-  // reservations keep multiple cohorts requested by the same test distinct;
-  // existing records protect any cohort that a previous test did not clean up.
+  // Recent in-process allocations keep one test's cohorts distinct. The unique
+  // lease document coordinates fallback reuse across worker processes.
   for (const cohort of await CohortGroupModel.find({ cohortCode: { $in: isolatedCohortCodes } }).select("_id cohortCode").lean()) {
     const cohortCode = String(cohort.cohortCode);
     if (recentlyAllocatedIsolatedCodes.includes(cohortCode)) continue;
     if (await hasCohortFixtureData(cohort._id)) continue;
+
+    const ownerToken = await reserveIsolatedCode(cohortCode);
+    if (!ownerToken) continue;
+    holdIsolatedCode(cohortCode, ownerToken);
+    if (await hasCohortFixtureData(cohort._id)) {
+      await releaseIsolatedCode(cohortCode, ownerToken);
+      continue;
+    }
 
     await CohortGroupModel.updateOne(
       { _id: cohort._id },

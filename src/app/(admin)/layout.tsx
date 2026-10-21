@@ -10,7 +10,7 @@ import { requireActiveMemberPage } from "@/lib/auth/page-session";
 import { redirect } from "next/navigation";
 import { getCohortById, formatCohortLabel, listCohorts } from "@/lib/cohorts";
 import { dbConnect } from "@/lib/db/connect";
-import { CollectionModel, PaymentModel, UserModel } from "@/lib/db/models";
+import { UserModel } from "@/lib/db/models";
 import { getSettings } from "@/lib/settings/get-settings";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -24,12 +24,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
   await dbConnect();
 
-  const [settings, cohortGroups, memberCohort, pendingUsers, pendingSlipReviews] = await Promise.all([
+  const [settings, cohortGroups, memberCohort, pendingUsers] = await Promise.all([
     getSettings(),
     user.isSuperAdmin ? listCohorts({ includeArchived: true }) : Promise.resolve([]),
     user.isGroupAdmin && user.groupId ? getCohortById(user.groupId) : Promise.resolve(null),
     user.isSuperAdmin ? UserModel.countDocuments({ status: "pending" }) : Promise.resolve(0),
-    user.isGroupAdmin && user.groupId ? getPendingSlipCount(user.groupId) : Promise.resolve(0),
   ]);
 
   const cohorts: CohortSwitcherOption[] = cohortGroups.map((cohort) => ({
@@ -59,7 +58,6 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         groupCohort={groupCohort}
         cohorts={cohorts}
         pendingUsers={pendingUsers}
-        pendingSlipReviews={pendingSlipReviews}
         signOutAction={signOutAction}
       >
         {children}
@@ -70,16 +68,4 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       </Suspense>
     </>
   );
-}
-
-async function getPendingSlipCount(groupId: string): Promise<number> {
-  const cancelledCollections = await CollectionModel.find(
-    { groupId, status: "cancelled" },
-    { _id: 1 },
-  ).lean();
-  return PaymentModel.countDocuments({
-    groupId,
-    status: "pending_review",
-    collectionId: { $nin: cancelledCollections.map((collection) => collection._id) },
-  });
 }

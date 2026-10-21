@@ -7,6 +7,7 @@ import { UrgentCollectionForm } from "@/components/admin/urgent-collection-form"
 import { EmptyState } from "@/components/ui/empty-state";
 import { ArchiveIcon } from "lucide-react";
 import { getCohortSettings } from "@/lib/cohorts";
+import { getEligibleMembers } from "@/lib/billing/collection-snapshot";
 import { AdminPage } from "@/components/admin-ui/admin-page";
 import { AdminPageHeader } from "@/components/admin-ui/page-header";
 import { getSettings } from "@/lib/settings/get-settings";
@@ -28,9 +29,13 @@ export default async function NewCollectionPage({
   searchParams: Promise<{ type?: string }>;
 }) {
   const { cohort: cohortCode } = await params;
-  const { cohort, user } = await requireCohortAdminPage(cohortCode);
-  const cohortSettings = cohort.status === "active" ? await getCohortSettings(cohort._id) : null;
-  const [{ type }, appSettings] = await Promise.all([searchParams, getSettings()]);
+  const { cohort, groupId, user } = await requireCohortAdminPage(cohortCode);
+  const [{ type }, appSettings, cohortSettings, eligibleMembers] = await Promise.all([
+    searchParams,
+    getSettings(),
+    cohort.status === "active" ? getCohortSettings(cohort._id) : Promise.resolve(null),
+    cohort.status === "active" ? getEligibleMembers(groupId) : Promise.resolve([]),
+  ]);
   const defaultTab = type === "recurring" ? "recurring" : "urgent";
   const scope = {
     kind: "cohort" as const,
@@ -77,6 +82,7 @@ export default async function NewCollectionPage({
               <UrgentCollectionForm
                 cohortCode={cohortCode}
                 defaultUrgentDueBehavior={cohortSettings?.defaultUrgentDueBehavior === "tomorrow" ? "tomorrow" : "today"}
+                expectedMemberCount={eligibleMembers.length}
               />
             </TabsContent>
             <TabsContent value="recurring">

@@ -1,11 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers/login";
+import { expectDialogFocusContained } from "./helpers/dialog-focus";
 import { visibleRecord } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteMockUser } from "./helpers/billing";
-import { connectE2eDb, createRandomTestCohort, ensureTestCohortForStudentId, randomTestStudentId } from "./helpers/db";
+import { connectE2eDb, createRandomTestCohort, ensureTestCohortForStudentId, randomTestStudentId, registerTestCohortReservationCleanup } from "./helpers/db";
 import { StudentRecordModel } from "@/lib/db/models";
+
+registerTestCohortReservationCleanup();
 
 function randomStudentId(): string {
   return randomTestStudentId();
@@ -137,18 +140,21 @@ test.describe("admin student records", () => {
       await page.getByRole("menuitem", { name: "แก้ไข", exact: true }).click();
       const editDialog = page.getByRole("dialog");
       await expect(editDialog.getByRole("heading", { name: "แก้ไขข้อมูลนักศึกษา" })).toBeVisible();
+      await expectDialogFocusContained(page, editDialog);
       await page.keyboard.press("Escape");
 
       await manage.click();
       await page.getByRole("menuitem", { name: "ปิดใช้งาน", exact: true }).click();
       const statusDialog = page.getByRole("alertdialog");
       await expect(statusDialog.getByRole("button", { name: "ยกเลิก" })).toBeFocused();
+      await expectDialogFocusContained(page, statusDialog);
       await page.keyboard.press("Escape");
 
       await manage.click();
       await page.getByRole("menuitem", { name: "ย้ายรุ่น", exact: true }).click();
       const moveDialog = page.getByRole("dialog");
       await expect(moveDialog.getByRole("heading", { name: `ย้าย ${fullName} ไปอีกรุ่น` })).toBeVisible();
+      await expectDialogFocusContained(page, moveDialog);
       await page.keyboard.press("Escape");
 
       await page.setViewportSize({ width: 1440, height: 1000 });

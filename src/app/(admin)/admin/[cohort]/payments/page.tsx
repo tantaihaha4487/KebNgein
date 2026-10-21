@@ -11,6 +11,7 @@ import { AdminPage } from "@/components/admin-ui/admin-page";
 import { AdminPageHeader } from "@/components/admin-ui/page-header";
 import { getSettings } from "@/lib/settings/get-settings";
 import { formatCohortLabel } from "@/lib/cohorts/label";
+import { resolvePaymentStatusFilter } from "@/lib/admin/payment-status-filter";
 
 const STATUS_PRIORITY: Record<PaymentStatus, number> = {
   pending_review: 0,
@@ -54,7 +55,7 @@ export default async function AdminPaymentsPage({
   const { cohort, groupId, user } = await requireCohortAdminPage(cohortCode);
   const queryParams = await searchParams;
   const collectionId = firstParam(queryParams.collectionId);
-  const statusFilter = firstParam(queryParams.status) || "pending_review";
+  const statusFilter = resolvePaymentStatusFilter(firstParam(queryParams.status));
   const queryText = firstParam(queryParams.q);
   const duplicateFilter = firstParam(queryParams.duplicate) === "1";
   const mismatchFilter = firstParam(queryParams.mismatch) === "1";

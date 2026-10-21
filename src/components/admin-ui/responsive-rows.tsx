@@ -17,6 +17,7 @@ export function RowCard({
   amount,
   children,
   className,
+  "data-payment-row-id": paymentRowId,
 }: {
   href?: string;
   title: React.ReactNode;
@@ -25,9 +26,10 @@ export function RowCard({
   amount?: React.ReactNode;
   children?: React.ReactNode;
   className?: string;
+  "data-payment-row-id"?: string;
 }) {
   return (
-    <article data-slot="row-card" className={cn("relative min-w-0 px-4 py-3", className)}>
+    <article data-slot="row-card" data-payment-row-id={paymentRowId} className={cn("relative min-w-0 px-4 py-3", className)}>
       <div className="flex min-w-0 items-start gap-3">
         <div className="min-w-0 flex-1">
           <h3 className="text-body-sm font-medium text-foreground">

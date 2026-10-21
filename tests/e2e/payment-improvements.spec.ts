@@ -5,11 +5,13 @@ import { test, expect, type Page } from "@playwright/test";
 import mongoose from "mongoose";
 import { loginAs } from "./helpers/login";
 import { visibleRecord } from "./helpers/ui";
-import { connectE2eDb, createRandomTestCohort, randomTestCohortCode, randomTestStudentId } from "./helpers/db";
+import { connectE2eDb, createRandomTestCohort, randomTestCohortCode, randomTestStudentId, registerTestCohortReservationCleanup } from "./helpers/db";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteMockUser } from "./helpers/billing";
 import { CohortGroupModel, CollectionModel, MemberBalanceLedgerModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
 import { deleteSlipFile } from "@/lib/storage/gridfs";
+
+registerTestCohortReservationCleanup();
 
 const SLIP_FIXTURE = path.join(__dirname, "..", "..", "public", "icons", "favicon-32.png");
 
@@ -85,14 +87,36 @@ test.describe("payment workflow improvements", () => {
       await expect(page.getByRole("heading", { name: "แดชบอร์ดแอดมิน" })).toBeVisible({ timeout: 20_000 });
       if (width === 390) {
         const adminNav = page.getByRole("navigation", { name: "เมนูรุ่น" });
-        const primaryShortcut = adminNav.getByRole("link", { name: "ตรวจสอบสลิป", exact: true });
-        await expect(primaryShortcut).toBeVisible();
-        expect(await primaryShortcut.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
-        await adminNav.getByRole("button").click();
+        const sectionMenu = adminNav.getByRole("button");
+        await expect(sectionMenu).toBeVisible();
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+        const unfocusedAppearance = await sectionMenu.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return { outline: style.outline, boxShadow: style.boxShadow, borderColor: style.borderColor };
+        });
+        for (let tab = 0; tab < 20; tab += 1) {
+          if (await sectionMenu.evaluate((element) => document.activeElement === element)) break;
+          await page.keyboard.press("Tab");
+        }
+        await expect(sectionMenu).toBeFocused();
+        await expect.poll(() => sectionMenu.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
+        const focusedAppearance = await sectionMenu.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return { outline: style.outline, boxShadow: style.boxShadow, borderColor: style.borderColor };
+        });
+        expect(focusedAppearance).not.toEqual(unfocusedAppearance);
+        await page.keyboard.press("Enter");
+        const firstMenuItem = page.getByRole("menuitem").first();
+        await expect(firstMenuItem).toContainText("ตรวจสอบสลิป");
+        await expect(firstMenuItem).toHaveAttribute("href", `/admin/${cohortCode}/payments?status=pending_review`);
         for (const item of await page.getByRole("menuitem").all()) {
           expect(await item.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
         }
-        await page.keyboard.press("Escape");
+        await firstMenuItem.click();
+        await expect(page).toHaveURL(new RegExp(`/admin/${cohortCode}/payments\\?status=pending_review$`));
+        await expect(page.getByRole("heading", { name: "ตรวจสอบสลิป" })).toBeVisible({ timeout: 20_000 });
+        await page.goto(`/admin/${cohortCode}`, { waitUntil: "commit" });
+        await expect(page.getByRole("heading", { name: "แดชบอร์ดแอดมิน" })).toBeVisible({ timeout: 20_000 });
       }
       const chartHeading = page.getByRole("heading", { name: "อัตราการชำระ" });
       const workHeading = page.getByRole("heading", { name: "งานที่ต้องทำ" });
@@ -116,10 +140,12 @@ test.describe("payment workflow improvements", () => {
         const headingOrder = await page.getByRole("heading").allTextContents();
         expect(headingOrder.indexOf("งานที่ต้องทำ")).toBeLessThan(headingOrder.indexOf("อัตราการชำระ"));
       }
-      const mobileSlipReviewLink = page.getByRole("link", { name: "ตรวจสอบสลิป", exact: true });
-      await expect(mobileSlipReviewLink).toHaveCount(1);
-      await expect(mobileSlipReviewLink).toBeVisible();
-      await expect(mobileSlipReviewLink).toHaveAttribute("href", `/admin/${cohortCode}/payments?status=pending_review`);
+      if (width >= 1024) {
+        const desktopSlipReviewLink = page.getByRole("link", { name: "ตรวจสอบสลิป", exact: true });
+        await expect(desktopSlipReviewLink).toHaveCount(1);
+        await expect(desktopSlipReviewLink).toBeVisible();
+        await expect(desktopSlipReviewLink).toHaveAttribute("href", `/admin/${cohortCode}/payments?status=pending_review`);
+      }
       await expect(page.getByRole("link", { name: /สลิปรอตรวจสอบ/ })).toBeVisible();
       await expect(page.getByRole("link", { name: /แจ้งเตือนล้มเหลว/ })).toBeVisible();
       await expect(page.getByRole("link", { name: /ยอดคงเหลือไม่ตรงกัน/ })).toBeVisible();
@@ -130,26 +156,7 @@ test.describe("payment workflow improvements", () => {
         await captureUiScreenshot(page, path.join(screenshotDir, `admin-dashboard-${width}.png`));
       }
       if (width === 390) {
-        const unfocusedAppearance = await mobileSlipReviewLink.evaluate((element) => {
-          const style = getComputedStyle(element);
-          return { outline: style.outline, boxShadow: style.boxShadow, borderColor: style.borderColor };
-        });
-        for (let tab = 0; tab < 20; tab += 1) {
-          if (await mobileSlipReviewLink.evaluate((element) => document.activeElement === element)) break;
-          await page.keyboard.press("Tab");
-        }
-        await expect(mobileSlipReviewLink).toBeFocused();
-        const focusedAppearance = await mobileSlipReviewLink.evaluate((element) => {
-          const style = getComputedStyle(element);
-          return { outline: style.outline, boxShadow: style.boxShadow, borderColor: style.borderColor };
-        });
-        await expect.poll(() => mobileSlipReviewLink.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
-        expect(focusedAppearance).not.toEqual(unfocusedAppearance);
-        await page.keyboard.press("Enter");
-        await expect(page).toHaveURL(new RegExp(`/admin/${cohortCode}/payments\\?status=pending_review$`));
-        await expect(page.getByRole("heading", { name: "ตรวจสอบสลิป" })).toBeVisible({ timeout: 20_000 });
-        await page.goto(`/admin/${cohortCode}`, { waitUntil: "commit" });
-        await expect(page.getByRole("heading", { name: "แดชบอร์ดแอดมิน" })).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByRole("navigation", { name: "เมนูรุ่น" }).getByRole("button")).toBeVisible();
       }
     }
   });

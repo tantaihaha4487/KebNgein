@@ -1,11 +1,10 @@
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
-import { CollectionStatusBadge, PaymentStatusBadge } from "@/components/ui/status-badge";
+import { CollectionStatusBadge } from "@/components/ui/status-badge";
 import { MoneyAmount } from "@/components/ui/money-amount";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ExportCsvDialog } from "@/components/admin/export-csv-dialog";
-import { ManualResendButton } from "@/components/admin/manual-resend-button";
+import { CollectionPaymentRoster } from "@/components/admin/collection-payment-roster";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { CollectionEditCancelControls, ResumeCollectionCancellationButton } from "@/components/admin/collection-edit-cancel-controls";
@@ -21,7 +20,6 @@ import { AdminPage } from "@/components/admin-ui/admin-page";
 import { AdminPageHeader } from "@/components/admin-ui/page-header";
 import { StatStrip } from "@/components/admin-ui/stat-strip";
 import { DataPanel } from "@/components/admin-ui/data-panel";
-import { RowCard, RowCardList } from "@/components/admin-ui/responsive-rows";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ReceiptTextIcon, SplitIcon } from "lucide-react";
 import { getSettings } from "@/lib/settings/get-settings";
@@ -60,6 +58,20 @@ export default async function AdminCollectionDetailPage({
         )
       : null;
   const nameByStudentRecordId = new Map(collection.memberSnapshot.map((member) => [String(member.studentRecordId), member]));
+  const rosterRows = payments.map((payment) => {
+    const member = nameByStudentRecordId.get(String(payment.studentRecordId));
+    const { creditAppliedSatang, carriedDebtSatang } = splitBalanceApplied(payment.balanceAppliedSatang);
+    return {
+      id: String(payment._id),
+      memberName: member?.name ?? "—",
+      studentId: member?.studentId ?? "—",
+      originalAmountSatang: payment.originalAmountSatang,
+      creditAppliedSatang,
+      carriedDebtSatang,
+      netAmountDueSatang: payment.netAmountDueSatang,
+      status: payment.status as PaymentStatus,
+    };
+  });
   const editDraft = collection.pendingEdit?.after ?? collection;
   const scope = {
     kind: "cohort" as const,
@@ -146,68 +158,12 @@ export default async function AdminCollectionDetailPage({
         {payments.length === 0 ? (
           <EmptyState icon={ReceiptTextIcon} title="ยังไม่มีรายการจ่ายเงิน" description="รายชื่อสมาชิกและสถานะการจ่ายจะแสดงที่นี่" />
         ) : (
-          <>
-            <div className="hidden @4xl/page:block">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>สมาชิก</TableHead>
-                    <TableHead className="text-right">ยอดตั้งต้น</TableHead>
-                    <TableHead className="text-right">หักเครดิต</TableHead>
-                    <TableHead className="text-right">ยอดค้างยกมา</TableHead>
-                    <TableHead className="text-right">ยอดที่ต้องจ่าย</TableHead>
-                    <TableHead>สถานะ</TableHead>
-                    <TableHead className="text-right">การดำเนินการ</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {payments.map((payment) => {
-                    const member = nameByStudentRecordId.get(String(payment.studentRecordId));
-                    const { creditAppliedSatang, carriedDebtSatang } = splitBalanceApplied(payment.balanceAppliedSatang);
-                    return (
-                      <TableRow key={String(payment._id)}>
-                        <TableCell>
-                          <div className="flex flex-col">
-                            <span className="font-medium">{member?.name ?? "—"}</span>
-                            <span className="font-mono text-caption text-subtle-foreground">{member?.studentId ?? "—"}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right"><MoneyAmount satang={payment.originalAmountSatang} /></TableCell>
-                        <TableCell className="text-right text-success-foreground">{creditAppliedSatang === 0 ? "—" : <MoneyAmount satang={creditAppliedSatang} />}</TableCell>
-                        <TableCell className="text-right text-destructive">{carriedDebtSatang === 0 ? "—" : <MoneyAmount satang={carriedDebtSatang} />}</TableCell>
-                        <TableCell className="text-right"><MoneyAmount satang={payment.netAmountDueSatang} /></TableCell>
-                        <TableCell><PaymentStatusBadge status={payment.status as PaymentStatus} dueDate={collection.dueDate} collectionStatus={collection.status} /></TableCell>
-                        <TableCell className="text-right">{collection.status !== "cancelled" && <ManualResendButton paymentId={String(payment._id)} cohortCode={cohortCode} />}</TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-            <RowCardList className="@4xl/page:hidden">
-              {payments.map((payment) => {
-                const member = nameByStudentRecordId.get(String(payment.studentRecordId));
-                const { creditAppliedSatang, carriedDebtSatang } = splitBalanceApplied(payment.balanceAppliedSatang);
-                return (
-                  <RowCard
-                    key={String(payment._id)}
-                    title={member?.name ?? "—"}
-                    subtitle={<span className="font-mono">{member?.studentId ?? "—"}</span>}
-                    status={<PaymentStatusBadge status={payment.status as PaymentStatus} dueDate={collection.dueDate} collectionStatus={collection.status} />}
-                    amount={<MoneyAmount satang={payment.netAmountDueSatang} />}
-                  >
-                    <dl className="grid grid-cols-2 gap-x-3 gap-y-2 border-y border-border py-3 text-body-sm">
-                      <div><dt className="text-caption text-subtle-foreground">ยอดตั้งต้น</dt><dd><MoneyAmount satang={payment.originalAmountSatang} /></dd></div>
-                      <div><dt className="text-caption text-subtle-foreground">ยอดที่ต้องจ่าย</dt><dd><MoneyAmount satang={payment.netAmountDueSatang} /></dd></div>
-                      <div><dt className="text-caption text-subtle-foreground">หักเครดิต</dt><dd className="text-success-foreground">{creditAppliedSatang === 0 ? "—" : <MoneyAmount satang={creditAppliedSatang} />}</dd></div>
-                      <div><dt className="text-caption text-subtle-foreground">ยอดค้างยกมา</dt><dd className="text-destructive">{carriedDebtSatang === 0 ? "—" : <MoneyAmount satang={carriedDebtSatang} />}</dd></div>
-                    </dl>
-                    {collection.status !== "cancelled" && <ManualResendButton paymentId={String(payment._id)} cohortCode={cohortCode} />}
-                  </RowCard>
-                );
-              })}
-            </RowCardList>
-          </>
+          <CollectionPaymentRoster
+            rows={rosterRows}
+            cohortCode={cohortCode}
+            dueDate={collection.dueDate.toISOString()}
+            collectionStatus={collection.status as CollectionStatus}
+          />
         )}
       </DataPanel>
     </AdminPage>

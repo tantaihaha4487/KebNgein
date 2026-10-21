@@ -2,10 +2,12 @@ import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import { test, expect, type Page } from "@playwright/test";
 import { loginAs } from "./helpers/login";
-import { connectE2eDb, createRandomTestCohort, randomTestStudentId } from "./helpers/db";
+import { connectE2eDb, createRandomTestCohort, randomTestStudentId, registerTestCohortReservationCleanup } from "./helpers/db";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteCollectionsByTitle, deleteMockUser } from "./helpers/billing";
 import { CollectionModel, PaymentModel, UserModel } from "@/lib/db/models";
+
+registerTestCohortReservationCleanup();
 
 async function visibleRowCount(page: Page, query: string): Promise<number> {
   const tables = page.locator("table:visible");
@@ -97,6 +99,11 @@ test.describe("admin list pagination", () => {
       await expect(paymentList.getByRole("listitem")).toHaveCount(1);
       await expect(paymentList).not.toContainText(otherMember.name);
 
+      await page.goto(`/admin/${cohort.cohortCode}/payments?status=not-a-payment-status`);
+      await expect(page.getByLabel("สถานะ")).toHaveValue("pending_review");
+      await expect(page.getByRole("list", { name: "รายการชำระเงิน" }).getByRole("listitem")).toHaveCount(1);
+
+      await page.goto(`/admin/${cohort.cohortCode}/payments?status=pending_review`);
       await allView.click();
       await expect(page).toHaveURL(new RegExp(`/admin/${cohort.cohortCode}/payments\\?status=all$`));
       await expect(paymentList.getByRole("listitem")).toHaveCount(3);

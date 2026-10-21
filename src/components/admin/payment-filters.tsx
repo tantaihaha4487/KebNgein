@@ -205,6 +205,7 @@ export function PaymentFilters({
         <div className="flex flex-wrap items-center gap-4">
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-body-sm">
             <Checkbox
+              aria-label="สงสัยว่าซ้ำ"
               checked={values.duplicate}
               onCheckedChange={(checked) => apply({ ...values, duplicate: checked === true })}
             />
@@ -212,6 +213,7 @@ export function PaymentFilters({
           </label>
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-body-sm">
             <Checkbox
+              aria-label="ยอดไม่ตรง"
               checked={values.mismatch}
               onCheckedChange={(checked) => apply({ ...values, mismatch: checked === true })}
             />
@@ -219,6 +221,7 @@ export function PaymentFilters({
           </label>
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-body-sm">
             <Checkbox
+              aria-label="เกินกำหนด"
               checked={values.overdue}
               onCheckedChange={(checked) => apply({ ...values, overdue: checked === true })}
             />

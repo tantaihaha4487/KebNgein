@@ -1,12 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type BrowserContext } from "@playwright/test";
 import { loginAs } from "./helpers/login";
+import { expectDialogFocusContained } from "./helpers/dialog-focus";
 import { setDateInput } from "./helpers/date-input";
 import { visibleRecord } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteMockUser, deleteCollectionsByTitle } from "./helpers/billing";
-import { connectE2eDb, createRandomTestCohort, randomTestStudentId } from "./helpers/db";
+import { connectE2eDb, createRandomTestCohort, randomTestStudentId, registerTestCohortReservationCleanup } from "./helpers/db";
 import { AuditLogModel, CohortGroupModel, CollectionModel, NotificationJobModel, PaymentModel, StudentRecordModel, UserModel } from "@/lib/db/models";
+
+registerTestCohortReservationCleanup();
 
 function futureDateIso(): string {
   return new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -40,6 +43,7 @@ test.describe("collection edit and cancel", () => {
       const createDialog = page.getByRole("alertdialog");
       // The Group admin fixture is a cohort member too (§35), so both are billed.
       await expect(createDialog).toContainText("2 คน");
+      await expectDialogFocusContained(page, createDialog);
       await createDialog.getByRole("button", { name: "ยืนยันสร้างรายการ" }).click();
       await expect(page).toHaveURL(new RegExp(`/admin/${cohort.cohortCode}/collections/[a-f0-9]+$`), { timeout: 30_000 });
       collectionId = page.url().split("/").at(-1)!;
@@ -58,6 +62,7 @@ test.describe("collection edit and cancel", () => {
 
       await page.getByRole("button", { name: "แก้ไขรายการ" }).click();
       const editDialog = page.getByRole("alertdialog");
+      await expectDialogFocusContained(page, editDialog);
       await editDialog.getByLabel("จำนวนเงินต่อคน (฿)").fill("150");
       await editDialog.getByRole("button", { name: "ตรวจผลกระทบก่อนบันทึก" }).click();
       await expect(editDialog).toContainText("ยอดของสมาชิกที่ยังไม่จ่ายจะเปลี่ยน 2 รายการ");
@@ -74,6 +79,7 @@ test.describe("collection edit and cancel", () => {
       await expect(cancelDialog).toContainText("ไม่มีสมาชิกที่ต้องคืนเครดิตหรือยอดค้าง");
       await expect(cancelDialog).toContainText("สมาชิก 2 คนที่ยังไม่ได้จ่ายเงินสด");
       await expect(cancelDialog).toContainText("สมาชิกที่จ่ายเงินสดแล้ว 0 คน");
+      await expectDialogFocusContained(page, cancelDialog);
       await cancelDialog.getByLabel("เหตุผลการยกเลิก (จำเป็น)").fill("ยกเลิกตามคำขอของกลุ่ม");
       await cancelDialog.getByRole("button", { name: "ยืนยันยกเลิกรายการ" }).click();
 

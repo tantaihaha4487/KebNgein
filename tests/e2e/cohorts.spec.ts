@@ -2,10 +2,12 @@ import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers/login";
+import { expectDialogFocusContained } from "./helpers/dialog-focus";
 import { visibleRecord } from "./helpers/ui";
 import {
   connectE2eDb,
   createRandomTestCohort,
+  registerTestCohortReservationCleanup,
   randomTestStudentId,
   setTestCohortStatus,
 } from "./helpers/db";
@@ -20,6 +22,8 @@ import {
   StudentRecordModel,
   UserModel,
 } from "@/lib/db/models";
+
+registerTestCohortReservationCleanup();
 
 function futureDateIso(): string {
   return new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -95,6 +99,36 @@ test.describe("multi-cohort authorization and workflows", () => {
 
     await expect(page).toHaveURL(new RegExp(`/admin/${cohortB.cohortCode}/payments$`));
     await expect(page.getByRole("heading", { name: "ตรวจสอบสลิป" })).toBeVisible();
+  });
+
+  test("cohort manager create, rename, and archive dialogs keep focus contained", async ({ page, context }) => {
+    const cohort = await createRandomTestCohort();
+    const adminEmail = `e2e-cohort-dialog-${randomUUID()}@ubu.ac.th`;
+    await loginAs(context, { email: adminEmail, name: "E2E Cohort Dialog Admin", isSuperAdmin: true, status: "active" });
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    try {
+      await page.goto("/admin/system/cohorts");
+      await page.getByRole("button", { name: "สร้างรุ่น" }).click();
+      const createDialog = page.getByRole("dialog");
+      await expectDialogFocusContained(page, createDialog);
+      await page.keyboard.press("Escape");
+
+      const cohortRow = visibleRecord(page, `รุ่น ${cohort.cohortCode}`);
+      await expect(cohortRow).toBeVisible();
+      await cohortRow.getByRole("button", { name: "เปลี่ยนชื่อ" }).click();
+      const renameDialog = page.getByRole("dialog");
+      await expectDialogFocusContained(page, renameDialog);
+      await page.keyboard.press("Escape");
+
+      await cohortRow.getByRole("button", { name: "ปิดใช้งาน" }).click();
+      const archiveDialog = page.getByRole("alertdialog");
+      await expect(archiveDialog.getByRole("heading", { name: `ปิดใช้งานรุ่น ${cohort.cohortCode}?` })).toBeVisible();
+      await expectDialogFocusContained(page, archiveDialog);
+      await page.keyboard.press("Escape");
+    } finally {
+      await deleteMockUser(adminEmail);
+    }
   });
 
   test("a cross-cohort batch creates locked collections for both cohorts", async ({ page, context, browser }) => {

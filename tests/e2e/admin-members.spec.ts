@@ -1,10 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, type Locator } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers/login";
+import { expectDialogFocusContained } from "./helpers/dialog-focus";
 import { visibleRecord } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteMockUser } from "./helpers/billing";
-import { createRandomTestCohort, randomTestStudentId } from "./helpers/db";
+import { createRandomTestCohort, randomTestStudentId, registerTestCohortReservationCleanup } from "./helpers/db";
+
+registerTestCohortReservationCleanup();
 
 function randomStudentId(): string {
   return randomTestStudentId();
@@ -180,33 +183,39 @@ test.describe("admin members — system approval queue link", () => {
       await page.goto("/admin/system/cohorts");
 
       const nav = page.getByRole("navigation", { name: "เมนูระบบ" });
-      let navLink: Locator;
       if (isMobile) {
-        navLink = nav.getByRole("link", { name: /^คำขอรอตรวจสอบ \d+ คำขอรอตรวจสอบ$/ });
-      } else {
-        navLink = nav.getByRole("link", { name: /^คำขอรอตรวจสอบ \d+ คำขอรอตรวจสอบ$/ });
-      }
-      await expect(navLink).toBeVisible();
-
-      // Visible link text leads the accessible name, followed by the count and what it counts.
-      await expect(navLink).toHaveAccessibleName(/^คำขอรอตรวจสอบ \d+ คำขอรอตรวจสอบ$/);
-      await expect(navLink).toContainText("คำขอรอตรวจสอบ");
-      if (isMobile) {
-        const visibleLabel = navLink.locator("span").first();
-        await expect(visibleLabel).toHaveText("คำขอรอตรวจสอบ");
-        expect(await visibleLabel.evaluate((element) => {
+        const trigger = nav.getByRole("button");
+        await expect(trigger).toBeVisible();
+        const currentLabel = nav.locator("[data-mobile-nav-label]");
+        await expect(currentLabel).toHaveCount(1);
+        expect(await currentLabel.evaluate((element) => {
           const style = getComputedStyle(element);
           return element.scrollWidth <= element.clientWidth + 1 && style.whiteSpace === "nowrap";
         })).toBe(true);
 
-        await nav.getByRole("button").click();
+        await trigger.click();
+        const pendingItem = page.getByRole("menuitem").filter({ hasText: "คำขอรอตรวจสอบ" });
+        await expect(pendingItem).toHaveCount(1);
+        await expect(pendingItem).toHaveAttribute("href", "/admin/system/pending");
+        await expect(pendingItem).toContainText("คำขอรอตรวจสอบ");
+        const badge = pendingItem.locator('[data-slot="badge"]');
+        await expect(badge).toHaveCount(1);
+        expect(Number(await badge.innerText())).toBeGreaterThanOrEqual(1);
+
         for (const item of await page.getByRole("menuitem").all()) {
           expect(await item.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
         }
         await page.keyboard.press("Escape");
+      } else {
+        const navLink = nav.getByRole("link", { name: /^คำขอรอตรวจสอบ \d+ คำขอรอตรวจสอบ$/ });
+        await expect(navLink).toBeVisible();
+
+        // Visible link text leads the accessible name, followed by the count and what it counts.
+        await expect(navLink).toHaveAccessibleName(/^คำขอรอตรวจสอบ \d+ คำขอรอตรวจสอบ$/);
+        await expect(navLink).toContainText("คำขอรอตรวจสอบ");
+        const badgeText = await navLink.locator('[data-slot="badge"]').innerText();
+        expect(Number(badgeText)).toBeGreaterThanOrEqual(1);
       }
-      const badgeText = await navLink.locator('[data-slot="badge"]').innerText();
-      expect(Number(badgeText)).toBeGreaterThanOrEqual(1);
 
       await page.setViewportSize({ width: 820, height: 1180 });
       await page.goto("/admin/system/pending");
@@ -360,6 +369,37 @@ test.describe("admin members — onboarding rejection confirmation", () => {
     } finally {
       await pendingContext.close();
       await deleteMockUser(pendingEmail);
+      await deleteMockUser(adminEmail);
+    }
+  });
+});
+
+test.describe("admin members — role confirmation focus", () => {
+  test("Group admin role confirmation keeps keyboard focus within the dialog", async ({ page, context }) => {
+    const cohort = await createRandomTestCohort();
+    const studentId = randomTestStudentId(cohort.cohortCode);
+    const memberEmail = `e2e-role-focus-member-${randomUUID()}@ubu.ac.th`;
+    const adminEmail = `e2e-role-focus-admin-${randomUUID()}@ubu.ac.th`;
+    const memberName = `E2E Role Focus ${randomUUID().slice(0, 8)}`;
+    const studentRecordId = await createAvailableStudentRecord({ studentId, fullName: memberName, rosterEmail: memberEmail });
+    await createActiveLinkedMember({ email: memberEmail, name: memberName, studentRecordId });
+    await loginAs(context, { email: adminEmail, name: "E2E Role Focus Admin", isSuperAdmin: true, status: "active" });
+
+    try {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/admin/${cohort.cohortCode}/members`);
+      const memberRow = visibleRecord(page, memberEmail);
+      await expect(memberRow).toBeVisible();
+      await memberRow.getByRole("button", { name: "ตั้งเป็น Group admin" }).click();
+
+      const confirmation = page.getByRole("alertdialog");
+      await expect(confirmation.getByRole("heading", { name: `ตั้ง ${memberName} เป็น Group admin?` })).toBeVisible();
+      await expectDialogFocusContained(page, confirmation);
+      await page.keyboard.press("Escape");
+      await expect(confirmation).toBeHidden();
+    } finally {
+      await deleteMockUser(memberEmail);
+      await deleteStudentRecord(studentId);
       await deleteMockUser(adminEmail);
     }
   });

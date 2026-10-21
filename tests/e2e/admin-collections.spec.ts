@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type BrowserContext } from "@playwright/test";
 import { loginAs } from "./helpers/login";
+import { expectDialogFocusContained } from "./helpers/dialog-focus";
 import { setDateInput } from "./helpers/date-input";
 import { clickUntilVisible, visibleRecord } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
@@ -11,7 +12,8 @@ import {
   deleteBillingCycle,
   deleteCollectionsByTitle,
 } from "./helpers/billing";
-import { randomTestCohortCode, randomTestStudentId } from "./helpers/db";
+import { ensureTestCohort, randomTestCohortCode, randomTestStudentId } from "./helpers/db";
+import { getEligibleMembers } from "@/lib/billing/collection-snapshot";
 
 function randomStudentId(): string {
   return randomTestStudentId();
@@ -79,6 +81,7 @@ test.describe("admin billing cycle CRUD", () => {
 
       const editDialog = page.getByRole("dialog");
       await clickUntilVisible(row.getByRole("button", { name: "แก้ไข" }), editDialog);
+      await expectDialogFocusContained(page, editDialog);
       await editDialog.getByLabel("จำนวนเงินต่อคน (฿)").fill("75");
       await editDialog.getByRole("button", { name: "บันทึกการแก้ไข" }).click();
 
@@ -96,6 +99,7 @@ test.describe("admin billing cycle CRUD", () => {
       await expect(pauseConfirm.getByRole("button", { name: "ยืนยัน" })).toBeFocused();
       await page.keyboard.press("Shift+Tab");
       await expect(cancelPause).toBeFocused();
+      await expectDialogFocusContained(page, pauseConfirm);
       await pauseConfirm.getByRole("button", { name: "ยืนยัน" }).click();
       await expect(visibleRecord(page, name)).toContainText("หยุดชั่วคราว");
 
@@ -104,6 +108,7 @@ test.describe("admin billing cycle CRUD", () => {
         visibleRecord(page, name).getByRole("button", { name: "เปิดใช้งาน" }),
         resumeConfirm
       );
+      await expectDialogFocusContained(page, resumeConfirm);
       await resumeConfirm.getByRole("button", { name: "ยืนยัน" }).click();
       await expect(visibleRecord(page, name)).toContainText("ใช้งานอยู่");
     } finally {
@@ -182,7 +187,9 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
   test("admin can preview and create an urgent collection", async ({ page, context }) => {
     const title = `E2E Urgent ${randomUUID()}`;
     const member = await seedEligibleMember("E2E Urgent Unpaid Member");
+    const groupId = await ensureTestCohort(member.cohortCode);
     await loginAsAdmin(context, member.cohortCode);
+    const expectedMemberCount = (await getEligibleMembers(groupId)).length;
 
     try {
       await page.goto(`/admin/${member.cohortCode}/collections/new`);
@@ -190,6 +197,8 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
       await page.getByLabel("หัวข้อรายการ").fill(title);
       await page.getByLabel("เหตุผล").fill("E2E test reason");
       await page.getByLabel("จำนวนเงินต่อคน (฿)").fill("100");
+      await expect(page.locator("[data-expected-member-count]")).toHaveAttribute("data-expected-member-count", String(expectedMemberCount));
+      await expect(page.locator("[data-expected-member-count]")).toHaveAttribute("data-expected-total-satang", String(expectedMemberCount * 10_000));
       // The form defaults the due date to *today*, which parses to midnight and is
       // therefore already past by any afternoon run — the row would render "เกินกำหนด"
       // instead of "ยังไม่จ่าย". Pin a future date so the assertion is time-independent.

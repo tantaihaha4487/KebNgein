@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers/login";
@@ -143,6 +143,7 @@ test.describe("admin settings", () => {
     const cohortCode = randomTestCohortCode();
     const adminEmail = `e2e-recipient-admin-${randomUUID()}@ubu.ac.th`;
     const memberEmail = `e2e-recipient-member-${randomUUID()}@ubu.ac.th`;
+    const promptPayId = `08${randomInt(0, 100_000_000).toString().padStart(8, "0")}`;
     const studentId = randomTestStudentId(cohortCode);
     const recipientName = "ร้านทดสอบ PromptPay";
     const title = `E2E recipient ${randomUUID()}`;
@@ -164,7 +165,7 @@ test.describe("admin settings", () => {
     try {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(`/admin/${cohortCode}/settings`);
-      await page.getByLabel("PromptPay ID").fill("0812345678");
+      await page.getByLabel("PromptPay ID").fill(promptPayId);
       await page.getByLabel("ชื่อผู้รับเงิน (ไม่บังคับ)").fill(`  ${recipientName}  `);
       const saveRegion = page.getByRole("region", { name: "การบันทึกการตั้งค่ารุ่น" });
       await expect(saveRegion.getByRole("status")).toHaveText("มีการเปลี่ยนแปลงที่ยังไม่บันทึก");

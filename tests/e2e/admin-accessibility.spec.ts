@@ -3,9 +3,12 @@ import { resolve } from "node:path";
 import mongoose from "mongoose";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { loginAs } from "./helpers/login";
-import { connectE2eDb, createRandomTestCohort, randomTestCohortCode } from "./helpers/db";
+import { expectDialogFocusContained } from "./helpers/dialog-focus";
+import { connectE2eDb, createRandomTestCohort, ensureTestCohort, randomTestCohortCode, registerTestCohortReservationCleanup } from "./helpers/db";
 import { deleteMockUser } from "./helpers/billing";
-import { CollectionModel, NotificationJobModel, PaymentModel, UserModel } from "@/lib/db/models";
+import { CollectionModel, NotificationJobModel, PaymentModel, SlipSubmissionModel, StudentRecordModel, UserModel } from "@/lib/db/models";
+
+registerTestCohortReservationCleanup();
 
 async function expectKeyboardFocusIndicator(page: Page, control: Locator) {
   await control.evaluate((element: HTMLElement) => element.focus());
@@ -44,14 +47,42 @@ async function expectNoLabelContentNameMismatch(page: Page) {
   expect(violations, `axe violations on ${page.url()}`).toEqual([]);
 }
 
+async function expectNoSeriousOrCriticalAxe(page: Page) {
+  // Axe reads computed colors; wait for the short FadeIn entrance motion so it sees
+  // the resting palette instead of text composited midway through a fade.
+  await page.waitForTimeout(500);
+  await page.addScriptTag({ path: resolve(process.cwd(), "node_modules/axe-core/axe.min.js") });
+  const violations = await page.evaluate(async () => {
+    type AxeRun = (context: Document) => Promise<{
+      violations: Array<{
+        id: string;
+        impact: string | null;
+        nodes: Array<{ target: string[]; failureSummary?: string }>;
+      }>;
+    }>;
+    const axe = (window as unknown as { axe?: { run: AxeRun } }).axe;
+    if (!axe) throw new Error("axe-core did not load");
+    return (await axe.run(document)).violations
+      .filter((violation) => violation.impact === "serious" || violation.impact === "critical")
+      .map((violation) => ({
+        id: violation.id,
+        impact: violation.impact,
+        nodes: violation.nodes.map(({ target, failureSummary }) => ({ target, failureSummary })),
+      }));
+  });
+  expect(violations, `serious/critical axe violations on ${page.url()}`).toEqual([]);
+}
+
 test.describe("admin accessibility polish", () => {
-  test("mobile admin navigation keeps every section label on one line at 360px", async ({ page, context }) => {
+  test("mobile admin navigation uses one row and keeps the selected cohort's slip count", async ({ page, context }) => {
     test.setTimeout(180_000);
     const cohort = await createRandomTestCohort();
+    const otherCohort = await createRandomTestCohort();
     const groupAdminEmail = `e2e-nav-group-${randomUUID()}@ubu.ac.th`;
     const superAdminEmail = `e2e-nav-super-${randomUUID()}@ubu.ac.th`;
     const pendingEmail = `e2e-nav-pending-${randomUUID()}@ubu.ac.th`;
     const groupId = new mongoose.Types.ObjectId(cohort.groupId);
+    const otherGroupId = new mongoose.Types.ObjectId(otherCohort.groupId);
     const userId = new mongoose.Types.ObjectId();
     const studentRecordId = new mongoose.Types.ObjectId();
     const studentId = `${cohort.cohortCode}123456789`;
@@ -73,6 +104,31 @@ test.describe("admin accessibility polish", () => {
       netAmountDueSatang: 5000,
       status: "pending_review",
     });
+    const otherCollection = await CollectionModel.create({
+      groupId: otherGroupId,
+      type: "urgent",
+      title: `E2E Selected Cohort ${randomUUID()}`,
+      amountPerMemberSatang: 5000,
+      dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      status: "active",
+    });
+    const cancelledCollection = await CollectionModel.create({
+      groupId: otherGroupId,
+      type: "urgent",
+      title: `E2E Cancelled Cohort ${randomUUID()}`,
+      amountPerMemberSatang: 5000,
+      dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      status: "cancelled",
+    });
+    const selectedPayments = await Promise.all([0, 1, 2].map((index) => PaymentModel.create({
+      groupId: otherGroupId,
+      collectionId: index < 2 ? otherCollection._id : cancelledCollection._id,
+      userId: new mongoose.Types.ObjectId(),
+      studentRecordId: new mongoose.Types.ObjectId(),
+      originalAmountSatang: 5000,
+      netAmountDueSatang: 5000,
+      status: "pending_review",
+    })));
     await UserModel.create({
       googleId: `mock-${pendingEmail}`,
       email: pendingEmail,
@@ -81,10 +137,13 @@ test.describe("admin accessibility polish", () => {
       isMockUser: true,
     });
 
-    async function assertSingleLineLabels(expectedNavigationName: "เมนูรุ่น" | "เมนูระบบ", expectBadges = false) {
+    async function assertSingleLineTrigger(
+      expectedNavigationName: "เมนูรุ่น" | "เมนูระบบ",
+      expectedSlipCount?: string,
+    ) {
       const navigation = page.getByRole("navigation", { name: expectedNavigationName });
       const labels = navigation.locator("[data-mobile-nav-label]");
-      await expect(labels).not.toHaveCount(0);
+      await expect(labels).toHaveCount(1);
       for (const label of await labels.all()) {
         const layout = await label.evaluate((element: HTMLElement) => {
           const style = getComputedStyle(element);
@@ -105,9 +164,36 @@ test.describe("admin accessibility polish", () => {
         expect(layout.scrollHeight).toBeLessThanOrEqual(layout.clientHeight + 1);
         expect(layout.height).toBeLessThanOrEqual(layout.lineHeight + 2);
       }
-      if (expectBadges) {
-        await expect(navigation.locator('[data-slot="badge"]:visible')).toHaveCount(await labels.count());
+      const trigger = navigation.getByRole("button");
+      await expect(trigger).toBeVisible();
+      if (expectedSlipCount !== undefined) {
+        await expect(navigation.locator("[data-mobile-pending-slip-count]")).toHaveText(expectedSlipCount);
+      } else {
+        await expect(navigation.locator("[data-mobile-pending-slip-count]")).toHaveCount(0);
       }
+
+      await trigger.click();
+      // Base UI renders the menu in a portal outside the navigation landmark.
+      const menuItems = page.getByRole("menuitem");
+      if (expectedNavigationName === "เมนูรุ่น") {
+        await expect(menuItems.first()).toContainText("ตรวจสอบสลิป");
+      }
+      for (const label of await navigation.locator("[data-mobile-menu-label]:visible").all()) {
+        const layout = await label.evaluate((element: HTMLElement) => {
+          const style = getComputedStyle(element);
+          return {
+            whiteSpace: style.whiteSpace,
+            scrollWidth: element.scrollWidth,
+            clientWidth: element.clientWidth,
+            height: element.getBoundingClientRect().height,
+            lineHeight: style.lineHeight === "normal" ? Number.parseFloat(style.fontSize) * 1.2 : Number.parseFloat(style.lineHeight),
+          };
+        });
+        expect(layout.whiteSpace).toBe("nowrap");
+        expect(layout.scrollWidth).toBeLessThanOrEqual(layout.clientWidth + 1);
+        expect(layout.height).toBeLessThanOrEqual(layout.lineHeight + 2);
+      }
+      await page.keyboard.press("Escape");
     }
 
     try {
@@ -123,12 +209,22 @@ test.describe("admin accessibility polish", () => {
         `/admin/${cohort.cohortCode}/notifications`,
         `/admin/${cohort.cohortCode}/settings`,
       ];
-      for (const route of cohortRoutes) {
-        await page.goto(route);
-        await assertSingleLineLabels("เมนูรุ่น", true);
+      for (const width of [360, 390, 430]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const route of cohortRoutes) {
+          await page.goto(route);
+          await assertSingleLineTrigger("เมนูรุ่น", "1");
+        }
       }
 
-      await loginAs(context, { email: superAdminEmail, name: "E2E Super Nav", isSuperAdmin: true, status: "active" });
+      await loginAs(context, {
+        email: superAdminEmail,
+        name: "E2E Super Nav",
+        isSuperAdmin: true,
+        isGroupAdmin: true,
+        cohortCode: cohort.cohortCode,
+        status: "active",
+      });
       const systemRoutes = [
         "/admin",
         "/admin/system/pending",
@@ -140,17 +236,23 @@ test.describe("admin accessibility polish", () => {
         "/admin/system/admins",
         "/admin/system/settings",
       ];
-      for (const route of systemRoutes) {
-        await page.goto(route);
-        await assertSingleLineLabels("เมนูระบบ", true);
+      for (const width of [360, 390, 430]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const route of systemRoutes) {
+          await page.goto(route);
+          await assertSingleLineTrigger("เมนูระบบ");
+        }
       }
-      for (const route of cohortRoutes) {
+      for (const route of [`/admin/${cohort.cohortCode}`, `/admin/${otherCohort.cohortCode}`]) {
         await page.goto(route);
-        await assertSingleLineLabels("เมนูรุ่น");
+        await assertSingleLineTrigger("เมนูรุ่น", route.includes(otherCohort.cohortCode) ? "2" : "1");
       }
     } finally {
       await PaymentModel.deleteOne({ _id: payment._id });
+      await PaymentModel.deleteMany({ _id: { $in: selectedPayments.map(({ _id }) => _id) } });
       await CollectionModel.deleteOne({ _id: collection._id });
+      await CollectionModel.deleteOne({ _id: otherCollection._id });
+      await CollectionModel.deleteOne({ _id: cancelledCollection._id });
       await UserModel.deleteOne({ email: pendingEmail, isMockUser: true });
       await deleteMockUser(groupAdminEmail);
       await deleteMockUser(superAdminEmail);
@@ -302,10 +404,10 @@ test.describe("admin accessibility polish", () => {
           await expect(page.locator("#main-content")).toBeVisible();
           if (width === 390 && route === "/admin") {
             const nav = page.getByRole("navigation", { name: "เมนูระบบ" });
-            const pendingShortcut = nav.getByRole("link", { name: /^คำขอรอตรวจสอบ/ });
-            await expect(pendingShortcut).toBeVisible();
-            const label = pendingShortcut.locator("span").first();
-            await expect(label).toHaveText("คำขอรอตรวจสอบ");
+            const menuTrigger = nav.getByRole("button");
+            await expect(menuTrigger).toBeVisible();
+            const label = nav.locator("[data-mobile-nav-label]");
+            await expect(label).toHaveCount(1);
             const labelLayout = await label.evaluate((element) => {
               const style = getComputedStyle(element);
               return {
@@ -319,6 +421,10 @@ test.describe("admin accessibility polish", () => {
             expect(labelLayout.textOverflow).not.toBe("ellipsis");
             expect(labelLayout.scrollWidth).toBeLessThanOrEqual(labelLayout.clientWidth + 1);
             expect(labelLayout.scrollHeight).toBeLessThanOrEqual(labelLayout.clientHeight + 1);
+            await menuTrigger.click();
+            // The menu popup is portalled outside the navigation landmark.
+            await expect(page.getByRole("menuitem", { name: /คำขอรอตรวจสอบ/ })).toBeVisible();
+            await page.keyboard.press("Escape");
             await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
             await page.screenshot({ path: testInfo.outputPath("super-admin-nav-pending-390.png"), fullPage: true });
           }
@@ -327,6 +433,119 @@ test.describe("admin accessibility polish", () => {
       }
     } finally {
       await NotificationJobModel.deleteOne({ _id: failedJob._id });
+      await deleteMockUser(pendingEmail);
+      await deleteMockUser(adminEmail);
+    }
+  });
+
+  test("review dialogs contain keyboard focus and audited admin/member pages have no serious axe issues", async ({ page, context }) => {
+    test.setTimeout(240_000);
+    const groupId = new mongoose.Types.ObjectId(await ensureTestCohort("66"));
+    const adminEmail = `e2e-modal-a11y-${randomUUID()}@ubu.ac.th`;
+    const pendingEmail = `e2e-modal-a11y-pending-${randomUUID()}@ubu.ac.th`;
+    const adminId = await loginAs(context, {
+      email: adminEmail,
+      name: "E2E Modal Accessibility",
+      isSuperAdmin: true,
+      isGroupAdmin: true,
+      cohortCode: "66",
+      status: "active",
+    });
+    const admin = await UserModel.findById(adminId).lean();
+    if (!admin?.studentRecordId) throw new Error("The group-admin fixture needs a linked student record");
+    const studentRecord = new mongoose.Types.ObjectId(String(admin.studentRecordId));
+    const studentId = (await StudentRecordModel.findById(studentRecord, { studentId: 1 }).lean())?.studentId ?? "66123456789";
+    const collection = await CollectionModel.create({
+      groupId,
+      type: "urgent",
+      title: `E2E Modal Accessibility ${randomUUID()}`,
+      amountPerMemberSatang: 5000,
+      dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      status: "active",
+      memberSnapshot: [{
+        userId: admin._id,
+        studentRecordId: studentRecord,
+        studentId,
+        name: admin.name,
+      }],
+    });
+    const payment = await PaymentModel.create({
+      groupId,
+      collectionId: collection._id,
+      userId: admin._id,
+      studentRecordId: studentRecord,
+      originalAmountSatang: 5000,
+      netAmountDueSatang: 5000,
+      status: "pending_review",
+    });
+    const slip = await SlipSubmissionModel.create({
+      groupId,
+      paymentId: payment._id,
+      userId: admin._id,
+      gridfsFileId: new mongoose.Types.ObjectId(),
+      fileHash: `modal-a11y-${randomUUID()}`,
+      mimeType: "image/png",
+      fileSize: 10,
+      submittedPaidAmountSatang: 5000,
+    });
+    await PaymentModel.updateOne({ _id: payment._id, groupId }, { $set: { activeSlipSubmissionId: slip._id } });
+    await UserModel.create({
+      googleId: `mock-${pendingEmail}`,
+      email: pendingEmail,
+      name: "E2E Modal Pending User",
+      status: "pending",
+      isMockUser: true,
+      submittedStudentId: "66123456789",
+      submittedCohortCode: "66",
+    });
+
+    try {
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+
+        await page.goto("/admin/66");
+        await expect(page.locator("#main-content")).toBeVisible();
+        await expectNoSeriousOrCriticalAxe(page);
+
+        await page.goto("/admin/66/payments");
+        await expect(page.getByRole("heading", { name: "ตรวจสอบสลิป" })).toBeVisible();
+        await expectNoSeriousOrCriticalAxe(page);
+        await page.getByRole("button", { name: /เลือกยอดตรงทั้งหมด \(1\)/ }).click();
+        await page.getByRole("button", { name: "อนุมัติที่เลือก" }).click();
+        const bulkDialog = page.getByRole("alertdialog");
+        await expectDialogFocusContained(page, bulkDialog);
+        await expectNoSeriousOrCriticalAxe(page);
+        await bulkDialog.getByRole("button", { name: "กลับไปตรวจสอบ" }).click();
+
+        await page.goto(`/admin/66/payments/${payment._id}`);
+        await page.getByRole("button", { name: "อนุมัติ", exact: true }).click();
+        const approveDialog = page.getByRole("dialog");
+        await expectDialogFocusContained(page, approveDialog);
+        await expectNoSeriousOrCriticalAxe(page);
+        await approveDialog.getByRole("button", { name: "ปิด" }).click();
+
+        await page.getByRole("button", { name: "ปฏิเสธ", exact: true }).click();
+        const paymentRejectDialog = page.getByRole("alertdialog");
+        await expectDialogFocusContained(page, paymentRejectDialog);
+        await expectNoSeriousOrCriticalAxe(page);
+        await paymentRejectDialog.getByRole("button", { name: "ยกเลิก" }).click();
+
+        await page.goto("/admin/system/pending");
+        await expectNoSeriousOrCriticalAxe(page);
+        await page.getByRole("button", { name: /ปฏิเสธคำขอ/ }).first().click();
+        const userRejectDialog = page.getByRole("dialog");
+        await expectDialogFocusContained(page, userRejectDialog);
+        await expectNoSeriousOrCriticalAxe(page);
+        await userRejectDialog.getByRole("button", { name: "ยกเลิก" }).click();
+
+        await page.goto(`/payments/${payment._id}`);
+        await expect(page.getByRole("heading", { name: collection.title })).toBeVisible();
+        await expectNoSeriousOrCriticalAxe(page);
+      }
+    } finally {
+      await SlipSubmissionModel.deleteOne({ _id: slip._id, groupId });
+      await PaymentModel.deleteOne({ _id: payment._id, groupId });
+      await CollectionModel.deleteOne({ _id: collection._id, groupId });
       await deleteMockUser(pendingEmail);
       await deleteMockUser(adminEmail);
     }
