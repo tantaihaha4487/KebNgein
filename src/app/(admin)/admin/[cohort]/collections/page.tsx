@@ -5,7 +5,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { CollectionStatusBadge } from "@/components/ui/status-badge";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EditBillingCycleDialog } from "@/components/admin/edit-billing-cycle-dialog";
 import { ToggleBillingCycleDialog } from "@/components/admin/toggle-billing-cycle-dialog";
 import { dbConnect } from "@/lib/db/connect";
@@ -17,6 +17,7 @@ import { AdminPage } from "@/components/admin-ui/admin-page";
 import { AdminPageHeader } from "@/components/admin-ui/page-header";
 import { DataPanel } from "@/components/admin-ui/data-panel";
 import { RowCard, RowCardList } from "@/components/admin-ui/responsive-rows";
+import { AdminDataTable } from "@/components/admin-ui/admin-data-table";
 import { getSettings } from "@/lib/settings/get-settings";
 import { formatCohortLabel } from "@/lib/cohorts/label";
 import { CheckCircle2Icon, PauseCircleIcon, TriangleAlertIcon } from "lucide-react";
@@ -97,8 +98,8 @@ export default async function AdminCollectionsPage({
           <EmptyState icon={PauseCircleIcon} title="ยังไม่มีรายการเก็บเงิน" description="รายการที่สร้างให้รุ่นนี้จะแสดงที่นี่" />
         ) : (
           <>
-            <div className="hidden @2xl/page:block">
-              <Table>
+            <div className="hidden @4xl/page:block">
+              <AdminDataTable label="ตารางรายการเก็บเงิน">
                 <TableHeader>
                   <TableRow>
                     <TableHead>หัวข้อ</TableHead>
@@ -133,9 +134,9 @@ export default async function AdminCollectionsPage({
                     </TableRow>
                   ))}
                 </TableBody>
-              </Table>
+              </AdminDataTable>
             </div>
-            <RowCardList className="@2xl/page:hidden">
+            <RowCardList className="@4xl/page:hidden">
               {collections.map((collection) => (
                 <RowCard
                   key={String(collection._id)}
@@ -166,8 +167,8 @@ export default async function AdminCollectionsPage({
           <EmptyState icon={PauseCircleIcon} title="ยังไม่มีรอบเก็บเงินประจำ" description="สร้างรอบประจำจากหน้าสร้างรายการเก็บเงินได้" />
         ) : (
           <>
-            <div className="hidden @2xl/page:block">
-              <Table>
+            <div className="hidden @4xl/page:block">
+              <AdminDataTable label="ตารางรอบเก็บเงินประจำ">
                 <TableHeader>
                   <TableRow>
                     <TableHead>ชื่อรอบ</TableHead>
@@ -221,9 +222,9 @@ export default async function AdminCollectionsPage({
                     </TableRow>
                   ))}
                 </TableBody>
-              </Table>
+              </AdminDataTable>
             </div>
-            <RowCardList className="@2xl/page:hidden">
+            <RowCardList className="@4xl/page:hidden">
               {cycles.map((cycle) => (
                 <RowCard
                   key={String(cycle._id)}

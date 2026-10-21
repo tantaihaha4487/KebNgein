@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { DateInput } from "@/components/ui/date-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { DEFAULT_DUE_IN_DAYS } from "@/lib/constants";
+import { DEFAULT_DUE_IN_DAYS, TIMEZONE } from "@/lib/constants";
 
 /**
  * The recurring half of `/admin/{cohort}/collections/new`. Deliberately a plain
@@ -13,7 +13,13 @@ import { DEFAULT_DUE_IN_DAYS } from "@/lib/constants";
  * `FormFeedbackToast` turns into a toast.
  */
 export function BillingCycleForm({ cohortCode }: { cohortCode: string }) {
-  const today = new Date().toISOString().slice(0, 10);
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const today = `${parts.find((part) => part.type === "year")?.value}-${parts.find((part) => part.type === "month")?.value}-${parts.find((part) => part.type === "day")?.value}`;
 
   return (
     <Card>
@@ -58,7 +64,7 @@ export function BillingCycleForm({ cohortCode }: { cohortCode: string }) {
               />
             </div>
           </div>
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2 [&>p]:rounded-md [&>p]:bg-secondary/60 [&>p]:px-3 [&>p]:py-2 [&>p]:text-body-sm [&>p]:font-medium [&>p]:text-foreground">
             <Label htmlFor="cycle-start-date">วันที่เริ่มรอบแรก</Label>
             <DateInput id="cycle-start-date" name="startDate" defaultValue={today} required />
           </div>

@@ -48,7 +48,7 @@ export default async function SystemPendingPage() {
           </div>
         ) : (
           <>
-            <div className="hidden @2xl/page:block">
+            <div className="hidden @4xl/page:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -92,7 +92,7 @@ export default async function SystemPendingPage() {
                 </TableBody>
               </Table>
             </div>
-            <RowCardList className="@2xl/page:hidden">
+            <RowCardList className="@4xl/page:hidden">
               {users.map((user) => {
                 const submitted = user.submittedStudentId ?? "";
                 const code = user.submittedCohortCode ?? (submitted ? deriveCohortCode(submitted) : "");

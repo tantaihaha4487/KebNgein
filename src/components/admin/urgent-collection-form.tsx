@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -20,6 +20,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { Label } from "@/components/ui/label";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { Textarea } from "@/components/ui/textarea";
+import { formatAdminDateInputValue } from "@/components/admin/admin-date-format";
 import { TIMEZONE } from "@/lib/constants";
 
 type PreviewResult = {
@@ -51,14 +52,22 @@ export function UrgentCollectionForm({
   const [title, setTitle] = useState("");
   const [reason, setReason] = useState("");
   const [amountBaht, setAmountBaht] = useState("");
+  const [amountError, setAmountError] = useState("");
   const [dueDate, setDueDate] = useState(() => defaultDueDate(defaultUrgentDueBehavior === "tomorrow" ? 1 : 0));
   const [preview, setPreview] = useState<PreviewResult | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [creating, setCreating] = useState(false);
+  const amountRef = useRef<HTMLInputElement>(null);
 
   async function handlePreview(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!Number.isFinite(Number(amountBaht)) || Number(amountBaht) <= 0) {
+      setAmountError("กรุณากรอกจำนวนเงินต่อคนมากกว่า 0 บาท");
+      amountRef.current?.focus();
+      return;
+    }
+    setAmountError("");
     setLoadingPreview(true);
     try {
       const res = await fetch(`/api/admin/${cohortCode}/collections/urgent/preview`, {
@@ -66,9 +75,15 @@ export function UrgentCollectionForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title, reason, amountBaht, dueDate }),
       });
-      const data = await res.json();
+      const data = await res.json() as { error?: string };
       if (!res.ok) {
-        toast.error(data.error ?? "ตรวจสอบข้อมูลไม่สำเร็จ");
+        const message = data.error ?? "ตรวจสอบข้อมูลไม่สำเร็จ";
+        if (/จำนวนเงิน|ยอดเงิน|เงินต่อคน/.test(message)) {
+          setAmountError(message);
+          amountRef.current?.focus();
+        } else {
+          toast.error(message);
+        }
         return;
       }
       setPreview(data as PreviewResult);
@@ -123,22 +138,34 @@ export function UrgentCollectionForm({
               <Label htmlFor="urgent-amount">จำนวนเงินต่อคน (฿)</Label>
               <Input
                 id="urgent-amount"
+                ref={amountRef}
                 type="number"
                 step="0.01"
                 min="0.01"
                 value={amountBaht}
-                onChange={(e) => setAmountBaht(e.target.value)}
+                onChange={(e) => {
+                  setAmountBaht(e.target.value);
+                  setAmountError("");
+                }}
+                onInvalid={() => setAmountError("กรุณากรอกจำนวนเงินต่อคนมากกว่า 0 บาท")}
+                aria-invalid={Boolean(amountError)}
+                aria-describedby={amountError ? "urgent-amount-error" : undefined}
                 required
               />
+              {amountError && <p id="urgent-amount-error" role="alert" className="text-body-sm text-destructive">{amountError}</p>}
             </div>
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2 [&>p:first-of-type]:hidden">
               <Label htmlFor="urgent-due-date">วันครบกำหนด</Label>
               <DateInput
                 id="urgent-due-date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
+                aria-describedby="urgent-due-date-selected"
                 required
               />
+              <p id="urgent-due-date-selected" aria-live="polite" className="rounded-md bg-secondary/60 px-3 py-2 text-body-sm font-medium text-foreground">
+                วันครบกำหนดที่เลือก: {formatAdminDateInputValue(dueDate)}
+              </p>
             </div>
             <Button type="submit" disabled={loadingPreview}>
               ตรวจสอบก่อนสร้างรายการ
@@ -170,7 +197,7 @@ export function UrgentCollectionForm({
                   <MoneyAmount satang={preview.totalAmountSatang} />
                 </span>
                 <span className="text-muted-foreground">วันครบกำหนด</span>
-                <span className="text-right font-medium">{dueDate}</span>
+                <span className="text-right font-medium">{formatAdminDateInputValue(dueDate)}</span>
               </div>
               <div className="flex flex-col gap-1 rounded-lg border bg-muted/30 p-3">
                 <p className="font-medium">ตัวอย่างอีเมล</p>

@@ -44,7 +44,7 @@ async function seedEligibleMember(fullName: string): Promise<{ email: string; st
 }
 
 test.describe("admin billing cycle CRUD", () => {
-  test("admin can create, edit, pause, and resume a billing cycle", async ({ page, context }) => {
+  test("admin can create, edit, pause, and resume a billing cycle", async ({ page, context }, testInfo) => {
     const cohortCode = randomTestCohortCode();
     await loginAsAdmin(context, cohortCode);
     const name = `E2E Cycle ${randomUUID()}`;
@@ -54,9 +54,17 @@ test.describe("admin billing cycle CRUD", () => {
       await page.getByLabel("ชื่อรอบ").fill(name);
       await page.getByLabel("หัวข้อรายการเก็บเงิน").fill("E2E Cycle Title");
       await page.getByLabel("จำนวนเงินต่อคน (฿)").fill("50");
+      const startDate = page.getByLabel("วันที่เริ่มรอบแรก");
+      await startDate.fill("2027-01-15");
+      const thaiStartDate = new Intl.DateTimeFormat("th-TH", { timeZone: "UTC", dateStyle: "full" })
+        .format(new Date("2027-01-15T12:00:00Z"));
+      await expect(page.locator("#cycle-start-date-thai")).toHaveText(thaiStartDate);
       await page.getByRole("button", { name: "สร้างรอบเก็บเงิน" }).click();
 
       await expect(page).toHaveURL(new RegExp(`/admin/${cohortCode}/collections$`));
+      if (testInfo.project.name === "desktop-chromium") {
+        await expect(page.getByRole("region", { name: "ตารางรอบเก็บเงินประจำ" })).toHaveCount(1);
+      }
       const row = visibleRecord(page, name);
       await expect(row).toContainText("50.00");
       await expect(row).toContainText("ใช้งานอยู่");
@@ -85,6 +93,28 @@ test.describe("admin billing cycle CRUD", () => {
       await deleteBillingCycle(name);
     }
   });
+});
+
+test("urgent collection amount errors are shown inline and focus the field", async ({ page, context }) => {
+  const email = `e2e-invalid-amount-admin-${randomUUID()}@ubu.ac.th`;
+  const cohortCode = randomTestCohortCode();
+  await loginAs(context, { email, name: "E2E Amount Admin", isSuperAdmin: true, cohortCode, status: "active" });
+
+  try {
+    await page.goto(`/admin/${cohortCode}/collections/new`);
+    await page.getByLabel("หัวข้อรายการ").fill("E2E Invalid Amount");
+    await page.getByLabel("เหตุผล").fill("ทดสอบข้อความแจ้งข้อผิดพลาด");
+    const amount = page.getByLabel("จำนวนเงินต่อคน (฿)");
+    await amount.fill("0");
+    await page.getByRole("button", { name: "ตรวจสอบก่อนสร้างรายการ" }).click();
+    await expect(page.locator("#urgent-due-date-thai")).toBeHidden();
+
+    await expect(amount).toHaveAttribute("aria-invalid", "true");
+    await expect(amount).toBeFocused();
+    await expect(page.locator("#urgent-amount-error")).toContainText("กรุณากรอกจำนวนเงินต่อคนมากกว่า 0 บาท");
+  } finally {
+    await deleteMockUser(email);
+  }
 });
 
 /**
@@ -145,7 +175,13 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
       // The form defaults the due date to *today*, which parses to midnight and is
       // therefore already past by any afternoon run — the row would render "เกินกำหนด"
       // instead of "ยังไม่จ่าย". Pin a future date so the assertion is time-independent.
-      await page.getByLabel("วันครบกำหนด").fill(futureDateIso());
+      const dueDate = futureDateIso();
+      await page.getByLabel("วันครบกำหนด").fill(dueDate);
+      const dueDateInThai = new Intl.DateTimeFormat("th-TH", {
+        timeZone: "UTC",
+        dateStyle: "full",
+      }).format(new Date(`${dueDate}T12:00:00Z`));
+      await expect(page.locator("p[aria-live='polite']").filter({ hasText: "วันครบกำหนดที่เลือก" })).toContainText(dueDateInThai);
       const confirmDialog = page.getByRole("alertdialog");
       await clickUntilVisible(page.getByRole("button", { name: "ตรวจสอบก่อนสร้างรายการ" }), confirmDialog);
       await expect(confirmDialog).toContainText("คน");
@@ -200,6 +236,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
       await createUrgentCollection(secondTitle);
 
       await page.goto(`/admin/${member.cohortCode}/collections`);
+      await expect(page.getByRole("region", { name: "ตารางรายการเก็บเงิน" })).toHaveCount(1);
       await expect(visibleRecord(page, firstTitle)).toBeVisible();
       await expect(visibleRecord(page, secondTitle)).toBeVisible();
     } finally {

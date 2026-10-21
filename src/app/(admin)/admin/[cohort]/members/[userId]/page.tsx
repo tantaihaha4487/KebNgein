@@ -103,7 +103,7 @@ export default async function AdminMemberDetailPage({
           <EmptyState icon={HistoryIcon} title="ยังไม่มีประวัติยอดคงเหลือ" description="รายการเครดิตและยอดค้างของสมาชิกจะแสดงที่นี่" />
         ) : (
           <>
-            <div className="hidden @2xl/page:block">
+            <div className="hidden @4xl/page:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -129,7 +129,7 @@ export default async function AdminMemberDetailPage({
                 </TableBody>
               </Table>
             </div>
-            <RowCardList className="@2xl/page:hidden">
+            <RowCardList className="@4xl/page:hidden">
               {ledgerEntries.map((entry) => (
                 <RowCard
                   key={String(entry._id)}

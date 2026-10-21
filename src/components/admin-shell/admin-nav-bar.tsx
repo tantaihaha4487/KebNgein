@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 
 function accessibleItemLabel(item: AdminNavItem) {
   return item.badge && item.badge > 0
-    ? `${item.label} (${item.badge} ${item.badgeLabel ?? "รายการรอดำเนินการ"})`
+    ? `${item.label} ${item.badge.toLocaleString("th-TH")} (${item.badgeLabel ?? "รายการรอดำเนินการ"})`
     : item.label;
 }
 

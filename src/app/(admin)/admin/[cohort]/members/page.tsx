@@ -2,9 +2,10 @@ import Link from "next/link";
 import { UsersIcon } from "lucide-react";
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RoleToggleDialog } from "@/components/admin/role-toggle-dialog";
@@ -39,23 +40,39 @@ type MemberRow = {
   balanceSatang: number;
 };
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function firstSearchValue(value?: string | string[]): string {
+  return (Array.isArray(value) ? value[0] : value)?.trim().slice(0, 100) ?? "";
+}
+
 export default async function AdminMembersPage({
   params,
   searchParams,
 }: {
   params: Promise<{ cohort: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string | string[]; q?: string | string[] }>;
 }) {
   const { cohort: cohortCode } = await params;
   const { user: admin, cohort, groupId } = await requireCohortAdminPage(cohortCode);
-  const { error } = await searchParams;
+  const queryParams = await searchParams;
+  const error = firstSearchValue(queryParams.error);
+  const searchQuery = firstSearchValue(queryParams.q);
+  const searchRegex = searchQuery ? new RegExp(escapeRegExp(searchQuery), "i") : null;
+  const unfilteredActiveUsersQuery = searchRegex
+    ? null
+    : UserModel.find({ status: "active", groupId })
+        .sort({ name: 1 })
+        .populate("studentRecordId", "studentId")
+        .lean();
 
   await dbConnect();
-  const [activeUsers, availableRecordDocs, cohortSettings, settings] = await Promise.all([
-    UserModel.find({ status: "active", groupId })
-      .sort({ name: 1 })
-      .populate("studentRecordId", "studentId")
-      .lean(),
+  const [matchingStudentRecordIds, availableRecordDocs, cohortSettings, settings, totalMemberCount, unfilteredActiveUsers] = await Promise.all([
+    searchRegex
+      ? StudentRecordModel.find({ groupId, studentId: searchRegex }).distinct("_id")
+      : Promise.resolve([]),
     admin.isSuperAdmin
       ? StudentRecordModel.find(
           { groupId, status: "available", linkedUserId: null },
@@ -64,7 +81,22 @@ export default async function AdminMembersPage({
       : Promise.resolve([]),
     getCohortSettings(groupId),
     getSettings(),
+    UserModel.countDocuments({ status: "active", groupId }),
+    unfilteredActiveUsersQuery ?? Promise.resolve(null),
   ]);
+
+  const userFilter: Record<string, unknown> = { status: "active", groupId };
+  if (searchRegex) {
+    userFilter.$or = [
+      { name: searchRegex },
+      { email: searchRegex },
+      { studentRecordId: { $in: matchingStudentRecordIds } },
+    ];
+  }
+  const activeUsers = unfilteredActiveUsers ?? await UserModel.find(userFilter)
+    .sort({ name: 1 })
+    .populate("studentRecordId", "studentId")
+    .lean();
 
   const memberRows: MemberRow[] = activeUsers.map((user) => ({
     id: String(user._id),
@@ -115,17 +147,41 @@ export default async function AdminMembersPage({
       <DataPanel
         title="สมาชิกที่ใช้งานอยู่"
         count={memberRows.length}
-        description="ยอดคงเหลือแสดงแยกตามสมาชิก ค่าบวกคือเครดิตและค่าลบคือยอดค้าง"
+        description={searchQuery
+          ? `ผลการค้นหา “${searchQuery}” · พบ ${memberRows.length.toLocaleString("th-TH")} จาก ${totalMemberCount.toLocaleString("th-TH")} คน`
+          : "ยอดคงเหลือแสดงแยกตามสมาชิก ค่าบวกคือเครดิตและค่าลบคือยอดค้าง"}
+        toolbar={(
+          <div className="flex flex-col gap-3 @4xl/page:flex-row @4xl/page:items-end @4xl/page:justify-between">
+            <form method="GET" action={`${cohortPath}/members`} role="search" className="flex min-w-0 flex-col gap-2 sm:max-w-xl sm:flex-row sm:items-end sm:flex-1">
+              <label htmlFor="member-search" className="flex min-w-0 flex-1 flex-col gap-2 text-body-sm font-medium">
+                ค้นหาชื่อ รหัสนักศึกษา หรืออีเมล
+                <Input key={searchQuery} id="member-search" name="q" type="search" defaultValue={searchQuery} placeholder="พิมพ์ชื่อ รหัส หรืออีเมล" />
+              </label>
+              <div className="flex gap-2">
+                <Button type="submit">ค้นหา</Button>
+                {searchQuery && <Link href={`${cohortPath}/members`} className={buttonVariants({ variant: "outline" })}>ล้าง</Link>}
+              </div>
+            </form>
+            <p role="status" aria-live="polite" className="text-caption text-subtle-foreground">
+              พบ {memberRows.length.toLocaleString("th-TH")} จาก {totalMemberCount.toLocaleString("th-TH")} คน
+            </p>
+          </div>
+        )}
         footer={`เฉพาะรุ่น ${cohort.cohortCode}`}
       >
         {memberRows.length === 0 ? (
-          <EmptyState icon={UsersIcon} title="ยังไม่มีสมาชิกที่ใช้งานอยู่" description="สมาชิกที่เชื่อมกับรุ่นนี้จะแสดงที่นี่" />
+          <EmptyState
+            icon={UsersIcon}
+            title={searchQuery ? "ไม่พบสมาชิกที่ตรงกับคำค้น" : "ยังไม่มีสมาชิกที่ใช้งานอยู่"}
+            description={searchQuery ? "ลองค้นหาด้วยชื่อ รหัสนักศึกษา หรืออีเมลอีกครั้ง" : "สมาชิกที่เชื่อมกับรุ่นนี้จะแสดงที่นี่"}
+            action={searchQuery ? <Link href={`${cohortPath}/members`} className={buttonVariants({ variant: "outline" })}>ล้างคำค้น</Link> : undefined}
+          />
         ) : (
           <>
-            <div className="hidden @2xl/page:block">
+            <div className="hidden @4xl/page:block">
               <MembersTable rows={memberRows} availableRecords={availableRecords} isSuperAdmin={admin.isSuperAdmin} cohortPath={cohortPath} cohortCode={cohort.cohortCode} />
             </div>
-            <RowCardList className="@2xl/page:hidden">
+            <RowCardList className="@4xl/page:hidden">
               {memberRows.map((member) => (
                 <RowCard
                   key={member.id}
