@@ -117,7 +117,10 @@ test.describe("multi-cohort authorization and workflows", () => {
       await expect(page.locator("#batch-due-date-thai"))
         .toContainText(formatAdminDateInputValue(dueDate));
       await expect(page.locator("#batch-due-date-selected")).toHaveCount(0);
-      await page.getByRole("button", { name: "ล้างการเลือก" }).click();
+      for (const checkbox of await page.getByRole("checkbox").all()) {
+        await expect(checkbox).not.toBeChecked();
+      }
+      await expect(page.getByRole("button", { name: "ตรวจสอบและไปขั้นยืนยัน" })).toBeDisabled();
       const cohortACard = page.locator(`label[for="batch-cohort-${cohortA.cohortCode}"]`);
       const cohortACardBox = await cohortACard.boundingBox();
       expect(cohortACardBox).toBeTruthy();
@@ -128,6 +131,11 @@ test.describe("multi-cohort authorization and workflows", () => {
 
       await expect(page.getByRole("heading", { name: "ตรวจสอบก่อนยืนยัน" })).toBeVisible();
       await expect(page.locator("tbody tr")).toHaveCount(2);
+      for (const cohort of [cohortA, cohortB]) {
+        const previewRow = page.locator("tbody tr").filter({ hasText: `รุ่น ${cohort.cohortCode}` });
+        await expect(previewRow).toContainText("1 คน");
+        await expect(previewRow).toContainText("25.00");
+      }
       await expect(page.getByRole("button", { name: "ยืนยันสร้างรายการข้ามรุ่น" })).toBeEnabled();
       await page.getByRole("button", { name: "ยืนยันสร้างรายการข้ามรุ่น" }).click();
       await expect(page.getByText("สร้างรายการข้ามรุ่นเรียบร้อยแล้ว")).toBeVisible();

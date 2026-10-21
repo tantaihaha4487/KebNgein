@@ -78,19 +78,31 @@ export function PaymentFilters({
     <div className="flex flex-col gap-3">
       <button
         type="button"
-        className="flex min-h-11 items-center justify-between gap-3 rounded-md border border-border bg-card px-4 text-left text-body-sm font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 md:hidden"
+        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-md border border-border bg-card px-4 py-2 text-left text-body-sm font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 md:hidden"
         aria-expanded={filtersOpen}
         aria-controls="payment-filters-panel"
         onClick={() => setFiltersOpen((open) => !open)}
       >
-        <span className="flex min-w-0 items-center gap-2">
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
           <SlidersHorizontalIcon className="size-4 shrink-0 text-subtle-foreground" aria-hidden />
-          <span>ตัวกรอง</span>
-          <span className="truncate font-normal text-subtle-foreground">
-            {appliedFilterCount > 0
-              ? `กำลังใช้ ${appliedFilterCount} ตัวกรอง: ${activeFilterSummary.join(", ")}`
-              : "ยังไม่ใช้ตัวกรอง"}
-          </span>
+          <span className="shrink-0 whitespace-nowrap">ตัวกรอง</span>
+          {appliedFilterCount > 0 ? (
+            <>
+              <span className="sr-only">กำลังใช้ {appliedFilterCount} ตัวกรอง</span>
+              <span className="flex min-w-0 flex-1 flex-wrap gap-1 font-normal">
+                {activeFilterSummary.map((label, index) => (
+                  <span
+                    key={`${index}-${label}`}
+                    className="max-w-full rounded-md border border-border bg-secondary px-2 py-0.5 text-caption text-foreground [overflow-wrap:anywhere]"
+                  >
+                    {label}
+                  </span>
+                ))}
+              </span>
+            </>
+          ) : (
+            <span className="min-w-0 font-normal text-subtle-foreground">ยังไม่ใช้ตัวกรอง</span>
+          )}
         </span>
         <ChevronDownIcon
           className={`size-4 shrink-0 text-subtle-foreground transition-transform ${filtersOpen ? "rotate-180" : ""}`}

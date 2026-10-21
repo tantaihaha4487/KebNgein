@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,13 +24,14 @@ export function RoleToggleDialog({
   cohortCode: string;
 }) {
   const enabled = !isGroupAdmin;
+  const cancelRef = useRef<HTMLButtonElement>(null);
 
   return (
     <AlertDialog>
       <AlertDialogTrigger render={<Button size="sm" variant={isGroupAdmin ? "destructive" : "outline"} />}>
         {isGroupAdmin ? "ถอดสิทธิ์ Group admin" : "ตั้งเป็น Group admin"}
       </AlertDialogTrigger>
-      <AlertDialogContent>
+      <AlertDialogContent initialFocus={cancelRef}>
         <AlertDialogHeader>
           <AlertDialogTitle>{isGroupAdmin ? `ถอดสิทธิ์ Group admin ของ ${userName}?` : `ตั้ง ${userName} เป็น Group admin?`}</AlertDialogTitle>
           <AlertDialogDescription>
@@ -39,7 +41,7 @@ export function RoleToggleDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
+          <AlertDialogCancel ref={cancelRef}>ยกเลิก</AlertDialogCancel>
           <form action={`/api/admin/${cohortCode}/members/${userId}/group-admin`} method="POST">
             <input type="hidden" name="enabled" value={String(enabled)} />
             <AlertDialogAction type="submit" variant={isGroupAdmin ? "destructive" : "default"}>

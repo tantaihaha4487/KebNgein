@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,23 +17,32 @@ export function ToggleStudentStatusDialog({
   studentRecordId,
   fullName,
   status,
+  hideTrigger = false,
+  open,
+  onOpenChange,
+  finalFocus,
 }: {
   studentRecordId: string;
   fullName: string;
   status: StudentRecordStatus;
+  hideTrigger?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  finalFocus?: () => HTMLElement | null;
 }) {
   const isDisabled = status === "disabled";
+  const cancelRef = useRef<HTMLButtonElement>(null);
 
   return (
-    <AlertDialog>
-      <AlertDialogTrigger render={<Button
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      {!hideTrigger && <AlertDialogTrigger render={<Button
         size="sm"
         variant="outline"
         className={!isDisabled ? "border-destructive/40 text-destructive hover:border-destructive hover:bg-destructive/10 hover:text-destructive" : undefined}
       />}>
         {isDisabled ? "เปิดใช้งาน" : "ปิดใช้งาน"}
-      </AlertDialogTrigger>
-      <AlertDialogContent>
+      </AlertDialogTrigger>}
+      <AlertDialogContent initialFocus={cancelRef} finalFocus={finalFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{isDisabled ? `เปิดใช้งาน ${fullName}?` : `ปิดใช้งาน ${fullName}?`}</AlertDialogTitle>
           <AlertDialogDescription>
@@ -42,7 +52,7 @@ export function ToggleStudentStatusDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
+          <AlertDialogCancel ref={cancelRef}>ยกเลิก</AlertDialogCancel>
           <form action={`/api/admin/system/students/${studentRecordId}/toggle-status`} method="POST">
             <AlertDialogAction type="submit" variant={isDisabled ? "default" : "destructive"}>
               ยืนยัน

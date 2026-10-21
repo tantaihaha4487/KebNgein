@@ -68,7 +68,7 @@ export function BatchCreateForm({
   const [reason, setReason] = useState("");
   const [amountBaht, setAmountBaht] = useState("");
   const [dueDate, setDueDate] = useState(initialDueDate);
-  const [selectedGroupIds, setSelectedGroupIds] = useState(() => cohorts.map((cohort) => cohort.groupId));
+  const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [preview, setPreview] = useState<BatchPreview | null>(null);
   const [result, setResult] = useState<BatchCreateResult | null>(null);
   const [step, setStep] = useState<"details" | "confirm" | "result">("details");
@@ -232,7 +232,7 @@ export function BatchCreateForm({
               <TableFooter><TableRow><TableCell colSpan={2}>ยอดรวมตั้งต้นของชุดนี้ (รวมทุกรุ่นที่เลือก)</TableCell><TableCell className="text-right"><MoneyAmount satang={preview.grandTotalSatang} className="text-h3" /></TableCell></TableRow></TableFooter>
             </Table>
           </div>
-          <RowCardList className="@2xl/page:hidden">{preview.cohorts.map((row) => <RowCard key={row.groupId} title={<CohortDisplay cohort={cohortById.get(row.groupId)} code={row.cohortCode} />} subtitle={`${row.memberCount.toLocaleString("th-TH")} คน`} amount={<MoneyAmount satang={row.expectedTotalSatang} />} />)}</RowCardList>
+          <RowCardList className="@2xl/page:hidden">{preview.cohorts.map((row) => <RowCard key={row.groupId} title={<CohortDisplay cohort={cohortById.get(row.groupId)} code={row.cohortCode} />} subtitle={`สมาชิก ${row.memberCount.toLocaleString("th-TH")} คน · ยอดรวมตั้งต้นต่อรุ่น`} amount={<MoneyAmount satang={row.expectedTotalSatang} />} />)}</RowCardList>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-secondary/60 px-4 py-4 sm:px-6 @2xl/page:hidden"><span className="text-body-sm font-medium">ยอดรวมตั้งต้นของชุดนี้ (รวมทุกรุ่นที่เลือก)</span><MoneyAmount satang={preview.grandTotalSatang} className="text-h3" /></div>
 
           {(hasEmptyCohort && !retryBatchId) && <Alert variant="destructive" className="mx-4 my-4 sm:mx-6"><InfoIcon aria-hidden /><AlertDescription>ทุกรุ่นที่เลือกต้องมีสมาชิกที่เข้าเงื่อนไขอย่างน้อย 1 คน กรุณากลับไปเลือกรุ่นใหม่</AlertDescription></Alert>}
@@ -295,12 +295,12 @@ export function BatchCreateForm({
                   </label>;
                 })}
               </div>
-              <p className="text-caption text-subtle-foreground">ค่าเริ่มต้นเลือกรุ่นที่เปิดใช้งานทั้งหมด รุ่นที่เก็บถาวรจะไม่แสดงในรายการ</p>
+              <p className="text-caption text-subtle-foreground">ยังไม่เลือกรุ่นไว้ล่วงหน้า เลือกเฉพาะรุ่นที่ต้องการ หรือใช้ปุ่ม “เลือกทุกรุ่น” รุ่นที่เก็บถาวรจะไม่แสดงในรายการ</p>
             </fieldset>
 
             <div className="flex flex-col-reverse gap-3 border-t border-border pt-4 sm:flex-row sm:justify-between">
               <Button nativeButton={false} type="button" variant="outline" className="w-full sm:w-auto" render={<Link href="/admin/system/batches" />}>กลับรายการข้ามรุ่น</Button>
-              <Button type="submit" className="w-full sm:w-auto" disabled={loadingPreview || cohorts.length === 0}>{loadingPreview && <LoaderCircleIcon className="animate-spin" aria-hidden />}ตรวจสอบและไปขั้นยืนยัน</Button>
+              <Button type="submit" className="w-full sm:w-auto" disabled={loadingPreview || selectedGroupIds.length === 0}>{loadingPreview && <LoaderCircleIcon className="animate-spin" aria-hidden />}ตรวจสอบและไปขั้นยืนยัน</Button>
             </div>
           </div>
         </DataPanel>
@@ -309,6 +309,7 @@ export function BatchCreateForm({
           <DataPanel title="สรุปเบื้องต้น" description="จำนวนสมาชิกและยอดรวมจะแสดงหลังตรวจสอบ">
             <dl className="divide-y divide-border border-t border-border">
               <SummaryItem label="รุ่นที่เลือก">{selectedGroupIds.length.toLocaleString("th-TH")} รุ่น</SummaryItem>
+              {selectedGroupIds.length === 0 && <p className="px-4 pb-4 text-caption text-subtle-foreground sm:px-6">เลือกรุ่นอย่างน้อย 1 รุ่นเพื่อไปขั้นตรวจสอบ</p>}
               <SummaryItem label="จำนวนเงินต่อคน">{summaryAmountSatang === null ? "—" : <MoneyAmount satang={summaryAmountSatang} />}</SummaryItem>
             </dl>
           </DataPanel>

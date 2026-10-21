@@ -74,6 +74,7 @@ export function PaymentReviewActions({
   const [submitting, setSubmitting] = useState(false);
   const [approvalError, setApprovalError] = useState("");
   const amountRef = useRef<HTMLInputElement>(null);
+  const rejectionReasonRef = useRef<HTMLTextAreaElement>(null);
 
   const enteredBaht = Number(paidAmountBaht);
   const mismatchSatang =
@@ -225,7 +226,7 @@ export function PaymentReviewActions({
 
       <AlertDialog>
         <AlertDialogTrigger render={<Button size="sm" variant="destructive" />}>ปฏิเสธ</AlertDialogTrigger>
-        <AlertDialogContent>
+        <AlertDialogContent initialFocus={rejectionReasonRef}>
           <AlertDialogHeader>
             <AlertDialogTitle>ปฏิเสธสลิปนี้</AlertDialogTitle>
             <AlertDialogDescription>สมาชิกจะเห็นเหตุผลนี้และสามารถส่งสลิปใหม่ได้</AlertDialogDescription>
@@ -233,6 +234,7 @@ export function PaymentReviewActions({
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="reject-reason">เหตุผล</Label>
             <Textarea
+              ref={rejectionReasonRef}
               id="reject-reason"
               value={rejectionReason}
               onChange={(e) => setRejectionReason(e.target.value)}

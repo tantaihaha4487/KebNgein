@@ -48,11 +48,12 @@ test.describe("admin accessibility polish", () => {
   test("desktop notification history keeps the created-date column in view", async ({ page, context }) => {
     const cohort = await createRandomTestCohort();
     const adminEmail = `e2e-notification-table-${randomUUID()}@ubu.ac.th`;
+    const recipientEmail = `e2e-notify-${randomUUID().slice(0, 8)}@notifications.ubu.ac.th`;
     const job = await NotificationJobModel.create({
       groupId: new mongoose.Types.ObjectId(cohort.groupId),
       type: "admin_slip_submitted",
       status: "failed",
-      recipientEmail: `e2e-notification-recipient-${randomUUID()}@ubu.ac.th`,
+      recipientEmail,
     });
 
     try {
@@ -62,6 +63,11 @@ test.describe("admin accessibility polish", () => {
 
       await expect(page.getByRole("columnheader", { name: "วันที่สร้าง" })).toBeVisible();
       await expect(page.getByRole("columnheader", { name: "การดำเนินการ" })).toBeVisible();
+      const recipientRow = page.getByRole("row").filter({ hasText: recipientEmail });
+      const renderedEmail = recipientRow.getByTitle(recipientEmail);
+      await expect(renderedEmail).toHaveAttribute("aria-label", recipientEmail);
+      await expect(renderedEmail).toHaveText(recipientEmail);
+      expect(await renderedEmail.locator("wbr").count()).toBeGreaterThan(2);
       const tableRegion = page.locator('[data-slot="table-container"]');
       expect(await tableRegion.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
     } finally {

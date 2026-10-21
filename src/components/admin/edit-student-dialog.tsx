@@ -20,6 +20,10 @@ export function EditStudentDialog({
   nickname,
   rosterEmail,
   status,
+  hideTrigger = false,
+  open,
+  onOpenChange,
+  finalFocus,
 }: {
   studentRecordId: string;
   studentId: string;
@@ -27,13 +31,17 @@ export function EditStudentDialog({
   nickname: string | null;
   rosterEmail: string | null;
   status: StudentRecordStatus;
+  hideTrigger?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  finalFocus?: () => HTMLElement | null;
 }) {
   const studentIdLocked = status === "linked";
 
   return (
-    <Dialog>
-      <DialogTrigger render={<Button size="sm" variant="outline" />}>แก้ไข</DialogTrigger>
-      <DialogContent>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {!hideTrigger && <DialogTrigger render={<Button size="sm" variant="outline" />}>แก้ไข</DialogTrigger>}
+      <DialogContent finalFocus={finalFocus}>
         <DialogHeader>
           <DialogTitle>แก้ไขข้อมูลนักศึกษา</DialogTitle>
           <DialogDescription>

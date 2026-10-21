@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,12 +23,14 @@ export function ToggleBillingCycleDialog({
   name: string;
   active: boolean;
 }) {
+  const cancelRef = useRef<HTMLButtonElement>(null);
+
   return (
     <AlertDialog>
-      <AlertDialogTrigger render={<Button size="sm" variant={active ? "destructive" : "outline"} />}>
+      <AlertDialogTrigger render={<Button size="sm" variant="outline" />}>
         {active ? "หยุดชั่วคราว" : "เปิดใช้งาน"}
       </AlertDialogTrigger>
-      <AlertDialogContent>
+      <AlertDialogContent initialFocus={cancelRef}>
         <AlertDialogHeader>
           <AlertDialogTitle>{active ? `หยุดรอบ "${name}" ชั่วคราว?` : `เปิดใช้งานรอบ "${name}"?`}</AlertDialogTitle>
           <AlertDialogDescription>
@@ -37,7 +40,7 @@ export function ToggleBillingCycleDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
+          <AlertDialogCancel ref={cancelRef}>ยกเลิก</AlertDialogCancel>
           <form action={`/api/admin/${cohortCode}/billing-cycles/${billingCycleId}/toggle-active`} method="POST">
             <AlertDialogAction type="submit" variant={active ? "destructive" : "default"}>
               ยืนยัน

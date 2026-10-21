@@ -94,6 +94,24 @@ test.describe("admin settings", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/admin/${cohortCode}/settings`);
 
+    const sectionNav = page.getByRole("navigation", { name: "ส่วนการตั้งค่ารุ่น" });
+    await expect(sectionNav.getByRole("link")).toHaveCount(4);
+    const sections = [
+      { label: "PromptPay", id: "settings-promptpay" },
+      { label: "เทมเพลตอีเมล", id: "settings-email" },
+      { label: "การเก็บเงิน", id: "settings-collections" },
+      { label: "กองกลาง", id: "settings-treasury" },
+    ];
+    for (const { label, id } of sections) {
+      await sectionNav.getByRole("link", { name: label, exact: true }).click();
+      const target = page.locator(`#${id}`);
+      await expect(target).toBeVisible();
+      const targetTop = await target.evaluate((element) => element.getBoundingClientRect().top);
+      const stickyHeader = (await page.locator("[data-admin-shell] > header").boundingBox())!;
+      const stickyHeaderBottom = stickyHeader.y + stickyHeader.height;
+      expect(targetTop).toBeGreaterThanOrEqual(stickyHeaderBottom - 1);
+    }
+
     const saveRegion = page.getByRole("region", { name: "การบันทึกการตั้งค่ารุ่น" });
     const toggle = page.getByRole("switch", { name: "ส่งอีเมลรอบเก็บเงินอัตโนมัติทันที" });
     const originalValue = await toggle.getAttribute("aria-checked");

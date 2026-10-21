@@ -176,6 +176,7 @@ test.describe("admin members — system approval queue link", () => {
       await loginAs(pendingContext, { email: pendingEmail, name: "E2E Nav Badge", status: "pending" });
       await loginAs(context, { email: adminEmail, name: "E2E Nav Badge Admin", isSuperAdmin: true, cohortCode: "65", status: "active" });
 
+      if (isMobile) await page.setViewportSize({ width: 390, height: 844 });
       await page.goto("/admin/system/cohorts");
 
       const nav = page.getByRole("navigation", { name: "เมนูระบบ" });
@@ -191,8 +192,18 @@ test.describe("admin members — system approval queue link", () => {
       await expect(navLink).toHaveAccessibleName(/^คำขอรอตรวจสอบ \d+ คำขอรอตรวจสอบ$/);
       await expect(navLink).toContainText("คำขอรอตรวจสอบ");
       if (isMobile) {
-        expect(await navLink.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
-        expect(await navLink.locator("span.truncate").evaluate((element) => element.getBoundingClientRect().height)).toBeLessThanOrEqual(22);
+        const visibleLabel = navLink.locator("span").first();
+        await expect(visibleLabel).toHaveText("คำขอรอตรวจสอบ");
+        expect(await visibleLabel.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return element.scrollWidth <= element.clientWidth + 1 && style.whiteSpace !== "nowrap";
+        })).toBe(true);
+
+        await nav.getByRole("button").click();
+        for (const item of await page.getByRole("menuitem").all()) {
+          expect(await item.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+        }
+        await page.keyboard.press("Escape");
       }
       const badgeText = await navLink.locator('[data-slot="badge"]').innerText();
       expect(Number(badgeText)).toBeGreaterThanOrEqual(1);
@@ -265,7 +276,13 @@ test.describe("admin members — onboarding rejection confirmation", () => {
 
       const dialog = page.getByRole("dialog");
       await expect(dialog.getByRole("heading", { name: "ปฏิเสธ E2E Reject Confirm" })).toBeVisible();
-      await expect(dialog.getByLabel("เหตุผล")).toHaveAttribute("required", "");
+      const reason = dialog.getByLabel("เหตุผล");
+      await expect(reason).toHaveAttribute("required", "");
+      await expect(reason).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(dialog.getByRole("button", { name: "ยกเลิก" })).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(dialog.getByRole("button", { name: "ยืนยันปฏิเสธ" })).toBeFocused();
       await expect(request).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();

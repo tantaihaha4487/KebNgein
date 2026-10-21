@@ -102,6 +102,57 @@ test.describe("admin student records", () => {
     }
   });
 
+  test("mobile system roster groups every student action under the manage menu", async ({ page, context }) => {
+    const adminEmail = await loginAsAdmin(context);
+    const studentId = randomStudentId();
+    const fullName = "E2E Mobile Manage Student";
+    await createAvailableStudentRecord({ studentId, fullName });
+    await createRandomTestCohort();
+
+    try {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/admin/system/students?q=${studentId}`);
+      const row = page.locator('[data-slot="row-card"]').filter({ hasText: studentId });
+      await expect(row).toBeVisible();
+      const manage = row.getByRole("button", { name: `จัดการ ${fullName}` });
+      await expect(manage).toBeVisible();
+      await expect(row.getByRole("button", { name: "แก้ไข", exact: true })).toHaveCount(0);
+      await expect(row.getByRole("button", { name: "ปิดใช้งาน", exact: true })).toHaveCount(0);
+      await expect(row.getByRole("button", { name: "ย้ายรุ่น", exact: true })).toHaveCount(0);
+
+      await manage.click();
+      await expect(page.getByRole("menuitem", { name: "แก้ไข", exact: true })).toBeVisible();
+      await expect(page.getByRole("menuitem", { name: "ปิดใช้งาน", exact: true })).toBeVisible();
+      await expect(page.getByRole("menuitem", { name: "ย้ายรุ่น", exact: true })).toBeEnabled();
+      await page.getByRole("menuitem", { name: "แก้ไข", exact: true }).click();
+      const editDialog = page.getByRole("dialog");
+      await expect(editDialog.getByRole("heading", { name: "แก้ไขข้อมูลนักศึกษา" })).toBeVisible();
+      await page.keyboard.press("Escape");
+
+      await manage.click();
+      await page.getByRole("menuitem", { name: "ปิดใช้งาน", exact: true }).click();
+      const statusDialog = page.getByRole("alertdialog");
+      await expect(statusDialog.getByRole("button", { name: "ยกเลิก" })).toBeFocused();
+      await page.keyboard.press("Escape");
+
+      await manage.click();
+      await page.getByRole("menuitem", { name: "ย้ายรุ่น", exact: true }).click();
+      const moveDialog = page.getByRole("dialog");
+      await expect(moveDialog.getByRole("heading", { name: `ย้าย ${fullName} ไปอีกรุ่น` })).toBeVisible();
+      await page.keyboard.press("Escape");
+
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await page.reload();
+      const desktopRow = page.getByRole("row").filter({ hasText: studentId });
+      await expect(desktopRow.getByRole("button", { name: "แก้ไข", exact: true })).toBeVisible();
+      await expect(desktopRow.getByRole("button", { name: "ปิดใช้งาน", exact: true })).toBeVisible();
+      await expect(desktopRow.getByRole("button", { name: "ย้ายรุ่น", exact: true })).toBeVisible();
+    } finally {
+      await deleteStudentRecord(studentId);
+      await deleteMockUser(adminEmail);
+    }
+  });
+
   test("super admin can add a student through the system endpoint", async ({ page, context }) => {
     const adminEmail = await loginAsAdmin(context);
     const studentId = randomStudentId();

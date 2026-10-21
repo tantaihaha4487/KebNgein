@@ -15,7 +15,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -132,7 +132,14 @@ export function SettingsForm({
 
   return (
     <div className="flex flex-col gap-4">
-      <DataPanel title="PromptPay" description="ใช้สำหรับสร้าง QR รับเงินทุกรายการเก็บเงิน การเปลี่ยนแปลง PromptPay ต้องยืนยันก่อนบันทึก">
+      <nav aria-label="ส่วนการตั้งค่ารุ่น" className="flex flex-wrap gap-2 rounded-md border border-border bg-card p-3">
+        <a href="#settings-promptpay" className={buttonVariants({ variant: "outline", size: "sm", className: "min-h-11" })}>PromptPay</a>
+        <a href="#settings-email" className={buttonVariants({ variant: "outline", size: "sm", className: "min-h-11" })}>เทมเพลตอีเมล</a>
+        <a href="#settings-collections" className={buttonVariants({ variant: "outline", size: "sm", className: "min-h-11" })}>การเก็บเงิน</a>
+        <a href="#settings-treasury" className={buttonVariants({ variant: "outline", size: "sm", className: "min-h-11" })}>กองกลาง</a>
+      </nav>
+
+      <DataPanel id="settings-promptpay" className="scroll-mt-32 lg:scroll-mt-28" title="PromptPay" description="ใช้สำหรับสร้าง QR รับเงินทุกรายการเก็บเงิน การเปลี่ยนแปลง PromptPay ต้องยืนยันก่อนบันทึก">
         <div className="flex flex-col gap-4 p-4 sm:p-6">
           <div className="flex flex-col gap-2">
             <Label htmlFor="promptPayId">PromptPay ID</Label>
@@ -158,7 +165,7 @@ export function SettingsForm({
         </div>
       </DataPanel>
 
-      <DataPanel title="เทมเพลตอีเมล" description="ตรวจสอบเนื้อหาอีเมลและการแจ้งแอดมินเมื่อมีสลิปใหม่">
+      <DataPanel id="settings-email" className="scroll-mt-32 lg:scroll-mt-28" title="เทมเพลตอีเมล" description="ตรวจสอบเนื้อหาอีเมลและการแจ้งแอดมินเมื่อมีสลิปใหม่">
         <div className="flex flex-col gap-4 p-4 sm:p-6">
           <div className="flex flex-col gap-2">
             <Label htmlFor="emailTemplateSubject">หัวข้ออีเมล</Label>
@@ -249,7 +256,7 @@ export function SettingsForm({
         </div>
       </DataPanel>
 
-      <DataPanel title="การเก็บเงิน" description="กำหนดวันครบกำหนดและการแจ้งเตือนของรายการเก็บเงิน">
+      <DataPanel id="settings-collections" className="scroll-mt-32 lg:scroll-mt-28" title="การเก็บเงิน" description="กำหนดวันครบกำหนดและการแจ้งเตือนของรายการเก็บเงิน">
         <div className="flex flex-col gap-4 p-4 sm:p-6">
           <CycleNoticeTimingSetting
             instant={values.sendCycleNoticesInstantly}
@@ -281,7 +288,7 @@ export function SettingsForm({
         </div>
       </DataPanel>
 
-      <DataPanel title="กองกลาง" description="กำหนดยอดเริ่มต้นของกองกลางรุ่นนี้">
+      <DataPanel id="settings-treasury" className="scroll-mt-32 lg:scroll-mt-28" title="กองกลาง" description="กำหนดยอดเริ่มต้นของกองกลางรุ่นนี้">
         <div className="flex flex-col gap-4 p-4 sm:p-6">
           <div className="flex flex-col gap-2">
             <Label htmlFor="treasuryOpeningBalanceBaht">ยอดยกมา (฿)</Label>

@@ -7,6 +7,7 @@ import { EditStudentDialog } from "@/components/admin/edit-student-dialog";
 import { LinkStudentRecordDialog, type LinkableStudentRecord } from "@/components/admin/link-student-record-dialog";
 import { ToggleStudentStatusDialog } from "@/components/admin/toggle-student-status-dialog";
 import { MoveStudentDialog } from "@/components/system/move-student-dialog";
+import { StudentRowActions } from "@/components/system/student-row-actions";
 import { AdminPage } from "@/components/admin-ui/admin-page";
 import { AdminPageHeader } from "@/components/admin-ui/page-header";
 import { DataPanel } from "@/components/admin-ui/data-panel";
@@ -257,11 +258,16 @@ export default async function SystemStudentsPage({ searchParams }: {
                       </div>
                     )}
                   >
-                    <div className="grid grid-cols-2 gap-2 [&_[data-slot=button]]:w-full">
-                      <EditStudentDialog studentRecordId={id} studentId={student.studentId} fullName={student.fullName} nickname={student.nickname ?? null} rosterEmail={student.rosterEmail ?? null} status={status} />
-                      <ToggleStudentStatusDialog studentRecordId={id} fullName={student.fullName} status={status} />
-                      <div className="col-span-2"><MoveStudentDialog studentRecordId={id} studentName={student.fullName} currentGroupId={String(student.groupId)} cohorts={cohortRows} /></div>
-                    </div>
+                    <StudentRowActions
+                      studentRecordId={id}
+                      studentId={student.studentId}
+                      fullName={student.fullName}
+                      nickname={student.nickname ?? null}
+                      rosterEmail={student.rosterEmail ?? null}
+                      status={status}
+                      currentGroupId={String(student.groupId)}
+                      cohorts={cohortRows}
+                    />
                   </RowCard>
                 );
               })}

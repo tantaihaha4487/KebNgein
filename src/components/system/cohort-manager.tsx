@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArchiveIcon, ChevronDownIcon, LoaderCircleIcon, PauseCircleIcon, PencilIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
@@ -47,6 +47,8 @@ export function CohortManager({ cohorts, academicYear }: { cohorts: CohortAdminR
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [cycles, setCycles] = useState<CyclePreview[]>([]);
   const [loading, setLoading] = useState(false);
+  const archiveCancelRef = useRef<HTMLButtonElement>(null);
+  const unarchiveCancelRef = useRef<HTMLButtonElement>(null);
 
   const active = cohorts.filter((cohort) => cohort.status === "active");
   const archived = cohorts.filter((cohort) => cohort.status === "archived");
@@ -134,17 +136,17 @@ export function CohortManager({ cohorts, academicYear }: { cohorts: CohortAdminR
       </Dialog>
 
       <AlertDialog open={archiveOpen} onOpenChange={setArchiveOpen}>
-        <AlertDialogContent className="sm:max-w-lg">
+        <AlertDialogContent className="sm:max-w-lg" initialFocus={archiveCancelRef}>
           <AlertDialogHeader><AlertDialogTitle>ปิดใช้งานรุ่น {target?.cohortCode}?</AlertDialogTitle><AlertDialogDescription>รอบเก็บเงินที่กำลังเปิดจะหยุดทำงาน สมาชิกยังดูประวัติและชำระรายการเดิมได้</AlertDialogDescription></AlertDialogHeader>
           {loading ? <p className="flex items-center gap-2 text-body-sm text-subtle-foreground"><LoaderCircleIcon className="size-4 animate-spin" aria-hidden />กำลังตรวจสอบรอบเก็บเงิน…</p> : cycles.length > 0 ? (
             <div className="max-h-52 overflow-y-auto rounded-md border border-border p-3"><p className="mb-2 text-body-sm font-medium">รอบต่อไปนี้จะหยุดทำงาน</p><ul className="flex flex-col gap-3">{cycles.map((cycle) => <li key={cycle.cycleId} className="flex items-start gap-3 border-t border-border pt-3"><PauseCircleIcon className="mt-0.5 size-4 shrink-0 text-warning-foreground" aria-hidden /><div className="min-w-0"><p className="text-body-sm font-medium">{cycle.name}</p><p className="text-caption text-subtle-foreground">กำหนดรอบถัดไป {formatDateTime(new Date(cycle.nextRunAt))}</p></div></li>)}</ul></div>
           ) : <p className="text-body-sm text-subtle-foreground">ไม่มีรอบเก็บเงินที่กำลังเปิดอยู่</p>}
-          <AlertDialogFooter><AlertDialogCancel>ยกเลิก</AlertDialogCancel><AlertDialogAction disabled={loading || !target} variant="destructive" onClick={() => target && saveJson(`/api/admin/system/cohorts/${target.id}`, "POST", { action: "archive" })}>ปิดใช้งานรุ่น</AlertDialogAction></AlertDialogFooter>
+          <AlertDialogFooter><AlertDialogCancel ref={archiveCancelRef}>ยกเลิก</AlertDialogCancel><AlertDialogAction disabled={loading || !target} variant="destructive" onClick={() => target && saveJson(`/api/admin/system/cohorts/${target.id}`, "POST", { action: "archive" })}>ปิดใช้งานรุ่น</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
       <AlertDialog open={Boolean(target && target.status === "archived" && !archiveOpen)} onOpenChange={(open) => !open && setTarget(null)}>
-        <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>เปิดใช้งานรุ่น {target?.cohortCode}?</AlertDialogTitle><AlertDialogDescription>สมาชิกจะกลับมาใช้งานได้ตามปกติ รอบเก็บเงินที่เคยหยุดจะยังคงหยุดอยู่ ต้องเปิดแต่ละรอบด้วยตนเอง</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>ยกเลิก</AlertDialogCancel><AlertDialogAction disabled={loading || !target} onClick={() => target && saveJson(`/api/admin/system/cohorts/${target.id}`, "POST", { action: "unarchive" })}><RotateCcwIcon aria-hidden />เปิดใช้งานรุ่น</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
+        <AlertDialogContent initialFocus={unarchiveCancelRef}><AlertDialogHeader><AlertDialogTitle>เปิดใช้งานรุ่น {target?.cohortCode}?</AlertDialogTitle><AlertDialogDescription>สมาชิกจะกลับมาใช้งานได้ตามปกติ รอบเก็บเงินที่เคยหยุดจะยังคงหยุดอยู่ ต้องเปิดแต่ละรอบด้วยตนเอง</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel ref={unarchiveCancelRef}>ยกเลิก</AlertDialogCancel><AlertDialogAction disabled={loading || !target} onClick={() => target && saveJson(`/api/admin/system/cohorts/${target.id}`, "POST", { action: "unarchive" })}><RotateCcwIcon aria-hidden />เปิดใช้งานรุ่น</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
       </AlertDialog>
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -24,21 +24,33 @@ type Preview = {
   };
 };
 
-export function MoveStudentDialog({ studentRecordId, studentName, currentGroupId, cohorts }: {
+export function MoveStudentDialog({ studentRecordId, studentName, currentGroupId, cohorts, hideTrigger = false, open, onOpenChange, finalFocus }: {
   studentRecordId: string;
   studentName: string;
   currentGroupId: string;
   cohorts: CohortAdminRow[];
+  hideTrigger?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  finalFocus?: () => HTMLElement | null;
 }) {
   const router = useRouter();
   const targets = cohorts.filter((cohort) => cohort.status === "active" && cohort.id !== currentGroupId);
   const currentCohort = cohorts.find((cohort) => cohort.id === currentGroupId);
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [targetGroupId, setTargetGroupId] = useState(targets[0]?.id ?? "");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState(false);
+  const confirmCancelRef = useRef<HTMLButtonElement>(null);
+  const dialogOpen = open ?? internalOpen;
   const targetCohort = cohorts.find((cohort) => cohort.id === targetGroupId);
+
+  function updateOpen(next: boolean) {
+    setInternalOpen(next);
+    onOpenChange?.(next);
+    if (!next) setPreview(null);
+  }
 
   async function inspect() {
     if (!targetGroupId) return;
@@ -64,7 +76,7 @@ export function MoveStudentDialog({ studentRecordId, studentName, currentGroupId
       if (!response.ok) throw new Error(data.error ?? "ย้ายรุ่นไม่สำเร็จ");
       toast.success("ย้ายรุ่นนักศึกษาแล้ว");
       setConfirm(false);
-      setOpen(false);
+      updateOpen(false);
       router.refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "ย้ายรุ่นไม่สำเร็จ");
@@ -72,9 +84,9 @@ export function MoveStudentDialog({ studentRecordId, studentName, currentGroupId
   }
 
   return <>
-    <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) setPreview(null); }}>
-      <DialogTrigger render={<Button size="sm" variant="outline" disabled={targets.length === 0} />}><ArrowRightLeftIcon aria-hidden />ย้ายรุ่น</DialogTrigger>
-      <DialogContent className="sm:max-w-lg">
+    <Dialog open={dialogOpen} onOpenChange={updateOpen}>
+      {!hideTrigger && <DialogTrigger render={<Button size="sm" variant="outline" disabled={targets.length === 0} />}><ArrowRightLeftIcon aria-hidden />ย้ายรุ่น</DialogTrigger>}
+      <DialogContent className="sm:max-w-lg" finalFocus={finalFocus}>
         <DialogHeader><DialogTitle>ย้าย {studentName} ไปอีกรุ่น</DialogTitle><DialogDescription>สมาชิกต้องมียอดเครดิต/หนี้เป็น 0 บาท และไม่มีรายการที่ยังไม่ชำระหรือรอตรวจสอบ</DialogDescription></DialogHeader>
         {currentCohort && targetCohort && <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-secondary/40 p-3"><div className="flex items-center gap-2"><CohortMonogram code={currentCohort.cohortCode} status={currentCohort.status} size="sm" /><span className="text-body-sm font-medium">รุ่น {currentCohort.cohortCode}</span></div><ArrowRightIcon className="size-4 text-subtle-foreground" aria-hidden /><div className="flex items-center gap-2"><CohortMonogram code={targetCohort.cohortCode} status={targetCohort.status} size="sm" /><span className="text-body-sm font-medium">รุ่น {targetCohort.cohortCode}</span></div></div>}
         <StepRail steps={[{ id: "target", label: "เลือกรุ่นปลายทาง" }, { id: "inspect", label: "ตรวจสอบเงื่อนไข" }, { id: "confirm", label: "ยืนยัน" }]} current={confirm ? "confirm" : preview ? "inspect" : "target"} completed={preview ? ["target"] : []} />
@@ -93,6 +105,6 @@ export function MoveStudentDialog({ studentRecordId, studentName, currentGroupId
         </>}
       </DialogContent>
     </Dialog>
-    <AlertDialog open={confirm} onOpenChange={setConfirm}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>ยืนยันย้าย {studentName}?</AlertDialogTitle><AlertDialogDescription>ประวัติการชำระเงินจะคงอยู่กับรุ่นเดิม และสมาชิกจะถูกรวมในรายการใหม่ของรุ่นปลายทาง</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>กลับไปตรวจสอบ</AlertDialogCancel><AlertDialogAction disabled={busy || !preview?.allowed} onClick={move}>ยืนยันย้ายรุ่น</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+    <AlertDialog open={confirm} onOpenChange={setConfirm}><AlertDialogContent initialFocus={confirmCancelRef}><AlertDialogHeader><AlertDialogTitle>ยืนยันย้าย {studentName}?</AlertDialogTitle><AlertDialogDescription>ประวัติการชำระเงินจะคงอยู่กับรุ่นเดิม และสมาชิกจะถูกรวมในรายการใหม่ของรุ่นปลายทาง</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel ref={confirmCancelRef}>กลับไปตรวจสอบ</AlertDialogCancel><AlertDialogAction disabled={busy || !preview?.allowed} onClick={move}>ยืนยันย้ายรุ่น</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </>;
 }

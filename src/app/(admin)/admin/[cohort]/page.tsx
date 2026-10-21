@@ -21,6 +21,7 @@ import { getAdminDashboardSummary } from "@/lib/billing/dashboard-summary";
 import { getCohortSettings } from "@/lib/cohorts";
 import { CollectionRateDonut } from "@/components/charts/collection-rate-donut";
 import { CollectionProgressBars } from "@/components/charts/collection-progress-bars";
+import { MobileChartsDisclosure } from "@/components/charts/mobile-charts-disclosure";
 import { getActiveCollectionProgress } from "@/lib/reports/finance-charts";
 import { AdminPage } from "@/components/admin-ui/admin-page";
 import { AdminPageHeader } from "@/components/admin-ui/page-header";
@@ -210,14 +211,14 @@ export default async function AdminDashboardPage({
       </FadeIn>
 
       <FadeIn delay={0.05}>
-        <section className="grid gap-6 @4xl/page:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <MobileChartsDisclosure>
           <CollectionRateDonut
             counts={dashboardSummary.statusCounts}
             paidSatang={dashboardSummary.totalPaidSatang}
             expectedSatang={dashboardSummary.totalExpectedSatang}
           />
           <CollectionProgressBars rows={collectionProgress} basePath={`${cohortPath}/collections`} />
-        </section>
+        </MobileChartsDisclosure>
       </FadeIn>
 
       <div className="flex flex-col gap-2">
