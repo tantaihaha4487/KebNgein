@@ -16,14 +16,16 @@ export function ApproveUserDialog({
   userId,
   userName,
   defaultStudentId,
+  triggerClassName,
 }: {
   userId: string;
   userName: string;
   defaultStudentId: string;
+  triggerClassName?: string;
 }) {
   return (
     <Dialog>
-      <DialogTrigger render={<Button size="sm" />}>อนุมัติ</DialogTrigger>
+      <DialogTrigger render={<Button size="sm" className={triggerClassName} />}>อนุมัติ</DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>อนุมัติ {userName}</DialogTitle>

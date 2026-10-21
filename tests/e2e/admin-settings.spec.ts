@@ -32,6 +32,9 @@ test.describe("admin settings", () => {
 
     const promptPayInput = page.getByLabel("PromptPay ID");
     await promptPayInput.fill("not-a-valid-id");
+    const saveRegion = page.getByRole("region", { name: "การบันทึกการตั้งค่ารุ่น" });
+    await expect(saveRegion.getByRole("status")).toHaveText("มีการเปลี่ยนแปลงที่ยังไม่บันทึก");
+    await expect(saveRegion).toBeVisible();
     await expect(page.getByText(/PromptPay ID ต้องเป็นเบอร์โทร/)).toBeVisible();
     await expect(page.getByRole("button", { name: "บันทึกการตั้งค่า" })).toBeDisabled();
 
@@ -73,6 +76,35 @@ test.describe("admin settings", () => {
     await expect(qr).toHaveCount(0);
   });
 
+  test("group admin sees an inline saved state beside the save control", async ({ page, context }) => {
+    const email = `e2e-settings-inline-${randomUUID()}@ubu.ac.th`;
+    const cohortCode = randomTestCohortCode();
+    await loginAs(context, { email, name: "E2E Settings Inline", isGroupAdmin: true, cohortCode, status: "active" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/admin/${cohortCode}/settings`);
+
+    const saveRegion = page.getByRole("region", { name: "การบันทึกการตั้งค่ารุ่น" });
+    const toggle = page.getByRole("switch", { name: "ส่งอีเมลรอบเก็บเงินอัตโนมัติทันที" });
+    const originalValue = await toggle.getAttribute("aria-checked");
+
+    try {
+      await toggle.click();
+      await expect(saveRegion.getByRole("status")).toHaveText("มีการเปลี่ยนแปลงที่ยังไม่บันทึก");
+      await saveRegion.getByRole("button", { name: "บันทึกการตั้งค่า" }).click();
+      await expect(saveRegion.getByRole("status")).toHaveText("บันทึกการตั้งค่าแล้ว");
+      await expect(saveRegion.getByRole("button", { name: "บันทึกการตั้งค่า" })).toHaveCount(0);
+    } finally {
+      if (await toggle.getAttribute("aria-checked") !== originalValue) {
+        await toggle.click();
+        const saveButton = saveRegion.getByRole("button", { name: "บันทึกการตั้งค่า" });
+        if (await saveButton.isVisible()) {
+          await saveButton.click();
+          await expect(saveRegion.getByRole("status")).toHaveText("บันทึกการตั้งค่าแล้ว");
+        }
+      }
+    }
+  });
+
   // Guarded to a single project since AppSettings is a global singleton — running this
   // save-and-revert flow from both desktop/mobile projects concurrently would race.
   test("super admin can save a system display-name change and it persists", async ({ page, context }, testInfo) => {
@@ -83,20 +115,23 @@ test.describe("admin settings", () => {
     await page.goto("/admin/system/settings");
 
     const appNameInput = page.getByLabel("ชื่อแอป PWA");
+    const saveRegion = page.getByRole("region", { name: "การบันทึกการตั้งค่าระบบ" });
     const original = await appNameInput.inputValue();
     const updated = `${original}-e2e-${Date.now()}`;
 
     try {
       await appNameInput.fill(updated);
+      await expect(saveRegion.getByRole("status")).toHaveText("มีการเปลี่ยนแปลงที่ยังไม่บันทึก");
       await page.getByRole("button", { name: "บันทึกการตั้งค่า" }).click();
-      await expect(page.getByText("บันทึกการตั้งค่าระบบแล้ว")).toBeVisible();
+      await expect(saveRegion.getByRole("status")).toHaveText("บันทึกการตั้งค่าระบบแล้ว");
+      await expect(saveRegion.getByRole("button", { name: "บันทึกการตั้งค่า" })).toHaveCount(0);
 
       await page.reload();
       await expect(page.getByLabel("ชื่อแอป PWA")).toHaveValue(updated);
     } finally {
       await appNameInput.fill(original);
       await page.getByRole("button", { name: "บันทึกการตั้งค่า" }).click();
-      await expect(page.getByText("บันทึกการตั้งค่าระบบแล้ว")).toBeVisible();
+      await expect(saveRegion.getByRole("status")).toHaveText("บันทึกการตั้งค่าระบบแล้ว");
     }
   });
 });

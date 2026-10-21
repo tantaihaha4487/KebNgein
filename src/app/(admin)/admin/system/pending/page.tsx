@@ -80,10 +80,12 @@ export default async function SystemPendingPage() {
                         <TableCell>{cohort ? <CohortBadge cohort={cohort} currentAcademicYear={settings.currentAcademicYear} /> : <MissingCohort code={code} />}</TableCell>
                         <TableCell className="whitespace-nowrap text-body-sm text-subtle-foreground">{formatDateTime(user.createdAt)}</TableCell>
                         <TableCell><UserStatusBadge status="pending" /></TableCell>
-                        <TableCell>
-                          <div className="flex flex-wrap justify-end gap-2">
-                            <ApproveUserDialog userId={String(user._id)} userName={user.name} defaultStudentId={submitted} />
-                            <RejectUserDialog userId={String(user._id)} userName={user.name} />
+                        <TableCell className="w-48">
+                          <div className="flex flex-col items-end gap-2">
+                            <ApproveUserDialog userId={String(user._id)} userName={user.name} defaultStudentId={submitted} triggerClassName="w-full" />
+                            <div className="w-full border-t border-border pt-2">
+                              <RejectUserDialog userId={String(user._id)} userName={user.name} triggerClassName="w-full" />
+                            </div>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -111,9 +113,11 @@ export default async function SystemPendingPage() {
                     )}
                     status={<UserStatusBadge status="pending" />}
                   >
-                    <div className="grid grid-cols-2 gap-2">
-                      <ApproveUserDialog userId={String(user._id)} userName={user.name} defaultStudentId={submitted} />
-                      <RejectUserDialog userId={String(user._id)} userName={user.name} />
+                    <div className="flex flex-col gap-2">
+                      <ApproveUserDialog userId={String(user._id)} userName={user.name} defaultStudentId={submitted} triggerClassName="w-full" />
+                      <div className="border-t border-border pt-2">
+                        <RejectUserDialog userId={String(user._id)} userName={user.name} triggerClassName="w-full" />
+                      </div>
                     </div>
                   </RowCard>
                 );

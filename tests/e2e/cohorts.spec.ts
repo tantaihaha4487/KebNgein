@@ -77,7 +77,7 @@ test.describe("multi-cohort authorization and workflows", () => {
     });
 
     await page.goto(`/admin/${cohortA.cohortCode}/payments`);
-    const switcher = page.getByRole("button", { name: /เลือกรุ่นเรียน ปัจจุบัน/ });
+    const switcher = page.getByRole("button", { name: new RegExp(`^รุ่น ${cohortA.cohortCode}`) });
     // Wait for Base UI's hydrated, closed state before clicking: the server-rendered
     // trigger has no aria-expanded attribute, so this also prevents dropping the click
     // during the short hydration window on mobile.
@@ -112,7 +112,11 @@ test.describe("multi-cohort authorization and workflows", () => {
       await expect(page.locator("#batch-due-date-selected"))
         .toContainText(formatAdminDateInputValue(dueDate));
       await page.getByRole("button", { name: "ล้างการเลือก" }).click();
-      await page.locator(`label[for="batch-cohort-${cohortA.cohortCode}"]`).click();
+      const cohortACard = page.locator(`label[for="batch-cohort-${cohortA.cohortCode}"]`);
+      const cohortACardBox = await cohortACard.boundingBox();
+      expect(cohortACardBox).toBeTruthy();
+      await cohortACard.click({ position: { x: cohortACardBox!.width - 8, y: cohortACardBox!.height / 2 } });
+      await expect(page.getByRole("checkbox", { name: new RegExp(`รุ่น ${cohortA.cohortCode}`) })).toBeChecked();
       await page.locator(`label[for="batch-cohort-${cohortB.cohortCode}"]`).click();
       await page.getByRole("button", { name: "ตรวจสอบและไปขั้นยืนยัน" }).click();
 
@@ -287,7 +291,7 @@ test.describe("multi-cohort authorization and workflows", () => {
     await expect(page.getByRole("navigation", { name: "เมนูรุ่น" })).toBeVisible();
     // Inside a cohort a Super admin gets one nav row, not the cohort and system menus stacked.
     await expect(page.getByRole("navigation", { name: "เมนูระบบ" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /เลือกรุ่นเรียน ปัจจุบัน/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: new RegExp(`^รุ่น ${cohort.cohortCode}`) })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(1);
   });

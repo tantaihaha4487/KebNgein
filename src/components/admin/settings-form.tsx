@@ -55,8 +55,10 @@ export function SettingsForm({
 }) {
   const router = useRouter();
   const [values, setValues] = useState<SettingsFormValues>(initial);
+  const [savedValues, setSavedValues] = useState<SettingsFormValues>(initial);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [showSavedFeedback, setShowSavedFeedback] = useState(false);
 
   const promptPayResult = useMemo(() => validatePromptPayId(values.promptPayId), [values.promptPayId]);
   const templateResult = useMemo(
@@ -68,16 +70,17 @@ export function SettingsForm({
     [values.emailTemplateSubject, values.emailTemplateBody]
   );
 
-  const promptPayChanged = promptPayResult.valid && promptPayResult.value !== initial.promptPayId;
+  const promptPayChanged = promptPayResult.valid && promptPayResult.value !== savedValues.promptPayId;
   // An empty or half-typed time only matters while a send time is actually in use — the API
   // rejects it either way, so block the save here rather than after a round trip.
   const sendTimeValid =
     values.sendCycleNoticesInstantly || /^([01]\d|2[0-3]):[0-5]\d$/.test(values.defaultCycleSendTime);
   const openingBalanceValid = isValidAmountBaht(values.treasuryOpeningBalanceBaht) && values.treasuryOpeningBalanceBaht >= 0;
   const canSave = promptPayResult.valid && templateResult.valid && sendTimeValid && openingBalanceValid;
-  const hasChanges = (Object.keys(values) as (keyof SettingsFormValues)[]).some((key) => values[key] !== initial[key]);
+  const hasChanges = (Object.keys(values) as (keyof SettingsFormValues)[]).some((key) => values[key] !== savedValues[key]);
 
   function set<K extends keyof SettingsFormValues>(key: K, value: SettingsFormValues[K]) {
+    setShowSavedFeedback(false);
     setValues((prev) => ({ ...prev, [key]: value }));
   }
 
@@ -94,6 +97,9 @@ export function SettingsForm({
         toast.error(data.error ?? "บันทึกไม่สำเร็จ");
         return;
       }
+      setSavedValues({ ...values });
+      setShowSavedFeedback(true);
+      window.setTimeout(() => setShowSavedFeedback(false), 5000);
       toast.success("บันทึกการตั้งค่าเรียบร้อย");
       router.refresh();
     } catch {
@@ -290,10 +296,16 @@ export function SettingsForm({
         </div>
       </DataPanel>
 
-      <StickyActionBar open={hasChanges} anchor="bottom" label="การบันทึกการตั้งค่ารุ่น">
-        <span className="min-w-0 flex-1 px-1 text-body-sm text-foreground">มีการเปลี่ยนแปลงที่ยังไม่บันทึก</span>
-        <Button type="button" variant="ghost" onClick={() => setValues(initial)} disabled={saving}>คืนค่า</Button>
-        <Button type="button" onClick={handleSaveClick} disabled={saving || !canSave}>บันทึกการตั้งค่า</Button>
+      <StickyActionBar open={hasChanges || showSavedFeedback} anchor="bottom" label="การบันทึกการตั้งค่ารุ่น">
+        <span role="status" aria-live="polite" className="min-w-0 flex-1 px-1 text-body-sm text-foreground">
+          {hasChanges ? "มีการเปลี่ยนแปลงที่ยังไม่บันทึก" : "บันทึกการตั้งค่าแล้ว"}
+        </span>
+        {hasChanges && (
+          <>
+            <Button type="button" variant="ghost" onClick={() => setValues(savedValues)} disabled={saving}>คืนค่า</Button>
+            <Button type="button" onClick={handleSaveClick} disabled={saving || !canSave}>บันทึกการตั้งค่า</Button>
+          </>
+        )}
       </StickyActionBar>
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>

@@ -279,6 +279,13 @@
   box-shadow: none;
 }
 
+/* Native date pickers use browser UI for focus and can miss the component ring in keyboard scans. */
+input[type="date"]:focus {
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+
 @layer utilities {
   /* Money. Manrope + tabular so ฿ figures stacked in a list align on the decimal and can be
      compared by shape without being read. DESIGN.md rule 10. */

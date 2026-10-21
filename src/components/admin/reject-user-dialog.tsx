@@ -11,14 +11,14 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-export function RejectUserDialog({ userId, userName }: { userId: string; userName: string }) {
+export function RejectUserDialog({ userId, userName, triggerClassName }: { userId: string; userName: string; triggerClassName?: string }) {
   return (
     <Dialog>
-      <DialogTrigger render={<Button size="sm" variant="destructive" />}>ปฏิเสธ</DialogTrigger>
+      <DialogTrigger render={<Button size="sm" variant="destructive" className={triggerClassName} />}>ปฏิเสธคำขอ…</DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>ปฏิเสธ {userName}</DialogTitle>
-          <DialogDescription>ผู้ใช้จะเห็นเหตุผลนี้และสามารถส่งรหัสนักศึกษาใหม่ได้</DialogDescription>
+          <DialogDescription>กรอกเหตุผลก่อนยืนยัน ผู้ใช้จะเห็นข้อความนี้และส่งรหัสนักศึกษาใหม่ได้</DialogDescription>
         </DialogHeader>
         <form action={`/api/admin/system/users/${userId}/reject`} method="POST" className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">

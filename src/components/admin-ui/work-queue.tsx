@@ -81,7 +81,6 @@ export function WorkQueue({
               <li key={`${item.href}:${item.label}`}>
                 <Link
                   href={item.href}
-                  aria-label={`${item.label}${item.description ? ` ${item.description}` : ""} ${item.count.toLocaleString("th-TH")} รายการ`}
                   className="group flex min-h-16 min-w-0 items-center gap-3 px-4 py-3 outline-none transition-colors duration-150 hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/25 sm:px-6"
                 >
                   {item.scope?.kind === "cohort" ? (
@@ -98,7 +97,7 @@ export function WorkQueue({
                     </span>
                     {item.description && <span className="mt-0.5 block truncate text-caption text-subtle-foreground">{item.description}</span>}
                   </span>
-                  <span className={cn("shrink-0 font-money text-h3 tabular-nums", emphasize ? tone.count : "text-muted-foreground")} aria-hidden="true">
+                  <span className={cn("shrink-0 font-money text-h3 tabular-nums", emphasize ? tone.count : "text-muted-foreground")}>
                     {item.count.toLocaleString("th-TH")}
                   </span>
                   <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-subtle-foreground transition-transform group-hover:translate-x-0.5" />

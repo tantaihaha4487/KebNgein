@@ -136,16 +136,20 @@ test.describe("admin members — system approval queue link", () => {
       const nav = page.getByRole("navigation", { name: "เมนูระบบ" });
       let navLink: Locator;
       if (isMobile) {
-        navLink = nav.getByRole("link", { name: /^คำขอรอตรวจสอบ \d+ \(คำขอรอตรวจสอบ\)$/ });
+        navLink = nav.getByRole("link", { name: /^คำขอรอตรวจสอบ \d+ คำขอรอตรวจสอบ$/ });
       } else {
-        navLink = nav.getByRole("link", { name: /^คำขอรอตรวจสอบ \d+ \(คำขอรอตรวจสอบ\)$/ });
+        navLink = nav.getByRole("link", { name: /^คำขอรอตรวจสอบ \d+ คำขอรอตรวจสอบ$/ });
       }
       await expect(navLink).toBeVisible();
 
-      // The accessible name carries the number *and* what it counts — a bare digit next to
-      // a nav label is meaningless to a screen reader.
-      const label = await navLink.getAttribute("aria-label");
-      expect(Number(label?.match(/^คำขอรอตรวจสอบ (\d+)/)?.[1])).toBeGreaterThanOrEqual(1);
+      // Visible link text leads the accessible name, followed by the count and what it counts.
+      await expect(navLink).toHaveAccessibleName(/^คำขอรอตรวจสอบ \d+ คำขอรอตรวจสอบ$/);
+      await expect(navLink).toContainText("คำขอรอตรวจสอบ");
+      if (isMobile) {
+        expect(await navLink.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+      }
+      const badgeText = await navLink.locator('[data-slot="badge"]').innerText();
+      expect(Number(badgeText)).toBeGreaterThanOrEqual(1);
 
       await page.setViewportSize({ width: 820, height: 1180 });
       await page.goto("/admin/system/pending");
@@ -189,6 +193,40 @@ test.describe("admin members — system approval queue link", () => {
       await expect(visibleRecord(page, pendingEmail)).toHaveCount(0);
       await expect(visibleRecord(page, adminEmail)).toBeVisible();
       await expect(page.getByRole("navigation", { name: "เมนูระบบ" })).toHaveCount(0);
+    } finally {
+      await pendingContext.close();
+      await deleteMockUser(pendingEmail);
+      await deleteMockUser(adminEmail);
+    }
+  });
+});
+
+test.describe("admin members — onboarding rejection confirmation", () => {
+  test("reject opens a reason dialog and does not change the request until confirmed", async ({ page, context, browser }) => {
+    const pendingEmail = `e2e-reject-confirm-${randomUUID()}@ubu.ac.th`;
+    const adminEmail = `e2e-reject-confirm-admin-${randomUUID()}@ubu.ac.th`;
+    const pendingContext = await browser.newContext();
+    try {
+      await loginAs(pendingContext, { email: pendingEmail, name: "E2E Reject Confirm", status: "pending" });
+      await loginAs(context, { email: adminEmail, name: "E2E Reject Admin", isSuperAdmin: true, status: "active" });
+      await page.goto("/admin/system/pending");
+
+      const request = visibleRecord(page, pendingEmail);
+      await expect(request.getByRole("button", { name: "ปฏิเสธคำขอ…" })).toBeVisible();
+      await request.getByRole("button", { name: "ปฏิเสธคำขอ…" }).click();
+
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("heading", { name: "ปฏิเสธ E2E Reject Confirm" })).toBeVisible();
+      await expect(dialog.getByLabel("เหตุผล")).toHaveAttribute("required", "");
+      await expect(request).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(request).toBeVisible();
+
+      await request.getByRole("button", { name: "ปฏิเสธคำขอ…" }).click();
+      await dialog.getByLabel("เหตุผล").fill("ตรวจสอบแล้ว รหัสนักศึกษาไม่ตรงกับข้อมูล");
+      await dialog.getByRole("button", { name: "ยืนยันปฏิเสธ" }).click();
+      await expect(request).toHaveCount(0);
     } finally {
       await pendingContext.close();
       await deleteMockUser(pendingEmail);

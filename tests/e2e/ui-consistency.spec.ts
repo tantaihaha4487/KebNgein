@@ -9,7 +9,7 @@ test("cohort destinations stay reachable and the active page stays identifiable"
   await page.goto(`/admin/${cohortCode}/settings`);
   const nav = page.getByRole("navigation", { name: "เมนูรุ่น" });
   if (isMobile) {
-    const trigger = nav.getByRole("button", { name: /เมนูรุ่น: ตั้งค่ารุ่น/ });
+    const trigger = nav.getByRole("button", { name: /^ตั้งค่ารุ่น$/ });
     await expect(async () => {
       await trigger.click();
       await expect(page.getByRole("menu")).toBeVisible({ timeout: 1000 });
@@ -51,7 +51,7 @@ test("cohort switcher fits a 390px phone viewport and restores focus after Escap
   await loginAs(context, { email: `e2e-ui-switcher-${randomUUID()}@ubu.ac.th`, isSuperAdmin: true, cohortCode });
   await page.setViewportSize({ width: 390, height: 420 });
   await page.goto(`/admin/${cohortCode}/students`);
-  const trigger = page.getByRole("button", { name: /เลือกรุ่นเรียน ปัจจุบัน/ });
+  const trigger = page.getByRole("button", { name: new RegExp(`^รุ่น ${cohortCode}`) });
   await expect(async () => {
     await trigger.click();
     await expect(page.getByRole("menu")).toBeVisible({ timeout: 1000 });

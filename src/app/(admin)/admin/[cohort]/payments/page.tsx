@@ -2,6 +2,7 @@ import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import mongoose from "mongoose";
 import { PaymentFilters } from "@/components/admin/payment-filters";
 import { BulkApproveBar, type BulkPaymentRow } from "@/components/admin/bulk-approve-bar";
+import { AdminPagination } from "@/components/admin-ui/admin-pagination";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { isOverdue } from "@/lib/billing/overdue";
@@ -21,13 +22,25 @@ const STATUS_PRIORITY: Record<PaymentStatus, number> = {
 };
 
 type SearchParams = {
-  collectionId?: string;
-  status?: string;
-  q?: string;
-  duplicate?: string;
-  mismatch?: string;
-  overdue?: string;
+  collectionId?: string | string[];
+  status?: string | string[];
+  q?: string | string[];
+  duplicate?: string | string[];
+  mismatch?: string | string[];
+  overdue?: string | string[];
+  page?: string | string[];
 };
+
+const PAYMENTS_PAGE_SIZE = 20;
+
+function firstParam(value?: string | string[]): string {
+  return Array.isArray(value) ? value[0] ?? "" : value ?? "";
+}
+
+function firstPageValue(value?: string | string[]): number {
+  const parsed = Number.parseInt(firstParam(value), 10);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : 1;
+}
 
 /** Requirement §17.2/§17.3: pending slip reviews first, with filters for collection/status/member/duplicate/mismatch/overdue. */
 export default async function AdminPaymentsPage({
@@ -40,6 +53,13 @@ export default async function AdminPaymentsPage({
   const { cohort: cohortCode } = await params;
   const { cohort, groupId, user } = await requireCohortAdminPage(cohortCode);
   const queryParams = await searchParams;
+  const collectionId = firstParam(queryParams.collectionId);
+  const statusFilter = firstParam(queryParams.status);
+  const queryText = firstParam(queryParams.q);
+  const duplicateFilter = firstParam(queryParams.duplicate) === "1";
+  const mismatchFilter = firstParam(queryParams.mismatch) === "1";
+  const overdueFilter = firstParam(queryParams.overdue) === "1";
+  const requestedPage = firstPageValue(queryParams.page);
 
   await dbConnect();
   const [collections, settings] = await Promise.all([
@@ -52,11 +72,11 @@ export default async function AdminPaymentsPage({
   const collectionById = new Map(collections.map((c) => [String(c._id), c]));
 
   const mongoFilter: Record<string, unknown> = { groupId, collectionId: { $in: collections.map((collection) => collection._id) } };
-  if (queryParams.collectionId && mongoose.isValidObjectId(queryParams.collectionId)) {
-    mongoFilter.collectionId = queryParams.collectionId;
+  if (collectionId && mongoose.isValidObjectId(collectionId)) {
+    mongoFilter.collectionId = collectionId;
   }
-  if (queryParams.status) {
-    mongoFilter.status = queryParams.status;
+  if (statusFilter) {
+    mongoFilter.status = statusFilter;
   }
 
   const payments = await PaymentModel.find(mongoFilter).lean();
@@ -68,7 +88,7 @@ export default async function AdminPaymentsPage({
   ).lean();
   const activeSlipByPaymentId = new Map(activeSlips.map((s) => [String(s.paymentId), s]));
 
-  const query = queryParams.q?.trim().toLowerCase() ?? "";
+  const query = queryText.trim().toLowerCase();
 
   let rows: BulkPaymentRow[] = payments.map((payment) => {
     const collection = collectionById.get(String(payment.collectionId));
@@ -101,9 +121,9 @@ export default async function AdminPaymentsPage({
       (r) => r.memberName.toLowerCase().includes(query) || r.studentId.toLowerCase().includes(query)
     );
   }
-  if (queryParams.duplicate === "1") rows = rows.filter((r) => r.hasDuplicate);
-  if (queryParams.mismatch === "1") rows = rows.filter((r) => r.hasMismatch);
-  if (queryParams.overdue === "1") rows = rows.filter((r) => r.displayStatus === "overdue");
+  if (duplicateFilter) rows = rows.filter((r) => r.hasDuplicate);
+  if (mismatchFilter) rows = rows.filter((r) => r.hasMismatch);
+  if (overdueFilter) rows = rows.filter((r) => r.displayStatus === "overdue");
 
   rows.sort((a, b) => {
     const priorityDiff = STATUS_PRIORITY[a.status] - STATUS_PRIORITY[b.status];
@@ -111,6 +131,10 @@ export default async function AdminPaymentsPage({
     return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
   });
 
+  const totalRows = rows.length;
+  const pageCount = Math.max(1, Math.ceil(totalRows / PAYMENTS_PAGE_SIZE));
+  const currentPage = Math.min(requestedPage, pageCount);
+  const visibleRows = rows.slice((currentPage - 1) * PAYMENTS_PAGE_SIZE, currentPage * PAYMENTS_PAGE_SIZE);
   const pendingCount = rows.filter((row) => row.status === "pending_review").length;
   const scope = {
     kind: "cohort" as const,
@@ -125,28 +149,45 @@ export default async function AdminPaymentsPage({
         scope={scope}
         crumbs={user.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
         title="ตรวจสอบสลิป"
-        description={`${rows.length.toLocaleString("th-TH")} รายการ · รอตรวจสอบ ${pendingCount.toLocaleString("th-TH")} รายการ`}
+        description={`${totalRows.toLocaleString("th-TH")} รายการ · รอตรวจสอบ ${pendingCount.toLocaleString("th-TH")} รายการ`}
       />
 
-      <BulkApproveBar
-        key={rows.map((row) => `${row.id}:${row.slipSubmissionId}:${row.status}:${row.hasDuplicate}:${row.hasMismatch}`).join("|")}
-        rows={rows}
-        cohortCode={cohortCode}
-        toolbar={(
-          <PaymentFilters
-            key={JSON.stringify(queryParams)}
-            collections={collections.map((c) => ({ id: String(c._id), title: c.title }))}
-            initial={{
-              collectionId: queryParams.collectionId ?? "",
-              status: queryParams.status ?? "",
-              q: queryParams.q ?? "",
-              duplicate: queryParams.duplicate === "1",
-              mismatch: queryParams.mismatch === "1",
-              overdue: queryParams.overdue === "1",
-            }}
-          />
-        )}
-      />
+      <div className="flex min-w-0 flex-col gap-4">
+        <BulkApproveBar
+          key={visibleRows.map((row) => `${row.id}:${row.slipSubmissionId}:${row.status}:${row.hasDuplicate}:${row.hasMismatch}`).join("|")}
+          rows={visibleRows}
+          cohortCode={cohortCode}
+          toolbar={(
+            <PaymentFilters
+              key={JSON.stringify(queryParams)}
+              collections={collections.map((c) => ({ id: String(c._id), title: c.title }))}
+              initial={{
+                collectionId,
+                status: statusFilter,
+                q: queryText,
+                duplicate: duplicateFilter,
+                mismatch: mismatchFilter,
+                overdue: overdueFilter,
+              }}
+            />
+          )}
+        />
+        <AdminPagination
+          basePath={`/admin/${cohortCode}/payments`}
+          currentPage={currentPage}
+          pageSize={PAYMENTS_PAGE_SIZE}
+          totalItems={totalRows}
+          itemLabel="รายการ"
+          query={{
+            collectionId: collectionId || undefined,
+            status: statusFilter || undefined,
+            q: queryText || undefined,
+            duplicate: duplicateFilter ? "1" : undefined,
+            mismatch: mismatchFilter ? "1" : undefined,
+            overdue: overdueFilter ? "1" : undefined,
+          }}
+        />
+      </div>
     </AdminPage>
   );
 }
