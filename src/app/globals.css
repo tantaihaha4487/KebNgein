@@ -140,25 +140,25 @@
   --muted: #f1f5f9;
   --muted-foreground: #475569;
   /* Secondary Slate — secondary text */
-  --subtle-foreground: #64748b;
+  --subtle-foreground: #5b6473;
 
   /* Tertiary Sage — links, CTAs, highlights ONLY. Never a surface fill. */
-  --accent: #059669;
+  --accent: #047857;
   --accent-foreground: #ffffff;
 
-  --destructive: #ef4444;
-  --destructive-hover: #dc2626;
+  --destructive: #c62828;
+  --destructive-hover: #b91c1c;
 
   /* Semantic pairs: --x is the fill hue, --x-foreground is the text on its 15% tint. */
   --success: #22c55e;
-  --success-foreground: #15803d;
+  --success-foreground: #166534;
   --warning: #eab308;
-  --warning-foreground: #a16207;
+  --warning-foreground: #92400e;
   --info: #0ea5e9;
   --info-foreground: #0369a1;
 
   --border: #e2e8f0;
-  --input: #e2e8f0;
+  --input: #7c8ba1;
   --ring: #0f172a;
 
   --chart-1: #0f172a;
@@ -216,7 +216,7 @@
   --info-foreground: #38bdf8;
 
   --border: #1e293b;
-  --input: #1e293b;
+  --input: #64748b;
   --ring: #cbd5e1;
 
   --chart-1: #f8fafc;
@@ -254,6 +254,29 @@
   h6 {
     @apply font-heading;
   }
+}
+
+/* Plain links, native controls, and keyboard-focusable rows do not all pass through a
+   shared UI primitive. Replace any one-off ring utility on those elements with one clear
+   outline; data-slot controls keep the ring supplied by their UI primitive. */
+:where(
+    a[href],
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [role="button"],
+    [role="link"],
+    [role="tab"],
+    [role="switch"],
+    [role="checkbox"],
+    [tabindex]:not([tabindex="-1"])
+  ):not([data-slot]):focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
+  border-radius: max(var(--radius-sm), 2px);
+  box-shadow: none;
 }
 
 @layer utilities {

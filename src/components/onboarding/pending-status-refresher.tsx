@@ -13,10 +13,11 @@ import { Button } from "@/components/ui/button";
  * now, without signing out and back in.
  */
 export function PendingStatusRefresher() {
-  const { update } = useSession();
+  const { update, status } = useSession();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [checking, setChecking] = useState(false);
+  const recoveryMessage = "ตรวจสอบสถานะไม่สำเร็จ โปรดลองอีกครั้ง";
 
   async function handleCheck() {
     setChecking(true);
@@ -24,6 +25,11 @@ export function PendingStatusRefresher() {
       // Pass an (even empty) object: bare update() silently degrades to a plain
       // GET session refetch instead of the explicit trigger==="update" POST.
       const session = await update({});
+      if (!session?.user) {
+        // Auth.js returns null for network and JSON parsing failures.
+        toast.error(recoveryMessage);
+        return;
+      }
       const status = session?.user?.status;
       const role = session?.user?.role;
 
@@ -36,6 +42,8 @@ export function PendingStatusRefresher() {
         return;
       }
       toast.info("สถานะยังคงรอตรวจสอบ ยังไม่มีการเปลี่ยนแปลง");
+    } catch {
+      toast.error(recoveryMessage);
     } finally {
       setChecking(false);
     }
@@ -46,7 +54,7 @@ export function PendingStatusRefresher() {
       variant="outline"
       className="w-full"
       onClick={handleCheck}
-      disabled={checking || isPending}
+      disabled={status === "loading" || checking || isPending}
     >
       {checking || isPending ? "กำลังตรวจสอบ..." : "ตรวจสอบสถานะอีกครั้ง"}
     </Button>

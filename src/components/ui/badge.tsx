@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils"
 // Thai has no letter case, and letter-spacing breaks Thai glyph clustering. Opt in with the
 // `latin` prop for Latin-only chips.
 const badgeVariants = cva(
-  "group/badge inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-sm border border-transparent px-3 py-1 text-caption leading-normal font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3!",
+  "group/badge inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-sm border border-transparent px-3 py-1 text-caption leading-normal font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3!",
   {
     variants: {
       variant: {
@@ -20,14 +20,14 @@ const badgeVariants = cva(
         secondary:
           "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
         destructive:
-          "bg-destructive/[0.08] text-destructive-hover focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/15",
+          "bg-destructive/[0.08] text-destructive-hover focus-visible:ring-destructive dark:bg-destructive/20 dark:focus-visible:ring-destructive [a]:hover:bg-destructive/15",
         success:
           "bg-success/[0.12] text-success-foreground [a]:hover:bg-success/20",
         warning:
           "bg-warning/[0.15] text-warning-foreground [a]:hover:bg-warning/25",
         info: "bg-info/[0.12] text-info-foreground [a]:hover:bg-info/20",
         outline:
-          "border-border bg-card text-subtle-foreground [a]:hover:bg-secondary [a]:hover:text-foreground",
+          "border-input bg-card text-subtle-foreground [a]:hover:bg-secondary [a]:hover:text-foreground",
         ghost:
           "hover:bg-secondary hover:text-foreground dark:hover:bg-muted/50",
         link: "text-accent underline-offset-4 hover:underline",
