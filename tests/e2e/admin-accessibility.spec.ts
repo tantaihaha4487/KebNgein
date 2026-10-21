@@ -45,6 +45,31 @@ async function expectNoLabelContentNameMismatch(page: Page) {
 }
 
 test.describe("admin accessibility polish", () => {
+  test("desktop notification history keeps the created-date column in view", async ({ page, context }) => {
+    const cohort = await createRandomTestCohort();
+    const adminEmail = `e2e-notification-table-${randomUUID()}@ubu.ac.th`;
+    const job = await NotificationJobModel.create({
+      groupId: new mongoose.Types.ObjectId(cohort.groupId),
+      type: "admin_slip_submitted",
+      status: "failed",
+      recipientEmail: `e2e-notification-recipient-${randomUUID()}@ubu.ac.th`,
+    });
+
+    try {
+      await loginAs(context, { email: adminEmail, name: "E2E Notification Table", isSuperAdmin: true, status: "active" });
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await page.goto(`/admin/${cohort.cohortCode}/notifications`);
+
+      await expect(page.getByRole("columnheader", { name: "วันที่สร้าง" })).toBeVisible();
+      await expect(page.getByRole("columnheader", { name: "การดำเนินการ" })).toBeVisible();
+      const tableRegion = page.locator('[data-slot="table-container"]');
+      expect(await tableRegion.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+    } finally {
+      await NotificationJobModel.deleteOne({ _id: job._id });
+      await deleteMockUser(adminEmail);
+    }
+  });
+
   test("system switches and batch cohort selectors have visible phone-sized controls", async ({ page, context }) => {
     const adminEmail = `e2e-accessibility-controls-${randomUUID()}@ubu.ac.th`;
     const cohort = await createRandomTestCohort();
@@ -86,9 +111,11 @@ test.describe("admin accessibility polish", () => {
 
     await page.goto(`/admin/${cohortCode}/balance`);
     await expectKeyboardFocusIndicator(page, page.getByRole("tab", { name: "ยอดคงเหลือ" }));
+    await expectKeyboardFocusIndicator(page, page.getByRole("tabpanel"));
 
     await page.goto("/admin/system/admins");
     await expectKeyboardFocusIndicator(page, page.getByRole("tab", { name: /Super admin/ }));
+    await expectKeyboardFocusIndicator(page, page.getByRole("tabpanel"));
   });
 
   test("collection tabs and date inputs show visible keyboard focus", async ({ page, context }) => {
@@ -99,6 +126,7 @@ test.describe("admin accessibility polish", () => {
 
     await page.goto(`/admin/${cohortCode}/collections/new`);
     await expectKeyboardFocusIndicator(page, page.getByRole("tab", { name: "เรียกเงินด่วน" }));
+    await expectKeyboardFocusIndicator(page, page.getByRole("tabpanel"));
     const urgentDueDate = page.getByLabel("วันครบกำหนด");
     await expectKeyboardFocusIndicator(page, urgentDueDate);
     expect(await urgentDueDate.evaluate((element) => getComputedStyle(element).outlineWidth)).toBe("3px");

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { UsersIcon } from "lucide-react";
+import { SearchIcon, UsersIcon, XIcon } from "lucide-react";
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -144,29 +144,45 @@ export default async function AdminMembersPage({
         </Alert>
       )}
 
+      <form
+        method="GET"
+        action={`${cohortPath}/members`}
+        role="search"
+        className="sticky top-[calc(var(--admin-topbar-h)+0.5rem)] z-30 -mx-4 flex items-center gap-2 border-y border-border bg-background/95 px-4 py-2 backdrop-blur-sm sm:-mx-6 sm:px-6"
+      >
+        <label htmlFor="member-search" className="sr-only">ค้นหาชื่อ รหัสนักศึกษา หรืออีเมล</label>
+        <Input
+          key={searchQuery}
+          id="member-search"
+          name="q"
+          type="search"
+          defaultValue={searchQuery}
+          placeholder="พิมพ์ชื่อ รหัส หรืออีเมล"
+          className="flex-1"
+        />
+        <Button type="submit" size="icon" variant="outline" aria-label="ค้นหา">
+          <SearchIcon aria-hidden />
+        </Button>
+        {searchQuery && (
+          <Link
+            href={`${cohortPath}/members`}
+            className={buttonVariants({ variant: "outline", size: "icon" })}
+            aria-label="ล้างคำค้น"
+          >
+            <XIcon aria-hidden />
+          </Link>
+        )}
+        <p role="status" aria-live="polite" className="sr-only">
+          พบ {memberRows.length.toLocaleString("th-TH")} จาก {totalMemberCount.toLocaleString("th-TH")} คน
+        </p>
+      </form>
+
       <DataPanel
         title="สมาชิกที่ใช้งานอยู่"
         count={memberRows.length}
         description={searchQuery
           ? `ผลการค้นหา “${searchQuery}” · พบ ${memberRows.length.toLocaleString("th-TH")} จาก ${totalMemberCount.toLocaleString("th-TH")} คน`
           : "ยอดคงเหลือแสดงแยกตามสมาชิก ค่าบวกคือเครดิตและค่าลบคือยอดค้าง"}
-        toolbar={(
-          <div className="flex flex-col gap-3 @4xl/page:flex-row @4xl/page:items-end @4xl/page:justify-between">
-            <form method="GET" action={`${cohortPath}/members`} role="search" className="flex min-w-0 flex-col gap-2 sm:max-w-xl sm:flex-row sm:items-end sm:flex-1">
-              <label htmlFor="member-search" className="flex min-w-0 flex-1 flex-col gap-2 text-body-sm font-medium">
-                ค้นหาชื่อ รหัสนักศึกษา หรืออีเมล
-                <Input key={searchQuery} id="member-search" name="q" type="search" defaultValue={searchQuery} placeholder="พิมพ์ชื่อ รหัส หรืออีเมล" />
-              </label>
-              <div className="flex gap-2">
-                <Button type="submit">ค้นหา</Button>
-                {searchQuery && <Link href={`${cohortPath}/members`} className={buttonVariants({ variant: "outline" })}>ล้าง</Link>}
-              </div>
-            </form>
-            <p role="status" aria-live="polite" className="text-caption text-subtle-foreground">
-              พบ {memberRows.length.toLocaleString("th-TH")} จาก {totalMemberCount.toLocaleString("th-TH")} คน
-            </p>
-          </div>
-        )}
         footer={`เฉพาะรุ่น ${cohort.cohortCode}`}
       >
         {memberRows.length === 0 ? (
@@ -186,7 +202,14 @@ export default async function AdminMembersPage({
                 <RowCard
                   key={member.id}
                   title={member.name}
-                  subtitle={<span>{member.email}{member.studentId ? <> · <span className="font-mono">{member.studentId}</span></> : <> · <Badge variant="warning">ยังไม่เชื่อมรหัสนักศึกษา</Badge></>}</span>}
+                  subtitle={(
+                    <div className="flex flex-col gap-0.5">
+                      {member.studentId
+                        ? <span className="font-mono text-body-sm text-foreground">รหัสนักศึกษา {member.studentId}</span>
+                        : <span><Badge variant="warning">ยังไม่เชื่อมรหัสนักศึกษา</Badge></span>}
+                      <span>{member.email}</span>
+                    </div>
+                  )}
                   status={<RoleBadge member={member} />}
                   amount={<MoneyAmount satang={member.balanceSatang} />}
                   className={member.balanceSatang < 0 ? "[&_.font-money]:text-destructive" : undefined}

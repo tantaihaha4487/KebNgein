@@ -25,7 +25,11 @@ export function ToggleStudentStatusDialog({
 
   return (
     <AlertDialog>
-      <AlertDialogTrigger render={<Button size="sm" variant={isDisabled ? "outline" : "destructive"} />}>
+      <AlertDialogTrigger render={<Button
+        size="sm"
+        variant="outline"
+        className={!isDisabled ? "border-destructive/40 text-destructive hover:border-destructive hover:bg-destructive/10 hover:text-destructive" : undefined}
+      />}>
         {isDisabled ? "เปิดใช้งาน" : "ปิดใช้งาน"}
       </AlertDialogTrigger>
       <AlertDialogContent>

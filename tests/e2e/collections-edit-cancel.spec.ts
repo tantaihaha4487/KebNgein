@@ -45,6 +45,9 @@ test.describe("collection edit and cancel", () => {
       collectionId = page.url().split("/").at(-1)!;
       await expect(page.getByRole("heading", { name: title })).toBeVisible();
       await expect(page.getByRole("heading", { name: "การชำระเงินตามเวลา" })).toBeVisible();
+      const dangerZone = page.getByRole("region", { name: "โซนอันตราย" });
+      await expect(dangerZone.getByRole("button", { name: "ยกเลิกรายการ" })).toHaveClass(/border-destructive\/40/);
+      await expect(dangerZone.getByRole("button", { name: "แก้ไขรายการ" })).toHaveCount(0);
 
       await connectE2eDb();
       // The admin is billed too, so pick the member's own payment explicitly.

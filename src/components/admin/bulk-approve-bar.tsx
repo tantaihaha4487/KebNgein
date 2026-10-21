@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CheckIcon, CopyIcon, InboxIcon, Loader2Icon, TriangleAlertIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, InboxIcon, Loader2Icon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -134,7 +134,7 @@ export function BulkApproveBar({
               icon={InboxIcon}
               title="ไม่พบรายการ"
               description="ยังไม่มีรายการ หรือไม่มีรายการตรงกับตัวกรองที่เลือก"
-              action={<Link href={"/admin/" + cohortCode + "/payments"} className={buttonVariants({ variant: "outline" })}>ดูรายการทั้งหมด</Link>}
+              action={<Link href={"/admin/" + cohortCode + "/payments"} className={buttonVariants({ variant: "secondary" })}><XIcon aria-hidden />ล้างตัวกรอง</Link>}
             />
           </div>
         ) : (

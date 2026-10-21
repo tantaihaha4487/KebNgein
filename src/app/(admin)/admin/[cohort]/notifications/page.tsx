@@ -139,30 +139,30 @@ export default async function AdminNotificationsPage({
         ) : (
           <>
             <div className="hidden @4xl/page:block">
-              <Table>
+              <Table className="table-fixed">
                 <TableHeader>
                   <TableRow>
-                    <TableHead>ผู้รับ</TableHead>
-                    <TableHead>ประเภท</TableHead>
-                    <TableHead>รายการที่เกี่ยวข้อง</TableHead>
-                    <TableHead>สถานะ</TableHead>
-                    <TableHead className="text-right">ครั้งที่ส่ง</TableHead>
-                    <TableHead>ข้อผิดพลาดล่าสุด</TableHead>
-                    <TableHead>วันที่สร้าง</TableHead>
-                    <TableHead className="text-right">การดำเนินการ</TableHead>
+                    <TableHead className="w-[16%] whitespace-normal">ผู้รับ</TableHead>
+                    <TableHead className="w-[12%] whitespace-normal">ประเภท</TableHead>
+                    <TableHead className="w-[15%] whitespace-normal">รายการที่เกี่ยวข้อง</TableHead>
+                    <TableHead className="w-[10%] whitespace-normal">สถานะ</TableHead>
+                    <TableHead className="w-[7%] whitespace-normal text-right">ครั้งที่ส่ง</TableHead>
+                    <TableHead className="w-[15%] whitespace-normal">ข้อผิดพลาดล่าสุด</TableHead>
+                    <TableHead className="w-[11%] whitespace-normal">วันที่สร้าง</TableHead>
+                    <TableHead className="w-[14%] whitespace-normal text-right">การดำเนินการ</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {jobs.map((job) => (
                     <TableRow key={String(job._id)}>
-                      <TableCell className="max-w-56 break-all">{job.recipientEmail}</TableCell>
-                      <TableCell>{TYPE_LABELS[job.type as NotificationJobType]}</TableCell>
-                      <TableCell>{job.collectionId ? (collectionTitleById.get(String(job.collectionId)) ?? "—") : "—"}</TableCell>
-                      <TableCell><NotificationStatusBadge status={job.status as NotificationJobStatus} /></TableCell>
-                      <TableCell className="text-right font-money">{job.attempts}/{job.maxAttempts}</TableCell>
-                      <TableCell className="max-w-64 break-words text-destructive" title={job.lastError ?? undefined}>{job.lastError ?? "—"}</TableCell>
-                      <TableCell>{formatDateTime(job.createdAt)}</TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="align-top whitespace-normal break-all">{job.recipientEmail}</TableCell>
+                      <TableCell className="align-top whitespace-normal break-words">{TYPE_LABELS[job.type as NotificationJobType]}</TableCell>
+                      <TableCell className="align-top whitespace-normal break-words">{job.collectionId ? (collectionTitleById.get(String(job.collectionId)) ?? "—") : "—"}</TableCell>
+                      <TableCell className="align-top whitespace-normal"><NotificationStatusBadge status={job.status as NotificationJobStatus} /></TableCell>
+                      <TableCell className="align-top whitespace-nowrap text-right font-money">{job.attempts}/{job.maxAttempts}</TableCell>
+                      <TableCell className="align-top whitespace-normal break-words text-destructive" title={job.lastError ?? undefined}>{job.lastError ?? "—"}</TableCell>
+                      <TableCell className="align-top whitespace-normal">{formatDateTime(job.createdAt)}</TableCell>
+                      <TableCell className="align-top whitespace-normal text-right">
                         <RetryAction job={job} cohortCode={cohortCode} />
                       </TableCell>
                     </TableRow>

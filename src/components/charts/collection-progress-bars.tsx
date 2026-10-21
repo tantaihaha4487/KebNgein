@@ -67,20 +67,10 @@ export function CollectionProgressBars({
                   .slice(1)
                   .map((segment) => segment.label + " " + formatBahtWithUnit(amounts[segment.key]))
                   .join(", ");
-                const visibleLabel =
-                  row.title +
-                  " ครบกำหนด " +
-                  formatThaiDay(row.dueDate) +
-                  " จ่ายแล้ว " +
-                  formatBahtWithUnit(amounts.paidSatang) +
-                  " / " +
-                  formatBahtWithUnit(total);
-
                 return (
                   <li key={row.id}>
                     <Link
                       href={basePath.replace(/\/$/, "") + "/" + row.id}
-                      aria-label={visibleLabel + (additionalSummary ? ". " + additionalSummary : "")}
                       className="block min-h-11 rounded-md p-2 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/25"
                     >
                       <span className="flex min-w-0 items-baseline justify-between gap-2">
@@ -117,6 +107,7 @@ export function CollectionProgressBars({
                           {formatBahtWithUnit(amounts.paidSatang)} / {formatBahtWithUnit(total)}
                         </span>
                       </span>
+                      <span className="sr-only">{additionalSummary}</span>
                     </Link>
                   </li>
                 );
