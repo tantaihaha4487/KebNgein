@@ -196,7 +196,7 @@ test.describe("admin members — system approval queue link", () => {
         await expect(visibleLabel).toHaveText("คำขอรอตรวจสอบ");
         expect(await visibleLabel.evaluate((element) => {
           const style = getComputedStyle(element);
-          return element.scrollWidth <= element.clientWidth + 1 && style.whiteSpace !== "nowrap";
+          return element.scrollWidth <= element.clientWidth + 1 && style.whiteSpace === "nowrap";
         })).toBe(true);
 
         await nav.getByRole("button").click();

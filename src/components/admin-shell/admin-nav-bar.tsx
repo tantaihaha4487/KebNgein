@@ -21,24 +21,26 @@ import { getAdminNav } from "@/lib/admin-nav/model";
 import { resolveActiveItem } from "@/components/nav/nav-active";
 import { cn } from "@/lib/utils";
 
-/** One navigation landmark: horizontal tabs on desktop, a primary shortcut plus a menu on phones. */
+/** One navigation landmark: horizontal tabs on desktop, stacked shortcut and menu rows on phones. */
 export function AdminNavBar({
   isSuperAdmin,
   groupAdminCohortCode,
   pendingUsers,
+  pendingSlipReviews,
 }: {
   isSuperAdmin: boolean;
   groupAdminCohortCode: string | null;
   pendingUsers: number;
+  pendingSlipReviews: number;
 }) {
   const pathname = usePathname();
-  const model = getAdminNav({ pathname, isSuperAdmin, groupAdminCohortCode, pendingUsers });
+  const model = getAdminNav({ pathname, isSuperAdmin, groupAdminCohortCode, pendingUsers, pendingSlipReviews });
   const activeItem = resolveActiveItem(model.flatItems, pathname);
   const mobilePrimaryItem = model.flatItems.find((item) => item.href === model.mobilePrimaryHref);
   const showMobilePrimary = Boolean(mobilePrimaryItem && activeItem?.href !== mobilePrimaryItem.href);
   // Inside a cohort the "back to all cohorts" badge counts system work, so it must not inflate the cohort menu badge.
   const inCohortScope = /^\/admin\/\d{2}(?:\/|$)/.test(pathname);
-  const pendingCount = model.flatItems.reduce(
+  const menuPendingCount = model.flatItems.reduce(
     (total, item) => total + (inCohortScope && item.href === "/admin" ? 0 : item.badge ?? 0),
     0,
   );
@@ -88,13 +90,13 @@ export function AdminNavBar({
         ))}
       </div>
 
-      <div className={cn("flex min-w-0 gap-2 py-2 lg:hidden", showMobilePrimary && "grid grid-cols-2")}>
+      <div className="flex min-w-0 flex-col gap-2 py-2 lg:hidden">
         {showMobilePrimary && mobilePrimaryItem && (
           <Link
             href={mobilePrimaryItem.href}
             className={buttonVariants({ variant: "outline", className: "h-auto min-h-11 w-full min-w-0 justify-between gap-2 px-3 py-2" })}
           >
-            <span className="min-w-0 flex-1 whitespace-normal break-words text-left leading-tight">{mobilePrimaryItem.label}</span>
+            <span data-mobile-nav-label className="min-w-0 flex-1 whitespace-nowrap text-left leading-tight">{mobilePrimaryItem.label}</span>
             {Boolean(mobilePrimaryItem.badge && mobilePrimaryItem.badge > 0) && (
               <>
                 <Badge variant="warning" className="shrink-0">{mobilePrimaryItem.badge!.toLocaleString("th-TH")}</Badge>
@@ -105,14 +107,14 @@ export function AdminNavBar({
         )}
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={<Button variant="outline" className="h-auto min-h-11 w-full min-w-0 justify-between whitespace-normal py-2" />}
+            render={<Button variant="outline" className="h-auto min-h-11 w-full min-w-0 justify-between whitespace-nowrap py-2" />}
           >
-            <span className="flex min-w-0 items-center gap-2 whitespace-normal">
+            <span className="flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap">
               <MenuIcon aria-hidden />
-              <span className="min-w-0 whitespace-normal break-words text-left leading-tight">{activeItem?.label ?? "เลือกหน้า"}</span>
-              {pendingCount > 0 && (
+              <span data-mobile-nav-label className="min-w-0 flex-1 whitespace-nowrap text-left leading-tight">{activeItem?.label ?? "เลือกหน้า"}</span>
+              {menuPendingCount > 0 && (
                 <>
-                  <Badge variant="warning">{pendingCount.toLocaleString("th-TH")}</Badge>
+                  <Badge variant="warning" className="shrink-0">{menuPendingCount.toLocaleString("th-TH")}</Badge>
                   <span className="sr-only">รายการรอดำเนินการ</span>
                 </>
               )}

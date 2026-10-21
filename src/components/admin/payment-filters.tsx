@@ -1,12 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { useState } from "react";
 import { ChevronDownIcon, SlidersHorizontalIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import type { PaymentStatus } from "@/lib/constants";
 
 // Native <select> kept (no JS-driven listbox needed here), but sized and stated to match
@@ -16,8 +19,8 @@ import type { PaymentStatus } from "@/lib/constants";
 const SELECT_CLASS =
   "h-[44px] min-w-40 appearance-none rounded-md border border-input bg-card bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat py-2.5 pr-9 pl-3.5 text-base md:text-body-sm text-foreground transition-colors outline-none hover:border-primary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/10 bg-[url('data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 fill=%22none%22 stroke=%22%2364748b%22 stroke-width=%222%22 stroke-linecap=%22round%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22m6 9 6 6 6-6%22/%3E%3C/svg%3E')]";
 
-const STATUS_OPTIONS: { value: PaymentStatus | ""; label: string }[] = [
-  { value: "", label: "ทุกสถานะ" },
+const STATUS_OPTIONS: { value: PaymentStatus | "all"; label: string }[] = [
+  { value: "all", label: "ทุกสถานะ" },
   { value: "pending_review", label: "รอตรวจสอบ" },
   { value: "unpaid", label: "ยังไม่จ่าย" },
   { value: "rejected", label: "ถูกปฏิเสธ" },
@@ -36,9 +39,11 @@ export type PaymentFiltersValue = {
 
 export function PaymentFilters({
   collections,
+  statusCounts,
   initial,
 }: {
   collections: { id: string; title: string }[];
+  statusCounts: { pendingReview: number; all: number };
   initial: PaymentFiltersValue;
 }) {
   const router = useRouter();
@@ -46,7 +51,7 @@ export function PaymentFilters({
   const [values, setValues] = useState(initial);
   const appliedFilterCount = [
     values.collectionId,
-    values.status,
+    values.status !== "all" && values.status,
     values.q,
     values.duplicate,
     values.mismatch,
@@ -54,7 +59,7 @@ export function PaymentFilters({
   ].filter(Boolean).length;
   const [filtersOpen, setFiltersOpen] = useState(false);
   const activeFilterSummary = [
-    values.status && STATUS_OPTIONS.find((option) => option.value === values.status)?.label,
+    values.status && values.status !== "all" && STATUS_OPTIONS.find((option) => option.value === values.status)?.label,
     values.collectionId && collections.find((collection) => collection.id === values.collectionId)?.title,
     values.q && `คำค้นหา ${values.q}`,
     values.duplicate && "สงสัยว่าซ้ำ",
@@ -63,19 +68,49 @@ export function PaymentFilters({
   ].filter((label): label is string => Boolean(label));
 
   function apply(next: PaymentFiltersValue) {
-    setValues(next);
+    const normalized = { ...next, status: next.status || "all" };
+    setValues(normalized);
     const params = new URLSearchParams();
-    if (next.collectionId) params.set("collectionId", next.collectionId);
-    if (next.status) params.set("status", next.status);
-    if (next.q) params.set("q", next.q);
-    if (next.duplicate) params.set("duplicate", "1");
-    if (next.mismatch) params.set("mismatch", "1");
-    if (next.overdue) params.set("overdue", "1");
+    if (normalized.collectionId) params.set("collectionId", normalized.collectionId);
+    params.set("status", normalized.status);
+    if (normalized.q) params.set("q", normalized.q);
+    if (normalized.duplicate) params.set("duplicate", "1");
+    if (normalized.mismatch) params.set("mismatch", "1");
+    if (normalized.overdue) params.set("overdue", "1");
     router.push(`${pathname}?${params.toString()}`);
+  }
+
+  function statusHref(status: "pending_review" | "all") {
+    const params = new URLSearchParams();
+    if (initial.collectionId) params.set("collectionId", initial.collectionId);
+    params.set("status", status);
+    if (initial.q) params.set("q", initial.q);
+    if (initial.duplicate) params.set("duplicate", "1");
+    if (initial.mismatch) params.set("mismatch", "1");
+    if (initial.overdue) params.set("overdue", "1");
+    return `${pathname}?${params.toString()}`;
   }
 
   return (
     <div className="flex flex-col gap-3">
+      <div role="group" aria-label="มุมมองรายการชำระเงิน" className="grid grid-cols-2 gap-2">
+        <Link
+          href={statusHref("pending_review")}
+          aria-current={initial.status === "pending_review" ? "page" : undefined}
+          className={cn(buttonVariants({ variant: initial.status === "pending_review" ? "default" : "outline" }), "min-h-11 justify-between gap-2")}
+        >
+          <span>รอตรวจสอบ</span>
+          <Badge variant="warning" className="shrink-0">{statusCounts.pendingReview.toLocaleString("th-TH")}</Badge>
+        </Link>
+        <Link
+          href={statusHref("all")}
+          aria-current={initial.status === "all" ? "page" : undefined}
+          className={cn(buttonVariants({ variant: initial.status === "all" ? "default" : "outline" }), "min-h-11 justify-between gap-2")}
+        >
+          <span>ดูทั้งหมด</span>
+          <Badge variant="secondary" className="shrink-0">{statusCounts.all.toLocaleString("th-TH")}</Badge>
+        </Link>
+      </div>
       <button
         type="button"
         className="flex min-h-11 w-full items-center justify-between gap-3 rounded-md border border-border bg-card px-4 py-2 text-left text-body-sm font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 md:hidden"

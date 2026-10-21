@@ -159,7 +159,7 @@ export default async function AdminDashboardPage({
             <AlertTitle className="text-warning-foreground">ยังไม่ได้ตั้งค่า PromptPay</AlertTitle>
             <AlertDescription>
               สมาชิกจะยังไม่เห็น QR รับเงินในหน้าชำระรายการ —{" "}
-              <Link className="font-medium text-accent underline-offset-4 hover:underline" href={`${cohortPath}/settings#promptPayId`}>ตั้งค่า PromptPay</Link>
+              <Link className="font-medium text-warning-foreground underline-offset-4 hover:underline" href={`${cohortPath}/settings#promptPayId`}>ตั้งค่า PromptPay</Link>
             </AlertDescription>
           </div>
         </Alert>

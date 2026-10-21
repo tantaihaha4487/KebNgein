@@ -134,7 +134,7 @@ export function BulkApproveBar({
               icon={InboxIcon}
               title="ไม่พบรายการ"
               description="ยังไม่มีรายการ หรือไม่มีรายการตรงกับตัวกรองที่เลือก"
-              action={<Link href={"/admin/" + cohortCode + "/payments"} className={buttonVariants({ variant: "secondary" })}><XIcon aria-hidden />ล้างตัวกรอง</Link>}
+              action={<Link href={"/admin/" + cohortCode + "/payments?status=all"} className={buttonVariants({ variant: "secondary" })}><XIcon aria-hidden />ล้างตัวกรอง</Link>}
             />
           </div>
         ) : (

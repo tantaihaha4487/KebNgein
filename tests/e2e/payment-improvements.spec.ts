@@ -119,7 +119,7 @@ test.describe("payment workflow improvements", () => {
       const mobileSlipReviewLink = page.getByRole("link", { name: "ตรวจสอบสลิป", exact: true });
       await expect(mobileSlipReviewLink).toHaveCount(1);
       await expect(mobileSlipReviewLink).toBeVisible();
-      await expect(mobileSlipReviewLink).toHaveAttribute("href", `/admin/${cohortCode}/payments`);
+      await expect(mobileSlipReviewLink).toHaveAttribute("href", `/admin/${cohortCode}/payments?status=pending_review`);
       await expect(page.getByRole("link", { name: /สลิปรอตรวจสอบ/ })).toBeVisible();
       await expect(page.getByRole("link", { name: /แจ้งเตือนล้มเหลว/ })).toBeVisible();
       await expect(page.getByRole("link", { name: /ยอดคงเหลือไม่ตรงกัน/ })).toBeVisible();
@@ -146,7 +146,7 @@ test.describe("payment workflow improvements", () => {
         await expect.poll(() => mobileSlipReviewLink.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
         expect(focusedAppearance).not.toEqual(unfocusedAppearance);
         await page.keyboard.press("Enter");
-        await expect(page).toHaveURL(new RegExp(`/admin/${cohortCode}/payments$`));
+        await expect(page).toHaveURL(new RegExp(`/admin/${cohortCode}/payments\\?status=pending_review$`));
         await expect(page.getByRole("heading", { name: "ตรวจสอบสลิป" })).toBeVisible({ timeout: 20_000 });
         await page.goto(`/admin/${cohortCode}`, { waitUntil: "commit" });
         await expect(page.getByRole("heading", { name: "แดชบอร์ดแอดมิน" })).toBeVisible({ timeout: 20_000 });
@@ -364,8 +364,8 @@ test.describe("payment workflow improvements", () => {
       expect(qrBounds?.width).toBeLessThanOrEqual(200);
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
       const copyPromptPayButton = page.getByRole("button", { name: "คัดลอกเลข PromptPay" });
-      const copyAmountButton = page.getByRole("button", { name: "คัดลอกจำนวนเงิน" });
-      const saveQrLink = page.getByRole("link", { name: "บันทึกรูป QR" });
+      const copyAmountButton = page.getByRole("button", { name: "คัดลอกยอด จำนวนเงินโอน" });
+      const saveQrLink = page.getByRole("link", { name: "บันทึก QR PromptPay" });
       const [copyIdBounds, copyAmountBounds, saveQrBounds] = await Promise.all([
         copyPromptPayButton.boundingBox(),
         copyAmountButton.boundingBox(),
@@ -403,6 +403,9 @@ test.describe("payment workflow improvements", () => {
       const slipSubmitButton = page.getByRole("button", { name: "ส่งสลิป" });
       await expect(slipSubmitButton).toBeDisabled();
       await expect(page.getByText("กรุณากรอกยอดที่จ่ายมากกว่า ฿0.00 และมีทศนิยมไม่เกิน 2 ตำแหน่ง", { exact: true })).toBeVisible();
+      await expect(ocrProgress).toBeHidden();
+      await expect(page.getByText("อ่านข้อมูลจากสลิปได้:")).toBeHidden();
+      await expect(page.getByText("อ่านข้อมูลจากสลิปไม่สำเร็จ แต่ยังส่งสลิปได้ กรุณากรอกยอดที่จ่ายเอง")).toBeHidden();
       await expect(amountInput).toHaveAttribute("aria-invalid", "true");
       await expect(amountInput).toHaveAttribute("aria-describedby", "paid-amount-error paid-amount-hint paid-amount-review-hint");
       await expect(amountInput).toBeFocused();
@@ -423,7 +426,9 @@ test.describe("payment workflow improvements", () => {
         await expect(page.getByText(/มีรายการค้างใน \d+ ประเภทงาน/)).toBeVisible();
         await expect(page.getByRole("alert").getByText("ยังไม่ได้ตั้งค่า PromptPay")).toBeVisible();
         await expect(page.getByRole("link", { name: "ตั้งค่า PromptPay" })).toHaveAttribute("href", `/admin/${cohortCode}/settings#promptPayId`);
-          await expect(page.getByRole("link", { name: /สลิปรอตรวจสอบ/ })).toBeVisible();
+        const reviewTask = page.getByRole("link", { name: /^สลิปรอตรวจสอบ / });
+        await expect(reviewTask).toBeVisible();
+        await expect(reviewTask).toHaveAttribute("href", `/admin/${cohortCode}/payments?status=pending_review`);
         // Overdue is counted across every collection in the shared, parallel test DB, so
         // other specs' fixtures move it — check the tile renders a count, not a specific one.
         const overdueCount = page.getByText("รายการเกินกำหนด", { exact: true }).locator("xpath=following-sibling::*[1]");
@@ -542,7 +547,12 @@ test.describe("payment workflow improvements", () => {
       await bulkApprovalDialog.getByRole("button", { name: "อนุมัติ 1 รายการ" }).click();
       // Approval plus the router refresh can outrun 5s under `next dev` with parallel workers.
       await expect(page.getByText("อนุมัติแล้ว 1 รายการ")).toBeVisible({ timeout: 15_000 });
-      await expect(reviewCard).toContainText("จ่ายแล้ว", { timeout: 15_000 });
+      const statusViews = page.getByRole("group", { name: "มุมมองรายการชำระเงิน" });
+      await statusViews.getByRole("link", { name: /ดูทั้งหมด/ }).click();
+      await expect(page).toHaveURL(new RegExp(`/admin/${cohortCode}/payments\\?status=all$`));
+      await expect(statusViews.getByRole("link", { name: /ดูทั้งหมด/ })).toHaveAttribute("aria-current", "page");
+      const paidCard = page.getByRole("list", { name: "รายการชำระเงิน" }).getByRole("listitem").filter({ hasText: title });
+      await expect(paidCard).toContainText("จ่ายแล้ว", { timeout: 15_000 });
 
       const fresh = await PaymentModel.findById(payment._id).lean();
       expect(fresh?.status).toBe("paid");

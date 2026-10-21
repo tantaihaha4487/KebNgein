@@ -81,7 +81,7 @@ test("empty payment results explain the next step and reset the visible filters"
   await expect(page.getByLabel("ชื่อ / รหัสนักศึกษา")).toHaveValue(query);
   await expect(page.getByText("ไม่พบรายการ", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "ล้างตัวกรอง" }).click();
-  await expect(page).toHaveURL(new RegExp(`/admin/${cohortCode}/payments$`));
+  await expect(page).toHaveURL(new RegExp(`/admin/${cohortCode}/payments\\?status=all$`));
   const filterToggle = page.getByRole("button", { name: /^ตัวกรอง/ });
   if (await filterToggle.isVisible()) {
     await expect(filterToggle).toHaveAttribute("aria-expanded", "false");

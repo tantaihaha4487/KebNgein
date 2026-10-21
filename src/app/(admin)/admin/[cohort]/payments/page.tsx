@@ -54,7 +54,7 @@ export default async function AdminPaymentsPage({
   const { cohort, groupId, user } = await requireCohortAdminPage(cohortCode);
   const queryParams = await searchParams;
   const collectionId = firstParam(queryParams.collectionId);
-  const statusFilter = firstParam(queryParams.status);
+  const statusFilter = firstParam(queryParams.status) || "pending_review";
   const queryText = firstParam(queryParams.q);
   const duplicateFilter = firstParam(queryParams.duplicate) === "1";
   const mismatchFilter = firstParam(queryParams.mismatch) === "1";
@@ -75,10 +75,6 @@ export default async function AdminPaymentsPage({
   if (collectionId && mongoose.isValidObjectId(collectionId)) {
     mongoFilter.collectionId = collectionId;
   }
-  if (statusFilter) {
-    mongoFilter.status = statusFilter;
-  }
-
   const payments = await PaymentModel.find(mongoFilter).lean();
 
   const activeSlipIds = payments.map((p) => p.activeSlipSubmissionId).filter((id): id is NonNullable<typeof id> => !!id);
@@ -125,6 +121,12 @@ export default async function AdminPaymentsPage({
   if (mismatchFilter) rows = rows.filter((r) => r.hasMismatch);
   if (overdueFilter) rows = rows.filter((r) => r.displayStatus === "overdue");
 
+  const allRowCount = rows.length;
+  const pendingReviewCount = rows.filter((row) => row.status === "pending_review").length;
+  if (statusFilter !== "all") {
+    rows = rows.filter((row) => row.status === statusFilter);
+  }
+
   rows.sort((a, b) => {
     const priorityDiff = STATUS_PRIORITY[a.status] - STATUS_PRIORITY[b.status];
     if (priorityDiff !== 0) return priorityDiff;
@@ -137,7 +139,6 @@ export default async function AdminPaymentsPage({
   const pageCount = Math.max(1, Math.ceil(totalRows / PAYMENTS_PAGE_SIZE));
   const currentPage = Math.min(requestedPage, pageCount);
   const visibleRows = rows.slice((currentPage - 1) * PAYMENTS_PAGE_SIZE, currentPage * PAYMENTS_PAGE_SIZE);
-  const pendingCount = rows.filter((row) => row.status === "pending_review").length;
   const scope = {
     kind: "cohort" as const,
     cohortCode: cohort.cohortCode,
@@ -151,7 +152,7 @@ export default async function AdminPaymentsPage({
         scope={scope}
         crumbs={user.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
         title="ตรวจสอบสลิป"
-        description={`${totalRows.toLocaleString("th-TH")} รายการ · รอตรวจสอบ ${pendingCount.toLocaleString("th-TH")} รายการ`}
+        description={`${totalRows.toLocaleString("th-TH")} รายการ · รอตรวจสอบ ${pendingReviewCount.toLocaleString("th-TH")} รายการ`}
       />
 
       <div className="flex min-w-0 flex-col gap-4">
@@ -163,6 +164,7 @@ export default async function AdminPaymentsPage({
             <PaymentFilters
               key={JSON.stringify(queryParams)}
               collections={collections.map((c) => ({ id: String(c._id), title: c.title }))}
+              statusCounts={{ pendingReview: pendingReviewCount, all: allRowCount }}
               initial={{
                 collectionId,
                 status: statusFilter,

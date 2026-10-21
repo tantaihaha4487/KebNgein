@@ -393,7 +393,7 @@ export function SlipUploadForm({
           </m.div>
         )}
 
-        {ocrRunning && (
+        {ocrRunning && !amountError && (
           <m.p
             key="ocr"
             role="status"
@@ -413,7 +413,7 @@ export function SlipUploadForm({
           </m.p>
         )}
 
-        {ocrError && !ocrRunning && (
+        {ocrError && !ocrRunning && !amountError && (
           <m.div
             key="ocr-error"
             initial={{ opacity: 0, y: 8 }}
@@ -434,44 +434,6 @@ export function SlipUploadForm({
           </m.div>
         )}
 
-        {ocrFields && !ocrRunning && (
-          <m.div
-            key="ocr-result"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: DURATION.default, ease: EASE_OUT }}
-          >
-            <Alert role="status" aria-live="polite" aria-atomic="true">
-              <ImageIcon aria-hidden />
-              <AlertDescription>
-                อ่านข้อมูลจากสลิปได้:{" "}
-                {ocrFields.amountSatang != null ? (
-                  <MoneyAmount satang={ocrFields.amountSatang} />
-                ) : (
-                  "ไม่พบยอดเงิน"
-                )}
-                {ocrFields.referenceId ? ` · เลขที่รายการ ${ocrFields.referenceId}` : ""} —
-                กรุณาตรวจสอบยอดที่จ่ายด้านล่างอีกครั้ง
-                {ocrAmountSuggestionSatang != null && (
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="outline"
-                    className="mt-2"
-                    onClick={() => {
-                      const suggestedAmount = String(satangToBaht(ocrAmountSuggestionSatang));
-                      setPaidAmountBaht(suggestedAmount);
-                      clearErrorToast();
-                    }}
-                  >
-                    ใช้ยอดนี้
-                  </Button>
-                )}
-              </AlertDescription>
-            </Alert>
-          </m.div>
-        )}
       </AnimatePresence>
 
       {fileSizeError && (
@@ -511,6 +473,44 @@ export function SlipUploadForm({
           <p id="paid-amount-error" role="alert" className="text-caption text-destructive">
             {amountError}
           </p>
+        )}
+        {ocrFields && !ocrRunning && (
+          <m.div
+            key="ocr-result"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: DURATION.default, ease: EASE_OUT }}
+          >
+            <Alert role="status" aria-live="polite" aria-atomic="true">
+              <ImageIcon aria-hidden />
+              <AlertDescription>
+                {amountError ? "ผลอ่านจากสลิป (ข้อมูลช่วยตรวจสอบ): " : "อ่านข้อมูลจากสลิปได้: "}
+                {ocrFields.amountSatang != null ? (
+                  <MoneyAmount satang={ocrFields.amountSatang} />
+                ) : (
+                  "ไม่พบยอดเงิน"
+                )}
+                {ocrFields.referenceId ? ` · เลขที่รายการ ${ocrFields.referenceId}` : ""} —
+                กรุณาตรวจสอบยอดที่กรอกอีกครั้ง
+                {ocrAmountSuggestionSatang != null && (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    className="mt-2"
+                    onClick={() => {
+                      const suggestedAmount = String(satangToBaht(ocrAmountSuggestionSatang));
+                      setPaidAmountBaht(suggestedAmount);
+                      clearErrorToast();
+                    }}
+                  >
+                    ใช้ยอดนี้
+                  </Button>
+                )}
+              </AlertDescription>
+            </Alert>
+          </m.div>
         )}
         <div className="flex flex-col items-start gap-2">
           <p id="paid-amount-hint" className="text-caption text-subtle-foreground">

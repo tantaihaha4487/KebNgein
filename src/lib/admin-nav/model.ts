@@ -33,11 +33,13 @@ export function getAdminNav({
   isSuperAdmin,
   groupAdminCohortCode,
   pendingUsers,
+  pendingSlipReviews,
 }: {
   pathname: string;
   isSuperAdmin: boolean;
   groupAdminCohortCode: string | null;
   pendingUsers: number;
+  pendingSlipReviews: number;
 }): AdminNavModel {
   const segments = pathname.split("/").filter(Boolean);
   const routeCohortCode = segments[0] === "admin" && /^\d{2}$/.test(segments[1] ?? "")
@@ -58,7 +60,14 @@ export function getAdminNav({
       {
         label: "การเงิน",
         items: [
-          { href: `/admin/${cohortCode}/payments`, label: "ตรวจสอบสลิป", icon: ClipboardCheckIcon },
+          {
+            href: `/admin/${cohortCode}/payments?status=pending_review`,
+            activePathPrefixes: [`/admin/${cohortCode}/payments`],
+            label: "ตรวจสอบสลิป",
+            badge: pendingSlipReviews,
+            badgeLabel: "สลิปรอตรวจสอบ",
+            icon: ClipboardCheckIcon,
+          },
           { href: `/admin/${cohortCode}/collections`, label: "รายการเก็บเงิน", icon: BanknoteIcon },
           { href: `/admin/${cohortCode}/balance`, label: "ยอดเงินกลาง", icon: WalletCardsIcon },
         ],
@@ -79,7 +88,7 @@ export function getAdminNav({
       },
     ];
     const flatItems = groups.flatMap((group) => group.items);
-    return { label: "เมนูรุ่น", groups, mobilePrimaryHref: `/admin/${cohortCode}/payments`, flatItems };
+    return { label: "เมนูรุ่น", groups, mobilePrimaryHref: `/admin/${cohortCode}/payments?status=pending_review`, flatItems };
   }
 
   if (!isSuperAdmin) {

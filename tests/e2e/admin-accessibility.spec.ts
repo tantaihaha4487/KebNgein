@@ -5,7 +5,7 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 import { loginAs } from "./helpers/login";
 import { connectE2eDb, createRandomTestCohort, randomTestCohortCode } from "./helpers/db";
 import { deleteMockUser } from "./helpers/billing";
-import { NotificationJobModel, UserModel } from "@/lib/db/models";
+import { CollectionModel, NotificationJobModel, PaymentModel, UserModel } from "@/lib/db/models";
 
 async function expectKeyboardFocusIndicator(page: Page, control: Locator) {
   await control.evaluate((element: HTMLElement) => element.focus());
@@ -45,6 +45,118 @@ async function expectNoLabelContentNameMismatch(page: Page) {
 }
 
 test.describe("admin accessibility polish", () => {
+  test("mobile admin navigation keeps every section label on one line at 360px", async ({ page, context }) => {
+    test.setTimeout(180_000);
+    const cohort = await createRandomTestCohort();
+    const groupAdminEmail = `e2e-nav-group-${randomUUID()}@ubu.ac.th`;
+    const superAdminEmail = `e2e-nav-super-${randomUUID()}@ubu.ac.th`;
+    const pendingEmail = `e2e-nav-pending-${randomUUID()}@ubu.ac.th`;
+    const groupId = new mongoose.Types.ObjectId(cohort.groupId);
+    const userId = new mongoose.Types.ObjectId();
+    const studentRecordId = new mongoose.Types.ObjectId();
+    const studentId = `${cohort.cohortCode}123456789`;
+    const collection = await CollectionModel.create({
+      groupId,
+      type: "urgent",
+      title: `E2E Mobile Nav ${randomUUID()}`,
+      amountPerMemberSatang: 5000,
+      dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      status: "active",
+      memberSnapshot: [{ userId, studentRecordId, studentId, name: "E2E Navigation Member" }],
+    });
+    const payment = await PaymentModel.create({
+      groupId,
+      collectionId: collection._id,
+      userId,
+      studentRecordId,
+      originalAmountSatang: 5000,
+      netAmountDueSatang: 5000,
+      status: "pending_review",
+    });
+    await UserModel.create({
+      googleId: `mock-${pendingEmail}`,
+      email: pendingEmail,
+      name: "E2E Mobile Nav Pending User",
+      status: "pending",
+      isMockUser: true,
+    });
+
+    async function assertSingleLineLabels(expectedNavigationName: "เมนูรุ่น" | "เมนูระบบ", expectBadges = false) {
+      const navigation = page.getByRole("navigation", { name: expectedNavigationName });
+      const labels = navigation.locator("[data-mobile-nav-label]");
+      await expect(labels).not.toHaveCount(0);
+      for (const label of await labels.all()) {
+        const layout = await label.evaluate((element: HTMLElement) => {
+          const style = getComputedStyle(element);
+          return {
+            whiteSpace: style.whiteSpace,
+            textOverflow: style.textOverflow,
+            scrollWidth: element.scrollWidth,
+            clientWidth: element.clientWidth,
+            scrollHeight: element.scrollHeight,
+            clientHeight: element.clientHeight,
+            height: element.getBoundingClientRect().height,
+            lineHeight: style.lineHeight === "normal" ? Number.parseFloat(style.fontSize) * 1.2 : Number.parseFloat(style.lineHeight),
+          };
+        });
+        expect(layout.whiteSpace).toBe("nowrap");
+        expect(layout.textOverflow).not.toBe("ellipsis");
+        expect(layout.scrollWidth).toBeLessThanOrEqual(layout.clientWidth + 1);
+        expect(layout.scrollHeight).toBeLessThanOrEqual(layout.clientHeight + 1);
+        expect(layout.height).toBeLessThanOrEqual(layout.lineHeight + 2);
+      }
+      if (expectBadges) {
+        await expect(navigation.locator('[data-slot="badge"]:visible')).toHaveCount(await labels.count());
+      }
+    }
+
+    try {
+      await page.setViewportSize({ width: 360, height: 844 });
+      await loginAs(context, { email: groupAdminEmail, name: "E2E Group Nav", isGroupAdmin: true, cohortCode: cohort.cohortCode, status: "active" });
+      const cohortRoutes = [
+        `/admin/${cohort.cohortCode}`,
+        `/admin/${cohort.cohortCode}/payments`,
+        `/admin/${cohort.cohortCode}/collections`,
+        `/admin/${cohort.cohortCode}/balance`,
+        `/admin/${cohort.cohortCode}/members`,
+        `/admin/${cohort.cohortCode}/students`,
+        `/admin/${cohort.cohortCode}/notifications`,
+        `/admin/${cohort.cohortCode}/settings`,
+      ];
+      for (const route of cohortRoutes) {
+        await page.goto(route);
+        await assertSingleLineLabels("เมนูรุ่น", true);
+      }
+
+      await loginAs(context, { email: superAdminEmail, name: "E2E Super Nav", isSuperAdmin: true, status: "active" });
+      const systemRoutes = [
+        "/admin",
+        "/admin/system/pending",
+        "/admin/system/cohorts",
+        "/admin/system/academic-year",
+        "/admin/system/students",
+        "/admin/system/batches",
+        "/admin/system/batches/new",
+        "/admin/system/admins",
+        "/admin/system/settings",
+      ];
+      for (const route of systemRoutes) {
+        await page.goto(route);
+        await assertSingleLineLabels("เมนูระบบ", true);
+      }
+      for (const route of cohortRoutes) {
+        await page.goto(route);
+        await assertSingleLineLabels("เมนูรุ่น");
+      }
+    } finally {
+      await PaymentModel.deleteOne({ _id: payment._id });
+      await CollectionModel.deleteOne({ _id: collection._id });
+      await UserModel.deleteOne({ email: pendingEmail, isMockUser: true });
+      await deleteMockUser(groupAdminEmail);
+      await deleteMockUser(superAdminEmail);
+    }
+  });
+
   test("desktop notification history keeps the created-date column in view", async ({ page, context }) => {
     const cohort = await createRandomTestCohort();
     const adminEmail = `e2e-notification-table-${randomUUID()}@ubu.ac.th`;

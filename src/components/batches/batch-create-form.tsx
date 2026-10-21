@@ -218,7 +218,7 @@ export function BatchCreateForm({
       <div className="flex flex-col gap-6">
         {stepRail}
         <DataPanel title={<span ref={stepHeadingRef} tabIndex={-1} className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/25">ตรวจสอบก่อนยืนยัน</span>} description="ตรวจจำนวนสมาชิก ยอดรวม และตัวอย่างอีเมลของแต่ละรุ่นให้เรียบร้อย" elevated>
-          <dl className="grid gap-4 border-t border-border px-4 py-4 sm:grid-cols-2 sm:px-6">
+          <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] border-t border-border px-4 sm:px-6">
             <SummaryItem label="หัวข้อรายการ">{title}</SummaryItem>
             <SummaryItem label="จำนวนเงินต่อคน"><MoneyAmount satang={preview.amountPerMemberSatang} /></SummaryItem>
             <SummaryItem label="วันครบกำหนด">{formatAdminDateInputValue(dueDate) || "—"}</SummaryItem>
@@ -244,7 +244,7 @@ export function BatchCreateForm({
               <TabsList variant="line" className="h-11 w-full overflow-x-auto">
                 {preview.cohorts.map((row) => <TabsTrigger key={row.groupId} value={row.groupId} className="min-h-11 min-w-max px-4"><CohortDisplay cohort={cohortById.get(row.groupId)} code={row.cohortCode} /></TabsTrigger>)}
               </TabsList>
-              {preview.cohorts.map((row) => <TabsContent key={row.groupId} value={row.groupId} className="pt-3"><div className="flex max-h-[24rem] flex-col gap-2 overflow-y-auto rounded-md border bg-muted/30 p-4"><p className="break-words font-semibold">{row.emailPreview.subject}</p><p className="whitespace-pre-wrap break-words text-body-sm text-subtle-foreground">{row.emailPreview.body}</p></div></TabsContent>)}
+              {preview.cohorts.map((row) => <TabsContent key={row.groupId} value={row.groupId} className="pt-3"><div tabIndex={0} aria-label={`เนื้อหาตัวอย่างอีเมล รุ่น ${row.cohortCode}`} className="flex max-h-[24rem] flex-col gap-2 overflow-y-auto rounded-md border bg-muted/30 p-4"><p className="break-words font-semibold">{row.emailPreview.subject}</p><p className="whitespace-pre-wrap break-words text-body-sm text-subtle-foreground">{row.emailPreview.body}</p></div></TabsContent>)}
             </Tabs>
           </section>
 
@@ -307,11 +307,11 @@ export function BatchCreateForm({
 
         <aside className="min-w-0 @4xl/page:sticky @4xl/page:top-4 @4xl/page:self-start">
           <DataPanel title="สรุปเบื้องต้น" description="จำนวนสมาชิกและยอดรวมจะแสดงหลังตรวจสอบ">
-            <dl className="divide-y divide-border border-t border-border">
+            <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] border-t border-border">
               <SummaryItem label="รุ่นที่เลือก">{selectedGroupIds.length.toLocaleString("th-TH")} รุ่น</SummaryItem>
-              {selectedGroupIds.length === 0 && <p className="px-4 pb-4 text-caption text-subtle-foreground sm:px-6">เลือกรุ่นอย่างน้อย 1 รุ่นเพื่อไปขั้นตรวจสอบ</p>}
               <SummaryItem label="จำนวนเงินต่อคน">{summaryAmountSatang === null ? "—" : <MoneyAmount satang={summaryAmountSatang} />}</SummaryItem>
             </dl>
+            {selectedGroupIds.length === 0 && <p className="px-4 pb-4 text-caption text-subtle-foreground sm:px-6">เลือกรุ่นอย่างน้อย 1 รุ่นเพื่อไปขั้นตรวจสอบ</p>}
           </DataPanel>
         </aside>
       </form>
@@ -320,7 +320,10 @@ export function BatchCreateForm({
 }
 
 function SummaryItem({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="flex min-h-16 flex-col justify-center gap-1 px-4 py-3 sm:px-6"><dt className="text-caption text-subtle-foreground">{label}</dt><dd className="text-body-sm font-medium text-foreground">{children}</dd></div>;
+  return <>
+    <dt className="border-b border-border py-4 pr-3 text-caption text-subtle-foreground">{label}</dt>
+    <dd className="border-b border-border py-4 text-right text-body-sm font-medium text-foreground">{children}</dd>
+  </>;
 }
 
 function CohortDisplay({ cohort, code }: { cohort: CohortOption | undefined; code: string }) {

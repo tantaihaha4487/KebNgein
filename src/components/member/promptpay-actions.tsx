@@ -80,32 +80,32 @@ export function PromptPayActions({
                   variant="outline"
                   size="lg"
                   className="w-full min-w-0 gap-1.5 px-2 text-caption"
-                  aria-label="คัดลอกเลข PromptPay"
                   onClick={() => copyValue(promptPayId, "เลข PromptPay")}
                 >
                   <ClipboardIcon className="size-4 shrink-0" aria-hidden />
                   <span>คัดลอกเลข</span>
+                  <span className="sr-only">PromptPay</span>
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
                   size="lg"
                   className="w-full min-w-0 gap-1.5 px-2 text-caption"
-                  aria-label="คัดลอกจำนวนเงิน"
                   onClick={() => copyValue(amount, "จำนวนเงิน")}
                 >
                   <ClipboardIcon className="size-4 shrink-0" aria-hidden />
                   <span>คัดลอกยอด</span>
+                  <span className="sr-only">จำนวนเงินโอน</span>
                 </Button>
                 {qrDataUrl && (
                   <a
                     href={qrDataUrl}
                     download="promptpay-qr.png"
-                    aria-label="บันทึกรูป QR"
                     className={buttonVariants({ variant: "outline", size: "lg", className: "w-full min-w-0 gap-1.5 px-2 text-caption" })}
                   >
                     <DownloadIcon className="size-4 shrink-0" aria-hidden />
                     <span>บันทึก QR</span>
+                    <span className="sr-only">PromptPay</span>
                   </a>
                 )}
               </div>

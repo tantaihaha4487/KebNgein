@@ -16,6 +16,7 @@ export function AdminShell({
   groupCohort,
   cohorts,
   pendingUsers,
+  pendingSlipReviews,
   signOutAction,
 }: {
   children: React.ReactNode;
@@ -25,6 +26,7 @@ export function AdminShell({
   groupCohort: CohortSwitcherOption | null;
   cohorts: CohortSwitcherOption[];
   pendingUsers: number;
+  pendingSlipReviews: number;
   signOutAction: () => Promise<void>;
 }) {
   const displayName = user.name ?? user.email ?? "ผู้ดูแลระบบ";
@@ -83,7 +85,7 @@ export function AdminShell({
             </form>
           </div>
         </div>
-        <AdminNavBar isSuperAdmin={isSuperAdmin} groupAdminCohortCode={groupAdminCohortCode} pendingUsers={pendingUsers} />
+        <AdminNavBar isSuperAdmin={isSuperAdmin} groupAdminCohortCode={groupAdminCohortCode} pendingUsers={pendingUsers} pendingSlipReviews={pendingSlipReviews} />
       </header>
       <PageTransition className="min-w-0">
         {children}

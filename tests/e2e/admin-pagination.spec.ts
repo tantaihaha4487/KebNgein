@@ -28,6 +28,87 @@ async function visiblePaymentNames(page: Page, memberNames: string[]): Promise<s
 }
 
 test.describe("admin list pagination", () => {
+  test("payment review opens on the cohort-scoped slip queue and offers all statuses", async ({ page, context }) => {
+    const cohort = await createRandomTestCohort();
+    const otherCohort = await createRandomTestCohort();
+    const adminEmail = `e2e-payment-queue-${randomUUID()}@ubu.ac.th`;
+    const token = randomUUID();
+    const groupId = new mongoose.Types.ObjectId(cohort.groupId);
+    const otherGroupId = new mongoose.Types.ObjectId(otherCohort.groupId);
+    const members = [
+      { name: `E2E Pending ${token}`, studentId: randomTestStudentId(cohort.cohortCode), status: "pending_review" as const },
+      { name: `E2E Unpaid A ${token}`, studentId: randomTestStudentId(cohort.cohortCode), status: "unpaid" as const },
+      { name: `E2E Unpaid B ${token}`, studentId: randomTestStudentId(cohort.cohortCode), status: "unpaid" as const },
+    ].map((member) => ({ ...member, userId: new mongoose.Types.ObjectId(), studentRecordId: new mongoose.Types.ObjectId() }));
+    const otherMember = { userId: new mongoose.Types.ObjectId(), studentRecordId: new mongoose.Types.ObjectId(), studentId: randomTestStudentId(otherCohort.cohortCode), name: `E2E Other ${token}` };
+    const [collection, otherCollection] = await Promise.all([
+      CollectionModel.create({
+        groupId,
+        type: "urgent",
+        title: `E2E Queue ${token}`,
+        amountPerMemberSatang: 5000,
+        dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        status: "active",
+        memberSnapshot: members.map(({ name, studentId, userId, studentRecordId }) => ({ name, studentId, userId, studentRecordId })),
+      }),
+      CollectionModel.create({
+        groupId: otherGroupId,
+        type: "urgent",
+        title: `E2E Other Queue ${token}`,
+        amountPerMemberSatang: 5000,
+        dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        status: "active",
+        memberSnapshot: [{ name: otherMember.name, studentId: otherMember.studentId, userId: otherMember.userId, studentRecordId: otherMember.studentRecordId }],
+      }),
+    ]);
+    await Promise.all([
+      PaymentModel.insertMany(members.map((member) => ({
+        groupId,
+        collectionId: collection._id,
+        userId: member.userId,
+        studentRecordId: member.studentRecordId,
+        originalAmountSatang: 5000,
+        netAmountDueSatang: 5000,
+        status: member.status,
+      }))),
+      PaymentModel.create({
+        groupId: otherGroupId,
+        collectionId: otherCollection._id,
+        userId: otherMember.userId,
+        studentRecordId: otherMember.studentRecordId,
+        originalAmountSatang: 5000,
+        netAmountDueSatang: 5000,
+        status: "pending_review",
+      }),
+    ]);
+
+    try {
+      await loginAs(context, { email: adminEmail, name: "E2E Queue Admin", isSuperAdmin: true, status: "active" });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/admin/${cohort.cohortCode}/payments`);
+
+      const views = page.getByRole("group", { name: "มุมมองรายการชำระเงิน" });
+      const pendingView = views.getByRole("link", { name: /รอตรวจสอบ/ });
+      const allView = views.getByRole("link", { name: /ดูทั้งหมด/ });
+      await expect(pendingView).toHaveAttribute("aria-current", "page");
+      await expect(pendingView).toContainText("1");
+      await expect(allView).toContainText("3");
+      const paymentList = page.getByRole("list", { name: "รายการชำระเงิน" });
+      await expect(paymentList.getByRole("listitem")).toHaveCount(1);
+      await expect(paymentList).not.toContainText(otherMember.name);
+
+      await allView.click();
+      await expect(page).toHaveURL(new RegExp(`/admin/${cohort.cohortCode}/payments\\?status=all$`));
+      await expect(paymentList.getByRole("listitem")).toHaveCount(3);
+      await expect(paymentList).not.toContainText(otherMember.name);
+      await expect(views.getByRole("link", { name: /ดูทั้งหมด/ })).toHaveAttribute("aria-current", "page");
+    } finally {
+      await PaymentModel.deleteMany({ collectionId: { $in: [collection._id, otherCollection._id] } });
+      await CollectionModel.deleteMany({ _id: { $in: [collection._id, otherCollection._id] } });
+      await deleteMockUser(adminEmail);
+    }
+  });
+
   test("student search keeps its cohort and search filters when moving between pages", async ({ page, context }) => {
     test.setTimeout(120_000);
     const cohort = await createRandomTestCohort();
