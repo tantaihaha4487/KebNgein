@@ -165,7 +165,7 @@ export default async function SystemStudentsPage({ searchParams }: {
             <form method="GET" role="search" className="grid w-full grid-cols-1 gap-3 @4xl/page:grid-cols-[minmax(14rem,0.7fr)_minmax(18rem,1fr)_auto] @4xl/page:items-end">
               <label htmlFor="cohort-filter" className="flex min-w-0 flex-col gap-2 text-body-sm font-medium">
                 กรองตามรุ่น
-                <select id="cohort-filter" name="cohort" defaultValue={selectedCohort?.cohortCode ?? ""} className="h-11 min-w-0 rounded-md border border-input bg-card px-3 text-base font-normal outline-none focus-visible:ring-3 focus-visible:ring-ring/25 md:text-body-sm">
+                <select id="cohort-filter" name="cohort" defaultValue={selectedCohort?.cohortCode ?? ""} className="h-11 min-w-0 rounded-md border border-input bg-card px-3 text-base font-normal outline-none focus-visible:ring-3 focus-visible:ring-ring md:text-body-sm">
                   <option value="">ทุกรุ่น</option>
                   {cohorts.map((cohort) => <option key={String(cohort._id)} value={cohort.cohortCode}>รุ่น {cohort.cohortCode}{cohort.nickname ? ` · ${cohort.nickname}` : ""}{cohort.status === "archived" ? " · เก็บถาวร" : ""}</option>)}
                 </select>

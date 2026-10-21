@@ -8,7 +8,7 @@ export function ScopeChip({ scope, className }: { scope: AdminScope; className?:
   return (
     <Badge variant="outline" className={cn("min-h-8 gap-2 rounded-md px-2.5 text-body-sm", className)}>
       {scope.kind === "system" ? (
-        <span aria-hidden="true" className="inline-flex size-6 items-center justify-center rounded-sm bg-primary text-primary-foreground">
+        <span aria-hidden="true" className="inline-flex size-6 items-center justify-center rounded-sm bg-primary-soft text-primary-soft-foreground">
           <Layers3Icon className="size-4" />
         </span>
       ) : (

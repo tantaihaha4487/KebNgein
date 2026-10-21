@@ -25,7 +25,7 @@ const itemTone = {
     icon: "bg-destructive/[0.10] text-destructive-hover",
     count: "text-destructive-hover",
   },
-  neutral: { icon: "bg-secondary text-muted-foreground", count: "text-foreground" },
+  neutral: { icon: "bg-info/[0.12] text-info-foreground", count: "text-foreground" },
 } as const;
 
 export function WorkQueue({
@@ -81,7 +81,7 @@ export function WorkQueue({
               <li key={`${item.href}:${item.label}`}>
                 <Link
                   href={item.href}
-                  className="group flex min-h-16 min-w-0 items-center gap-3 px-4 py-3 outline-none transition-colors duration-150 hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/25 sm:px-6"
+                  className="group flex min-h-16 min-w-0 items-center gap-3 px-4 py-3 outline-none transition-colors duration-150 hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring sm:px-6"
                 >
                   {item.scope?.kind === "cohort" ? (
                     <CohortMonogram code={item.scope.cohortCode} status={item.scope.status} size="md" className="size-10" />

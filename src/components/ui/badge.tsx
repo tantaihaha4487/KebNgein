@@ -17,6 +17,7 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground [a]:hover:bg-primary-hover",
+        "primary-soft": "bg-primary-soft text-primary-soft-foreground [a]:hover:bg-primary-soft/80",
         secondary:
           "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
         destructive:

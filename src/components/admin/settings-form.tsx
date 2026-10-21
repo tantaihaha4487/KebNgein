@@ -269,7 +269,7 @@ export function SettingsForm({
                       <p key={index} className="whitespace-pre-wrap break-words">{paragraph}</p>
                     ))}
                   </div>
-                  <div className="rounded-md bg-primary px-4 py-3 text-center text-body-sm font-semibold text-primary-foreground">
+                  <div className="rounded-md bg-primary-soft px-4 py-3 text-center text-body-sm font-semibold text-primary-soft-foreground">
                     ดูรายการและอัปโหลดสลิป
                   </div>
                 </div>
@@ -303,7 +303,7 @@ export function SettingsForm({
               id="defaultUrgentDueBehavior"
               value={values.defaultUrgentDueBehavior}
               onChange={(event) => set("defaultUrgentDueBehavior", event.target.value as SettingsFormValues["defaultUrgentDueBehavior"])}
-              className="h-11 w-full rounded-md border border-input bg-background px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 md:text-body-sm"
+              className="h-11 w-full rounded-md border border-input bg-background px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring md:text-body-sm"
             >
               <option value="today">วันนี้</option>
               <option value="tomorrow">พรุ่งนี้</option>

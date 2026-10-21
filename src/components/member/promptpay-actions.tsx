@@ -114,7 +114,7 @@ export function PromptPayActions({
           <a
             href="#slip-upload-step"
             onClick={() => setTransferDetailsOpen(false)}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-border px-4 text-body-sm font-medium text-foreground outline-none transition-colors hover:bg-secondary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-border px-4 text-body-sm font-medium text-foreground outline-none transition-colors hover:bg-secondary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring"
           >
             <ArrowDownIcon className="size-4" aria-hidden />
             โอนแล้ว ไปแนบสลิป

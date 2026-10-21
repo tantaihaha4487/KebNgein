@@ -204,7 +204,7 @@ export default async function MemberDashboardPage() {
       )}
 
       <FadeIn delay={0.2}>
-        <Link href="/balance" className="block rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/25">
+        <Link href="/balance" className="block rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring">
           <Card className="border-primary/20 bg-secondary/30 transition-colors hover:border-primary hover:shadow-sm">
             <CardHeader className="pb-3">
               <div className="flex items-start gap-3">
@@ -250,7 +250,7 @@ export default async function MemberDashboardPage() {
                 {renderBalanceHistory(balanceHistory.slice(0, 3))}
                 {balanceHistory.length > 3 && (
                   <details className="group flex flex-col gap-2">
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-md border border-border bg-secondary/40 px-4 py-2 text-body-sm font-medium text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/25">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-md border border-border bg-secondary/40 px-4 py-2 text-body-sm font-medium text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring">
                       <span>ดูทั้งหมด</span>
                       <span className="text-caption text-subtle-foreground">{balanceHistory.length} รายการ</span>
                     </summary>
@@ -287,7 +287,7 @@ export default async function MemberDashboardPage() {
                 </StaggerList>
                 {paidHistory.length > 3 && (
                   <details className="group flex flex-col gap-2">
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-md border border-border bg-secondary/40 px-4 py-2 text-body-sm font-medium text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/25">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-md border border-border bg-secondary/40 px-4 py-2 text-body-sm font-medium text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring">
                       <span>ดูทั้งหมด</span>
                       <span className="text-caption text-subtle-foreground">{paidHistory.length} รายการ</span>
                     </summary>
@@ -309,7 +309,7 @@ export default async function MemberDashboardPage() {
       {cancelledRows.length > 0 && (
         <FadeIn delay={0.3}>
           <details data-cancelled-collections className="group overflow-hidden rounded-lg border border-border bg-card">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/25">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 outline-none focus-visible:ring-3 focus-visible:ring-ring">
               <span className="text-body-sm font-medium text-foreground">รายการที่ยกเลิกแล้ว</span>
               <span className="flex items-center gap-2 text-caption text-subtle-foreground">
                 {cancelledRows.length} รายการ
@@ -383,7 +383,7 @@ function PaymentRow({
     <Pressable>
       <Link
         href={`/payments/${row.id}`}
-        className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md border border-border bg-card px-4 py-3 transition-colors outline-none hover:border-primary hover:shadow-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25"
+        className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md border border-border bg-card px-4 py-3 transition-colors outline-none hover:border-primary hover:shadow-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring"
       >
         <span className="flex min-w-0 flex-col items-start gap-1 text-left">
           <span className="line-clamp-2 w-full min-w-0 whitespace-normal break-words text-body-sm font-medium text-foreground">{row.title}</span>

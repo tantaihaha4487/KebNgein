@@ -109,7 +109,7 @@ export function AdminNavBar({
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "relative inline-flex min-h-11 shrink-0 items-center gap-2 rounded-t-md px-2.5 text-body-sm whitespace-nowrap outline-none transition-colors duration-150 focus-visible:ring-3 focus-visible:ring-ring/25",
+                    "relative inline-flex min-h-11 shrink-0 items-center gap-2 rounded-t-md px-2.5 text-body-sm whitespace-nowrap outline-none transition-colors duration-150 focus-visible:ring-3 focus-visible:ring-ring",
                     isActive ? "font-medium text-foreground" : "text-subtle-foreground hover:bg-secondary/60 hover:text-foreground",
                   )}
                 >

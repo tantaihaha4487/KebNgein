@@ -64,13 +64,13 @@ Tailwind through `@theme inline`. Use the Tailwind class; the hex is for referen
 | Token | Class | Light | Role |
 |---|---|---|---|
 | `--background` | `bg-background` | `#F8FAFC` | Page background. Never white. |
-| `--foreground` | `text-foreground` | `#0F172A` | Primary text, headings. |
+| `--foreground` | `text-foreground` | `#1E293B` | Primary text, headings. |
 | `--card` / `--popover` | `bg-card` / `bg-popover` | `#FFFFFF` | Every raised surface: cards, inputs, nav bar, dialogs. |
 | `--muted` / `--secondary` | `bg-muted` / `bg-secondary` | `#F1F5F9` | Subtle fills: skeletons, ghost hover, icon wells. |
 | `--muted-foreground` | `text-muted-foreground` | `#475569` | Body text that isn't primary; ghost button label. |
 | `--subtle-foreground` | `text-subtle-foreground` | `#64748B` | Captions, descriptions, timestamps, placeholder. |
 | `--border` / `--input` | `border-border` | `#E2E8F0` | The single hairline weight in the app. |
-| `--ring` | `ring-ring` | `#0F172A` | Focus ring hue. Always used at low alpha (§6). |
+| `--ring` | `ring-ring` | `#1E3A8A` | Focus ring hue. Use the solid token for a visible focus boundary. |
 
 The **page/surface rhythm is `#F8FAFC` behind `#FFFFFF`** — a card is visible because the
 page behind it is faintly grey, not because it has a shadow. Preserve that contrast; a
@@ -80,16 +80,19 @@ white page background collapses the whole system.
 
 | Token | Class | Light | Role |
 |---|---|---|---|
-| `--primary` | `bg-primary` / `text-primary` | `#0F172A` | Primary buttons, brand mark, active nav underline, tooltip fill, checked controls. |
-| `--primary-hover` | `hover:bg-primary-hover` | `#020617` | The only hover fill for primary. |
+| `--primary` | `bg-primary` / `text-primary` | `#1E3A8A` | Primary buttons, brand mark, active nav underline, tooltip fill, checked controls. |
+| `--primary-hover` | `hover:bg-primary-hover` | `#1E40AF` | The only hover fill for primary. |
 | `--primary-foreground` | `text-primary-foreground` | `#FFFFFF` | Text on navy. |
-| `--accent` (Sage) | `bg-accent` / `text-accent` | `#059669` | **Links and CTA-accent only.** Never a surface, never a status. |
-| `--destructive` | `bg-destructive` | `#EF4444` | Destructive actions and error state. |
-| `--destructive-hover` | `hover:bg-destructive-hover` | `#DC2626` | Also the *text* hue on red tints. |
+| `--primary-soft` | `bg-primary-soft` | `#E8EEFC` | Identity chips and icon tiles, not primary actions. |
+| `--primary-soft-foreground` | `text-primary-soft-foreground` | `#1E3A8A` | Text and icons on the brand tint. |
+| `--accent` (Sage) | `bg-accent` / `text-accent` | `#047857` | **Links and CTA-accent only.** Never a surface, never a status. |
+| `--destructive` | `bg-destructive` | `#C62828` | Destructive actions and error state. |
+| `--destructive-hover` | `hover:bg-destructive-hover` | `#B91C1C` | Also the *text* hue on red tints. |
 
 > **Navy is the primary, not the sage.** The primary button, the brand mark and the active
-> nav indicator are all navy. Sage appears on links and the `accent` button variant and
-> nowhere else — that scarcity is what makes a link legible as a link.
+> nav indicator are all navy. Use a pale navy tint for identity marks that are not actions.
+> Sage appears on links and the `accent` button variant and nowhere else — that scarcity
+> is what makes a link legible as a link.
 
 ### Semantic status pairs
 
@@ -98,10 +101,10 @@ Each semantic colour is a **pair**: `--x` is the fill hue (used at 8–15% alpha
 
 | Token | Fill | Text | Meaning |
 |---|---|---|---|
-| `--success` | `#22C55E` | `#15803D` | Paid, confirmed, active, linked. |
-| `--warning` | `#EAB308` | `#A16207` | Pending review, awaiting approval, queued work. |
+| `--success` | `#22C55E` | `#166534` | Paid, confirmed, active, linked. |
+| `--warning` | `#EAB308` | `#92400E` | Pending review, awaiting approval, queued work. |
 | `--info` | `#0EA5E9` | `#0369A1` | In progress, informational. |
-| `--destructive` | `#EF4444` | `#DC2626` | Rejected, overdue, failed, negative balance. |
+| `--destructive` | `#C62828` | `#B91C1C` | Rejected, overdue, failed, negative balance. |
 
 Never fill a status chip solid — a solid chip competes with a button for attention, and
 status is information, not an action. Use `bg-<hue>/[0.12]` + `text-<hue>-foreground`, which
@@ -115,8 +118,8 @@ is what the `Badge` variants already do.
 - Give each chart an accessible name and a visually hidden data table with its figures.
 - Show an empty state instead of rendering axes when there is no data to plot.
 
-`--chart-1..5` = navy, sage, slate, sky, light-slate. Ordered so the first two series carry
-the brand and any series beyond three is deliberately quiet.
+`--chart-1..5` = navy `#1E3A8A`, sage `#059669`, blue `#3B82F6`, sky `#0EA5E9`, and
+light-slate `#CBD5E1`. The first three remain distinct on white chart surfaces.
 
 ### Dark mode
 
@@ -307,6 +310,7 @@ Sizes — `default` **44px**, `lg` 48px; compact `sm`/`xs`/`icon*` are 44px on p
 | Variant | Spec |
 |---|---|
 | `default` | Navy fill, white text, `hover:bg-primary-hover`. |
+| `primary-soft` | Pale navy tint with navy text; for secondary identity emphasis. |
 | `secondary` | Transparent fill, navy text, 1px navy border, `hover:bg-primary/5`. |
 | `outline` | Card fill, hairline border → navy border on hover. |
 | `ghost` | Transparent, muted text, `hover:bg-secondary`. |
@@ -314,7 +318,7 @@ Sizes — `default` **44px**, `lg` 48px; compact `sm`/`xs`/`icon*` are 44px on p
 | `accent` | Sage fill — the only sage surface in the app. |
 | `link` | Sage text, underline on hover. |
 
-Shared behaviour: `active:translate-y-px` press, `focus-visible:ring-3 ring-ring/25`,
+Shared behaviour: `active:translate-y-px` press, `focus-visible:ring-3 ring-ring`,
 disabled = `opacity-40` + `cursor-not-allowed` + all hover/focus suppressed.
 
 Polymorphism uses Base UI's **`render` prop**, not Radix's `asChild`:
@@ -331,7 +335,7 @@ shadow. `CardTitle` renders at `text-h3` (`text-h4` when `size="sm"`); `CardDesc
 ### Input (`input.tsx`) and form fields
 
 44px tall, `px-3.5 py-2.5`, 8px radius, card fill, hairline border.
-States: hover → 1px navy · focus → 1px navy + 3px `ring-ring/10` · invalid
+States: hover → 1px navy · focus → 1px navy + 3px solid `ring-ring` · invalid
 (`aria-invalid`) → 1px red + red ring · disabled → secondary fill at 40%.
 
 Field anatomy: `Label` (`text-body-sm`/500, 6px below) → control → helper `text-caption
@@ -344,7 +348,7 @@ the visual box.
 ### Badge / chip (`badge.tsx`)
 
 4px radius, `px-3 py-1`, `text-xs`/500, icon at `size-3`. Variants: `default` (navy solid),
-`secondary`, `outline`, plus the tinted semantics `success` / `warning` / `info` /
+`primary-soft` (pale navy tint), `secondary`, `outline`, plus the tinted semantics `success` / `warning` / `info` /
 `destructive` described in §2. `latin` adds uppercase + 0.5px tracking — **Latin-only**.
 
 ### StatusBadge (`status-badge.tsx`) — use this, never a raw Badge, for status
@@ -488,8 +492,9 @@ React owns.
 
 ## 9. Philosophy — the ten rules
 
-1. **Navy + white is the visual rhythm.** Sage green is reserved for links and interactive
-   accents; green as *colour* otherwise means "paid".
+1. **Navy carries the main action.** Keep primary buttons solid navy, use pale navy for
+   identity chips and tiles, and show one solid navy action per section. Sage is for links
+   and interactive accents; green as *colour* otherwise means "paid".
 2. **Whitespace is not decoration.** 24px card padding and 24px section gaps stay, even
    when a screen feels sparse. A money screen should never feel cramped.
 3. **One radius (8px) everywhere it can be.** Rounded corners carry the calm.
@@ -518,7 +523,7 @@ Before you call a screen done:
 - [ ] Every empty list has an `<EmptyState>`; the route group has `loading.tsx` and
       `error.tsx`.
 - [ ] Interactive rows are wrapped in `<Pressable>` and have a visible
-      `focus-visible:ring-3 ring-ring/25`.
+      `focus-visible:ring-3 ring-ring`.
 - [ ] Sections enter with `<FadeIn>`; lists with `<StaggerList>`/`<StaggerItem>`; all
       motion components use `m.*`.
 - [ ] All copy is Thai; icon-only controls carry an `sr-only` label.
@@ -579,7 +584,7 @@ Import shared pieces directly from `src/components/admin-ui/`:
   scope chip, because the top bar already names the scope. Archived cohort notices sit
   directly below the header.
 - `CohortMonogram` uses the cohort's two-digit code as a recurring scope mark. Active
-  marks use primary navy; archived marks use muted neutrals. A system-scope mark uses
+  marks use the pale navy tint; archived marks use muted neutrals. A system-scope mark uses
   `Layers3Icon` instead of a fabricated cohort code. In lists, use `CohortName`
   (monogram, label, and quieter nickname line) rather than a bordered badge next to a
   monogram, which repeats the code.

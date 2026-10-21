@@ -18,7 +18,7 @@ export function TreasurySummaryCards({ summary }: { summary: TreasurySummary }) 
         <Card variant="elevated" className="h-full">
           <CardHeader className="gap-4">
             <div className="flex items-start gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary-soft text-primary-soft-foreground">
                 <LandmarkIcon className="size-5" aria-hidden />
               </span>
               <div className="flex min-w-0 flex-col gap-1">

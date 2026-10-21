@@ -175,7 +175,7 @@ export default async function AdminOverviewPage() {
 
       <FadeIn delay={0.1}>
         <details className="group overflow-hidden rounded-md border border-border bg-card">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/25 sm:px-6">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring sm:px-6">
             <span className="font-heading text-h4 text-foreground">รุ่นที่เก็บถาวร ({archived.length.toLocaleString("th-TH")})</span>
             <ChevronDownIcon aria-hidden className="size-4 shrink-0 text-subtle-foreground transition-transform group-open:rotate-180" />
           </summary>
@@ -229,7 +229,7 @@ function LedgerRow({ row, academicYear, showState }: { row: CohortOverview; acad
   return (
     <TableRow className="relative">
       <TableCell className="min-w-56">
-        <Link href={`/admin/${row.cohort.cohortCode}`} className="group/link inline-flex min-h-11 items-center gap-3 rounded-sm after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/25">
+        <Link href={`/admin/${row.cohort.cohortCode}`} className="group/link inline-flex min-h-11 items-center gap-3 rounded-sm after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring">
           <CohortMonogram code={row.cohort.cohortCode} status={row.cohort.status} size="md" />
           <span className="min-w-0">
             <span className="block truncate font-medium text-foreground">{label}</span>

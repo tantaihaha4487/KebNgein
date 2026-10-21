@@ -176,7 +176,7 @@ export function BatchCreateForm({
         {stepRail}
         <header className="flex items-start gap-3 rounded-md border border-success/20 bg-success/[0.08] p-4">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-success/[0.12] text-success-foreground"><CheckCheckIcon className="size-5" aria-hidden /></span>
-          <div className="min-w-0"><h2 className="font-heading text-h3 text-foreground"><span ref={stepHeadingRef} tabIndex={-1} className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/25">สร้างรายการข้ามรุ่นเรียบร้อยแล้ว</span></h2><p className="mt-1 text-body-sm text-subtle-foreground">แต่ละรุ่นได้รับรายการเก็บเงินของตัวเอง</p></div>
+          <div className="min-w-0"><h2 className="font-heading text-h3 text-foreground"><span ref={stepHeadingRef} tabIndex={-1} className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring">สร้างรายการข้ามรุ่นเรียบร้อยแล้ว</span></h2><p className="mt-1 text-body-sm text-subtle-foreground">แต่ละรุ่นได้รับรายการเก็บเงินของตัวเอง</p></div>
         </header>
 
         <DataPanel title="ผลการสร้างรายการ" count={result.cohorts.length} description="ตรวจผลแยกตามรุ่นและเปิดรายการเก็บเงินได้จากแต่ละแถว">
@@ -217,7 +217,7 @@ export function BatchCreateForm({
     return (
       <div className="flex flex-col gap-6">
         {stepRail}
-        <DataPanel title={<span ref={stepHeadingRef} tabIndex={-1} className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/25">ตรวจสอบก่อนยืนยัน</span>} description="ตรวจจำนวนสมาชิก ยอดรวม และตัวอย่างอีเมลของแต่ละรุ่นให้เรียบร้อย" elevated>
+        <DataPanel title={<span ref={stepHeadingRef} tabIndex={-1} className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring">ตรวจสอบก่อนยืนยัน</span>} description="ตรวจจำนวนสมาชิก ยอดรวม และตัวอย่างอีเมลของแต่ละรุ่นให้เรียบร้อย" elevated>
           <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] border-t border-border px-4 sm:px-6">
             <SummaryItem label="หัวข้อรายการ">{title}</SummaryItem>
             <SummaryItem label="จำนวนเงินต่อคน"><MoneyAmount satang={preview.amountPerMemberSatang} /></SummaryItem>
@@ -262,7 +262,7 @@ export function BatchCreateForm({
     <div className="flex flex-col gap-6">
       {stepRail}
       <form onSubmit={handlePreview} className="grid min-w-0 gap-6 @4xl/page:grid-cols-[minmax(0,1fr)_20rem]">
-        <DataPanel title={<span ref={stepHeadingRef} tabIndex={-1} className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/25">รายละเอียดรายการ</span>} description="กรอกรายละเอียด แล้วตรวจยอดสมาชิกและตัวอย่างอีเมลก่อนยืนยัน">
+        <DataPanel title={<span ref={stepHeadingRef} tabIndex={-1} className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring">รายละเอียดรายการ</span>} description="กรอกรายละเอียด แล้วตรวจยอดสมาชิกและตัวอย่างอีเมลก่อนยืนยัน">
           <div className="flex flex-col gap-4 border-t border-border px-4 py-4 sm:px-6">
             <div className="flex flex-col gap-2"><Label htmlFor="batch-title">หัวข้อรายการ</Label><Input id="batch-title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={200} required /></div>
             <div className="flex flex-col gap-2"><Label htmlFor="batch-reason">เหตุผล</Label><Textarea id="batch-reason" rows={3} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={1000} required /></div>

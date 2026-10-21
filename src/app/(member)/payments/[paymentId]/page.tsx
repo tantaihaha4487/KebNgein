@@ -65,7 +65,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
         <div className="flex flex-col gap-3">
           <Link
             href="/dashboard"
-            className="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-md px-2 text-body-sm text-subtle-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/25"
+            className="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-md px-2 text-body-sm text-subtle-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring"
           >
             <ArrowLeftIcon className="size-4" aria-hidden />
             กลับหน้าหลัก
@@ -183,7 +183,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
                 href={`/api/slips/${activeSlip._id}/file`}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex min-h-11 w-fit items-center rounded-md border border-border px-3 text-body-sm font-medium text-foreground outline-none hover:bg-secondary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25"
+                className="inline-flex min-h-11 w-fit items-center rounded-md border border-border px-3 text-body-sm font-medium text-foreground outline-none hover:bg-secondary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring"
               >
                 เปิดสลิปที่ส่ง
               </a>
@@ -266,7 +266,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
       {isReplacingPendingSlip && (
         <FadeIn delay={0.15}>
           <details className="rounded-md border border-border bg-card p-4 open:space-y-4">
-            <summary className="min-h-11 cursor-pointer rounded-sm py-2 text-body-sm font-medium text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/25">
+            <summary className="min-h-11 cursor-pointer rounded-sm py-2 text-body-sm font-medium text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring">
               ส่งสลิปใหม่ (เฉพาะกรณีแนบผิดไฟล์)
             </summary>
             <p className="text-body-sm text-subtle-foreground">
@@ -296,7 +296,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
                       href={`/api/slips/${slip._id}/file`}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex items-center justify-between gap-3 rounded-md border border-border px-4 py-3 text-body-sm transition-colors outline-none hover:border-primary hover:bg-secondary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25"
+                      className="flex items-center justify-between gap-3 rounded-md border border-border px-4 py-3 text-body-sm transition-colors outline-none hover:border-primary hover:bg-secondary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring"
                     >
                       <span className="flex items-center gap-2 text-foreground">
                         <ExternalLinkIcon className="size-4 text-subtle-foreground" aria-hidden />

@@ -41,7 +41,7 @@ export default async function MemberBalancePage() {
         <div className="flex flex-col gap-3">
           <Link
             href="/dashboard"
-            className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-body-sm font-medium text-accent outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/25"
+            className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-body-sm font-medium text-accent outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring"
           >
             <ArrowLeftIcon className="size-4" aria-hidden />
             กลับแดชบอร์ด
@@ -64,7 +64,7 @@ export default async function MemberBalancePage() {
         <section className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <div
             data-member-balance-chart
-            className="min-w-0 rounded-lg focus-within:ring-3 focus-within:ring-ring/25"
+            className="min-w-0 rounded-lg focus-within:ring-3 focus-within:ring-ring"
           >
             <TreasuryTrendChart points={monthlySeries} />
           </div>

@@ -71,7 +71,7 @@ export function CollectionProgressBars({
                   <li key={row.id}>
                     <Link
                       href={basePath.replace(/\/$/, "") + "/" + row.id}
-                      className="block min-h-11 rounded-md p-2 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/25"
+                      className="block min-h-11 rounded-md p-2 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
                     >
                       <span className="flex min-w-0 items-baseline justify-between gap-2">
                         <span title={row.title} className="min-w-0 truncate text-body-sm font-medium text-foreground">

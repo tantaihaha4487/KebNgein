@@ -70,7 +70,7 @@ export function LinkStudentRecordDialog({
                 id={`studentRecordId-${userId}`}
                 name="studentRecordId"
                 required
-                className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/25"
+                className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:ring-3 focus-visible:ring-ring"
               >
                 {orderedRecords.map((record) => (
                   <option key={record.id} value={record.id}>

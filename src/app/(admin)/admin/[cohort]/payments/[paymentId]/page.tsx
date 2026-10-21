@@ -174,7 +174,7 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
                   href={"/api/slips/" + activeSlip._id + "/file"}
                   target="_blank"
                   rel="noreferrer"
-                  className="group flex min-h-44 items-center justify-center overflow-hidden rounded-md bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/25"
+                  className="group flex min-h-44 items-center justify-center overflow-hidden rounded-md bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
                   aria-label="เปิดไฟล์สลิปขนาดเต็มในแท็บใหม่"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -188,7 +188,7 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
                   href={"/api/slips/" + activeSlip._id + "/file"}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-h-11 items-center gap-2 self-start rounded-md px-2 text-body-sm text-accent underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/25"
+                  className="inline-flex min-h-11 items-center gap-2 self-start rounded-md px-2 text-body-sm text-accent underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
                 >
                   <ExternalLinkIcon className="size-4" aria-hidden />
                   เปิดไฟล์ขนาดเต็ม
@@ -243,7 +243,7 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
                     href={"/api/slips/" + slip._id + "/file"}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 text-body-sm hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/25 sm:px-6"
+                    className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 text-body-sm hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring sm:px-6"
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="text-caption text-subtle-foreground">{formatDateTime(slip.createdAt)}</span>

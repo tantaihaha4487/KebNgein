@@ -61,7 +61,7 @@ function CrumbLink({ crumb, back = false }: { crumb: AdminCrumb; back?: boolean 
   return (
     <Link
       href={crumb.href}
-      className="inline-flex min-h-11 max-w-full items-center rounded-md py-2 text-caption text-subtle-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/25"
+      className="inline-flex min-h-11 max-w-full items-center rounded-md py-2 text-caption text-subtle-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
     >
       {back && <ChevronLeftIcon aria-hidden className="mr-1 size-3.5 shrink-0" />}
       <span className="truncate">{crumb.label}</span>
