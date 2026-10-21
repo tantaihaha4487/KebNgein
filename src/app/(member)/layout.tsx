@@ -27,11 +27,11 @@ export default async function MemberLayout({ children }: { children: React.React
         { href: "/balance", label: "ยอดเงินกลาง" },
       ]} />
       {cohort && settings && (
-        <div className="mx-auto w-full max-w-3xl px-4 pt-4">
+        <div role="region" aria-label="ข้อมูลรุ่นปัจจุบัน" className="mx-auto w-full max-w-3xl px-4 pt-4">
           <CohortBadge cohort={cohort} currentAcademicYear={settings.currentAcademicYear} />
         </div>
       )}
-      <PageTransition>{children}</PageTransition>
+      <PageTransition className="scroll-mt-32">{children}</PageTransition>
       {/* useSearchParams needs a Suspense boundary to keep the layout statically shaped. */}
       <Suspense fallback={null}>
         <FormFeedbackToast />

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
-import { ArrowLeftIcon, ExternalLinkIcon, QrCodeIcon } from "lucide-react";
+import { ArrowLeftIcon, ExternalLinkIcon } from "lucide-react";
 import { requireActiveMemberPage } from "@/lib/auth/page-session";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -11,6 +11,7 @@ import { FadeIn } from "@/components/motion/fade-in";
 import { StaggerItem, StaggerList } from "@/components/motion/stagger";
 import { SlipUploadForm } from "@/components/member/slip-upload-form";
 import { ApplyCreditForm } from "@/components/member/apply-credit-form";
+import { PromptPayActions } from "@/components/member/promptpay-actions";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
 import { computeCreditApplication } from "@/lib/billing/apply-balance";
@@ -239,13 +240,9 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={qrDataUrl}
-                    alt="PromptPay QR"
+                    alt="QR PromptPay สำหรับยอดที่ต้องจ่าย"
                     className="size-60 rounded-md border border-border bg-white p-3 shadow-sm"
                   />
-                  <p className="flex items-center gap-1.5 text-body-sm text-subtle-foreground">
-                    <QrCodeIcon className="size-4" aria-hidden />
-                    PromptPay: <span className="font-money">{settings.promptPayId}</span>
-                  </p>
                 </div>
               ) : (
                 <Alert>
@@ -255,6 +252,13 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
                       : "ยังไม่ได้ตั้งค่า PromptPay กรุณาติดต่อแอดมิน"}
                   </AlertDescription>
                 </Alert>
+              )}
+              {settings.promptPayId && (
+                <PromptPayActions
+                  promptPayId={settings.promptPayId}
+                  amountSatang={payment.netAmountDueSatang}
+                  qrDataUrl={qrDataUrl}
+                />
               )}
             </CardContent>
           </Card>

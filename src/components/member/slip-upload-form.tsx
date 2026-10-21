@@ -207,7 +207,6 @@ export function SlipUploadForm({
     if (!isValidPositiveAmountBaht(amount)) {
       const message = "กรุณากรอกยอดที่จ่ายมากกว่า ฿0.00 และมีทศนิยมไม่เกิน 2 ตำแหน่ง";
       setAmountError(message);
-      showErrorToast(message);
       amountInputRef.current?.focus();
       return;
     }
@@ -375,6 +374,9 @@ export function SlipUploadForm({
         {ocrRunning && (
           <m.p
             key="ocr"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
@@ -418,7 +420,7 @@ export function SlipUploadForm({
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: DURATION.default, ease: EASE_OUT }}
           >
-            <Alert>
+            <Alert role="status" aria-live="polite" aria-atomic="true">
               <ImageIcon aria-hidden />
               <AlertDescription>
                 อ่านข้อมูลจากสลิปได้:{" "}
@@ -475,7 +477,7 @@ export function SlipUploadForm({
           }}
           aria-invalid={amountError !== null}
           aria-describedby={amountError ? "paid-amount-error paid-amount-hint" : "paid-amount-hint"}
-          className="font-money"
+          className="scroll-mt-32 font-money"
         />
         {amountError && (
           <p id="paid-amount-error" role="alert" className="text-caption text-destructive">

@@ -6,7 +6,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { EmptyState } from "@/components/ui/empty-state";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { CollectionStatusBadge, PaymentStatusBadge } from "@/components/ui/status-badge";
-import { AnimatedNumber } from "@/components/motion/animated-number";
 import { FadeIn } from "@/components/motion/fade-in";
 import { StaggerItem, StaggerList } from "@/components/motion/stagger";
 import { Pressable } from "@/components/motion/pressable";
@@ -66,6 +65,8 @@ export default async function MemberDashboardPage() {
     .sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime());
 
   const actionable = rows.filter((r) => r.collectionStatus !== "cancelled" && (r.status === "unpaid" || r.status === "rejected"));
+  // Each payment's net amount already includes the credit/debt snapshot taken when that
+  // collection was created. A balance still on the user belongs to a later collection.
   const totalOwedSatang = actionable.reduce((sum, r) => sum + r.netAmountDueSatang, 0);
   const overdueCount = actionable.filter((r) => isOverdue(r.status, r.dueDate)).length;
   const pendingReview = rows.filter((r) => r.collectionStatus !== "cancelled" && r.status === "pending_review");
@@ -83,58 +84,38 @@ export default async function MemberDashboardPage() {
         </div>
       </FadeIn>
 
-      {/*
-        The balance card is the answer the user came for, so it leads the page and is the
-        one elevated surface on the screen. Everything below it stays flat — elevation only
-        reads as hierarchy while it stays scarce.
-      */}
-      <FadeIn delay={0.05}>
-        <Card variant="elevated">
-          <CardHeader>
-            <CardTitle>เครดิตและยอดยกมาของคุณ</CardTitle>
-            <CardDescription>เครดิตบวกใช้ลดรายการใหม่ ส่วนยอดติดลบคือยอดที่ยกมาจากรอบก่อน</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <p className="text-caption text-subtle-foreground">
-              {balanceSatang < 0 ? "ยอดค้างที่ยกมา" : "เครดิตคงเหลือ"}
-            </p>
-            <AnimatedNumber
-              satang={balanceSatang}
-              className={cn(
-                "text-display",
-                balanceSatang < 0 ? "text-destructive" : "text-foreground"
-              )}
-            />
-            {totalOwedSatang > 0 && (
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-destructive/[0.06] px-3 py-2 text-body-sm text-destructive-hover">
-                <span className="font-medium">
-                  ยอดรวมที่ต้องจ่าย <MoneyAmount satang={totalOwedSatang} />
-                </span>
-                <span className="text-destructive-hover/80">
-                  จาก {actionable.length} รายการ
-                  {overdueCount > 0 ? ` (เกินกำหนดแล้ว ${overdueCount} รายการ)` : ""}
-                </span>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </FadeIn>
-
       {actionable.length > 0 && (
         <FadeIn delay={0.1}>
-          <Card>
+          <Card variant="elevated">
             <CardHeader>
-              <CardTitle>รายการที่ต้องจ่าย</CardTitle>
-              <CardDescription>เรียงตามวันครบกำหนดใกล้สุด</CardDescription>
+              <CardTitle>ยอดที่ต้องจ่ายตอนนี้</CardTitle>
+              <CardDescription>ยอดสุทธิของรายการที่ยังไม่ชำระ รวมยอดที่ถูกบันทึกไว้ในแต่ละรายการแล้ว</CardDescription>
             </CardHeader>
-            <CardContent>
-              <StaggerList className="gap-2">
-                {actionable.map((row) => (
-                  <StaggerItem key={row.id}>
-                    <PaymentRow row={row} />
-                  </StaggerItem>
-                ))}
-              </StaggerList>
+            <CardContent className="flex flex-col gap-5">
+              <div className="flex flex-col gap-1">
+                <p className="text-caption text-subtle-foreground">ยอดรวมในรายการที่เปิดอยู่</p>
+                <MoneyAmount satang={totalOwedSatang} className="text-display text-foreground" />
+                <p className="text-body-sm text-subtle-foreground">
+                  จาก {actionable.length} รายการ
+                  {overdueCount > 0 ? ` · เกินกำหนดแล้ว ${overdueCount} รายการ` : ""}
+                </p>
+              </div>
+
+              <section className="flex flex-col gap-3" aria-labelledby="actionable-payments-heading">
+                <div className="flex flex-col gap-1">
+                  <h2 id="actionable-payments-heading" className="font-heading text-h4 text-foreground">รายการที่ต้องจ่าย</h2>
+                  <p className="text-body-sm text-subtle-foreground">เรียงตามวันครบกำหนดใกล้สุด</p>
+                </div>
+                <StaggerList className="gap-2">
+                  {actionable.map((row) => (
+                    <StaggerItem key={row.id}>
+                      <PaymentRow row={row} />
+                    </StaggerItem>
+                  ))}
+                </StaggerList>
+              </section>
+
+              <BalanceSummary balanceSatang={balanceSatang} />
             </CardContent>
           </Card>
         </FadeIn>
@@ -155,6 +136,20 @@ export default async function MemberDashboardPage() {
                   </StaggerItem>
                 ))}
               </StaggerList>
+            </CardContent>
+          </Card>
+        </FadeIn>
+      )}
+
+      {actionable.length === 0 && (
+        <FadeIn delay={0.1}>
+          <Card>
+            <CardHeader>
+              <CardTitle>เครดิตและยอดยกมาของคุณ</CardTitle>
+              <CardDescription>ยอดคงเหลือจะแสดงแยกจากรายการที่ยังไม่ชำระ</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <BalanceSummary balanceSatang={balanceSatang} />
             </CardContent>
           </Card>
         </FadeIn>
@@ -293,6 +288,30 @@ export default async function MemberDashboardPage() {
   );
 }
 
+function BalanceSummary({ balanceSatang }: { balanceSatang: number }) {
+  const isDebt = balanceSatang < 0;
+  const hasCredit = balanceSatang > 0;
+  const label = isDebt ? "ยอดค้างที่ยังไม่รวมในรายการที่เปิดอยู่" : hasCredit ? "เครดิตคงเหลือ" : "ยอดคงเหลือ";
+  const explanation = isDebt
+    ? "ยอดนี้ยังไม่รวมในรายการด้านบน และจะถูกรวมเข้าในยอดของรายการเก็บเงินครั้งถัดไป"
+    : hasCredit
+      ? "เครดิตนี้ยังไม่ถูกหักจากรายการด้านบน เลือกใช้กับรายการที่เปิดอยู่ได้ในหน้ารายการชำระ"
+      : "ตอนนี้ไม่มีเครดิตหรือยอดค้างคงเหลือ";
+
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-border bg-secondary/40 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <p className="text-body-sm font-medium text-foreground">{label}</p>
+        <MoneyAmount
+          satang={Math.abs(balanceSatang)}
+          className={cn("text-body-sm font-medium", isDebt ? "text-destructive" : hasCredit ? "text-success-foreground" : "text-foreground")}
+        />
+      </div>
+      <p className="text-caption text-subtle-foreground">{explanation}</p>
+    </div>
+  );
+}
+
 function PaymentRow({
   row,
 }: {
@@ -312,7 +331,7 @@ function PaymentRow({
         className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md border border-border bg-card px-4 py-3 transition-colors outline-none hover:border-primary hover:shadow-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25"
       >
         <span className="flex min-w-0 flex-col items-start gap-1 text-left">
-          <span className="w-full min-w-0 truncate text-body-sm font-medium text-foreground">{row.title}</span>
+          <span className="line-clamp-2 w-full min-w-0 whitespace-normal break-words text-body-sm font-medium text-foreground">{row.title}</span>
           <span className="text-caption text-subtle-foreground">
             {row.collectionStatus === "cancelled" ? "รายการนี้ถูกยกเลิกแล้ว" : `ครบกำหนด ${formatDateTime(row.dueDate)}`}
           </span>
