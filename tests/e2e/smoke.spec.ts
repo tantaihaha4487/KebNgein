@@ -5,7 +5,7 @@ import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers/login";
 import { clickUntilVisible, visibleRecord } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
-import { createActiveLinkedMember, deleteMockUser, deleteCollectionsByTitle } from "./helpers/billing";
+import { createActiveLinkedMember, deleteMockUser, deleteCollectionsByTitle, setUserBalance } from "./helpers/billing";
 import { randomTestStudentId } from "./helpers/db";
 
 // Exploratory-QA smoke coverage for the flows verified manually against a
@@ -87,17 +87,35 @@ test.describe("smoke", () => {
         await expect(page).toHaveURL(new RegExp(`/admin/${cohortCode}/collections/[a-f0-9]+$`), { timeout: 30_000 });
         const collectionId = page.url().match(new RegExp(`/admin/${cohortCode}/collections/([a-f0-9]+)$`))?.[1];
 
+        // This debt is created after the open payment snapshot, so it belongs to the
+        // next collection and must remain separate from the amount due right now.
+        await setUserBalance(memberEmail, -15000);
+
         // Member logs in (replaces the admin session cookie in this context)
         // and follows the dashboard link straight into the payment page.
         await loginAs(context, { email: memberEmail, name: "E2E Smoke Payer", status: "active", cohortCode });
         await page.goto("/dashboard");
-        await page.getByRole("link", { name: new RegExp(collectionTitle) }).click();
+        const paymentLink = page.getByRole("link", { name: new RegExp(collectionTitle) });
+        await expect(paymentLink).toContainText("ชำระเงิน");
+        await expect(page.getByText("ยอดค้างยกไป", { exact: true })).toBeVisible();
+        await expect(page.getByText(/ยอดนี้ยังไม่รวมในยอดรายการที่เปิดอยู่/)).toBeVisible();
+        await expect(page.getByText(/รวมเพิ่มในรายการเก็บเงินครั้งถัดไป/)).toBeVisible();
+        await paymentLink.click();
         await expect(page.getByRole("heading", { name: collectionTitle })).toBeVisible({ timeout: 30_000 });
         const projectViewport = page.viewportSize();
         await page.setViewportSize({ width: 390, height: 844 });
 
         const submitButton = page.getByRole("button", { name: "ส่งสลิป" });
+        const paidAmount = page.getByLabel("ยอดที่จ่ายจริง (฿)");
+        await expect(paidAmount).toHaveValue("");
         await expect(submitButton).toBeDisabled();
+        await expect(page.getByText("1 โอนเงิน", { exact: true })).toBeVisible();
+        await expect(page.getByText("2 แนบสลิปโอนเงิน", { exact: true })).toBeVisible();
+        await page.getByRole("link", { name: "โอนแล้ว ไปแนบสลิป" }).click();
+        await expect(page).toHaveURL(/#slip-upload-step$/);
+        await expect(page.locator("#slip-upload-step")).toBeInViewport();
+        await page.getByRole("button", { name: /ใช้ยอดที่ต้องจ่าย/ }).click();
+        await expect(paidAmount).toHaveValue("100");
 
         const fileInput = page.locator("#slip-file");
         for (let tab = 0; tab < 30; tab += 1) {
@@ -124,6 +142,7 @@ test.describe("smoke", () => {
           page.getByRole("button", { name: /ไฟล์สลิป/ }).click(),
         ]);
         await fileChooser.setFiles(SLIP_FIXTURE);
+        await expect(page.getByRole("img", { name: "ตัวอย่างสลิป" })).toBeVisible({ timeout: 5_000 });
 
         // OCR runs client-side against the (non-slip) fixture image and
         // finds no amount — advisory-only, so the submit button still

@@ -28,6 +28,7 @@ import {
   SLIP_MAX_SIZE_BYTES,
   SLIP_MAX_SIZE_MB,
 } from "@/lib/constants";
+import { isCurrentSlipFileSelection, prepareSlipFileForUpload } from "@/components/member/slip-file-preparation";
 
 const MAX_DIMENSION = 1600;
 const COMPRESSED_TARGET_MB = 1.5;
@@ -56,13 +57,17 @@ export function SlipUploadForm({
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const amountInputRef = useRef<HTMLInputElement>(null);
+  const fileSelectionIdRef = useRef(0);
   const errorToastIdRef = useRef<string | number | undefined>(undefined);
   const [file, setFile] = useState<File | null>(null);
+  const [fileSizeError, setFileSizeError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [compressing, setCompressing] = useState(false);
-  const [paidAmountBaht, setPaidAmountBaht] = useState(String(satangToBaht(netAmountDueSatang)));
+  const [paidAmountBaht, setPaidAmountBaht] = useState("");
   const [amountDirty, setAmountDirty] = useState(false);
+  const [amountTouched, setAmountTouched] = useState(false);
+  const [amountSubmitAttempted, setAmountSubmitAttempted] = useState(false);
   const amountDirtyRef = useRef(false);
   const [note, setNote] = useState("");
   const [ocrRawText, setOcrRawText] = useState<string | null>(null);
@@ -94,47 +99,57 @@ export function SlipUploadForm({
   }, [previewUrl]);
 
   async function handleFileChange(selected: File | null) {
-    if (ocrRunning) await cancelOcr();
+    const selectionId = ++fileSelectionIdRef.current;
     setOcrError(null);
     setOcrFields(null);
     setOcrRawText(null);
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setFileSizeError(null);
 
     if (!selected) {
       setFile(null);
       setPreviewUrl(null);
+      setCompressing(false);
+      if (ocrRunning) await cancelOcr();
       return;
     }
 
+    // Give the member an immediate preview while compression or its worker bundle loads.
+    // The previous implementation waited for compression before creating the object URL,
+    // leaving mobile users with an empty dropzone during the long 390px preparation delay.
+    setFile(selected);
+    setPreviewUrl(URL.createObjectURL(selected));
     setCompressing(true);
-    let compressed = selected;
-    try {
-      const imageCompression = (await import("browser-image-compression")).default;
-      compressed = await imageCompression(selected, {
-        maxSizeMB: COMPRESSED_TARGET_MB,
-        maxWidthOrHeight: MAX_DIMENSION,
-        useWebWorker: true,
-        fileType: selected.type,
-      });
-    } catch {
-      // Compression is best-effort — fall back to the original file if it fails.
-      compressed = selected;
-    } finally {
-      setCompressing(false);
-    }
+    if (ocrRunning) await cancelOcr();
+    if (!isCurrentSlipFileSelection(selectionId, fileSelectionIdRef.current)) return;
+
+    const compressed = await prepareSlipFileForUpload(
+      selected,
+      async (fileToCompress) => {
+        const imageCompression = (await import("browser-image-compression")).default;
+        return imageCompression(fileToCompress, {
+          maxSizeMB: COMPRESSED_TARGET_MB,
+          maxWidthOrHeight: MAX_DIMENSION,
+          useWebWorker: true,
+          fileType: fileToCompress.type,
+        });
+      },
+      () => isCurrentSlipFileSelection(selectionId, fileSelectionIdRef.current)
+    );
+    if (!compressed) return;
+    setCompressing(false);
 
     if (compressed.size > SLIP_MAX_SIZE_BYTES) {
-      setFile(null);
-      setPreviewUrl(null);
+      // Keep the selected image visible so the member can see which file failed.
+      // A persistent inline message explains why submit stays disabled after the toast fades.
+      setFile(compressed);
+      const message = `ไฟล์ใหญ่เกิน ${SLIP_MAX_SIZE_MB} MB กรุณาเลือกรูปที่เล็กกว่านี้`;
+      setFileSizeError(message);
       if (fileInputRef.current) fileInputRef.current.value = "";
-      showErrorToast(
-        `ไฟล์ใหญ่เกิน ${SLIP_MAX_SIZE_MB} MB กรุณาเลือกรูปที่เล็กกว่านี้`
-      );
+      showErrorToast(message);
       return;
     }
 
     setFile(compressed);
-    setPreviewUrl(URL.createObjectURL(compressed));
     runOcr(compressed);
   }
 
@@ -188,14 +203,17 @@ export function SlipUploadForm({
   }
 
   async function clearFile() {
-    if (ocrRunning) await cancelOcr();
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    const selectionId = ++fileSelectionIdRef.current;
     setFile(null);
+    setFileSizeError(null);
     setPreviewUrl(null);
+    setCompressing(false);
     setOcrFields(null);
     setOcrRawText(null);
     setOcrError(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
+    if (ocrRunning) await cancelOcr();
+    if (!isCurrentSlipFileSelection(selectionId, fileSelectionIdRef.current)) return;
   }
 
   async function submit() {
@@ -203,8 +221,11 @@ export function SlipUploadForm({
       showErrorToast("กรุณาแนบไฟล์สลิป");
       return;
     }
+    if (fileSizeError) return;
     const amount = Number.parseFloat(paidAmountBaht);
     if (!isValidPositiveAmountBaht(amount)) {
+      setAmountTouched(true);
+      setAmountSubmitAttempted(true);
       amountInputRef.current?.focus();
       return;
     }
@@ -260,7 +281,9 @@ export function SlipUploadForm({
   // *before* submit rather than letting the user discover it on their next statement.
   const enteredBaht = Number.parseFloat(paidAmountBaht);
   const amountIsValid = isValidPositiveAmountBaht(enteredBaht);
-  const amountError = amountIsValid ? null : INVALID_AMOUNT_MESSAGE;
+  const amountError = !amountIsValid && (amountTouched || amountSubmitAttempted)
+    ? INVALID_AMOUNT_MESSAGE
+    : null;
   const mismatchSatang =
     amountIsValid
       ? bahtToSatang(enteredBaht) - netAmountDueSatang
@@ -451,6 +474,12 @@ export function SlipUploadForm({
         )}
       </AnimatePresence>
 
+      {fileSizeError && (
+        <Alert variant="destructive">
+          <AlertDescription>{fileSizeError}</AlertDescription>
+        </Alert>
+      )}
+
       <div className="flex flex-col gap-2">
         <Label htmlFor="paid-amount">ยอดที่จ่ายจริง (฿)</Label>
         <Input
@@ -467,6 +496,7 @@ export function SlipUploadForm({
             setPaidAmountBaht(e.target.value);
             clearErrorToast();
           }}
+          onBlur={() => setAmountTouched(true)}
           aria-invalid={amountError !== null}
           aria-describedby={amountError ? "paid-amount-error paid-amount-hint" : "paid-amount-hint"}
           className="scroll-mt-32 font-money"
@@ -476,9 +506,27 @@ export function SlipUploadForm({
             {amountError}
           </p>
         )}
-        <p id="paid-amount-hint" className="text-caption text-subtle-foreground">
-          ยอดที่ต้องจ่าย <MoneyAmount satang={netAmountDueSatang} />
-        </p>
+        <div className="flex flex-col items-start gap-2">
+          <p id="paid-amount-hint" className="text-caption text-subtle-foreground">
+            ยอดที่ต้องจ่ายตามรายการ <MoneyAmount satang={netAmountDueSatang} />
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="min-h-11"
+            onClick={() => {
+              amountDirtyRef.current = true;
+              setAmountDirty(true);
+              setAmountTouched(true);
+              setAmountSubmitAttempted(false);
+              setPaidAmountBaht(String(satangToBaht(netAmountDueSatang)));
+              clearErrorToast();
+            }}
+          >
+            ใช้ยอดที่ต้องจ่าย <MoneyAmount satang={netAmountDueSatang} />
+          </Button>
+        </div>
         <AnimatePresence>
           {mismatchSatang !== 0 && (
             <m.p
@@ -506,7 +554,7 @@ export function SlipUploadForm({
         <Textarea id="note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
       </div>
 
-      <Button onClick={submit} size="lg" disabled={busy || !file || !amountIsValid}>
+      <Button onClick={submit} size="lg" disabled={busy || !file || fileSizeError !== null || !amountIsValid}>
         {succeeded ? (
           <>
             <CheckCircle2Icon aria-hidden />

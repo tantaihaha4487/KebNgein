@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
-import { ArrowLeftIcon, ExternalLinkIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowLeftIcon, ExternalLinkIcon } from "lucide-react";
 import { requireActiveMemberPage } from "@/lib/auth/page-session";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -231,7 +231,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
         <FadeIn delay={0.1}>
           <Card>
             <CardHeader>
-              <CardTitle>{isReplacingPendingSlip ? "แทนที่สลิปที่ส่งไปแล้ว" : "ช่องทางชำระเงิน"}</CardTitle>
+              <CardTitle>1 โอนเงิน</CardTitle>
               <CardDescription>สแกน QR หรือโอนผ่าน PromptPay แล้วแนบสลิปด้านล่าง</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
@@ -260,6 +260,15 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
                   qrDataUrl={qrDataUrl}
                 />
               )}
+              {canSubmitSlip && !isReplacingPendingSlip && (
+                <a
+                  href="#slip-upload-step"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-border px-4 text-body-sm font-medium text-foreground outline-none transition-colors hover:bg-secondary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25"
+                >
+                  <ArrowDownIcon className="size-4" aria-hidden />
+                  โอนแล้ว ไปแนบสลิป
+                </a>
+              )}
             </CardContent>
           </Card>
         </FadeIn>
@@ -267,9 +276,9 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
 
       {canSubmitSlip && !isReplacingPendingSlip && (
         <FadeIn delay={0.15}>
-          <Card>
+          <Card id="slip-upload-step" className="scroll-mt-32">
             <CardHeader>
-              <CardTitle>แนบสลิปโอนเงิน</CardTitle>
+              <CardTitle>2 แนบสลิปโอนเงิน</CardTitle>
               <CardDescription>ระบบจะช่วยอ่านข้อมูลจากสลิปให้อัตโนมัติ แต่กรุณากรอกยอดที่จ่ายเองให้ถูกต้อง</CardDescription>
             </CardHeader>
             <CardContent>

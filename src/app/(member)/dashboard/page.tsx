@@ -130,6 +130,8 @@ export default async function MemberDashboardPage() {
                 </p>
               </div>
 
+              <BalanceSummary balanceSatang={balanceSatang} currentDuesSatang={totalOwedSatang} />
+
               <section className="flex flex-col gap-3" aria-labelledby="actionable-payments-heading">
                 <div className="flex flex-col gap-1">
                   <h2 id="actionable-payments-heading" className="font-heading text-h4 text-foreground">รายการที่ต้องจ่าย</h2>
@@ -144,7 +146,6 @@ export default async function MemberDashboardPage() {
                 </StaggerList>
               </section>
 
-              <BalanceSummary balanceSatang={balanceSatang} />
             </CardContent>
           </Card>
         </FadeIn>
@@ -331,14 +332,24 @@ export default async function MemberDashboardPage() {
   );
 }
 
-function BalanceSummary({ balanceSatang }: { balanceSatang: number }) {
+function BalanceSummary({
+  balanceSatang,
+  currentDuesSatang,
+}: {
+  balanceSatang: number;
+  currentDuesSatang?: number;
+}) {
   const isDebt = balanceSatang < 0;
   const hasCredit = balanceSatang > 0;
-  const label = isDebt ? "ยอดค้างที่ยังไม่รวมในรายการที่เปิดอยู่" : hasCredit ? "เครดิตคงเหลือ" : "ยอดคงเหลือ";
+  const label = isDebt ? "ยอดค้างยกไป" : hasCredit ? "เครดิตคงเหลือ" : "ยอดคงเหลือ";
   const explanation = isDebt
-    ? "ยอดนี้ยังไม่รวมในรายการด้านบน และจะถูกรวมเข้าในยอดของรายการเก็บเงินครั้งถัดไป"
+    ? currentDuesSatang == null
+      ? "ยอดนี้ยังไม่รวมในรายการที่เปิดอยู่ และจะถูกรวมเพิ่มในรายการเก็บเงินครั้งถัดไป"
+      : <>ยอดนี้ยังไม่รวมในยอดรายการที่เปิดอยู่ <MoneyAmount satang={currentDuesSatang} /> และจะรวมเพิ่มในรายการเก็บเงินครั้งถัดไป</>
     : hasCredit
-      ? "เครดิตนี้ยังไม่ถูกหักจากรายการด้านบน เลือกใช้กับรายการที่เปิดอยู่ได้ในหน้ารายการชำระ"
+      ? currentDuesSatang == null
+        ? "เครดิตนี้ยังไม่ถูกหักจากรายการที่เปิดอยู่ เลือกใช้กับรายการที่เปิดอยู่ได้ในหน้ารายการชำระ"
+        : <>เครดิตนี้ยังไม่ถูกหักจากยอดรายการที่เปิดอยู่ <MoneyAmount satang={currentDuesSatang} /> เลือกใช้กับรายการได้ในหน้าชำระเงิน</>
       : "ตอนนี้ไม่มีเครดิตหรือยอดค้างคงเหลือ";
 
   return (
@@ -386,8 +397,17 @@ function PaymentRow({
             {row.collectionStatus === "cancelled"
               ? <CollectionStatusBadge status="cancelled" />
               : <PaymentStatusBadge status={row.status} dueDate={row.dueDate} />}
+            <span className="inline-flex items-center gap-1 text-caption font-medium text-accent">
+              {row.collectionStatus === "cancelled"
+                ? "ดูรายการ"
+                : row.status === "unpaid"
+                  ? "ชำระเงิน"
+                  : row.status === "rejected"
+                    ? "ส่งสลิปใหม่"
+                    : "ดูสถานะ"}
+              <ChevronRightIcon className="size-3.5" aria-hidden />
+            </span>
           </span>
-          <ChevronRightIcon className="size-4 text-subtle-foreground" aria-hidden />
         </span>
       </Link>
     </Pressable>

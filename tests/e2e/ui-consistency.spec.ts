@@ -42,6 +42,11 @@ test("member navigation connects personal payments and the shared fund", async (
     await nav.getByRole("link", { name: "ยอดเงินกลาง" }).click();
   }
   await expect(page).toHaveURL(/\/balance$/);
+  const trendChart = page.locator("[data-member-balance-chart]");
+  const balancePanel = trendChart.getByRole("tabpanel").first();
+  await balancePanel.focus();
+  await expect(balancePanel).toBeFocused();
+  expect(await trendChart.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe("none");
   await page.getByRole("link", { name: "KebNgein", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 });
