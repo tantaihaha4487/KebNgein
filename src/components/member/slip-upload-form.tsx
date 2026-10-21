@@ -482,6 +482,9 @@ export function SlipUploadForm({
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="paid-amount">ยอดที่จ่ายจริง (฿)</Label>
+        <p id="paid-amount-review-hint" className="text-caption text-subtle-foreground">
+          ส่งสลิปแล้วรอแอดมินตรวจ เมื่ออนุมัติแล้ว ยอดขาดจะลดเครดิตหรือเพิ่มยอดค้าง ส่วนยอดเกินจะลดยอดค้างหรือเพิ่มเครดิต
+        </p>
         <Input
           ref={amountInputRef}
           id="paid-amount"
@@ -499,7 +502,9 @@ export function SlipUploadForm({
           }}
           onBlur={() => setAmountTouched(true)}
           aria-invalid={amountError !== null}
-          aria-describedby={amountError ? "paid-amount-error paid-amount-hint" : "paid-amount-hint"}
+          aria-describedby={amountError
+            ? "paid-amount-error paid-amount-hint paid-amount-review-hint"
+            : "paid-amount-hint paid-amount-review-hint"}
           className="scroll-mt-32 font-money"
         />
         {amountError && (
@@ -540,9 +545,9 @@ export function SlipUploadForm({
               <TriangleAlertIcon className="mt-px size-3.5 shrink-0" aria-hidden />
               <span>
                 {mismatchSatang > 0 ? (
-                  <>จ่ายเกิน <MoneyAmount satang={mismatchSatang} /> — ส่วนต่างจะถูกเก็บเป็นเครดิตในบัญชีของคุณ</>
+                  <>จ่ายเกิน <MoneyAmount satang={mismatchSatang} /> — ส่วนต่างจะลดยอดค้างเดิมหรือเพิ่มเครดิต</>
                 ) : (
-                  <>จ่ายขาด <MoneyAmount satang={Math.abs(mismatchSatang)} /> — ส่วนต่างจะถูกบันทึกเป็นยอดค้าง</>
+                  <>จ่ายขาด <MoneyAmount satang={Math.abs(mismatchSatang)} /> — ส่วนต่างจะลดเครดิตหรือเพิ่มยอดค้าง</>
                 )}
               </span>
             </m.p>

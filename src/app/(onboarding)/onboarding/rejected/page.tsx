@@ -49,6 +49,10 @@ export default async function OnboardingRejectedPage({
           <form action="/api/onboarding/student-id" method="POST" className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="studentId">กรอกรหัสนักศึกษาใหม่อีกครั้ง</Label>
+              <p id="student-id-guidance" className="rounded-md border border-warning/40 bg-warning/[0.08] p-3 text-caption text-warning-foreground">
+                ตรวจว่าพิมพ์รหัสครบ 11 หลักและเลข 2 หลักแรกตรงกับรุ่น สาเหตุที่พบบ่อยคือพิมพ์ผิดหรือรหัสไม่ตรงรุ่น
+                หากรหัสถูกต้องแล้ว โปรดติดต่อผู้ดูแลรุ่นผ่านช่องทางที่คุณใช้อยู่
+              </p>
               <Input
                 id="studentId"
                 name="studentId"
@@ -57,11 +61,13 @@ export default async function OnboardingRejectedPage({
                 maxLength={STUDENT_ID_LENGTH}
                 placeholder="เช่น 65123456789"
                 defaultValue={fields?.submittedStudentId ?? ""}
+                aria-describedby={error === "invalid" ? "student-id-guidance invalid-student-id-error" : "student-id-guidance"}
                 aria-invalid={error === "invalid"}
+                className="border-warning/60 focus-visible:ring-warning/30"
                 required
               />
               {error === "invalid" && (
-                <p role="alert" className="text-caption text-destructive">
+                <p id="invalid-student-id-error" role="alert" className="text-caption text-destructive">
                   {SAFE_ERROR_MESSAGES_TH.invalidStudentId}
                 </p>
               )}

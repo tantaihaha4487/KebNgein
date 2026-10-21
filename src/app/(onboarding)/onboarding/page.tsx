@@ -44,21 +44,21 @@ export default async function PdpaConsentPage() {
               <li>คุณยังไม่ต้องยินยอมจนกว่าจะพร้อม ส่วนระยะเวลาเก็บ ช่องทางติดต่อ และวิธีขอลบหรือส่งออกข้อมูลยังไม่ระบุ โปรดสอบถามผู้ดูแลก่อน</li>
             </ul>
           </section>
-          <div
-            role="region"
-            aria-label="ข้อความแจ้งการเก็บและใช้ข้อมูลส่วนบุคคล"
-            tabIndex={0}
-            className="max-h-56 overflow-y-auto rounded-md border border-border bg-secondary/50 p-4"
-          >
-            <p className="whitespace-pre-line text-body-sm text-muted-foreground">
-              {PDPA_CONSENT_TEXT_TH}
-            </p>
-          </div>
           <details className="rounded-md border border-border px-4 py-2 open:bg-secondary/40">
             <summary className="min-h-11 cursor-pointer py-2 text-body-sm font-medium text-foreground outline-none focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
-              อ่านรายละเอียดข้อมูลและหัวข้อที่ยังไม่ได้ระบุ
+              อ่านฉบับเต็ม
             </summary>
             <div className="flex flex-col gap-3 pb-3 text-body-sm text-muted-foreground">
+              <div
+                role="region"
+                aria-label="ข้อความแจ้งการเก็บและใช้ข้อมูลส่วนบุคคล"
+                tabIndex={0}
+                className="max-h-56 overflow-y-auto rounded-md border border-border bg-secondary/50 p-4"
+              >
+                <p className="whitespace-pre-line">
+                  {PDPA_CONSENT_TEXT_TH}
+                </p>
+              </div>
               <p>
                 ระบบใช้ข้อมูลบัญชี Google อีเมล ชื่อ รหัสนักศึกษา รายการเก็บเงิน สถานะชำระเงิน และสลิป
                 เพื่อยืนยันตัวตน ติดตามการชำระ ตรวจสอบหลักฐาน และจัดทำรายงาน โดยผู้ดูแลระบบ

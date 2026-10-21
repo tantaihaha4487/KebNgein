@@ -22,6 +22,7 @@ test.describe("onboarding", () => {
   test("PDPA consent unlocks the student ID step", async ({ page, context }) => {
     const email = `e2e-pdpa-${randomUUID()}@ubu.ac.th`;
     await loginAs(context, { email, name: "E2E Pdpa", status: "onboarding" });
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/onboarding");
 
     const accountEmail = page.getByText(email, { exact: true });
@@ -34,17 +35,26 @@ test.describe("onboarding", () => {
     await expect(consentSummary).toContainText("ติดตามการชำระ ตรวจสลิป และจัดทำรายงาน");
     await expect(consentSummary).toContainText("วิธีขอลบหรือส่งออกข้อมูลยังไม่ระบุ");
 
+    const consentCheckbox = page.getByRole("checkbox", {
+      name: "ฉันรับทราบและยินยอมให้ระบบจัดเก็บและใช้ข้อมูลตามที่ระบุข้างต้น",
+    });
+    const continueButton = page.getByRole("button", { name: "ยินยอมและดำเนินการต่อ" });
+    await expect(consentCheckbox).toBeInViewport();
+    await expect(continueButton).toBeInViewport();
+
+    const fullTextDisclosure = page.getByText("อ่านฉบับเต็ม", { exact: true });
     const consentRegion = page.getByRole("region", { name: "ข้อความแจ้งการเก็บและใช้ข้อมูลส่วนบุคคล" });
+    await expect(fullTextDisclosure).toBeVisible();
+    await expect(consentRegion).not.toBeVisible();
     await expect(consentRegion).toHaveAttribute("tabindex", "0");
-    await page.keyboard.press("Tab");
+    await fullTextDisclosure.focus();
+    await page.keyboard.press("Enter");
+    await expect(consentRegion).toBeVisible();
     await page.keyboard.press("Tab");
     await expect(consentRegion).toBeFocused();
     await expect(consentRegion).toHaveCSS("outline-style", "solid");
     await expect(consentRegion).toHaveCSS("outline-width", "3px");
 
-    const consentCheckbox = page.getByRole("checkbox", {
-      name: "ฉันรับทราบและยินยอมให้ระบบจัดเก็บและใช้ข้อมูลตามที่ระบุข้างต้น",
-    });
     const consentLabel = consentCheckbox.locator("xpath=..");
     expect((await consentLabel.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     const checkboxBox = await consentCheckbox.boundingBox();
@@ -67,6 +77,8 @@ test.describe("onboarding", () => {
         await page.goto("/onboarding/pending");
         const refreshButton = page.getByRole("button", { name: "ตรวจสอบสถานะอีกครั้ง" });
         await expect(refreshButton).toBeEnabled();
+        await expect(page.getByText(/ผู้ดูแลระบบจะตรวจสอบรหัสนักศึกษาและคำขอของคุณ/)).toBeVisible();
+        await expect(page.getByText(/ไม่มีอีเมลแจ้งผลอัตโนมัติ/)).toBeVisible();
         let postCount = 0;
         await page.route("**/api/auth/session*", async (route) => {
           if (route.request().method() !== "POST") {
@@ -203,6 +215,12 @@ test.describe("onboarding", () => {
     await page.getByRole("button", { name: "ตรวจสอบสถานะอีกครั้ง" }).click();
     await expect(page).toHaveURL(/\/onboarding\/rejected$/);
     await expect(page.getByText(reason)).toBeVisible();
+    const rejectedStudentId = page.getByLabel("กรอกรหัสนักศึกษาใหม่อีกครั้ง");
+    await expect(rejectedStudentId).toHaveValue(studentId);
+    await expect(rejectedStudentId).toHaveAttribute("aria-describedby", "student-id-guidance");
+    await expect(rejectedStudentId).toHaveClass(/border-warning\/60/);
+    await expect(page.getByText(/สาเหตุที่พบบ่อยคือพิมพ์ผิดหรือรหัสไม่ตรงรุ่น/)).toBeVisible();
+    await expect(page.getByText(/หากรหัสถูกต้องแล้ว โปรดติดต่อผู้ดูแลรุ่นผ่านช่องทางที่คุณใช้อยู่/)).toBeVisible();
 
     // Retry: resubmitting a fresh (unseeded) student ID should send them back to pending.
     const retryStudentId = randomStudentId();

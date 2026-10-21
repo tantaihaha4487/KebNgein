@@ -32,8 +32,8 @@ export default async function OnboardingPendingPage() {
 
           <CardTitle as="h1">รอแอดมินตรวจสอบ</CardTitle>
           <CardDescription>
-            บัญชีของคุณอยู่ระหว่างรอแอดมินตรวจสอบและอนุมัติ กรุณารอการติดต่อกลับ
-            หรือกดตรวจสอบสถานะอีกครั้งภายหลัง
+            ผู้ดูแลระบบจะตรวจสอบรหัสนักศึกษาและคำขอของคุณ กลับมากดปุ่มนี้เพื่อเช็กผลและเข้าใช้งานต่อได้
+            โดยระบบไม่มีอีเมลแจ้งผลอัตโนมัติ
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
