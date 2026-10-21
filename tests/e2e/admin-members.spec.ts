@@ -4,7 +4,7 @@ import { loginAs } from "./helpers/login";
 import { visibleRecord } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteMockUser } from "./helpers/billing";
-import { randomTestCohortCode, randomTestStudentId } from "./helpers/db";
+import { createRandomTestCohort, randomTestStudentId } from "./helpers/db";
 
 function randomStudentId(): string {
   return randomTestStudentId();
@@ -124,7 +124,7 @@ test.describe("admin members — phone roster", () => {
   test("keeps search reachable and prioritizes member name, student ID, and role", async ({ page, context }) => {
     test.setTimeout(90_000);
     const adminEmail = `e2e-members-roster-admin-${randomUUID()}@ubu.ac.th`;
-    const cohortCode = randomTestCohortCode();
+    const cohortCode = (await createRandomTestCohort()).cohortCode;
     const members = Array.from({ length: 8 }, (_, index) => ({
       email: `e2e-members-roster-${index}-${randomUUID()}@ubu.ac.th`,
       name: `E2E Member Roster ${index + 1}`,
@@ -388,7 +388,7 @@ test.describe("admin members search", () => {
 
       await searchFor(`no-member-${randomUUID()}`);
       await expect(page.getByText("ไม่พบสมาชิกที่ตรงกับคำค้น", { exact: true })).toBeVisible();
-      await page.getByRole("link", { name: "ล้างคำค้น" }).click();
+      await page.getByRole("search").getByRole("link", { name: "ล้างคำค้น" }).click();
       await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBeNull();
       await expect(visibleRecord(page, memberEmail)).toBeVisible();
 

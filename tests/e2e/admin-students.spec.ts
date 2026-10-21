@@ -4,7 +4,7 @@ import { loginAs } from "./helpers/login";
 import { visibleRecord } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteMockUser } from "./helpers/billing";
-import { connectE2eDb, ensureTestCohortForStudentId, randomTestCohortCode, randomTestStudentId } from "./helpers/db";
+import { connectE2eDb, createRandomTestCohort, ensureTestCohortForStudentId, randomTestStudentId } from "./helpers/db";
 import { StudentRecordModel } from "@/lib/db/models";
 
 function randomStudentId(): string {
@@ -20,7 +20,7 @@ async function loginAsAdmin(context: import("@playwright/test").BrowserContext):
 test.describe("admin student records", () => {
   test("cohort roster search stays reachable while browsing a long phone list", async ({ page, context }) => {
     const adminEmail = `e2e-cohort-roster-admin-${randomUUID()}@ubu.ac.th`;
-    const cohortCode = randomTestCohortCode();
+    const cohortCode = (await createRandomTestCohort()).cohortCode;
     const studentIds = Array.from({ length: 8 }, () => randomTestStudentId(cohortCode));
     const targetStudentId = studentIds[3];
 
@@ -244,7 +244,8 @@ test.describe("admin student records", () => {
       await page.goto(`/admin/${studentId.slice(0, 2)}/students`);
       const row = visibleRecord(page, studentId);
       await expect(row).toContainText("E2E Read Only Student");
-      await expect(page.locator("main").getByRole("button")).toHaveCount(0);
+      await expect(page.getByRole("search").getByRole("button", { name: "ค้นหา" })).toBeVisible();
+      await expect(page.locator("main").getByRole("button")).toHaveCount(1);
     } finally {
       await deleteStudentRecord(studentId);
       await deleteMockUser(adminEmail);

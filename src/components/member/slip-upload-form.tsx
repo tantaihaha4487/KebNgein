@@ -493,6 +493,7 @@ export function SlipUploadForm({
           onChange={(e) => {
             amountDirtyRef.current = true;
             setAmountDirty(true);
+            setAmountTouched(true);
             setPaidAmountBaht(e.target.value);
             clearErrorToast();
           }}

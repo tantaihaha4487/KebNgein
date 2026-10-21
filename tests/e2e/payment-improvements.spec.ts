@@ -230,8 +230,10 @@ test.describe("payment workflow improvements", () => {
         await expect(page.getByRole("heading", { name: "ยอดที่ต้องจ่ายตอนนี้" })).toBeVisible({ timeout: 20_000 });
         await expect(page.getByText("ยอดรวมในรายการที่เปิดอยู่", { exact: true })).toBeVisible();
         await expect(page.getByText("ยอดเงินส่วนตัวของคุณ", { exact: true })).toBeVisible();
-        await expect(page.getByText("ยอดค้างที่ยังไม่รวมในรายการที่เปิดอยู่", { exact: true })).toBeVisible();
-        await expect(page.getByText("ยอดนี้ยังไม่รวมในรายการด้านบน และจะถูกรวมเข้าในยอดของรายการเก็บเงินครั้งถัดไป")).toBeVisible();
+        await expect(page.getByText("ยอดค้างยกไป", { exact: true })).toBeVisible();
+        const carriedDebtExplanation = page.getByText(/ยอดนี้ยังไม่รวมในยอดรายการที่เปิดอยู่/);
+        await expect(carriedDebtExplanation).toBeVisible();
+        await expect(carriedDebtExplanation).toContainText("และจะรวมเพิ่มในรายการเก็บเงินครั้งถัดไป");
         await expect(page.getByRole("heading", { name: `กองกลางของรุ่น ${isolatedCohort.cohortCode}` })).toBeVisible();
         await expect(page.getByText("เงินส่วนรวมของสมาชิกในรุ่นนี้ ไม่ใช่ยอดคงเหลือส่วนตัวของคุณ")).toBeVisible();
         await expect(page.getByText(/฿\s*80\.00/).first()).toBeVisible();
@@ -274,7 +276,9 @@ test.describe("payment workflow improvements", () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto("/dashboard", { waitUntil: "commit" });
       await expect(page.getByText("เครดิตคงเหลือ", { exact: true })).toBeVisible();
-      await expect(page.getByText("เครดิตนี้ยังไม่ถูกหักจากรายการด้านบน เลือกใช้กับรายการที่เปิดอยู่ได้ในหน้ารายการชำระ")).toBeVisible();
+      const creditExplanation = page.getByText(/เครดิตนี้ยังไม่ถูกหักจากยอดรายการที่เปิดอยู่/);
+      await expect(creditExplanation).toBeVisible();
+      await expect(creditExplanation).toContainText("เลือกใช้กับรายการได้ในหน้าชำระเงิน");
       await UserModel.updateOne({ _id: member!._id }, { $set: { balanceSatang: -15000 } });
 
       await page.setViewportSize({ width: 390, height: 844 });

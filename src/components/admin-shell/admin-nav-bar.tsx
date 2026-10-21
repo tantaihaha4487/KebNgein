@@ -92,12 +92,12 @@ export function AdminNavBar({
         {showMobilePrimary && mobilePrimaryItem && (
           <Link
             href={mobilePrimaryItem.href}
-            className={buttonVariants({ variant: "outline", className: "h-auto min-h-11 w-full min-w-0 justify-between whitespace-normal px-3 py-2" })}
+            className={buttonVariants({ variant: "outline", className: "h-auto min-h-11 w-full min-w-0 justify-between gap-2 whitespace-nowrap px-3 py-2" })}
           >
-            <span className="min-w-0 whitespace-normal break-words text-left leading-tight">{mobilePrimaryItem.label}</span>
+            <span className="min-w-0 flex-1 truncate whitespace-nowrap text-left">{mobilePrimaryItem.label}</span>
             {Boolean(mobilePrimaryItem.badge && mobilePrimaryItem.badge > 0) && (
               <>
-                <Badge variant="warning">{mobilePrimaryItem.badge!.toLocaleString("th-TH")}</Badge>
+                <Badge variant="warning" className="shrink-0">{mobilePrimaryItem.badge!.toLocaleString("th-TH")}</Badge>
                 <span className="sr-only">{mobilePrimaryItem.badgeLabel ?? "รายการรอดำเนินการ"}</span>
               </>
             )}

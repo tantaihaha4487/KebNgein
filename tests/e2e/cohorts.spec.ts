@@ -25,6 +25,10 @@ function futureDateIso(): string {
   return new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 async function createMember(cohortCode: string, name: string) {
   const email = `e2e-cohort-member-${randomUUID()}@ubu.ac.th`;
   const studentId = randomTestStudentId(cohortCode);
@@ -144,8 +148,8 @@ test.describe("multi-cohort authorization and workflows", () => {
       const progressLink = progressCard.locator("a").filter({ hasText: title });
       await expect(progressLink).toBeVisible();
       const visibleProgressLabel = (await progressLink.innerText()).replace(/\s+/g, " ").trim();
-      const progressAccessibleName = await progressLink.getAttribute("aria-label");
-      expect(progressAccessibleName?.startsWith(visibleProgressLabel)).toBe(true);
+      const visibleLabelPattern = new RegExp(`^${escapeRegExp(visibleProgressLabel)}`);
+      await expect(progressLink).toHaveAccessibleName(visibleLabelPattern);
 
       for (const cohort of [cohortA, cohortB]) {
         await page.goto(`/admin/${cohort.cohortCode}/collections`);
@@ -275,7 +279,11 @@ test.describe("multi-cohort authorization and workflows", () => {
       await page.getByRole("button", { name: "ยืนยันรหัสนักศึกษา" }).click();
 
       await expect(page).toHaveURL(/\/onboarding\/cohort-closed$/);
-      await expect(page.getByText(/รุ่นนี้ปิดการใช้งานแล้ว/)).toBeVisible();
+      const closedCohortMessage = page
+        .getByRole("main")
+        .locator('[data-slot="card-description"]:visible')
+        .filter({ hasText: /รุ่นนี้ปิดการใช้งานแล้ว/ });
+      await expect(closedCohortMessage).toHaveText("รุ่นนี้ปิดการใช้งานแล้ว กรุณาติดต่อแอดมิน");
       await connectE2eDb();
       const user = await UserModel.findOne({ email }).lean();
       const record = await StudentRecordModel.findOne({ studentId }).lean();
