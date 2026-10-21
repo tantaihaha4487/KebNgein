@@ -16,6 +16,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { rewriteCohortSwitchPath } from "@/components/nav/cohort-switcher-path";
 
+const COHORT_MENU_ITEM_FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+
 export type CohortSwitcherOption = {
   cohortCode: string;
   label: string;
@@ -41,7 +43,6 @@ export function CohortSwitcher({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={<Button variant="outline" className="min-h-11 min-w-0 gap-2 px-2 sm:px-3" />}
-        aria-label={`เลือกรุ่นเรียน ปัจจุบัน ${currentLabel}`}
       >
         {currentCohort ? (
           <CohortMonogram code={currentCohort.cohortCode} status={currentCohort.status} size="sm" />
@@ -54,14 +55,16 @@ export function CohortSwitcher({
           {currentLabel}
           {currentCohort?.status === "archived" && <span className="text-subtle-foreground"> · เก็บถาวร</span>}
         </span>
+        {currentCohort && <span className="sr-only sm:hidden">{currentLabel}</span>}
         {!currentCohort && <span className="text-body-sm font-medium sm:hidden">ทุกรุ่น</span>}
+        <span className="sr-only">เปิดเมนูเลือกรุ่น</span>
         <ChevronDownIcon aria-hidden className="size-4 shrink-0 text-subtle-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-72 max-w-[calc(100vw-2rem)]">
         <DropdownMenuItem
           render={<Link href="/admin" />}
           aria-current={currentCode === null ? "page" : undefined}
-          className="min-h-11 px-3 text-body-sm"
+          className={`min-h-11 px-3 text-body-sm ${COHORT_MENU_ITEM_FOCUS}`}
         >
           ทุกรุ่น
         </DropdownMenuItem>
@@ -75,7 +78,7 @@ export function CohortSwitcher({
                   key={cohort.cohortCode}
                   render={<Link href={rewriteCohortSwitchPath(pathname, cohort.cohortCode)} />}
                   aria-current={cohort.cohortCode === currentCode ? "page" : undefined}
-                  className="min-h-11 gap-2 px-3 text-body-sm"
+                  className={`min-h-11 gap-2 px-3 text-body-sm ${COHORT_MENU_ITEM_FOCUS}`}
                 >
                   <CohortMonogram code={cohort.cohortCode} status={cohort.status} size="sm" />
                   <span className="min-w-0 truncate">{cohort.label}</span>
@@ -94,7 +97,7 @@ export function CohortSwitcher({
                   key={cohort.cohortCode}
                   render={<Link href={rewriteCohortSwitchPath(pathname, cohort.cohortCode)} />}
                   aria-current={cohort.cohortCode === currentCode ? "page" : undefined}
-                  className="min-h-11 gap-2 px-3 text-body-sm text-subtle-foreground"
+                  className={`min-h-11 gap-2 px-3 text-body-sm text-subtle-foreground ${COHORT_MENU_ITEM_FOCUS}`}
                 >
                   <CohortMonogram code={cohort.cohortCode} status={cohort.status} size="sm" />
                   <span className="min-w-0 truncate">{cohort.label}</span>

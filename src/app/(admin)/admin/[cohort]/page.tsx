@@ -198,11 +198,10 @@ export default async function AdminDashboardPage({
                 <Link
                   key={tile.label}
                   href={tile.href}
-                  aria-label={`${tile.label} ${tile.count.toLocaleString("th-TH")} รายการ`}
                   className="min-h-11 inline-flex items-center gap-1 text-accent underline-offset-4 hover:underline"
                 >
                   <span>{tile.label}</span>
-                  <span aria-hidden="true" className="font-money tabular-nums">{tile.count.toLocaleString("th-TH")}</span>
+                  <span className="font-money tabular-nums">{tile.count.toLocaleString("th-TH")}</span>
                 </Link>
               ))}
             </div>

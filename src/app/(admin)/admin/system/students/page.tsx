@@ -13,6 +13,7 @@ import { DataPanel } from "@/components/admin-ui/data-panel";
 import { RowCard, RowCardList } from "@/components/admin-ui/responsive-rows";
 import { CohortName } from "@/components/admin-ui/cohort-name";
 import { AdminDataTable } from "@/components/admin-ui/admin-data-table";
+import { AdminPagination } from "@/components/admin-ui/admin-pagination";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StudentRecordStatusBadge } from "@/components/ui/status-badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -35,13 +36,21 @@ function firstSearchValue(value?: string | string[]): string {
   return (Array.isArray(value) ? value[0] : value)?.trim().slice(0, 100) ?? "";
 }
 
+function firstPageValue(value?: string | string[]): number {
+  const parsed = Number.parseInt(Array.isArray(value) ? value[0] ?? "" : value ?? "", 10);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : 1;
+}
+
+const STUDENTS_PAGE_SIZE = 20;
+
 export default async function SystemStudentsPage({ searchParams }: {
-  searchParams: Promise<{ cohort?: string | string[]; error?: string | string[]; q?: string | string[] }>;
+  searchParams: Promise<{ cohort?: string | string[]; error?: string | string[]; page?: string | string[]; q?: string | string[] }>;
 }) {
   await requireSuperAdminPage();
   const query = await searchParams;
   const filterCode = Array.isArray(query.cohort) ? query.cohort[0] : query.cohort ?? "";
   const searchQuery = firstSearchValue(query.q);
+  const requestedPage = firstPageValue(query.page);
   const searchRegex = searchQuery ? new RegExp(escapeRegExp(searchQuery), "i") : null;
   await dbConnect();
   const [cohorts, settings] = await Promise.all([
@@ -72,9 +81,16 @@ export default async function SystemStudentsPage({ searchParams }: {
         ],
       }
     : recordFilter;
+  const matchingRecordCount = await StudentRecordModel.countDocuments(searchRecordFilter);
+  const pageCount = Math.max(1, Math.ceil(matchingRecordCount / STUDENTS_PAGE_SIZE));
+  const currentPage = Math.min(requestedPage, pageCount);
   const [records, activeUnlinkedUsers, available] = await Promise.all([
     StudentRecordModel.find(searchRecordFilter)
-      .sort({ studentId: 1 }).populate("linkedUserId", "name email").lean(),
+      .sort({ studentId: 1 })
+      .skip((currentPage - 1) * STUDENTS_PAGE_SIZE)
+      .limit(STUDENTS_PAGE_SIZE)
+      .populate("linkedUserId", "name email")
+      .lean(),
     UserModel.find({ status: "active", studentRecordId: null }).select("name email").sort({ email: 1 }).lean(),
     StudentRecordModel.find({ status: "available" }).select("studentId fullName rosterEmail").sort({ studentId: 1 }).lean(),
   ]);
@@ -139,9 +155,9 @@ export default async function SystemStudentsPage({ searchParams }: {
 
       <DataPanel
         title={rosterTitle}
-        count={records.length}
+        count={matchingRecordCount}
         description={searchQuery
-          ? `ผลการค้นหา “${searchQuery}” · พบ ${records.length.toLocaleString("th-TH")} จาก ${totalRecordCount.toLocaleString("th-TH")} ระเบียน`
+          ? `ผลการค้นหา “${searchQuery}” · พบ ${matchingRecordCount.toLocaleString("th-TH")} จาก ${totalRecordCount.toLocaleString("th-TH")} ระเบียน`
           : "การย้ายรุ่นจะเปลี่ยนรุ่นของระเบียนและสมาชิก โดยเก็บประวัติเดิมไว้กับรุ่นที่เกิดรายการ"}
         toolbar={(
           <div className="flex flex-col gap-3">
@@ -163,7 +179,7 @@ export default async function SystemStudentsPage({ searchParams }: {
               </div>
             </form>
             {filterCode && !selectedCohort && <Badge variant="destructive" className="w-fit">ไม่พบรุ่น {filterCode}</Badge>}
-            <p role="status" aria-live="polite" className="text-caption text-subtle-foreground">พบ {records.length.toLocaleString("th-TH")} จาก {totalRecordCount.toLocaleString("th-TH")} ระเบียน</p>
+            <p role="status" aria-live="polite" className="text-caption text-subtle-foreground">พบ {matchingRecordCount.toLocaleString("th-TH")} จาก {totalRecordCount.toLocaleString("th-TH")} ระเบียน</p>
           </div>
         )}
         footer={activeUnlinkedUsers.length === 0 ? <span className="inline-flex items-center gap-2 text-caption text-success-foreground"><CircleCheckIcon className="size-4" aria-hidden />ไม่มีบัญชีที่รอเชื่อม</span> : undefined}
@@ -180,15 +196,15 @@ export default async function SystemStudentsPage({ searchParams }: {
         ) : (
           <>
             <div className="hidden @4xl/page:block">
-              <AdminDataTable label={searchQuery ? "ตารางผลการค้นหารายชื่อนักศึกษา" : "ตารางรายชื่อนักศึกษา"}>
+              <AdminDataTable label={searchQuery ? "ตารางผลการค้นหารายชื่อนักศึกษา" : "ตารางรายชื่อนักศึกษา"} className="table-fixed">
                 <TableHeader>
                   <TableRow>
-                    <TableHead>รหัสนักศึกษา</TableHead>
-                    <TableHead>ชื่อ-นามสกุล</TableHead>
-                    <TableHead>รุ่น</TableHead>
-                    <TableHead>สถานะ</TableHead>
-                    <TableHead>บัญชีที่เชื่อม</TableHead>
-                    <TableHead className="text-right">จัดการ</TableHead>
+                    <TableHead className="w-[11%]">รหัสนักศึกษา</TableHead>
+                    <TableHead className="w-[21%]">ชื่อ-นามสกุล</TableHead>
+                    <TableHead className="w-[10%]">รุ่น</TableHead>
+                    <TableHead className="w-[11%]">สถานะ</TableHead>
+                    <TableHead className="w-[19%]">บัญชีที่เชื่อม</TableHead>
+                    <TableHead className="w-[28%] text-right">จัดการ</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -200,15 +216,15 @@ export default async function SystemStudentsPage({ searchParams }: {
                     return (
                       <TableRow key={id}>
                         <TableCell className="whitespace-nowrap font-mono text-body-sm">{student.studentId}</TableCell>
-                        <TableCell>
-                          <span className="block font-medium">{student.fullName}</span>
-                          <span className="block text-caption text-subtle-foreground">{student.nickname ? `ชื่อเล่น ${student.nickname} · ` : ""}{student.rosterEmail ?? "ไม่มีอีเมลในระเบียน"}</span>
+                        <TableCell className="min-w-0 whitespace-normal">
+                          <span className="block break-words font-medium">{student.fullName}</span>
+                          <span className="block break-words text-caption text-subtle-foreground">{student.nickname ? `ชื่อเล่น ${student.nickname} · ` : ""}{student.rosterEmail ?? "ไม่มีอีเมลในระเบียน"}</span>
                         </TableCell>
                         <TableCell className="whitespace-normal">{cohort ? <CohortName cohort={cohort} currentAcademicYear={settings.currentAcademicYear} showMonogram={false} /> : "—"}</TableCell>
                         <TableCell><StudentRecordStatusBadge status={status} /></TableCell>
-                        <TableCell>{linkedUser ? <span className="text-body-sm">{linkedUser.name}<span className="block text-caption text-subtle-foreground">{linkedUser.email}</span></span> : <span className="text-subtle-foreground">—</span>}</TableCell>
-                        <TableCell>
-                          <div className="flex min-w-56 flex-wrap justify-end gap-2">
+                        <TableCell className="min-w-0 whitespace-normal">{linkedUser ? <span className="block break-words text-body-sm">{linkedUser.name}<span className="block break-all text-caption text-subtle-foreground">{linkedUser.email}</span></span> : <span className="text-subtle-foreground">—</span>}</TableCell>
+                        <TableCell className="w-[28%] min-w-0">
+                          <div className="flex min-w-0 flex-wrap justify-end gap-2">
                             <EditStudentDialog studentRecordId={id} studentId={student.studentId} fullName={student.fullName} nickname={student.nickname ?? null} rosterEmail={student.rosterEmail ?? null} status={status} />
                             <ToggleStudentStatusDialog studentRecordId={id} fullName={student.fullName} status={status} />
                             <MoveStudentDialog studentRecordId={id} studentName={student.fullName} currentGroupId={String(student.groupId)} cohorts={cohortRows} />
@@ -252,6 +268,14 @@ export default async function SystemStudentsPage({ searchParams }: {
             </RowCardList>
           </>
         )}
+        <AdminPagination
+          basePath="/admin/system/students"
+          currentPage={currentPage}
+          pageSize={STUDENTS_PAGE_SIZE}
+          totalItems={matchingRecordCount}
+          itemLabel="ระเบียน"
+          query={{ cohort: filterCode || undefined, q: searchQuery || undefined }}
+        />
       </DataPanel>
     </AdminPage>
   );

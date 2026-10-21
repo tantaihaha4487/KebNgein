@@ -293,10 +293,10 @@ export function BatchCreateForm({
                 {cohorts.map((cohort) => {
                   const checked = selectedGroupIds.includes(cohort.groupId);
                   const checkboxId = `batch-cohort-${cohort.cohortCode}`;
-                  return <div key={cohort.groupId} className={`flex min-h-14 min-w-0 items-center gap-3 rounded-md border px-4 py-2 transition-colors ${checked ? "border-primary bg-primary/[0.04]" : "border-border bg-card hover:bg-secondary/50"}`}>
+                  return <label key={cohort.groupId} htmlFor={checkboxId} className={`flex min-h-14 min-w-0 cursor-pointer items-center gap-3 rounded-md border px-4 py-2 transition-colors ${checked ? "border-primary bg-primary/[0.04]" : "border-border bg-card hover:bg-secondary/50"}`}>
                     <Checkbox id={checkboxId} checked={checked} onCheckedChange={(value) => toggleCohort(cohort.groupId, value === true)} />
-                    <label htmlFor={checkboxId} className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2"><CohortMonogram code={cohort.cohortCode} size="md" /><span className="min-w-0">{cohort.badge}</span></label>
-                  </div>;
+                    <span className="flex min-h-11 min-w-0 flex-1 items-center gap-2"><CohortMonogram code={cohort.cohortCode} size="md" /><span className="min-w-0">{cohort.badge}</span></span>
+                  </label>;
                 })}
               </div>
               <p className="text-caption text-subtle-foreground">ค่าเริ่มต้นเลือกรุ่นที่เปิดใช้งานทั้งหมด รุ่นที่เก็บถาวรจะไม่แสดงในรายการ</p>

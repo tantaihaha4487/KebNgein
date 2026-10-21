@@ -17,15 +17,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { SPRING } from "@/lib/motion";
-import { getAdminNav, type AdminNavItem } from "@/lib/admin-nav/model";
+import { getAdminNav } from "@/lib/admin-nav/model";
 import { resolveActiveItem } from "@/components/nav/nav-active";
 import { cn } from "@/lib/utils";
-
-function accessibleItemLabel(item: AdminNavItem) {
-  return item.badge && item.badge > 0
-    ? `${item.label} ${item.badge.toLocaleString("th-TH")} (${item.badgeLabel ?? "รายการรอดำเนินการ"})`
-    : item.label;
-}
 
 /** One navigation landmark: horizontal tabs on desktop, a primary shortcut plus a menu on phones. */
 export function AdminNavBar({
@@ -65,7 +59,6 @@ export function AdminNavBar({
                   key={item.href}
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
-                  aria-label={accessibleItemLabel(item)}
                   className={cn(
                     "relative inline-flex min-h-11 shrink-0 items-center gap-2 rounded-t-md px-2.5 text-body-sm whitespace-nowrap outline-none transition-colors duration-150 focus-visible:ring-3 focus-visible:ring-ring/25",
                     isActive ? "font-medium text-foreground" : "text-subtle-foreground hover:bg-secondary/60 hover:text-foreground",
@@ -75,7 +68,10 @@ export function AdminNavBar({
                   <Icon aria-hidden className="hidden size-4 shrink-0 xl:block" />
                   {item.label}
                   {Boolean(item.badge && item.badge > 0) && (
-                    <Badge variant="warning" className="px-2 font-money tabular-nums" aria-hidden>{item.badge!.toLocaleString("th-TH")}</Badge>
+                    <>
+                      <Badge variant="warning" className="px-2 font-money tabular-nums">{item.badge!.toLocaleString("th-TH")}</Badge>
+                      <span className="sr-only">{item.badgeLabel ?? "รายการรอดำเนินการ"}</span>
+                    </>
                   )}
                   {isActive && (
                     <m.span
@@ -96,22 +92,30 @@ export function AdminNavBar({
         {showMobilePrimary && mobilePrimaryItem && (
           <Link
             href={mobilePrimaryItem.href}
-            aria-label={accessibleItemLabel(mobilePrimaryItem)}
-            className={buttonVariants({ variant: "outline", className: "w-full min-w-0 justify-between px-3" })}
+            className={buttonVariants({ variant: "outline", className: "h-auto min-h-11 w-full min-w-0 justify-between whitespace-normal px-3 py-2" })}
           >
-            <span className="truncate">{mobilePrimaryItem.label}</span>
-            {Boolean(mobilePrimaryItem.badge && mobilePrimaryItem.badge > 0) && <Badge variant="warning" aria-hidden>{mobilePrimaryItem.badge}</Badge>}
+            <span className="min-w-0 whitespace-normal break-words text-left leading-tight">{mobilePrimaryItem.label}</span>
+            {Boolean(mobilePrimaryItem.badge && mobilePrimaryItem.badge > 0) && (
+              <>
+                <Badge variant="warning">{mobilePrimaryItem.badge!.toLocaleString("th-TH")}</Badge>
+                <span className="sr-only">{mobilePrimaryItem.badgeLabel ?? "รายการรอดำเนินการ"}</span>
+              </>
+            )}
           </Link>
         )}
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={<Button variant="outline" className="w-full min-w-0 justify-between" />}
-            aria-label={`${model.label}: ${activeItem?.label ?? "เลือกหน้า"}${pendingCount > 0 ? ` (${pendingCount} รายการรอดำเนินการ)` : ""}`}
+            render={<Button variant="outline" className="h-auto min-h-11 w-full min-w-0 justify-between whitespace-normal py-2" />}
           >
-            <span className="flex min-w-0 items-center gap-2">
+            <span className="flex min-w-0 items-center gap-2 whitespace-normal">
               <MenuIcon aria-hidden />
-              <span className="truncate">{activeItem?.label ?? "เลือกหน้า"}</span>
-              {pendingCount > 0 && <Badge variant="warning" aria-hidden>{pendingCount}</Badge>}
+              <span className="min-w-0 whitespace-normal break-words text-left leading-tight">{activeItem?.label ?? "เลือกหน้า"}</span>
+              {pendingCount > 0 && (
+                <>
+                  <Badge variant="warning">{pendingCount.toLocaleString("th-TH")}</Badge>
+                  <span className="sr-only">รายการรอดำเนินการ</span>
+                </>
+              )}
             </span>
             <ChevronDownIcon aria-hidden />
           </DropdownMenuTrigger>
@@ -129,12 +133,16 @@ export function AdminNavBar({
                         key={item.href}
                         render={<Link href={item.href} />}
                         aria-current={isActive ? "page" : undefined}
-                        aria-label={accessibleItemLabel(item)}
-                        className={cn("min-h-11 gap-2 px-3 text-body-sm", isActive && "bg-secondary font-medium")}
+                        className={cn("h-auto min-h-11 gap-2 whitespace-normal px-3 py-2 text-body-sm", isActive && "bg-secondary font-medium")}
                       >
                         <Icon aria-hidden className="size-4 shrink-0 text-subtle-foreground" />
-                        <span className="flex-1">{item.label}</span>
-                        {Boolean(item.badge && item.badge > 0) && <Badge variant="warning" aria-hidden>{item.badge}</Badge>}
+                        <span className="min-w-0 flex-1 whitespace-normal break-words">{item.label}</span>
+                        {Boolean(item.badge && item.badge > 0) && (
+                          <>
+                            <Badge variant="warning">{item.badge!.toLocaleString("th-TH")}</Badge>
+                            <span className="sr-only">{item.badgeLabel ?? "รายการรอดำเนินการ"}</span>
+                          </>
+                        )}
                         {isActive && <CheckIcon aria-hidden />}
                       </DropdownMenuItem>
                     );

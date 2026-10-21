@@ -14,8 +14,8 @@ function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props & Access
     <CheckboxPrimitive.Root
       data-slot="checkbox"
       className={cn(
-        // Keep the 18px visual box while expanding the pointer hit area to 46px.
-        "peer relative flex size-[18px] shrink-0 items-center justify-center rounded-sm border-[1.5px] border-input bg-card transition-colors outline-none group-has-disabled/field:opacity-40 after:absolute after:-inset-[14px] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 aria-invalid:aria-checked:border-primary dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground dark:data-checked:bg-primary",
+        // Visible 24px checkbox on phones; compact tables return to 18px at sm and above.
+        "peer relative flex size-6 shrink-0 items-center justify-center rounded-sm border-[1.5px] border-input bg-card transition-colors outline-none group-has-disabled/field:opacity-40 after:absolute after:-inset-[14px] sm:size-[18px] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 aria-invalid:aria-checked:border-primary dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground dark:data-checked:bg-primary",
         className
       )}
       {...props}

@@ -1,0 +1,160 @@
+import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
+import mongoose from "mongoose";
+import { test, expect, type Locator, type Page } from "@playwright/test";
+import { loginAs } from "./helpers/login";
+import { connectE2eDb, createRandomTestCohort, randomTestCohortCode } from "./helpers/db";
+import { deleteMockUser } from "./helpers/billing";
+import { NotificationJobModel, UserModel } from "@/lib/db/models";
+
+async function expectKeyboardFocusIndicator(page: Page, control: Locator) {
+  await control.evaluate((element: HTMLElement) => element.focus());
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(control).toBeFocused();
+  expect(await control.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return element.matches(":focus-visible")
+      && ((style.outlineStyle !== "none" && Number.parseFloat(style.outlineWidth) > 0) || style.boxShadow !== "none");
+  })).toBe(true);
+}
+
+async function expectVisibleFocusOnCurrentControl(control: Locator) {
+  expect(await control.evaluate((element: HTMLElement) => {
+    const style = getComputedStyle(element);
+    return element.matches(":focus-visible")
+      && ((style.outlineStyle !== "none" && Number.parseFloat(style.outlineWidth) > 0) || style.boxShadow !== "none");
+  })).toBe(true);
+}
+
+async function expectNoLabelContentNameMismatch(page: Page) {
+  await page.addScriptTag({ path: resolve(process.cwd(), "node_modules/axe-core/axe.min.js") });
+  const violations = await page.evaluate(async () => {
+    type AxeRun = (context: Document, options: { runOnly: string[] }) => Promise<{
+      violations: Array<{ id: string; nodes: Array<{ target: string[]; html: string; failureSummary?: string }> }>;
+    }>;
+    const axe = (window as unknown as { axe?: { run: AxeRun } }).axe;
+    if (!axe) throw new Error("axe-core did not load");
+    return (await axe.run(document, { runOnly: ["label-content-name-mismatch"] })).violations
+      .map((violation) => ({
+        id: violation.id,
+        nodes: violation.nodes.map(({ target, html, failureSummary }) => ({ target, html, failureSummary })),
+      }));
+  });
+  expect(violations, `axe violations on ${page.url()}`).toEqual([]);
+}
+
+test.describe("admin accessibility polish", () => {
+  test("system switches and batch cohort selectors have visible phone-sized controls", async ({ page, context }) => {
+    const adminEmail = `e2e-accessibility-controls-${randomUUID()}@ubu.ac.th`;
+    const cohort = await createRandomTestCohort();
+    await loginAs(context, { email: adminEmail, name: "E2E Accessibility Admin", isSuperAdmin: true, status: "active" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/admin/system/settings");
+
+    const switches = page.getByRole("switch");
+    await expect(switches).toHaveCount(3);
+    for (const control of await switches.all()) {
+      const box = await control.boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(24);
+    }
+    await expectKeyboardFocusIndicator(page, switches.first());
+
+    await page.goto("/admin/system/batches/new");
+    const checkbox = page.getByRole("checkbox", { name: new RegExp(`รุ่น ${cohort.cohortCode}`) });
+    await expect(checkbox).toBeVisible();
+    const checkboxBox = await checkbox.boundingBox();
+    expect(checkboxBox?.width).toBeGreaterThanOrEqual(22);
+    expect(checkboxBox?.height).toBeGreaterThanOrEqual(22);
+    await expectKeyboardFocusIndicator(page, checkbox);
+
+    await page.goto("/admin");
+    const cohortSwitcher = page.getByRole("button", { name: /^ทุกรุ่น/ });
+    await cohortSwitcher.focus();
+    await page.keyboard.press("Enter");
+    const allCohortsItem = page.getByRole("menuitem", { name: "ทุกรุ่น" });
+    await expect(allCohortsItem).toBeFocused();
+    await expectVisibleFocusOnCurrentControl(allCohortsItem);
+  });
+
+  test("finance and admin tabs show a visible keyboard focus ring", async ({ page, context }) => {
+    const adminEmail = `e2e-accessibility-tabs-${randomUUID()}@ubu.ac.th`;
+    const cohortCode = randomTestCohortCode();
+    await loginAs(context, { email: adminEmail, name: "E2E Accessibility Tabs", isSuperAdmin: true, cohortCode, status: "active" });
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    await page.goto(`/admin/${cohortCode}/balance`);
+    await expectKeyboardFocusIndicator(page, page.getByRole("tab", { name: "ยอดคงเหลือ" }));
+
+    await page.goto("/admin/system/admins");
+    await expectKeyboardFocusIndicator(page, page.getByRole("tab", { name: /Super admin/ }));
+  });
+
+  test("collection tabs and date inputs show visible keyboard focus", async ({ page, context }) => {
+    const adminEmail = `e2e-accessibility-forms-${randomUUID()}@ubu.ac.th`;
+    const cohortCode = randomTestCohortCode();
+    await loginAs(context, { email: adminEmail, name: "E2E Accessibility Forms", isSuperAdmin: true, cohortCode, status: "active" });
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    await page.goto(`/admin/${cohortCode}/collections/new`);
+    await expectKeyboardFocusIndicator(page, page.getByRole("tab", { name: "เรียกเงินด่วน" }));
+    const urgentDueDate = page.getByLabel("วันครบกำหนด");
+    await expectKeyboardFocusIndicator(page, urgentDueDate);
+    expect(await urgentDueDate.evaluate((element) => getComputedStyle(element).outlineWidth)).toBe("3px");
+
+    await page.goto("/admin/system/batches/new");
+    const batchDueDate = page.getByLabel("วันครบกำหนด");
+    await expectKeyboardFocusIndicator(page, batchDueDate);
+    expect(await batchDueDate.evaluate((element) => getComputedStyle(element).outlineWidth)).toBe("3px");
+  });
+
+  test("admin nav and work-queue links pass axe label-content-name-mismatch", async ({ page, context }) => {
+    test.setTimeout(180_000);
+    const cohort = await createRandomTestCohort();
+    const adminEmail = `e2e-accessibility-axe-${randomUUID()}@ubu.ac.th`;
+    const pendingEmail = `e2e-accessibility-axe-pending-${randomUUID()}@ubu.ac.th`;
+    await connectE2eDb();
+    await UserModel.create({
+      googleId: `mock-${pendingEmail}`,
+      email: pendingEmail,
+      name: "E2E Axe Pending User",
+      status: "pending",
+      isMockUser: true,
+    });
+    const failedJob = await NotificationJobModel.create({
+      groupId: new mongoose.Types.ObjectId(cohort.groupId),
+      type: "admin_slip_submitted",
+      status: "failed",
+      recipientEmail: `e2e-accessibility-axe-${randomUUID()}@ubu.ac.th`,
+    });
+
+    try {
+      await loginAs(context, { email: adminEmail, name: "E2E Accessibility Axe", isSuperAdmin: true, cohortCode: cohort.cohortCode, status: "active" });
+      const routes = [
+        "/admin",
+        `/admin/${cohort.cohortCode}`,
+        "/admin/system/batches",
+        "/admin/system/batches/new",
+        "/admin/system/academic-year",
+        "/admin/system/admins",
+        "/admin/system/settings",
+        "/admin/system/cohorts",
+        "/admin/system/pending",
+        "/admin/system/students",
+      ];
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const route of routes) {
+          await page.goto(route);
+          await expect(page.locator("#main-content")).toBeVisible();
+          await expectNoLabelContentNameMismatch(page);
+        }
+      }
+    } finally {
+      await NotificationJobModel.deleteOne({ _id: failedJob._id });
+      await deleteMockUser(pendingEmail);
+      await deleteMockUser(adminEmail);
+    }
+  });
+});
