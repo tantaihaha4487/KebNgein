@@ -5,10 +5,10 @@ import { test, expect, type Page } from "@playwright/test";
 import mongoose from "mongoose";
 import { loginAs } from "./helpers/login";
 import { visibleRecord } from "./helpers/ui";
-import { connectE2eDb, randomTestCohortCode, randomTestStudentId } from "./helpers/db";
+import { connectE2eDb, createRandomTestCohort, randomTestCohortCode, randomTestStudentId } from "./helpers/db";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteMockUser } from "./helpers/billing";
-import { CollectionModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
+import { CohortGroupModel, CollectionModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
 import { deleteSlipFile } from "@/lib/storage/gridfs";
 
 const SLIP_FIXTURE = path.join(__dirname, "..", "..", "public", "icons", "favicon-32.png");
@@ -115,11 +115,12 @@ test.describe("payment workflow improvements", () => {
   });
 
   test("member summary and admin review stay clear across responsive widths", async ({ page, context }, testInfo) => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     const title = "ค่ากิจกรรมภาคเรียนที่ 1/2569";
     const longTitle = "ค่ากิจกรรมภาคเรียนที่ 2/2569 สำหรับนักศึกษาทุกชั้นปี";
     const memberName = "นักศึกษาทดสอบ";
-    const studentId = randomStudentId();
+    const isolatedCohort = await createRandomTestCohort();
+    const studentId = randomTestStudentId(isolatedCohort.cohortCode);
     const memberEmail = `e2e-bulk-member-${randomUUID()}@ubu.ac.th`;
     const adminEmail = `e2e-bulk-admin-${randomUUID()}@ubu.ac.th`;
     const studentRecordId = await createAvailableStudentRecord({ studentId, fullName: memberName });
@@ -127,6 +128,7 @@ test.describe("payment workflow improvements", () => {
     await connectE2eDb();
     const member = await UserModel.findOne({ email: memberEmail }).lean();
     const groupId = new mongoose.Types.ObjectId(String(member!.groupId));
+    const originalPromptPayId = (await CohortGroupModel.findById(groupId, { "settings.promptPayId": 1 }).lean())?.settings.promptPayId ?? null;
     const collection = await CollectionModel.create({
       groupId,
       type: "urgent",
@@ -168,6 +170,7 @@ test.describe("payment workflow improvements", () => {
       netAmountDueSatang: 8000,
       status: "unpaid",
     });
+    await UserModel.updateOne({ _id: member!._id }, { $set: { balanceSatang: -15000 } });
     const slip = await SlipSubmissionModel.create({
       groupId,
       paymentId: new mongoose.Types.ObjectId(),
@@ -191,6 +194,7 @@ test.describe("payment workflow improvements", () => {
     await SlipSubmissionModel.updateOne({ _id: slip._id }, { $set: { paymentId: payment._id } });
 
     try {
+      await CohortGroupModel.updateOne({ _id: groupId }, { $unset: { "settings.promptPayId": 1 } });
       const screenshotDir = path.resolve(
         __dirname,
         "../../artifacts/ui-ux-loop/iteration-4",
@@ -204,12 +208,16 @@ test.describe("payment workflow improvements", () => {
         await page.setViewportSize({ width, height: width === 820 ? 1180 : width === 1440 ? 1000 : 844 });
         await page.goto("/dashboard", { waitUntil: "commit" });
         await page.waitForTimeout(900);
-        await expect(page.getByText("เครดิตและยอดยกมาของคุณ")).toBeVisible({ timeout: 20_000 });
-        await expect(page.getByText("เครดิตคงเหลือ", { exact: true })).toBeVisible({ timeout: 20_000 });
-        await expect(page.getByText("ยอดรวมที่ต้องจ่าย", { exact: false })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "ยอดที่ต้องจ่ายตอนนี้" })).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByText("ยอดรวมในรายการที่เปิดอยู่", { exact: true })).toBeVisible();
+        await expect(page.getByText("ยอดค้างที่ยังไม่รวมในรายการที่เปิดอยู่", { exact: true })).toBeVisible();
+        await expect(page.getByText("ยอดนี้ยังไม่รวมในรายการด้านบน และจะถูกรวมเข้าในยอดของรายการเก็บเงินครั้งถัดไป")).toBeVisible();
+        await expect(page.getByText(/฿\s*80\.00/).first()).toBeVisible();
+        const headingOrder = await page.getByRole("heading").allTextContents();
+        expect(headingOrder.indexOf("ยอดที่ต้องจ่ายตอนนี้")).toBeLessThan(headingOrder.indexOf("รอผลตรวจสอบ"));
         if (width === 390) {
           const paymentRowLayout = await page.locator('a[href^="/payments/"]').first().evaluate((link) => {
-            const title = link.querySelector<HTMLElement>(".truncate");
+            const title = link.querySelector<HTMLElement>(".line-clamp-2");
             const right = link.children[1] as HTMLElement | undefined;
             const titleRect = title?.getBoundingClientRect();
             const rightRect = right?.getBoundingClientRect();
@@ -221,18 +229,38 @@ test.describe("payment workflow improvements", () => {
               titleScrollWidth: title?.scrollWidth,
               titleRight: titleRect?.right,
               rightLeft: rightRect?.left,
+              lineClamp: title ? getComputedStyle(title).getPropertyValue("-webkit-line-clamp") : null,
             };
           });
           expect(paymentRowLayout.titleRight).toBeLessThanOrEqual(paymentRowLayout.rightLeft!);
+          expect(paymentRowLayout.lineClamp).toBe("2");
         }
         if (captureScreenshots) {
           await captureUiScreenshot(page, path.join(screenshotDir, `member-dashboard-${width}.png`));
         }
       }
+      await UserModel.updateOne({ _id: member!._id }, { $set: { balanceSatang: 15000 } });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto("/dashboard", { waitUntil: "commit" });
+      await expect(page.getByText("เครดิตคงเหลือ", { exact: true })).toBeVisible();
+      await expect(page.getByText("เครดิตนี้ยังไม่ถูกหักจากรายการด้านบน เลือกใช้กับรายการที่เปิดอยู่ได้ในหน้ารายการชำระ")).toBeVisible();
+      await UserModel.updateOne({ _id: member!._id }, { $set: { balanceSatang: -15000 } });
+
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(`/payments/${openPayment._id}`, { waitUntil: "commit" });
       await page.waitForTimeout(900);
       await expect(page.getByRole("heading", { name: openCollection.title })).toBeVisible();
+      await expect(page.getByRole("alert").getByText("ยังไม่ได้ตั้งค่า PromptPay กรุณาติดต่อแอดมิน")).toBeVisible();
+
+      const skipToContent = page.getByRole("link", { name: "ไปยังเนื้อหา" });
+      await skipToContent.focus();
+      await page.keyboard.press("Enter");
+      const skipTargetOffsets = await page.evaluate(() => ({
+        contentTop: document.querySelector("#main-content")?.getBoundingClientRect().top ?? -1,
+        stickyHeaderBottom: document.querySelector("header")?.getBoundingClientRect().bottom ?? -1,
+      }));
+      expect(skipTargetOffsets.contentTop).toBeGreaterThanOrEqual(skipTargetOffsets.stickyHeaderBottom - 1);
+
       const memberNav = page.getByRole("navigation", { name: "เมนูสมาชิก" });
       const memberNavTrigger = memberNav.getByRole("button", { name: "เมนูสมาชิก: รายการของฉัน" });
       await expect(memberNavTrigger).toBeVisible();
@@ -242,6 +270,39 @@ test.describe("payment workflow improvements", () => {
       await expect(page.getByRole("menu")).toBeHidden();
       if (captureScreenshots) {
         await captureUiScreenshot(page, path.join(screenshotDir, "member-payment-detail-390.png"));
+      }
+
+      await CohortGroupModel.updateOne({ _id: groupId }, { $set: { "settings.promptPayId": "0812345678" } });
+      await page.goto(`/payments/${openPayment._id}`, { waitUntil: "commit" });
+      await expect(page.getByRole("img", { name: "QR PromptPay สำหรับยอดที่ต้องจ่าย" })).toBeVisible({ timeout: 20_000 });
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      await page.getByRole("button", { name: "คัดลอกเลข PromptPay" }).click();
+      await expect(page.locator('p[role="status"][aria-live="polite"]').filter({ hasText: "คัดลอกเลข PromptPayแล้ว" })).toHaveText("คัดลอกเลข PromptPayแล้ว");
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("0812345678");
+      await page.getByRole("button", { name: "คัดลอกจำนวนเงิน" }).click();
+      await expect(page.locator('p[role="status"][aria-live="polite"]').filter({ hasText: "คัดลอกจำนวนเงินแล้ว" })).toHaveText("คัดลอกจำนวนเงินแล้ว");
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("80.00");
+      const qrDownloadPromise = page.waitForEvent("download");
+      await page.getByRole("link", { name: "บันทึกรูป QR" }).click();
+      expect((await qrDownloadPromise).suggestedFilename()).toBe("promptpay-qr.png");
+
+      const slipFile = page.locator("#slip-file");
+      await slipFile.setInputFiles(SLIP_FIXTURE);
+      const ocrProgress = page.getByRole("status").filter({ hasText: "กำลังอ่านข้อมูลจากสลิป..." });
+      await expect(ocrProgress).toBeVisible({ timeout: 30_000 });
+      await expect(ocrProgress).toHaveAttribute("aria-live", "polite");
+      const amountInput = page.getByLabel("ยอดที่จ่ายจริง (฿)");
+      await amountInput.fill("0");
+      await page.getByRole("button", { name: "ส่งสลิป" }).click();
+      await expect(page.getByText("กรุณากรอกยอดที่จ่ายมากกว่า ฿0.00 และมีทศนิยมไม่เกิน 2 ตำแหน่ง", { exact: true })).toBeVisible();
+      await expect(amountInput).toHaveAttribute("aria-invalid", "true");
+      await expect(amountInput).toHaveAttribute("aria-describedby", "paid-amount-error paid-amount-hint");
+      await expect(amountInput).toBeFocused();
+
+      if (originalPromptPayId) {
+        await CohortGroupModel.updateOne({ _id: groupId }, { $set: { "settings.promptPayId": originalPromptPayId } });
+      } else {
+        await CohortGroupModel.updateOne({ _id: groupId }, { $unset: { "settings.promptPayId": 1 } });
       }
 
       const cohortCode = studentId.slice(0, 2);
@@ -330,13 +391,20 @@ test.describe("payment workflow improvements", () => {
       const fresh = await PaymentModel.findById(payment._id).lean();
       expect(fresh?.status).toBe("paid");
     } finally {
+      if (originalPromptPayId) {
+        await CohortGroupModel.updateOne({ _id: groupId }, { $set: { "settings.promptPayId": originalPromptPayId } });
+      } else {
+        await CohortGroupModel.updateOne({ _id: groupId }, { $unset: { "settings.promptPayId": 1 } });
+      }
       await PaymentModel.deleteOne({ _id: payment._id });
       await PaymentModel.deleteOne({ _id: openPayment._id });
       await SlipSubmissionModel.deleteOne({ _id: slip._id });
       await CollectionModel.deleteOne({ _id: collection._id });
       await CollectionModel.deleteOne({ _id: openCollection._id });
       await deleteMockUser(memberEmail);
+      await deleteMockUser(adminEmail);
       await deleteStudentRecord(studentId);
+      await CohortGroupModel.deleteOne({ _id: groupId });
     }
   });
 

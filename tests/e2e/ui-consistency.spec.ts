@@ -69,13 +69,14 @@ test("cohort switcher fits a 390px phone viewport and restores focus after Escap
 });
 
 test("empty payment results explain the next step and reset the visible filters", async ({ page, context }) => {
-  await loginAs(context, { email: `e2e-ui-empty-${randomUUID()}@ubu.ac.th`, isSuperAdmin: true, cohortCode: "65" });
+  const cohortCode = randomTestCohortCode();
+  await loginAs(context, { email: `e2e-ui-empty-${randomUUID()}@ubu.ac.th`, isSuperAdmin: true, cohortCode });
   const query = `no-match-${randomUUID()}`;
-  await page.goto(`/admin/65/payments?q=${query}`);
+  await page.goto(`/admin/${cohortCode}/payments?q=${query}`);
   await expect(page.getByLabel("ชื่อ / รหัสนักศึกษา")).toHaveValue(query);
   await expect(page.getByText("ไม่พบรายการ", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "ดูรายการทั้งหมด" }).click();
-  await expect(page).toHaveURL(/\/admin\/65\/payments$/);
+  await expect(page).toHaveURL(new RegExp(`/admin/${cohortCode}/payments$`));
   const filterToggle = page.getByRole("button", { name: /^ตัวกรอง/ });
   if (await filterToggle.isVisible()) {
     await expect(filterToggle).toHaveAttribute("aria-expanded", "false");
