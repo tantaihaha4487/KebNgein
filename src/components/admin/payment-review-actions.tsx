@@ -28,8 +28,28 @@ import { MoneyAmount } from "@/components/ui/money-amount";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { bahtToSatang, satangToBaht } from "@/lib/validation/amount";
+import {
+  bahtToSatang,
+  formatBaht,
+  isValidPositiveAmountBaht,
+  MAX_AMOUNT_BAHT,
+  MAX_AMOUNT_SATANG,
+  satangToBaht,
+} from "@/lib/validation/amount";
 import { CheckIcon, Loader2Icon, TriangleAlertIcon, XIcon } from "lucide-react";
+
+function approvalAmountError(validity?: ValidityState): string {
+  if (validity?.rangeOverflow) {
+    return `ยอดที่จ่ายจริงต้องไม่เกิน ${formatBaht(MAX_AMOUNT_SATANG)} บาท`;
+  }
+  if (validity?.stepMismatch) {
+    return "ยอดที่จ่ายจริงต้องมีทศนิยมไม่เกิน 2 ตำแหน่ง";
+  }
+  if (validity?.badInput) {
+    return "กรุณากรอกยอดที่จ่ายจริงเป็นตัวเลข";
+  }
+  return "กรุณากรอกยอดที่จ่ายจริงให้มากกว่า 0 บาท";
+}
 
 export function PaymentReviewActions({
   paymentId,
@@ -57,15 +77,15 @@ export function PaymentReviewActions({
 
   const enteredBaht = Number(paidAmountBaht);
   const mismatchSatang =
-    Number.isFinite(enteredBaht) && enteredBaht > 0
+    isValidPositiveAmountBaht(enteredBaht)
       ? bahtToSatang(enteredBaht) - netAmountDueSatang
       : 0;
 
   async function approve(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const amount = Number(paidAmountBaht);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setApprovalError("กรุณากรอกยอดที่จ่ายจริงให้มากกว่า 0 บาท");
+    if (!isValidPositiveAmountBaht(amount)) {
+      setApprovalError(approvalAmountError(amountRef.current?.validity));
       amountRef.current?.focus();
       return;
     }
@@ -148,6 +168,7 @@ export function PaymentReviewActions({
                   id="approve-amount"
                   type="number"
                   min="0.01"
+                  max={MAX_AMOUNT_BAHT}
                   step="0.01"
                   inputMode="decimal"
                   value={paidAmountBaht}
@@ -155,7 +176,7 @@ export function PaymentReviewActions({
                     setPaidAmountBaht(e.target.value);
                     setApprovalError("");
                   }}
-                  onInvalid={() => setApprovalError("กรุณากรอกยอดที่จ่ายจริงให้มากกว่า 0 บาท")}
+                  onInvalid={(event) => setApprovalError(approvalAmountError(event.currentTarget.validity))}
                   aria-invalid={Boolean(approvalError)}
                   aria-describedby={[
                     approvalError ? "approve-amount-error" : "",

@@ -18,8 +18,8 @@ import { MoneyAmount } from "@/components/ui/money-amount";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { formatAdminDateInputValue } from "@/components/admin/admin-date-format";
 import { bahtToSatang, isValidPositiveAmountBaht } from "@/lib/validation/amount";
-import { formatDate } from "@/lib/format-date";
 
 type CohortOption = {
   groupId: string;
@@ -221,7 +221,7 @@ export function BatchCreateForm({
           <dl className="grid gap-4 border-t border-border px-4 py-4 sm:grid-cols-2 sm:px-6">
             <SummaryItem label="หัวข้อรายการ">{title}</SummaryItem>
             <SummaryItem label="จำนวนเงินต่อคน"><MoneyAmount satang={preview.amountPerMemberSatang} /></SummaryItem>
-            <SummaryItem label="วันครบกำหนด">{formatDate(`${dueDate}T00:00:00.000Z`)}</SummaryItem>
+            <SummaryItem label="วันครบกำหนด">{formatAdminDateInputValue(dueDate) || "—"}</SummaryItem>
             <SummaryItem label="เหตุผล">{reason}</SummaryItem>
           </dl>
 
@@ -268,7 +268,19 @@ export function BatchCreateForm({
             <div className="flex flex-col gap-2"><Label htmlFor="batch-reason">เหตุผล</Label><Textarea id="batch-reason" rows={3} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={1000} required /></div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-2"><Label htmlFor="batch-amount">จำนวนเงินต่อคน (฿)</Label><Input id="batch-amount" type="number" inputMode="decimal" min="0.01" step="0.01" value={amountBaht} onChange={(event) => setAmountBaht(event.target.value)} className="font-money" required /><p className="text-caption text-subtle-foreground">ระบบคำนวณและบันทึกยอดเป็นสตางค์</p></div>
-              <div className="flex flex-col gap-2"><Label htmlFor="batch-due-date">วันครบกำหนด</Label><DateInput id="batch-due-date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} required /></div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="batch-due-date">วันครบกำหนด</Label>
+                <DateInput
+                  id="batch-due-date"
+                  value={dueDate}
+                  onChange={(event) => setDueDate(event.target.value)}
+                  aria-describedby="batch-due-date-selected"
+                  required
+                />
+                <p id="batch-due-date-selected" aria-live="polite" className="rounded-md bg-secondary/60 px-3 py-2 text-body-sm font-medium text-foreground">
+                  วันครบกำหนดที่เลือก: {formatAdminDateInputValue(dueDate) || "—"}
+                </p>
+              </div>
             </div>
 
             <fieldset className="flex flex-col gap-3 border-t border-border pt-4">
@@ -302,7 +314,7 @@ export function BatchCreateForm({
             <dl className="divide-y divide-border border-t border-border">
               <SummaryItem label="รุ่นที่เลือก">{selectedGroupIds.length.toLocaleString("th-TH")} รุ่น</SummaryItem>
               <SummaryItem label="จำนวนเงินต่อคน">{summaryAmountSatang === null ? "—" : <MoneyAmount satang={summaryAmountSatang} />}</SummaryItem>
-              <SummaryItem label="วันครบกำหนด">{dueDate ? formatDate(`${dueDate}T00:00:00.000Z`) : "—"}</SummaryItem>
+              <SummaryItem label="วันครบกำหนด">{formatAdminDateInputValue(dueDate) || "—"}</SummaryItem>
             </dl>
           </DataPanel>
         </aside>

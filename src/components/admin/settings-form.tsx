@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ClockIcon, MailIcon, ZapIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -408,13 +408,22 @@ function SettingToggle({
   checked: boolean;
   onChange: (value: boolean) => void;
 }) {
+  const id = useId();
+  const labelId = `${id}-label`;
+  const descriptionId = `${id}-description`;
+
   return (
     <div className="flex items-center justify-between gap-4 rounded-md border border-border bg-card p-3">
       <div className="flex flex-col gap-0.5">
-        <span className="text-body-sm font-medium">{label}</span>
-        <span className="text-body-sm text-subtle-foreground">{description}</span>
+        <span id={labelId} className="text-body-sm font-medium">{label}</span>
+        <span id={descriptionId} className="text-body-sm text-subtle-foreground">{description}</span>
       </div>
-      <Switch checked={checked} onCheckedChange={onChange} />
+      <Switch
+        aria-labelledby={labelId}
+        aria-describedby={descriptionId}
+        checked={checked}
+        onCheckedChange={onChange}
+      />
     </div>
   );
 }

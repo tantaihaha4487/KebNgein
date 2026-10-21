@@ -98,13 +98,21 @@ test.describe("payment workflow improvements", () => {
         await captureUiScreenshot(page, path.join(screenshotDir, `admin-dashboard-${width}.png`));
       }
       if (width === 390) {
+        const unfocusedAppearance = await mobileSlipReviewLink.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return { outline: style.outline, boxShadow: style.boxShadow, borderColor: style.borderColor };
+        });
         for (let tab = 0; tab < 20; tab += 1) {
           if (await mobileSlipReviewLink.evaluate((element) => document.activeElement === element)) break;
           await page.keyboard.press("Tab");
         }
         await expect(mobileSlipReviewLink).toBeFocused();
-        const focusRing = await mobileSlipReviewLink.evaluate((element) => getComputedStyle(element).boxShadow);
-        expect(focusRing).not.toBe("none");
+        const focusedAppearance = await mobileSlipReviewLink.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return { outline: style.outline, boxShadow: style.boxShadow, borderColor: style.borderColor };
+        });
+        await expect.poll(() => mobileSlipReviewLink.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
+        expect(focusedAppearance).not.toEqual(unfocusedAppearance);
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(new RegExp(`/admin/${cohortCode}/payments$`));
         await expect(page.getByRole("heading", { name: "ตรวจสอบสลิป" })).toBeVisible({ timeout: 20_000 });
@@ -252,6 +260,21 @@ test.describe("payment workflow improvements", () => {
       await expect(page.getByRole("heading", { name: openCollection.title })).toBeVisible();
       await expect(page.getByRole("alert").getByText("ยังไม่ได้ตั้งค่า PromptPay กรุณาติดต่อแอดมิน")).toBeVisible();
 
+      const amountInput = page.getByLabel("ยอดที่จ่ายจริง (฿)");
+      await amountInput.focus();
+      const focusedFieldOffsets = await page.evaluate(() => {
+        const header = document.querySelector("header");
+        const field = document.activeElement;
+        return {
+          headerBottom: header?.getBoundingClientRect().bottom ?? -1,
+          fieldTop: field?.getBoundingClientRect().top ?? -1,
+          fieldBottom: field?.getBoundingClientRect().bottom ?? Number.POSITIVE_INFINITY,
+          viewportBottom: window.innerHeight,
+        };
+      });
+      expect(focusedFieldOffsets.fieldTop).toBeGreaterThanOrEqual(focusedFieldOffsets.headerBottom - 1);
+      expect(focusedFieldOffsets.fieldBottom).toBeLessThanOrEqual(focusedFieldOffsets.viewportBottom);
+
       const skipToContent = page.getByRole("link", { name: "ไปยังเนื้อหา" });
       await skipToContent.focus();
       await page.keyboard.press("Enter");
@@ -291,7 +314,6 @@ test.describe("payment workflow improvements", () => {
       const ocrProgress = page.getByRole("status").filter({ hasText: "กำลังอ่านข้อมูลจากสลิป..." });
       await expect(ocrProgress).toBeVisible({ timeout: 30_000 });
       await expect(ocrProgress).toHaveAttribute("aria-live", "polite");
-      const amountInput = page.getByLabel("ยอดที่จ่ายจริง (฿)");
       await amountInput.fill("0");
       await page.getByRole("button", { name: "ส่งสลิป" }).click();
       await expect(page.getByText("กรุณากรอกยอดที่จ่ายมากกว่า ฿0.00 และมีทศนิยมไม่เกิน 2 ตำแหน่ง", { exact: true })).toBeVisible();
@@ -375,6 +397,13 @@ test.describe("payment workflow improvements", () => {
       await expect(approveAmount).toHaveAttribute("aria-invalid", "true");
       await expect(approveAmount).toBeFocused();
       await expect(approveDialog.locator("#approve-amount-error")).toContainText("กรุณากรอกยอดที่จ่ายจริงให้มากกว่า 0 บาท");
+      await expect(approveAmount).toHaveAttribute("max", "1000000");
+      await approveAmount.fill("12.345");
+      await approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" }).click();
+      await expect(approveDialog.locator("#approve-amount-error")).toHaveText("ยอดที่จ่ายจริงต้องมีทศนิยมไม่เกิน 2 ตำแหน่ง");
+      await approveAmount.fill("1000000.01");
+      await approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" }).click();
+      await expect(approveDialog.locator("#approve-amount-error")).toHaveText("ยอดที่จ่ายจริงต้องไม่เกิน 1,000,000.00 บาท");
       expect((await PaymentModel.findById(payment._id).lean())?.status).toBe("pending_review");
       await page.keyboard.press("Escape");
       await expect(approveDialog).toBeHidden();

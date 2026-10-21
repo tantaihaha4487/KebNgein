@@ -8,6 +8,7 @@
  * Number.MAX_SAFE_INTEGER that summing a whole ledger of them stays exact.
  */
 export const MAX_AMOUNT_SATANG = 100_000_000;
+export const MAX_AMOUNT_BAHT = MAX_AMOUNT_SATANG / 100;
 
 export function bahtToSatang(baht: number): number {
   if (!Number.isFinite(baht)) {

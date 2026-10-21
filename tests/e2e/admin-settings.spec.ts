@@ -21,6 +21,15 @@ test.describe("admin settings", () => {
     await expect(page.getByText("PromptPay", { exact: true })).toBeVisible();
     await expect(page.getByText("เทมเพลตอีเมล", { exact: true })).toBeVisible();
 
+    const switches = page.getByRole("switch");
+    await expect(switches).toHaveCount(3);
+    await expect(page.getByRole("switch", { name: "แจ้งเตือนแอดมินเมื่อมีการส่งสลิป" }))
+      .toHaveAccessibleDescription("ส่งอีเมลแจ้งแอดมินทุกครั้งที่สมาชิกอัปโหลดสลิปใหม่");
+    await expect(page.getByRole("switch", { name: "ส่งอีเมลรอบเก็บเงินอัตโนมัติทันที" }))
+      .toHaveAccessibleDescription("มีผลกับรายการที่ระบบสร้างจากรอบประจำเท่านั้น รายการเร่งด่วนจะส่งทันทีเสมอ");
+    await expect(page.getByRole("switch", { name: "รวมแอดมินในรายการเก็บเงิน" }))
+      .toHaveAccessibleDescription(/เฉพาะแอดมินที่เชื่อมรหัสนักศึกษาแล้วเท่านั้น/);
+
     const promptPayInput = page.getByLabel("PromptPay ID");
     await promptPayInput.fill("not-a-valid-id");
     await expect(page.getByText(/PromptPay ID ต้องเป็นเบอร์โทร/)).toBeVisible();

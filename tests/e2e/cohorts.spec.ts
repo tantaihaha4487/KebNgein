@@ -11,6 +11,7 @@ import {
 } from "./helpers/db";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteBatchByTitle, deleteMockUser, deleteCollectionsByTitle } from "./helpers/billing";
+import { formatAdminDateInputValue } from "@/components/admin/admin-date-format";
 import {
   CollectionBatchModel,
   CollectionModel,
@@ -99,7 +100,10 @@ test.describe("multi-cohort authorization and workflows", () => {
       await page.getByLabel("หัวข้อรายการ").fill(title);
       await page.getByLabel("เหตุผล").fill("E2E cross-cohort collection");
       await page.getByLabel("จำนวนเงินต่อคน (฿)").fill("25");
-      await page.getByLabel("วันครบกำหนด").fill(futureDateIso());
+      const dueDate = futureDateIso();
+      await page.getByLabel("วันครบกำหนด").fill(dueDate);
+      await expect(page.locator("#batch-due-date-selected"))
+        .toContainText(formatAdminDateInputValue(dueDate));
       await page.getByRole("button", { name: "ล้างการเลือก" }).click();
       await page.locator(`label[for="batch-cohort-${cohortA.cohortCode}"]`).click();
       await page.locator(`label[for="batch-cohort-${cohortB.cohortCode}"]`).click();
