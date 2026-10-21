@@ -25,7 +25,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 const TYPE_LABELS: Record<CollectionType, string> = {
   recurring: "รอบประจำ",
-  urgent: "เร่งด่วน",
+  urgent: "ด่วน",
 };
 
 /** Recurring cycles and the collections they generate stay together, with active collection work first. */
@@ -61,7 +61,6 @@ export default async function AdminCollectionsPage({
         scope={scope}
         crumbs={user.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
         title="รายการเก็บเงิน"
-        description="รายการเก็บเงินและรอบประจำ"
         actions={cohort.status === "active" ? (
           <Link href={`${cohortPath}/collections/new`} className={cn(buttonVariants())}>สร้างรายการเก็บเงิน</Link>
         ) : undefined}
@@ -94,7 +93,7 @@ export default async function AdminCollectionsPage({
         count={collections.length}
       >
         {collections.length === 0 ? (
-          <EmptyState icon={PauseCircleIcon} title="ยังไม่มีรายการเก็บเงิน" description="รายการที่สร้างให้รุ่นนี้จะแสดงที่นี่" />
+          <EmptyState icon={PauseCircleIcon} title="ยังไม่มีรายการเก็บเงิน" />
         ) : (
           <>
             <div className="hidden @4xl/page:block">
@@ -155,7 +154,7 @@ export default async function AdminCollectionsPage({
         id="billing-cycles"
         title="รอบเก็บเงินทั้งหมด"
         count={cycles.length}
-        description="ระบบจะสร้างรายการอัตโนมัติเมื่อถึงรอบถัดไป ผ่าน Cron หรือปุ่มรันด้วยตนเอง"
+        description="สร้างรายการให้เองเมื่อถึงรอบ"
         actions={cohort.status === "active" ? (
           <form action={`/api/admin/${cohortCode}/billing-cycles/run-due`} method="POST">
             <Button type="submit" variant="outline">รันรอบที่ครบกำหนดตอนนี้</Button>
@@ -163,7 +162,7 @@ export default async function AdminCollectionsPage({
         ) : undefined}
       >
         {cycles.length === 0 ? (
-          <EmptyState icon={PauseCircleIcon} title="ยังไม่มีรอบเก็บเงินประจำ" description="สร้างรอบประจำจากหน้าสร้างรายการเก็บเงินได้" />
+          <EmptyState icon={PauseCircleIcon} title="ยังไม่มีรอบเก็บเงินประจำ" description="สร้างรอบได้จากหน้าสร้างรายการเก็บเงิน" />
         ) : (
           <>
             <div className="hidden @4xl/page:block">

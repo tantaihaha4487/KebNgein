@@ -37,12 +37,12 @@ export default async function SystemPendingPage() {
       <DataPanel
         title="รายการรออนุมัติ"
         count={users.length}
-        description="ตรวจสอบรหัสนักศึกษาและรุ่นที่ผู้ใช้ส่งมาก่อนอนุมัติการเข้าใช้งาน"
+        description="ตรวจรหัสนักศึกษาและรุ่นก่อนอนุมัติ"
         elevated
       >
         {users.length === 0 ? (
           <div className="p-4 sm:p-6">
-            <EmptyState icon={UserCheckIcon} title="ไม่มีผู้ใช้รอตรวจสอบ" description="เมื่อมีผู้ใช้ส่งรหัสนักศึกษา รายการจะแสดงที่นี่" className="[&>span:first-child]:bg-success/[0.12] [&>span:first-child]:text-success-foreground" />
+            <EmptyState icon={UserCheckIcon} title="ไม่มีผู้ใช้รอตรวจสอบ" className="[&>span:first-child]:bg-success/[0.12] [&>span:first-child]:text-success-foreground" />
           </div>
         ) : (
           <>

@@ -59,7 +59,7 @@ export function TreasuryTrendChart({ points, showDescription = true }: { points:
               <EmptyState
                 icon={TrendingUpIcon}
                 title="ยังไม่มีข้อมูลรายเดือน"
-                description="เมื่อมียอดเงินกองกลาง ระบบจะแสดงแนวโน้มที่นี่"
+                description={showDescription ? "เมื่อมียอดเงินกองกลาง ระบบจะแสดงแนวโน้มที่นี่" : undefined}
                 className="py-8"
               />
             ) : (
@@ -126,7 +126,7 @@ export function TreasuryTrendChart({ points, showDescription = true }: { points:
               <EmptyState
                 icon={BarChart3Icon}
                 title="ยังไม่มีข้อมูลรายเดือน"
-                description="เมื่อมีรายรับหรือรายจ่าย ระบบจะแสดงรายการที่นี่"
+                description={showDescription ? "เมื่อมีรายรับหรือรายจ่าย ระบบจะแสดงรายการที่นี่" : undefined}
                 className="py-8"
               />
             ) : (

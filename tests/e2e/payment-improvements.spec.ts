@@ -148,9 +148,8 @@ test.describe("payment workflow improvements", () => {
       }
       await expect(page.getByRole("link", { name: /สลิปรอตรวจสอบ/ })).toBeVisible();
       await expect(page.getByRole("link", { name: /แจ้งเตือนล้มเหลว/ })).toBeVisible();
-      await expect(page.getByRole("link", { name: /ยอดคงเหลือไม่ตรงกัน/ })).toBeVisible();
-      await expect(page.getByRole("link", { name: /รายการเก็บเงินที่เปิดอยู่/ })).toBeVisible();
-      await expect(page.getByRole("link", { name: /สมาชิกที่ใช้งานอยู่/ })).toBeVisible();
+      await expect(page.getByRole("link", { name: /ยอดคงเหลือไม่ตรงกับประวัติ/ })).toBeVisible();
+      await expect(page.getByText("ไม่มีงานค้าง", { exact: true })).toBeVisible();
       await page.waitForTimeout(900);
       if (captureScreenshots) {
         await captureUiScreenshot(page, path.join(screenshotDir, `admin-dashboard-${width}.png`));

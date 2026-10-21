@@ -14,7 +14,7 @@ import { loginAs } from "./helpers/login";
  * Playwright runs desktop and mobile projects concurrently against one shared test DB — a sibling
  * worker approving a payment moves the number between any two reads. The exact arithmetic is
  * pinned down deterministically in tests/unit/treasury-summary.test.ts; what only E2E can prove is
- * that the entry round-trips through the UI and that the six figures on screen agree with each
+ * that the entry round-trips through the UI and that the three summary figures on screen agree with each
  * other. Every fixture uses a random title so concurrent workers never match each other's rows,
  * and each test deletes only what it created.
  */
@@ -53,16 +53,12 @@ async function readCard(page: Page, description: string): Promise<number> {
  * writer cannot make it disagree with itself.
  */
 async function expectSummaryIsSelfConsistent(page: Page) {
-  const [opening, collected, manualIncome, totalIncome, totalExpense, central] = [
-    await readCard(page, "ยอดเริ่มต้นจากการตั้งค่าระบบ"),
-    await readCard(page, "ยอดชำระที่อนุมัติแล้วเท่านั้น"),
-    await readCard(page, "รายรับที่บันทึกเองและนับรวมในยอดปัจจุบัน"),
+  const [totalIncome, totalExpense, central] = [
     await readCard(page, "รวมยอดยกมา เงินที่จ่ายจริง และรายรับที่บันทึกเอง"),
     await readCard(page, "รวมเฉพาะรายจ่ายที่นับรวมในยอดปัจจุบัน"),
-    await readCard(page, "เงินกองกลางที่คำนวณจากยอดยกมา รายรับ และรายจ่ายที่นับรวมในยอดปัจจุบัน"),
+    await readCard(page, "ยอดยกมา + รายรับ − รายจ่าย"),
   ];
 
-  expect(totalIncome).toBeCloseTo(opening + collected + manualIncome, 2);
   expect(central).toBeCloseTo(totalIncome - totalExpense, 2);
 }
 
@@ -107,7 +103,7 @@ async function addExpense(
   await expect(dialog).toBeHidden();
 }
 
-test.describe("central fund (ยอดเงินกลาง)", () => {
+test.describe("central fund (เงินกองกลาง)", () => {
   test("an admin records an expense with a bill, and it lands on the fund page", async ({
     page,
     context,
@@ -125,7 +121,7 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
 
     try {
       await page.goto(`/admin/${cohortCode}/balance`);
-      await expect(page.getByRole("heading", { name: "ยอดเงินกลาง", level: 1 })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "เงินกองกลาง", level: 1 })).toBeVisible();
       await expect(page.getByRole("heading", { name: "แนวโน้มเงินกองกลาง" })).toBeVisible();
 
       await addExpense(page, { title, amountBaht: "1234.56", withReceipt: true });

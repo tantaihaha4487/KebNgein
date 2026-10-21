@@ -270,7 +270,7 @@ export function CollectionEditCancelControls({
 
       <section aria-labelledby="collection-danger-zone-title" className="basis-full border-t border-border pt-4">
         <h2 id="collection-danger-zone-title" className="font-heading text-body-sm font-medium text-foreground">โซนอันตราย</h2>
-        <p className="mt-1 text-caption text-subtle-foreground">การยกเลิกจะแช่แข็งรายการและเก็บประวัติการชำระเงินไว้</p>
+        <p className="mt-1 text-caption text-subtle-foreground">ยกเลิกแล้วจะล็อกการแก้ไขและเก็บประวัติการชำระเงินไว้</p>
         <div className="mt-3 w-fit rounded-md border border-destructive/20 bg-destructive/[0.04] p-3">
       <AlertDialog open={cancelOpen} onOpenChange={(open) => {
         setCancelOpen(open);
@@ -289,7 +289,7 @@ export function CollectionEditCancelControls({
         <AlertDialogContent className="gap-5 sm:max-w-2xl" initialFocus={cancelReasonRef}>
           <AlertDialogHeader>
             <AlertDialogTitle>ยกเลิกรายการเก็บเงิน?</AlertDialogTitle>
-            <AlertDialogDescription>ตรวจสมาชิกและยอดที่จะคืนให้ครบก่อนยืนยัน รายการจะถูกแช่แข็งและเก็บประวัติไว้</AlertDialogDescription>
+            <AlertDialogDescription>ตรวจสมาชิกและยอดที่จะคืนก่อนยืนยัน ยกเลิกแล้วจะล็อกการแก้ไขและเก็บประวัติไว้</AlertDialogDescription>
           </AlertDialogHeader>
           <StepRail
             steps={[
@@ -409,7 +409,7 @@ export function ResumeCollectionCancellationButton({
 
   return (
     <Button variant="outline" onClick={() => void resumeCancellation()} disabled={resuming}>
-      {resuming ? "กำลังคืนยอด…" : "ดำเนินการคืนยอดต่อ"}
+      {resuming ? "กำลังคืนยอด…" : "คืนยอดต่อ"}
     </Button>
   );
 }

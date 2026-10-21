@@ -488,6 +488,30 @@ React owns.
   This is a design rule as much as a data one: one number with two opposite meanings is
   unreadable. See AGENTS.md.
 
+### Copy
+
+- Write short Thai as a student treasurer would say it. Remove setup phrases such as
+  “ระบบจะ”, “เพื่อ”, and “สามารถ…ได้” when the action or result is already clear.
+- A heading needs no subtitle unless it adds a fact someone needs to act. Empty states use
+  one short instruction or a title alone.
+- Use one term per concept throughout the admin UI:
+
+| Concept | Use this term |
+|---|---|
+| Money owed | ยอดค้าง |
+| Debt carried into a payment | ยอดค้างยกมา |
+| Positive personal balance | เครดิต; the action is “ใช้เครดิต” |
+| Fund | เงินกองกลาง; avoid “ยอดเงินกลาง” and “เงินส่วนรวม” |
+| Collection | รายการเก็บเงิน; avoid “รายการเรียกเงิน” |
+| Recurring collection | รอบเก็บเงิน |
+| Proof of payment | สลิป |
+| Archived cohort | เก็บถาวร |
+| Roles | แอดมินรุ่น / แอดมินระบบ |
+| Expected total | ยอดที่ต้องเก็บ |
+| Student roster | รายชื่อนักศึกษา |
+| Template | เทมเพลต |
+| Urgent | ด่วน |
+
 ---
 
 ## 9. Philosophy — the ten rules

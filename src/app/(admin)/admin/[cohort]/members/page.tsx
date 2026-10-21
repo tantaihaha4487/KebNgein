@@ -135,10 +135,14 @@ export default async function AdminMembersPage({
 
       {unlinkedUsers.length > 0 && (
         <Alert>
-          <AlertDescription>
-            มีผู้ใช้ {unlinkedUsers.length} คนที่ยังไม่ได้เชื่อมรหัสนักศึกษา ({unlinkedUsers.map((member) => member.name).join(", ")}) จึงยังไม่ถูกรวมในรายการเก็บเงินใด ๆ
-            {cohortSettings.includeAdminsInCollections ? " แม้จะเปิด “รวมแอดมินในรายการเก็บเงิน” ไว้แล้วก็ตาม" : ""}{" "}
-            {admin.isSuperAdmin ? "เชื่อมรหัสนักศึกษาจากรายการด้านล่างเพื่อให้สมาชิกถูกรวมในรายการใหม่" : "ให้ Super admin เชื่อมรหัสนักศึกษาเพื่อให้สมาชิกถูกรวมในรายการใหม่"}
+          <AlertDescription className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>{unlinkedUsers.length.toLocaleString("th-TH")} คนยังไม่เชื่อมรหัสนักศึกษา จึงยังเก็บเงินไม่ได้</span>
+            {cohortSettings.includeAdminsInCollections && <span>แม้เปิดตั้งค่าให้รวมแอดมินแล้ว</span>}
+            {admin.isSuperAdmin ? (
+              <Link href="#member-list" className="inline-flex min-h-11 items-center underline underline-offset-2">เชื่อมจากรายชื่อสมาชิก</Link>
+            ) : (
+              <span>ให้แอดมินระบบเชื่อมรหัสก่อน</span>
+            )}
           </AlertDescription>
         </Alert>
       )}
@@ -177,17 +181,18 @@ export default async function AdminMembersPage({
       </form>
 
       <DataPanel
+        id="member-list"
         title="สมาชิกที่ใช้งานอยู่"
-        count={memberRows.length}
+        count={searchQuery ? undefined : memberRows.length}
         description={searchQuery
           ? `ผลการค้นหา “${searchQuery}” · พบ ${memberRows.length.toLocaleString("th-TH")} จาก ${totalMemberCount.toLocaleString("th-TH")} คน`
-          : "ยอดคงเหลือแสดงแยกตามสมาชิก ค่าบวกคือเครดิตและค่าลบคือยอดค้าง"}
+          : "ค่าบวกคือเครดิต ค่าลบคือยอดค้าง"}
       >
         {memberRows.length === 0 ? (
           <EmptyState
             icon={UsersIcon}
             title={searchQuery ? "ไม่พบสมาชิกที่ตรงกับคำค้น" : "ยังไม่มีสมาชิกที่ใช้งานอยู่"}
-            description={searchQuery ? "ลองค้นหาด้วยชื่อ รหัสนักศึกษา หรืออีเมลอีกครั้ง" : "สมาชิกที่เชื่อมกับรุ่นนี้จะแสดงที่นี่"}
+            description={searchQuery ? "ลองค้นชื่อ รหัส หรืออีเมลอีกครั้ง" : undefined}
             action={searchQuery ? <Link href={`${cohortPath}/members`} className={buttonVariants({ variant: "outline" })}>ล้างคำค้น</Link> : undefined}
           />
         ) : (
@@ -226,7 +231,7 @@ export default async function AdminMembersPage({
 function RoleBadge({ member }: { member: MemberRow }) {
   return (
     <Badge variant={member.isSuperAdmin || member.isGroupAdmin ? "default" : "outline"}>
-      {member.isSuperAdmin ? "Super admin" : member.isGroupAdmin ? "Group admin" : "สมาชิก"}
+      {member.isSuperAdmin ? "แอดมินระบบ" : member.isGroupAdmin ? "แอดมินรุ่น" : "สมาชิก"}
     </Badge>
   );
 }

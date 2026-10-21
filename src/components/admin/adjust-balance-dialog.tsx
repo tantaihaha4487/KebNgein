@@ -20,7 +20,7 @@ export function AdjustBalanceDialog({ userId, userName, cohortCode }: { userId: 
         <DialogHeader>
           <DialogTitle>ปรับยอดคงเหลือของ {userName}</DialogTitle>
           <DialogDescription>
-            ใส่จำนวนบวกเพื่อเพิ่มเครดิต หรือจำนวนลบเพื่อเพิ่มยอดค้างชำระ การปรับนี้จะถูกบันทึกในประวัติยอดคงเหลือ
+            จำนวนบวกเพิ่มเครดิต จำนวนลบเพิ่มยอดค้าง ระบบบันทึกการปรับนี้ไว้ในประวัติยอดคงเหลือ
           </DialogDescription>
         </DialogHeader>
         <form action={`/api/admin/${cohortCode}/members/${userId}/adjust-balance`} method="POST" className="flex flex-col gap-4">

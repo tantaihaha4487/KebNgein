@@ -390,10 +390,10 @@ test.describe("admin members — role confirmation focus", () => {
       await page.goto(`/admin/${cohort.cohortCode}/members`);
       const memberRow = visibleRecord(page, memberEmail);
       await expect(memberRow).toBeVisible();
-      await memberRow.getByRole("button", { name: "ตั้งเป็น Group admin" }).click();
+      await memberRow.getByRole("button", { name: "ตั้งเป็นแอดมินรุ่น" }).click();
 
       const confirmation = page.getByRole("alertdialog");
-      await expect(confirmation.getByRole("heading", { name: `ตั้ง ${memberName} เป็น Group admin?` })).toBeVisible();
+      await expect(confirmation.getByRole("heading", { name: `ตั้ง ${memberName} เป็นแอดมินรุ่น?` })).toBeVisible();
       await expectDialogFocusContained(page, confirmation);
       await page.keyboard.press("Escape");
       await expect(confirmation).toBeHidden();

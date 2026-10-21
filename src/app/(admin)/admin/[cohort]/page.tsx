@@ -92,7 +92,7 @@ export default async function AdminDashboardPage({
     },
     {
       href: `${cohortPath}/members`,
-      label: "ยอดคงเหลือไม่ตรงกัน",
+      label: "ยอดคงเหลือไม่ตรงกับประวัติ",
       count: balanceDrift.length,
       icon: ScaleIcon,
       tone: "urgent",
@@ -167,7 +167,7 @@ export default async function AdminDashboardPage({
             label="ภาพรวมการเงิน"
             columns={2}
             items={[
-              { label: "ยอดที่คาดว่าจะได้รับ", value: <MoneyAmount satang={dashboardSummary.totalExpectedSatang} className="text-h2" /> },
+              { label: "ยอดที่ต้องเก็บ", value: <MoneyAmount satang={dashboardSummary.totalExpectedSatang} className="text-h2" /> },
               { label: "ยอดที่ได้รับแล้ว", value: <MoneyAmount satang={dashboardSummary.totalPaidSatang} className="text-h2" />, tone: "positive" },
               { label: "ยอดคงค้างสุทธิ", value: <MoneyAmount satang={dashboardSummary.totalOutstandingSatang} className="text-h2" />, tone: "attention" },
               { label: "รายการเกินกำหนด", value: <span className="inline-flex items-baseline"><span className="font-money text-h2">{dashboardSummary.overdueCount.toLocaleString("th-TH")}</span>{" "}<span className="text-body-sm text-subtle-foreground">รายการ</span></span>, tone: dashboardSummary.overdueCount > 0 ? "urgent" : "neutral" },

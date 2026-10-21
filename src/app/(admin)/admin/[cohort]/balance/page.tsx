@@ -46,7 +46,7 @@ export default async function AdminBalancePage({ params }: { params: Promise<{ c
       <AdminPageHeader
         scope={scope}
         crumbs={user.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
-        title="ยอดเงินกลาง"
+        title="เงินกองกลาง"
         actions={(
           <>
             <AddTreasuryEntryDialog entryType="income" cohortCode={cohortCode} />
@@ -71,7 +71,6 @@ export default async function AdminBalancePage({ params }: { params: Promise<{ c
           title="รายการกองกลาง"
           count={rows.length}
           description="รายการที่ยกเลิกแล้วจะแสดงไว้เพื่อความโปร่งใส แต่ไม่รวมในยอดรวม"
-          footer={`แสดง ${rows.length} รายการล่าสุด`}
         >
           <TreasuryEntryTable entries={rows} canManage cohortCode={cohortCode} />
         </DataPanel>

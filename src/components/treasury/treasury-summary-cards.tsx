@@ -21,7 +21,7 @@ export function TreasurySummaryCards({ summary }: { summary: TreasurySummary }) 
               </span>
               <div className="flex min-w-0 flex-col gap-1">
                 <CardTitle>ยอดคงเหลือสุทธิ</CardTitle>
-                <CardDescription>เงินกองกลางที่คำนวณจากยอดยกมา รายรับ และรายจ่ายที่นับรวมในยอดปัจจุบัน</CardDescription>
+                <CardDescription>ยอดยกมา + รายรับ − รายจ่าย</CardDescription>
               </div>
             </div>
           </CardHeader>
@@ -70,7 +70,7 @@ function SummaryCard({
   title: string;
   description: string;
   amountSatang: number;
-  icon: typeof WalletIcon;
+  icon: typeof ArrowUpRightIcon;
   tone: "success" | "destructive" | "info";
 }) {
   return (

@@ -100,7 +100,7 @@ export function CollectionPaymentRoster({
         <div className="border-t border-border p-4 sm:p-6">
           <EmptyState
             title={hasFilters ? "ไม่พบสมาชิกที่ตรงกับตัวกรอง" : "ยังไม่มีรายการจ่ายเงิน"}
-            description={hasFilters ? "ลองเปลี่ยนคำค้นหาหรือเลือกสถานะอื่น" : "รายชื่อสมาชิกและสถานะการจ่ายจะแสดงที่นี่"}
+            description={hasFilters ? "ลองเปลี่ยนคำค้นหรือเลือกสถานะอื่น" : undefined}
             action={hasFilters ? (
               <Button variant="outline" onClick={() => { setQuery(""); setStatus("all"); }}>
                 <XIcon aria-hidden />ล้างตัวกรอง

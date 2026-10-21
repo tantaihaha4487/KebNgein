@@ -41,8 +41,7 @@ export function CollectionProgressBars({
         {rows.length === 0 ? (
           <EmptyState
             icon={ChartNoAxesColumnIncreasingIcon}
-            title="ยังไม่มีรายการเรียกเก็บเงิน"
-            description="เมื่อสร้างรายการเรียกเก็บเงินแล้ว ความคืบหน้าจะแสดงที่นี่"
+            title="ยังไม่มีรายการเก็บเงิน"
             className="py-8"
           />
         ) : (

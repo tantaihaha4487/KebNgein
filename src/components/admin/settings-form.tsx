@@ -155,7 +155,7 @@ export function SettingsForm({
         <a href="#settings-treasury" className={buttonVariants({ variant: "outline", size: "sm", className: "min-h-11" })}>กองกลาง</a>
       </nav>
 
-      <DataPanel id="settings-promptpay" className="scroll-mt-32 lg:scroll-mt-28" title="PromptPay" description="ใช้สำหรับสร้าง QR รับเงินทุกรายการเก็บเงิน การเปลี่ยนแปลง PromptPay ต้องยืนยันก่อนบันทึก">
+      <DataPanel id="settings-promptpay" className="scroll-mt-32 lg:scroll-mt-28" title="PromptPay" description="QR รับเงินใช้ค่านี้กับทุกรายการเก็บเงิน กดยืนยันก่อนบันทึกการเปลี่ยนแปลง">
         <div className="flex flex-col gap-4 p-4 sm:p-6">
           <div className="flex flex-col gap-2">
             <Label htmlFor="promptPayId">PromptPay ID</Label>
@@ -197,7 +197,7 @@ export function SettingsForm({
         </div>
       </DataPanel>
 
-      <DataPanel id="settings-email" className="scroll-mt-32 lg:scroll-mt-28" title="เทมเพลตอีเมล" description="ตรวจสอบเนื้อหาอีเมลและการแจ้งแอดมินเมื่อมีสลิปใหม่">
+      <DataPanel id="settings-email" className="scroll-mt-32 lg:scroll-mt-28" title="เทมเพลตอีเมล">
         <div className="flex flex-col gap-4 p-4 sm:p-6">
           <div className="flex flex-col gap-2">
             <Label htmlFor="emailTemplateSubject">หัวข้ออีเมล</Label>
@@ -238,8 +238,8 @@ export function SettingsForm({
               ))}
             </div>
             <p className="text-body-sm text-subtle-foreground">
-              {"{creditApplied}"} คือเครดิตคงเหลือที่ถูกนำมาหักลบยอดรอบนี้ และ {"{carriedDebt}"}{" "}
-              คือยอดค้างชำระจากรอบก่อนที่ถูกนำมาบวกเพิ่ม ทั้งสองค่าเป็นจำนวนบวกเสมอ และมีได้ครั้งละอย่างเดียว
+              {"{creditApplied}"} คือเครดิตที่หักจากยอดรอบนี้ และ {"{carriedDebt}"}{" "}
+              คือยอดค้างยกมาจากรอบก่อน ทั้งสองค่าเป็นจำนวนบวกและมีได้ครั้งละอย่างเดียว
             </p>
           </div>
 
@@ -286,7 +286,7 @@ export function SettingsForm({
         </div>
       </DataPanel>
 
-      <DataPanel id="settings-collections" className="scroll-mt-32 lg:scroll-mt-28" title="การเก็บเงิน" description="กำหนดวันครบกำหนดและการแจ้งเตือนของรายการเก็บเงิน">
+      <DataPanel id="settings-collections" className="scroll-mt-32 lg:scroll-mt-28" title="การเก็บเงิน" description="กำหนดวันครบกำหนดและการแจ้งเตือน">
         <div className="flex flex-col gap-4 p-4 sm:p-6">
           <CycleNoticeTimingSetting
             instant={values.sendCycleNoticesInstantly}
@@ -296,7 +296,7 @@ export function SettingsForm({
           />
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="defaultUrgentDueBehavior">วันครบกำหนดเริ่มต้นของรายการเร่งด่วน</Label>
+            <Label htmlFor="defaultUrgentDueBehavior">วันครบกำหนดเริ่มต้นของรายการด่วน</Label>
             <select
               id="defaultUrgentDueBehavior"
               value={values.defaultUrgentDueBehavior}
@@ -311,14 +311,14 @@ export function SettingsForm({
 
           <SettingToggle
             label="รวมแอดมินในรายการเก็บเงิน"
-            description="แอดมินจะถูกเรียกเก็บเงินเหมือนสมาชิกทั่วไปด้วย เฉพาะแอดมินที่เชื่อมรหัสนักศึกษาแล้วเท่านั้น (ตรวจสอบได้ที่หน้าจัดการสมาชิก)"
+            description="เก็บเงินแอดมินด้วย เฉพาะคนที่เชื่อมรหัสนักศึกษา"
             checked={values.includeAdminsInCollections}
             onChange={(v) => set("includeAdminsInCollections", v)}
           />
         </div>
       </DataPanel>
 
-      <DataPanel id="settings-treasury" className="scroll-mt-32 lg:scroll-mt-28" title="กองกลาง" description="กำหนดยอดเริ่มต้นของกองกลางรุ่นนี้">
+      <DataPanel id="settings-treasury" className="scroll-mt-32 lg:scroll-mt-28" title="กองกลาง">
         <div className="flex flex-col gap-4 p-4 sm:p-6">
           <div className="flex flex-col gap-2">
             <Label htmlFor="treasuryOpeningBalanceBaht">ยอดยกมา (฿)</Label>
@@ -409,7 +409,7 @@ function CycleNoticeTimingSetting({
             ส่งอีเมลรอบเก็บเงินอัตโนมัติทันที
           </span>
           <span id="cycle-send-timing-description" className="text-body-sm text-subtle-foreground">
-            มีผลกับรายการที่ระบบสร้างจากรอบประจำเท่านั้น รายการเร่งด่วนจะส่งทันทีเสมอ
+            มีผลกับรายการจากรอบเก็บเงินเท่านั้น รายการด่วนส่งทันทีเสมอ
           </span>
         </div>
         <Switch
@@ -461,7 +461,7 @@ function SettingToggle({
   onChange,
 }: {
   label: string;
-  description: string;
+  description?: string;
   checked: boolean;
   onChange: (value: boolean) => void;
 }) {
@@ -473,11 +473,11 @@ function SettingToggle({
     <div className="flex items-center justify-between gap-4 rounded-md border border-border bg-card p-3">
       <div className="flex flex-col gap-0.5">
         <span id={labelId} className="text-body-sm font-medium">{label}</span>
-        <span id={descriptionId} className="text-body-sm text-subtle-foreground">{description}</span>
+        {description && <span id={descriptionId} className="text-body-sm text-subtle-foreground">{description}</span>}
       </div>
       <Switch
         aria-labelledby={labelId}
-        aria-describedby={descriptionId}
+        aria-describedby={description ? descriptionId : undefined}
         checked={checked}
         onCheckedChange={onChange}
       />

@@ -203,7 +203,6 @@ export function CollectionPaymentTimeline({ data }: { data: CollectionChartData 
               <EmptyState
                 icon={Clock3Icon}
                 title="ยังไม่มีรายการชำระตามวัน"
-                description="เมื่อมีการชำระเงิน ยอดสะสมรายวันจะแสดงที่นี่"
                 className="py-6"
               />
             )}
@@ -216,7 +215,6 @@ export function CollectionPaymentTimeline({ data }: { data: CollectionChartData 
           <EmptyState
             icon={Clock3Icon}
             title="ยังไม่มีข้อมูลการชำระ"
-            description="เมื่อมีรายการชำระแล้ว เส้นเวลาและสถานะจะแสดงที่นี่"
             className="py-8"
           />
         )}

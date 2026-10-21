@@ -71,8 +71,8 @@ export function CsvImportDialog({ initialOpen = false }: { initialOpen?: boolean
         <DialogHeader>
           <DialogTitle>นำเข้ารายชื่อนักศึกษาจาก CSV</DialogTitle>
           <DialogDescription>
-            คอลัมน์ที่ต้องมี: studentId, fullName — ไม่บังคับ: nickname, email หากมีแถวใดผิดพลาด
-            ระบบจะไม่นำเข้าทั้งไฟล์ รองรับไฟล์ไม่เกิน 2 MB และ 10,000 รายการต่อครั้ง
+            <span className="block">ต้องมี studentId, fullName; nickname และ email ไม่บังคับ</span>
+            <span className="block">มีแถวผิดพลาดจะไม่รับทั้งไฟล์ · ไม่เกิน 2 MB และ 10,000 รายการต่อครั้ง</span>
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">

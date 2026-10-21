@@ -88,7 +88,7 @@ export default async function AdminMemberDetailPage({
         <CardContent className="flex flex-col gap-5 @2xl/page:flex-row @2xl/page:items-end @2xl/page:justify-between">
           <div className="flex flex-col gap-1">
             <MoneyAmount satang={user.balanceSatang} className="text-display" numberClassName="font-money text-display" />
-            <p className="text-caption text-subtle-foreground">ค่าบวกคือเครดิต · ค่าลบคือยอดค้างชำระ</p>
+            <p className="text-caption text-subtle-foreground">ค่าบวกคือเครดิต · ค่าลบคือยอดค้าง</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <AdjustBalanceDialog userId={String(user._id)} userName={user.name} cohortCode={cohortCode} />
@@ -99,7 +99,7 @@ export default async function AdminMemberDetailPage({
 
       <DataPanel title="ประวัติยอดคงเหลือ" count={ledgerEntries.length} description="แสดงรายการล่าสุดไม่เกิน 100 รายการ">
         {ledgerEntries.length === 0 ? (
-          <EmptyState icon={HistoryIcon} title="ยังไม่มีประวัติยอดคงเหลือ" description="รายการเครดิตและยอดค้างของสมาชิกจะแสดงที่นี่" />
+          <EmptyState icon={HistoryIcon} title="ยังไม่มีประวัติยอดคงเหลือ" />
         ) : (
           <>
             <div className="hidden @4xl/page:block">

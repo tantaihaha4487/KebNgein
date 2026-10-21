@@ -21,7 +21,7 @@ export default async function SystemCohortsPage() {
     return { id: String(cohort._id), cohortCode: cohort.cohortCode, nickname: cohort.nickname ?? null, status: cohort.status, members, groupAdmins };
   }));
   return <AdminPage>
-    <AdminPageHeader scope={{ kind: "system" }} title="จัดการรุ่น" description="สร้าง เปลี่ยนชื่อ และจัดการสถานะรุ่นนักศึกษา" />
+    <AdminPageHeader scope={{ kind: "system" }} title="จัดการรุ่น" />
     <CohortManager cohorts={rows} academicYear={settings.currentAcademicYear} />
   </AdminPage>;
 }

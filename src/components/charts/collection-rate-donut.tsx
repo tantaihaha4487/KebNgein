@@ -74,7 +74,6 @@ export function CollectionRateDonut({
             <EmptyState
               icon={CircleCheckBigIcon}
               title="ยังไม่มีข้อมูลการชำระ"
-              description="เมื่อกำหนดยอดเป้าหมายหรือมีรายการชำระแล้ว สรุปจะแสดงที่นี่"
               className="py-8"
             />
           )}

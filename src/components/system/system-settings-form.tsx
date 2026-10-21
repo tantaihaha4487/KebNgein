@@ -20,7 +20,7 @@ export type SystemSettingValues = {
 
 const fields: Array<{ key: keyof Pick<SystemSettingValues, "emailSendingEnabled" | "ocrEnabled" | "automaticCyclesEnabled">; label: string; description: string }> = [
   { key: "emailSendingEnabled", label: "เปิดการส่งอีเมล", description: "อนุญาตให้คิวแจ้งเตือนส่งอีเมลถึงสมาชิก" },
-  { key: "ocrEnabled", label: "เปิดอ่านข้อความจากสลิป", description: "ใช้ OCR เป็นข้อมูลช่วยตรวจสอบ ยอดจริงยังยึดตามข้อมูลที่สมาชิกส่ง" },
+  { key: "ocrEnabled", label: "เปิดอ่านข้อความจากสลิป", description: "ข้อมูลที่อ่านได้ช่วยตรวจสอบ ยอดจริงยึดตามยอดที่สมาชิกแจ้ง" },
   { key: "automaticCyclesEnabled", label: "สร้างรอบเก็บเงินอัตโนมัติ", description: "อนุญาตให้ระบบทำงานตามรอบเก็บเงินที่ตั้งไว้ของแต่ละรุ่น" },
 ];
 

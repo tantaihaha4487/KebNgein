@@ -103,9 +103,9 @@ export default async function AdminCollectionDetailPage({
       {collection.status === "cancelled" && (
         <Alert role="status" variant="destructive">
           <AlertDescription className="flex flex-col gap-1">
-            <span className="font-medium">รายการนี้ถูกยกเลิกแล้วและถูกแช่แข็ง การชำระเงินและประวัติเดิมยังคงอยู่</span>
+            <span className="font-medium">ยกเลิกแล้วและล็อกการแก้ไข ประวัติการชำระเงินยังอยู่</span>
             {collection.cancellation?.reason && <span>เหตุผล: {collection.cancellation.reason}</span>}
-            <span>ผู้ที่จ่ายเงินสดแล้วจะไม่ได้รับเงินคืนอัตโนมัติ หากมีการคืนเงินจริงให้บันทึกรายจ่ายกองกลางแยกต่างหาก</span>
+            <span>จ่ายเงินสดแล้วไม่คืนอัตโนมัติ หากคืนเงินจริง ให้บันทึกเป็นรายจ่ายกองกลาง</span>
           </AlertDescription>
         </Alert>
       )}
@@ -113,7 +113,7 @@ export default async function AdminCollectionDetailPage({
       {collection.status === "cancelled" && collection.pendingCancellation && (
         <Alert role="status">
           <AlertDescription className="flex flex-col items-start gap-2">
-            <span>การคืนเครดิตและยอดค้างยังทำไม่เสร็จ รายการถูกแช่แข็งแล้ว ให้กดดำเนินการต่อเพื่อตรวจและกู้คืนยอดอย่างปลอดภัย</span>
+            <span>คืนเครดิตและยอดค้างยังไม่ครบ กด “คืนยอดต่อ”</span>
             {(!collection.batchId || user.isSuperAdmin) && (
               <ResumeCollectionCancellationButton
                 cohortCode={cohortCode}
@@ -153,9 +153,9 @@ export default async function AdminCollectionDetailPage({
 
       {collectionChartData && <CollectionPaymentTimeline data={collectionChartData} />}
 
-      <DataPanel title="รายการจ่ายเงิน" count={payments.length} description="ยอดเครดิตและยอดค้างแสดงแยกกันในแต่ละรายการ">
+      <DataPanel title="รายการจ่ายเงิน" count={payments.length}>
         {payments.length === 0 ? (
-          <EmptyState icon={ReceiptTextIcon} title="ยังไม่มีรายการจ่ายเงิน" description="รายชื่อสมาชิกและสถานะการจ่ายจะแสดงที่นี่" />
+          <EmptyState icon={ReceiptTextIcon} title="ยังไม่มีรายการจ่ายเงิน" />
         ) : (
           <CollectionPaymentRoster
             rows={rosterRows}

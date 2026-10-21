@@ -185,9 +185,9 @@ test.describe("multi-cohort authorization and workflows", () => {
 
       await page.goto(`/admin/${cohortA.cohortCode}`);
       if ((page.viewportSize()?.width ?? 1280) < 1024) {
-        // The phone dashboard uses the compact active-collection link instead of the
-        // desktop progress card; the cohort's collection list below verifies the batch row.
-        await expect(page.getByRole("link", { name: "รายการเก็บเงินที่เปิดอยู่ 1" })).toBeVisible();
+        // Informational collection counts were removed from the work queue; the cohort's
+        // collection list below verifies the batch row.
+        await expect(page.getByText("ไม่มีงานค้าง", { exact: true })).toBeVisible();
       } else {
         const progressCard = page
           .getByRole("heading", { name: "ความคืบหน้าการเก็บเงิน" })
@@ -223,7 +223,7 @@ test.describe("multi-cohort authorization and workflows", () => {
         await expect(row.getByRole("button", { name: /แก้ไข|ยกเลิก/ })).toHaveCount(0);
         const detailHref = await row.getByRole("link", { name: title }).getAttribute("href");
         await groupAdminPage.goto(detailHref!);
-        await expect(groupAdminPage.getByText("แก้ไขหรือยกเลิกได้เฉพาะ Super admin")).toBeVisible();
+        await expect(groupAdminPage.getByText("แก้ไขหรือยกเลิกได้เฉพาะแอดมินระบบ")).toBeVisible();
         await expect(groupAdminPage.locator("main").getByRole("button", { name: /แก้ไข|ยกเลิก/ })).toHaveCount(0);
       } finally {
         await groupAdminContext.close();

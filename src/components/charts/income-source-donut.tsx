@@ -121,7 +121,7 @@ export function IncomeSourceDonut({ breakdown, showDescription = true }: { break
             <EmptyState
               icon={CircleDollarSignIcon}
               title="ยังไม่มีรายรับให้แสดง"
-              description="เมื่อมียอดรายรับ ระบบจะแสดงสัดส่วนที่มาที่นี่"
+              description={showDescription ? "เมื่อมียอดรายรับ ระบบจะแสดงสัดส่วนที่มาที่นี่" : undefined}
               className="py-8"
             />
           )}

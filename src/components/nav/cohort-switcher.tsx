@@ -46,7 +46,6 @@ export function CohortSwitcher({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={`${currentLabel} · เปิดเมนูเลือกรุ่น`}
         render={<Button variant="outline" className="min-h-11 min-w-0 gap-2 px-2 sm:px-3" />}
       >
         {currentCohort ? (
