@@ -78,8 +78,15 @@ test.describe("multi-cohort authorization and workflows", () => {
 
     await page.goto(`/admin/${cohortA.cohortCode}/payments`);
     const switcher = page.getByRole("button", { name: /เลือกรุ่นเรียน ปัจจุบัน/ });
+    // Wait for Base UI's hydrated, closed state before clicking: the server-rendered
+    // trigger has no aria-expanded attribute, so this also prevents dropping the click
+    // during the short hydration window on mobile.
+    await expect(switcher).toHaveAttribute("aria-expanded", "false");
     await switcher.click();
-    await page.getByRole("menuitem", { name: new RegExp(`รุ่น ${cohortB.cohortCode}`) }).click();
+    await expect(switcher).toHaveAttribute("aria-expanded", "true");
+    const cohortOption = page.getByRole("menuitem", { name: new RegExp(`รุ่น ${cohortB.cohortCode}`) });
+    await expect(cohortOption).toBeVisible();
+    await cohortOption.click();
 
     await expect(page).toHaveURL(new RegExp(`/admin/${cohortB.cohortCode}/payments$`));
     await expect(page.getByRole("heading", { name: "ตรวจสอบสลิป" })).toBeVisible();
