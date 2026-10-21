@@ -108,8 +108,9 @@ test("urgent collection amount errors are shown inline and focus the field", asy
     await page.getByLabel("เหตุผล").fill("ทดสอบข้อความแจ้งข้อผิดพลาด");
     const amount = page.getByLabel("จำนวนเงินต่อคน (฿)");
     await amount.fill("0");
+    await expect(page.locator("#urgent-due-date-thai")).toBeVisible();
+    await expect(page.locator("#urgent-due-date-selected")).toHaveCount(0);
     await page.getByRole("button", { name: "ตรวจสอบก่อนสร้างรายการ" }).click();
-    await expect(page.locator("#urgent-due-date-thai")).toBeHidden();
 
     await expect(amount).toHaveAttribute("aria-invalid", "true");
     await expect(amount).toBeFocused();
@@ -183,7 +184,8 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
         timeZone: "UTC",
         dateStyle: "full",
       }).format(new Date(`${dueDate}T12:00:00Z`));
-      await expect(page.locator("p[aria-live='polite']").filter({ hasText: "วันครบกำหนดที่เลือก" })).toContainText(dueDateInThai);
+      await expect(page.locator("#urgent-due-date-thai")).toHaveText(dueDateInThai);
+      await expect(page.getByText(dueDateInThai, { exact: true })).toHaveCount(1);
       const confirmDialog = page.getByRole("alertdialog");
       await clickUntilVisible(page.getByRole("button", { name: "ตรวจสอบก่อนสร้างรายการ" }), confirmDialog);
       await expect(confirmDialog).toContainText("คน");

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { ACTIVE_HOME_REDIRECT } from "@/lib/auth/home-path";
 import { auth } from "@/auth";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getOnboardingUserFields } from "@/lib/onboarding/get-onboarding-user";
 import { OnboardingSteps } from "@/components/onboarding/onboarding-steps";
@@ -61,15 +62,8 @@ export default async function PdpaConsentPage() {
             </div>
           </details>
           <form action="/api/onboarding/pdpa" method="POST" className="flex flex-col gap-4">
-            {/* Native input, not the Base UI Checkbox: this form is a plain server-side
-                POST with no client JS, and `accent-color` gives the navy fill without it. */}
-            <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md p-1 text-body-sm">
-              <input
-                type="checkbox"
-                name="consent"
-                required
-                className="mt-0.5 size-[18px] shrink-0 cursor-pointer rounded-sm accent-primary outline-none"
-              />
+            <label htmlFor="pdpa-consent" className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md p-1 text-body-sm">
+              <Checkbox id="pdpa-consent" name="consent" required className="mt-0.5" />
               <span>ฉันรับทราบและยินยอมให้ระบบจัดเก็บและใช้ข้อมูลตามที่ระบุข้างต้น</span>
             </label>
             <Button type="submit" className="w-full" size="lg">

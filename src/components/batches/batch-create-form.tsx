@@ -274,12 +274,8 @@ export function BatchCreateForm({
                   id="batch-due-date"
                   value={dueDate}
                   onChange={(event) => setDueDate(event.target.value)}
-                  aria-describedby="batch-due-date-selected"
                   required
                 />
-                <p id="batch-due-date-selected" aria-live="polite" className="rounded-md bg-secondary/60 px-3 py-2 text-body-sm font-medium text-foreground">
-                  วันครบกำหนดที่เลือก: {formatAdminDateInputValue(dueDate) || "—"}
-                </p>
               </div>
             </div>
 
@@ -314,7 +310,6 @@ export function BatchCreateForm({
             <dl className="divide-y divide-border border-t border-border">
               <SummaryItem label="รุ่นที่เลือก">{selectedGroupIds.length.toLocaleString("th-TH")} รุ่น</SummaryItem>
               <SummaryItem label="จำนวนเงินต่อคน">{summaryAmountSatang === null ? "—" : <MoneyAmount satang={summaryAmountSatang} />}</SummaryItem>
-              <SummaryItem label="วันครบกำหนด">{formatAdminDateInputValue(dueDate) || "—"}</SummaryItem>
             </dl>
           </DataPanel>
         </aside>

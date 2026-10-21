@@ -110,8 +110,9 @@ test.describe("multi-cohort authorization and workflows", () => {
       await page.getByLabel("จำนวนเงินต่อคน (฿)").fill("25");
       const dueDate = futureDateIso();
       await setDateInput(page, "วันครบกำหนด", dueDate);
-      await expect(page.locator("#batch-due-date-selected"))
+      await expect(page.locator("#batch-due-date-thai"))
         .toContainText(formatAdminDateInputValue(dueDate));
+      await expect(page.locator("#batch-due-date-selected")).toHaveCount(0);
       await page.getByRole("button", { name: "ล้างการเลือก" }).click();
       const cohortACard = page.locator(`label[for="batch-cohort-${cohortA.cohortCode}"]`);
       const cohortACardBox = await cohortACard.boundingBox();
@@ -135,6 +136,16 @@ test.describe("multi-cohort authorization and workflows", () => {
       expect(collections.map((collection) => String(collection.groupId)).sort()).toEqual(
         [cohortA.groupId, cohortB.groupId].sort()
       );
+
+      await page.goto(`/admin/${cohortA.cohortCode}`);
+      const progressCard = page
+        .getByRole("heading", { name: "ความคืบหน้าการเก็บเงิน" })
+        .locator("xpath=ancestor::div[@data-slot='card'][1]");
+      const progressLink = progressCard.locator("a").filter({ hasText: title });
+      await expect(progressLink).toBeVisible();
+      const visibleProgressLabel = (await progressLink.innerText()).replace(/\s+/g, " ").trim();
+      const progressAccessibleName = await progressLink.getAttribute("aria-label");
+      expect(progressAccessibleName?.startsWith(visibleProgressLabel)).toBe(true);
 
       for (const cohort of [cohortA, cohortB]) {
         await page.goto(`/admin/${cohort.cohortCode}/collections`);

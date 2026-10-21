@@ -154,18 +154,14 @@ export function UrgentCollectionForm({
               />
               {amountError && <p id="urgent-amount-error" role="alert" className="text-body-sm text-destructive">{amountError}</p>}
             </div>
-            <div className="flex flex-col gap-2 [&>p:first-of-type]:hidden">
+            <div className="flex flex-col gap-2">
               <Label htmlFor="urgent-due-date">วันครบกำหนด</Label>
               <DateInput
                 id="urgent-due-date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                aria-describedby="urgent-due-date-selected"
                 required
               />
-              <p id="urgent-due-date-selected" aria-live="polite" className="rounded-md bg-secondary/60 px-3 py-2 text-body-sm font-medium text-foreground">
-                วันครบกำหนดที่เลือก: {formatAdminDateInputValue(dueDate)}
-              </p>
             </div>
             <Button type="submit" disabled={loadingPreview}>
               ตรวจสอบก่อนสร้างรายการ

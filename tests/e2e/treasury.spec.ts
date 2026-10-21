@@ -83,6 +83,17 @@ async function addExpense(
   await page.getByRole("button", { name: "เพิ่มรายจ่าย" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
+  const dateField = dialog.locator("[data-date-input]");
+  const bangkokParts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Bangkok",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const bangkokDate = Object.fromEntries(bangkokParts.map((part) => [part.type, part.value]));
+  await expect(dateField.locator('[data-date-part="year"] option').last()).toHaveAttribute("value", bangkokDate.year!);
+  await expect(dateField.locator('[data-date-part="month"] option').last()).toHaveAttribute("value", bangkokDate.month!);
+  await expect(dateField.locator('[data-date-part="day"] option').last()).toHaveAttribute("value", bangkokDate.day!);
   await dialog.getByLabel("ชื่อรายการ").fill(title);
   await dialog.getByLabel("จำนวนเงิน (฿)").fill(amountBaht);
   if (withReceipt) {

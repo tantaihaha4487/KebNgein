@@ -41,6 +41,10 @@ test.describe("onboarding", () => {
     });
     const consentLabel = consentCheckbox.locator("xpath=..");
     expect((await consentLabel.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const checkboxBox = await consentCheckbox.boundingBox();
+    const expectedCheckboxSize = (page.viewportSize()?.width ?? 1280) < 640 ? 24 : 18;
+    expect(Math.round(checkboxBox?.width ?? 0)).toBe(expectedCheckboxSize);
+    expect(Math.round(checkboxBox?.height ?? 0)).toBe(expectedCheckboxSize);
 
     await consentCheckbox.check();
     await page.getByRole("button", { name: "ยินยอมและดำเนินการต่อ" }).click();
