@@ -11,7 +11,7 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
       tabIndex={0}
       role="region"
       aria-label="ตารางข้อมูล เลื่อนแนวนอนเพื่อดูเพิ่มเติม"
-      className="relative w-full overflow-x-auto overscroll-x-contain rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/25"
+      className="relative w-full overflow-x-auto overscroll-x-contain rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     >
       <table
         data-slot="table"

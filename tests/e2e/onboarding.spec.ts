@@ -22,9 +22,68 @@ test.describe("onboarding", () => {
   test("PDPA consent unlocks the student ID step", async ({ page, context }) => {
     const email = `e2e-pdpa-${randomUUID()}@ubu.ac.th`;
     await loginAs(context, { email, name: "E2E Pdpa", status: "onboarding" });
-    await acceptPdpa(page);
+    await page.goto("/onboarding");
+
+    const accountEmail = page.getByText(email, { exact: true });
+    const expectedDisplay = (page.viewportSize()?.width ?? 1280) < 640 ? "block" : "inline";
+    await expect(accountEmail).toHaveCSS("display", expectedDisplay);
+
+    const consentRegion = page.getByRole("region", { name: "ข้อความแจ้งการเก็บและใช้ข้อมูลส่วนบุคคล" });
+    await expect(consentRegion).toHaveAttribute("tabindex", "0");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(consentRegion).toBeFocused();
+    await expect(consentRegion).toHaveCSS("outline-style", "solid");
+    await expect(consentRegion).toHaveCSS("outline-width", "3px");
+
+    const consentCheckbox = page.getByRole("checkbox", {
+      name: "ฉันรับทราบและยินยอมให้ระบบจัดเก็บและใช้ข้อมูลตามที่ระบุข้างต้น",
+    });
+    const consentLabel = consentCheckbox.locator("xpath=..");
+    expect((await consentLabel.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+    await consentCheckbox.check();
+    await page.getByRole("button", { name: "ยินยอมและดำเนินการต่อ" }).click();
+    await expect(page).toHaveURL(/\/onboarding\/student-id$/);
     await expect(page.getByText("กรอกรหัสนักศึกษา", { exact: true }).filter({ visible: true })).toBeVisible();
   });
+
+  for (const failure of ["network", "json"] as const) {
+    test(`status refresh shows a Thai recovery message after ${failure} failure`, async ({ page, context }) => {
+      const email = `e2e-refresh-failure-${randomUUID()}@ubu.ac.th`;
+      await loginAs(context, { email, name: "E2E Refresh Failure", status: "pending" });
+
+      try {
+        await page.goto("/onboarding/pending");
+        const refreshButton = page.getByRole("button", { name: "ตรวจสอบสถานะอีกครั้ง" });
+        await expect(refreshButton).toBeEnabled();
+        let postCount = 0;
+        await page.route("**/api/auth/session*", async (route) => {
+          if (route.request().method() !== "POST") {
+            await route.continue();
+            return;
+          }
+          postCount += 1;
+          if (failure === "network") {
+            await route.abort();
+          } else {
+            await route.fulfill({ status: 200, contentType: "application/json", body: "{" });
+          }
+        });
+
+        const recoveryMessage = page
+          .getByText("ตรวจสอบสถานะไม่สำเร็จ โปรดลองอีกครั้ง")
+          .filter({ visible: true })
+          .first();
+        await refreshButton.click();
+        await expect.poll(() => postCount).toBe(1);
+        await expect(recoveryMessage).toBeVisible();
+        await expect(refreshButton).toBeEnabled();
+      } finally {
+        await deleteMockUser(email);
+      }
+    });
+  }
 
   test("a disabled account is redirected to a dedicated disabled-account page, not the PDPA consent screen", async ({
     page,

@@ -32,13 +32,18 @@ export default async function PdpaConsentPage() {
           <CardDescription>ตรวจสอบข้อมูลที่ระบบเก็บและใช้ รวมถึงหัวข้อที่ยังไม่ได้ระบุ ก่อนให้ความยินยอม</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <div className="max-h-56 overflow-y-auto rounded-md border border-border bg-secondary/50 p-4">
+          <div
+            role="region"
+            aria-label="ข้อความแจ้งการเก็บและใช้ข้อมูลส่วนบุคคล"
+            tabIndex={0}
+            className="max-h-56 overflow-y-auto rounded-md border border-border bg-secondary/50 p-4"
+          >
             <p className="whitespace-pre-line text-body-sm text-muted-foreground">
               {PDPA_CONSENT_TEXT_TH}
             </p>
           </div>
           <details className="rounded-md border border-border px-4 py-2 open:bg-secondary/40">
-            <summary className="min-h-11 cursor-pointer py-2 text-body-sm font-medium text-foreground outline-none focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring/25">
+            <summary className="min-h-11 cursor-pointer py-2 text-body-sm font-medium text-foreground outline-none focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
               อ่านรายละเอียดข้อมูลและหัวข้อที่ยังไม่ได้ระบุ
             </summary>
             <div className="flex flex-col gap-3 pb-3 text-body-sm text-muted-foreground">
@@ -58,7 +63,7 @@ export default async function PdpaConsentPage() {
           <form action="/api/onboarding/pdpa" method="POST" className="flex flex-col gap-4">
             {/* Native input, not the Base UI Checkbox: this form is a plain server-side
                 POST with no client JS, and `accent-color` gives the navy fill without it. */}
-            <label className="flex cursor-pointer items-start gap-3 rounded-md p-1 text-body-sm has-focus-visible:ring-3 has-focus-visible:ring-ring/25">
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md p-1 text-body-sm">
               <input
                 type="checkbox"
                 name="consent"

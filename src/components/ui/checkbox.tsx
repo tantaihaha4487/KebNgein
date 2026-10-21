@@ -1,18 +1,21 @@
 "use client"
 
 import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox"
+import type { AriaAttributes } from "react"
 
 import { cn } from "@/lib/utils"
 import { CheckIcon } from "lucide-react"
 
-function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
+type AccessibleNameProps = Pick<AriaAttributes, "aria-label" | "aria-labelledby">
+
+/** `aria-label` and `aria-labelledby` name the checkbox when no wrapping label is present. */
+function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props & AccessibleNameProps) {
   return (
     <CheckboxPrimitive.Root
       data-slot="checkbox"
       className={cn(
-        // 18px box, 4px radius, 1.5px slate border unchecked → navy filled when checked.
-        // The `after` pseudo-element widens the hit area well past the 18px visual box.
-        "peer relative flex size-[18px] shrink-0 items-center justify-center rounded-sm border-[1.5px] border-[#CBD5E1] bg-card transition-colors outline-none group-has-disabled/field:opacity-40 after:absolute after:-inset-x-3 after:-inset-y-3 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 aria-invalid:aria-checked:border-primary dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground dark:data-checked:bg-primary",
+        // Keep the 18px visual box while expanding the pointer hit area to 46px.
+        "peer relative flex size-[18px] shrink-0 items-center justify-center rounded-sm border-[1.5px] border-input bg-card transition-colors outline-none group-has-disabled/field:opacity-40 after:absolute after:-inset-[14px] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 aria-invalid:aria-checked:border-primary dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground dark:data-checked:bg-primary",
         className
       )}
       {...props}

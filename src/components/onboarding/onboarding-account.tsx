@@ -11,7 +11,8 @@ export function OnboardingAccount({ accountLabel }: { accountLabel: string }) {
   return (
     <div className="flex w-full max-w-md flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2">
       <p className="min-w-0 text-body-sm text-subtle-foreground">
-        กำลังใช้บัญชี Google <span className="break-all font-medium text-foreground">{accountLabel}</span>
+        กำลังใช้บัญชี Google{" "}
+        <span className="block break-all font-medium text-foreground sm:inline">{accountLabel}</span>
       </p>
       <form action={signOutAction}>
         <Button type="submit" variant="outline" className="min-h-11">
