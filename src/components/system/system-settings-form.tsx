@@ -27,13 +27,13 @@ const fields: Array<{ key: keyof Pick<SystemSettingValues, "emailSendingEnabled"
 export function SystemSettingsForm({ initial }: { initial: SystemSettingValues }) {
   const router = useRouter();
   const [values, setValues] = useState(initial);
-  const [savedValues, setSavedValues] = useState(initial);
+  const [savedValues, setSavedValues] = useState(() => ({ ...initial, appDisplayName: initial.appDisplayName.trim() }));
   const [saving, setSaving] = useState(false);
   const [showSavedFeedback, setShowSavedFeedback] = useState(false);
   const dirty = values.emailSendingEnabled !== savedValues.emailSendingEnabled
     || values.ocrEnabled !== savedValues.ocrEnabled
     || values.automaticCyclesEnabled !== savedValues.automaticCyclesEnabled
-    || values.appDisplayName !== savedValues.appDisplayName;
+    || values.appDisplayName.trim() !== savedValues.appDisplayName;
 
   function change<K extends keyof SystemSettingValues>(key: K, value: SystemSettingValues[K]) {
     setShowSavedFeedback(false);
@@ -48,7 +48,9 @@ export function SystemSettingsForm({ initial }: { initial: SystemSettingValues }
       });
       const data = await response.json() as { error?: string };
       if (!response.ok) throw new Error(data.error ?? "บันทึกการตั้งค่าไม่สำเร็จ");
-      setSavedValues({ ...values });
+      const saved = { ...values, appDisplayName: values.appDisplayName.trim() };
+      setValues(saved);
+      setSavedValues(saved);
       setShowSavedFeedback(true);
       window.setTimeout(() => setShowSavedFeedback(false), 5000);
       toast.success("บันทึกการตั้งค่าระบบแล้ว");

@@ -128,7 +128,9 @@ export default async function AdminPaymentsPage({
   rows.sort((a, b) => {
     const priorityDiff = STATUS_PRIORITY[a.status] - STATUS_PRIORITY[b.status];
     if (priorityDiff !== 0) return priorityDiff;
-    return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+    const dueDateDiff = new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+    if (dueDateDiff !== 0) return dueDateDiff;
+    return a.id.localeCompare(b.id);
   });
 
   const totalRows = rows.length;

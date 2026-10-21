@@ -74,6 +74,17 @@ test.describe("admin settings", () => {
 
     await promptPayInput.fill("");
     await expect(qr).toHaveCount(0);
+
+    await promptPayInput.fill("081-234-5678");
+    await page.getByRole("button", { name: "บันทึกการตั้งค่า" }).click();
+    const confirmation = page.getByRole("alertdialog");
+    await expect(confirmation.getByRole("heading", { name: "ยืนยันการเปลี่ยน PromptPay ID?" })).toBeVisible();
+    await confirmation.getByRole("button", { name: "ยืนยันบันทึก" }).click();
+    const saveRegion = page.getByRole("region", { name: "การบันทึกการตั้งค่ารุ่น" });
+    await expect(saveRegion.getByRole("status")).toHaveText("บันทึกการตั้งค่าแล้ว");
+    await expect(saveRegion.getByRole("button", { name: "บันทึกการตั้งค่า" })).toHaveCount(0);
+    await expect(page.locator("#promptPayId")).toHaveValue("0812345678");
+    await expect(page.getByText("ยังไม่บันทึก", { exact: true })).toHaveCount(0);
   });
 
   test("group admin sees an inline saved state beside the save control", async ({ page, context }) => {
@@ -118,13 +129,15 @@ test.describe("admin settings", () => {
     const saveRegion = page.getByRole("region", { name: "การบันทึกการตั้งค่าระบบ" });
     const original = await appNameInput.inputValue();
     const updated = `${original}-e2e-${Date.now()}`;
+    const submitted = `  ${updated}  `;
 
     try {
-      await appNameInput.fill(updated);
+      await appNameInput.fill(submitted);
       await expect(saveRegion.getByRole("status")).toHaveText("มีการเปลี่ยนแปลงที่ยังไม่บันทึก");
       await page.getByRole("button", { name: "บันทึกการตั้งค่า" }).click();
       await expect(saveRegion.getByRole("status")).toHaveText("บันทึกการตั้งค่าระบบแล้ว");
       await expect(saveRegion.getByRole("button", { name: "บันทึกการตั้งค่า" })).toHaveCount(0);
+      await expect(appNameInput).toHaveValue(updated);
 
       await page.reload();
       await expect(page.getByLabel("ชื่อแอป PWA")).toHaveValue(updated);

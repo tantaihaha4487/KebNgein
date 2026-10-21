@@ -56,6 +56,12 @@ test.describe("admin billing cycle CRUD", () => {
       await page.getByLabel("หัวข้อรายการเก็บเงิน").fill("E2E Cycle Title");
       await page.getByLabel("จำนวนเงินต่อคน (฿)").fill("50");
       await setDateInput(page, "วันที่เริ่มรอบแรก", "2027-01-15");
+      const dateGroup = page.getByRole("group", { name: "วันที่" });
+      const daySelect = dateGroup.locator('[data-date-part="day"]');
+      await expect(daySelect).toHaveAccessibleName("วันที่เริ่มรอบแรก");
+      await expect(daySelect).toHaveAttribute("aria-describedby", /cycle-start-date-thai/);
+      await expect(dateGroup.getByLabel("เดือน")).toHaveAttribute("aria-describedby", /cycle-start-date-thai/);
+      await expect(dateGroup.getByRole("combobox", { name: "ปี พ.ศ." })).toHaveAttribute("aria-describedby", /cycle-start-date-thai/);
       const thaiStartDate = new Intl.DateTimeFormat("th-TH", { timeZone: "UTC", dateStyle: "full" })
         .format(new Date("2027-01-15T12:00:00Z"));
       await expect(page.locator("#cycle-start-date-thai")).toHaveText(thaiStartDate);

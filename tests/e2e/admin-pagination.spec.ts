@@ -16,6 +16,17 @@ async function visibleRowCount(page: Page, query: string): Promise<number> {
   return page.locator('[data-slot="row-card"]:visible').filter({ hasText: query }).count();
 }
 
+async function visiblePaymentNames(page: Page, memberNames: string[]): Promise<string[]> {
+  const mobileRows = page.getByRole("list", { name: "รายการชำระเงิน" }).getByRole("listitem");
+  const rows = await mobileRows.count() > 0 ? mobileRows : page.locator("table:visible tbody tr");
+  const rowTexts = await rows.allTextContents();
+  return rowTexts.map((text) => {
+    const name = memberNames.find((candidate) => text.includes(candidate));
+    if (!name) throw new Error(`Could not identify payment row in: ${text}`);
+    return name;
+  });
+}
+
 test.describe("admin list pagination", () => {
   test("student search keeps its cohort and search filters when moving between pages", async ({ page, context }) => {
     test.setTimeout(120_000);
@@ -96,7 +107,7 @@ test.describe("admin list pagination", () => {
           name: member.name,
         })),
       });
-      await PaymentModel.insertMany(members.map((member) => ({
+      const insertedPayments = await PaymentModel.insertMany(members.map((member) => ({
         groupId,
         collectionId: collection._id,
         userId: member.userId,
@@ -105,6 +116,11 @@ test.describe("admin list pagination", () => {
         netAmountDueSatang: 5000,
         status: "unpaid",
       })));
+      const memberNameByRecordId = new Map(members.map((member) => [member.studentRecordId, member.name]));
+      const expectedNameOrder = insertedPayments
+        .map((payment) => ({ id: String(payment._id), name: memberNameByRecordId.get(String(payment.studentRecordId))! }))
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map((payment) => payment.name);
 
       await loginAs(context, { email: adminEmail, name: "E2E Payments Page Admin", isSuperAdmin: true, status: "active" });
       await page.goto(`/admin/${cohort.cohortCode}/payments?status=unpaid&q=${encodeURIComponent(search)}`);
@@ -113,12 +129,16 @@ test.describe("admin list pagination", () => {
       await expect(pagination.getByRole("status")).toContainText("จาก 21 รายการ");
       await expect(page.getByLabel("ชื่อ / รหัสนักศึกษา")).toHaveValue(search);
       await expect(await visibleRowCount(page, search)).toBe(20);
+      const firstPageNames = await visiblePaymentNames(page, members.map((member) => member.name));
+      expect(firstPageNames).toEqual(expectedNameOrder.slice(0, 20));
       await pagination.getByRole("link", { name: "ถัดไป" }).click();
       await expect.poll(() => new URL(page.url()).searchParams.get("page")).toBe("2");
       await expect.poll(() => new URL(page.url()).searchParams.get("status")).toBe("unpaid");
       await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(search);
       await expect(pagination.getByRole("status")).toContainText("หน้า 2 จาก 2");
       await expect(await visibleRowCount(page, search)).toBe(1);
+      const secondPageNames = await visiblePaymentNames(page, members.map((member) => member.name));
+      expect(secondPageNames).toEqual(expectedNameOrder.slice(20));
     } finally {
       await deleteCollectionsByTitle(collectionTitle);
       await Promise.all(members.map(async (member) => {

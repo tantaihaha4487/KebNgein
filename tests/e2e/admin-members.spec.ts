@@ -207,7 +207,7 @@ test.describe("admin members — onboarding rejection confirmation", () => {
     const adminEmail = `e2e-reject-confirm-admin-${randomUUID()}@ubu.ac.th`;
     const pendingContext = await browser.newContext();
     try {
-      await loginAs(pendingContext, { email: pendingEmail, name: "E2E Reject Confirm", status: "pending" });
+      const pendingUserId = await loginAs(pendingContext, { email: pendingEmail, name: "E2E Reject Confirm", status: "pending" });
       await loginAs(context, { email: adminEmail, name: "E2E Reject Admin", isSuperAdmin: true, status: "active" });
       await page.goto("/admin/system/pending");
 
@@ -225,8 +225,73 @@ test.describe("admin members — onboarding rejection confirmation", () => {
 
       await request.getByRole("button", { name: "ปฏิเสธคำขอ…" }).click();
       await dialog.getByLabel("เหตุผล").fill("ตรวจสอบแล้ว รหัสนักศึกษาไม่ตรงกับข้อมูล");
-      await dialog.getByRole("button", { name: "ยืนยันปฏิเสธ" }).click();
-      await expect(request).toHaveCount(0);
+      let releaseRequest!: () => void;
+      const requestGate = new Promise<void>((resolve) => { releaseRequest = resolve; });
+      let submissionCount = 0;
+      const rejectRoute = `**/api/admin/system/users/${pendingUserId}/reject`;
+      await page.route(rejectRoute, async (route) => {
+        submissionCount += 1;
+        await requestGate;
+        await route.continue();
+      });
+      try {
+        const submitButton = dialog.locator('form button[type="submit"]');
+        await submitButton.click();
+        await expect(submitButton).toBeDisabled();
+        await expect.poll(() => submissionCount).toBe(1);
+        await dialog.locator("form").evaluate((form) => (form as HTMLFormElement).requestSubmit());
+        await expect.poll(() => submissionCount).toBe(1);
+        releaseRequest();
+        await expect(request).toHaveCount(0);
+      } finally {
+        releaseRequest();
+        await page.unroute(rejectRoute);
+      }
+    } finally {
+      await pendingContext.close();
+      await deleteMockUser(pendingEmail);
+      await deleteMockUser(adminEmail);
+    }
+  });
+
+  test("approve disables and ignores repeated form submissions while the request is in flight", async ({ page, context, browser }) => {
+    const pendingEmail = `e2e-approve-submit-${randomUUID()}@ubu.ac.th`;
+    const adminEmail = `e2e-approve-submit-admin-${randomUUID()}@ubu.ac.th`;
+    const pendingContext = await browser.newContext();
+    try {
+      const pendingUserId = await loginAs(pendingContext, { email: pendingEmail, name: "E2E Approve Submit", status: "pending" });
+      await loginAs(context, { email: adminEmail, name: "E2E Approve Admin", isSuperAdmin: true, status: "active" });
+      await page.goto("/admin/system/pending");
+
+      const request = visibleRecord(page, pendingEmail);
+      await request.getByRole("button", { name: "อนุมัติ" }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel("รหัสนักศึกษา").fill(randomTestStudentId());
+
+      let releaseRequest!: () => void;
+      const requestGate = new Promise<void>((resolve) => { releaseRequest = resolve; });
+      let submissionCount = 0;
+      const approveRoute = `**/api/admin/system/users/${pendingUserId}/approve`;
+      await page.route(approveRoute, async (route) => {
+        submissionCount += 1;
+        await requestGate;
+        await route.fulfill({ status: 303, headers: { location: "/admin/system/pending" } });
+      });
+      try {
+        const submitButton = dialog.locator('form button[type="submit"]');
+        await submitButton.click();
+        await expect(submitButton).toBeDisabled();
+        await expect.poll(() => submissionCount).toBe(1);
+        await dialog.locator("form").evaluate((form) => (form as HTMLFormElement).requestSubmit());
+        await expect.poll(() => submissionCount).toBe(1);
+        const navigation = page.waitForNavigation({ waitUntil: "domcontentloaded" });
+        releaseRequest();
+        await navigation;
+        await expect(page).toHaveURL(/\/admin\/system\/pending$/);
+      } finally {
+        releaseRequest();
+        await page.unroute(approveRoute);
+      }
     } finally {
       await pendingContext.close();
       await deleteMockUser(pendingEmail);

@@ -1,3 +1,7 @@
+"use client";
+
+import { useRef, useState, type FormEvent } from "react";
+import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
@@ -23,6 +27,27 @@ export function ApproveUserDialog({
   defaultStudentId: string;
   triggerClassName?: string;
 }) {
+  const [submitting, setSubmitting] = useState(false);
+  const submissionStarted = useRef(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submissionStarted.current) {
+      return;
+    }
+    submissionStarted.current = true;
+    setSubmitting(true);
+    const form = event.currentTarget;
+    try {
+      const response = await fetch(form.action, { method: "POST", body: new FormData(form) });
+      window.location.assign(response.url);
+    } catch {
+      submissionStarted.current = false;
+      setSubmitting(false);
+      toast.error("เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่");
+    }
+  }
+
   return (
     <Dialog>
       <DialogTrigger render={<Button size="sm" className={triggerClassName} />}>อนุมัติ</DialogTrigger>
@@ -33,7 +58,7 @@ export function ApproveUserDialog({
             ยืนยัน/แก้ไขรหัสนักศึกษาและชื่อ ระบบจะสร้างหรือเชื่อมข้อมูลนักศึกษาให้อัตโนมัติ
           </DialogDescription>
         </DialogHeader>
-        <form action={`/api/admin/system/users/${userId}/approve`} method="POST" className="flex flex-col gap-4">
+        <form action={`/api/admin/system/users/${userId}/approve`} method="POST" onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <Label htmlFor={`studentId-${userId}`}>รหัสนักศึกษา</Label>
             <Input
@@ -50,8 +75,8 @@ export function ApproveUserDialog({
             <Input id={`fullName-${userId}`} name="fullName" defaultValue={userName} />
           </div>
           <DialogFooter>
-            <Button type="submit" className="w-full">
-              ยืนยันอนุมัติ
+            <Button type="submit" className="w-full" disabled={submitting}>
+              {submitting ? "กำลังอนุมัติ…" : "ยืนยันอนุมัติ"}
             </Button>
           </DialogFooter>
         </form>

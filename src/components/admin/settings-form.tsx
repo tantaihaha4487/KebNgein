@@ -29,7 +29,7 @@ import {
   SAMPLE_PLACEHOLDER_VALUES,
   validateEmailTemplate,
 } from "@/lib/email/template";
-import { maskPromptPayId, validatePromptPayId } from "@/lib/validation/promptpay-id";
+import { maskPromptPayId, normalizePromptPayId, validatePromptPayId } from "@/lib/validation/promptpay-id";
 import { isValidAmountBaht } from "@/lib/validation/amount";
 import { DataPanel } from "@/components/admin-ui/data-panel";
 import { StickyActionBar } from "@/components/admin-ui/sticky-action-bar";
@@ -55,12 +55,16 @@ export function SettingsForm({
 }) {
   const router = useRouter();
   const [values, setValues] = useState<SettingsFormValues>(initial);
-  const [savedValues, setSavedValues] = useState<SettingsFormValues>(initial);
+  const [savedValues, setSavedValues] = useState<SettingsFormValues>(() => ({
+    ...initial,
+    promptPayId: normalizePromptPayId(initial.promptPayId),
+  }));
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showSavedFeedback, setShowSavedFeedback] = useState(false);
 
   const promptPayResult = useMemo(() => validatePromptPayId(values.promptPayId), [values.promptPayId]);
+  const comparablePromptPayId = promptPayResult.valid ? promptPayResult.value : values.promptPayId;
   const templateResult = useMemo(
     () => validateEmailTemplate(values.emailTemplateSubject, values.emailTemplateBody),
     [values.emailTemplateSubject, values.emailTemplateBody]
@@ -77,7 +81,9 @@ export function SettingsForm({
     values.sendCycleNoticesInstantly || /^([01]\d|2[0-3]):[0-5]\d$/.test(values.defaultCycleSendTime);
   const openingBalanceValid = isValidAmountBaht(values.treasuryOpeningBalanceBaht) && values.treasuryOpeningBalanceBaht >= 0;
   const canSave = promptPayResult.valid && templateResult.valid && sendTimeValid && openingBalanceValid;
-  const hasChanges = (Object.keys(values) as (keyof SettingsFormValues)[]).some((key) => values[key] !== savedValues[key]);
+  const hasChanges = (Object.keys(values) as (keyof SettingsFormValues)[]).some((key) =>
+    key === "promptPayId" ? comparablePromptPayId !== savedValues.promptPayId : values[key] !== savedValues[key]
+  );
 
   function set<K extends keyof SettingsFormValues>(key: K, value: SettingsFormValues[K]) {
     setShowSavedFeedback(false);
@@ -97,7 +103,9 @@ export function SettingsForm({
         toast.error(data.error ?? "บันทึกไม่สำเร็จ");
         return;
       }
-      setSavedValues({ ...values });
+      const saved = { ...values, promptPayId: normalizePromptPayId(values.promptPayId) };
+      setValues(saved);
+      setSavedValues(saved);
       setShowSavedFeedback(true);
       window.setTimeout(() => setShowSavedFeedback(false), 5000);
       toast.success("บันทึกการตั้งค่าเรียบร้อย");

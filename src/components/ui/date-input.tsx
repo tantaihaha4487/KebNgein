@@ -207,72 +207,72 @@ export function DateInput({
 
   return (
     <>
-      <div
-        data-date-input
-        className="grid w-full grid-cols-[4.5rem_minmax(0,1fr)_5.5rem] gap-2"
-      >
-        <select
-          {...selectAttributes}
-          ref={daySelectRef}
-          id={dayId}
-          form={form}
-          autoFocus={autoFocus}
-          value={parts.day ? String(parts.day).padStart(2, "0") : ""}
-          required={required}
-          disabled={disabled}
-          aria-label={dayLabel}
-          aria-describedby={descriptionIds}
-          aria-invalid={computedAriaInvalid || undefined}
-          data-date-part="day"
-          className={selectClassName}
-          onChange={(event) => updatePart("day", event.target.value)}
-        >
-          <option value="">วัน</option>
-          {dayOptions.map((day) => (
-            <option key={day} value={String(day).padStart(2, "0")}>{day}</option>
-          ))}
-        </select>
+      <fieldset data-date-input className="m-0 min-w-0 border-0 p-0">
+        <legend className="sr-only">วันที่</legend>
+        <div className="grid w-full grid-cols-[4.5rem_minmax(0,1fr)_5.5rem] gap-2">
+          <select
+            {...selectAttributes}
+            ref={daySelectRef}
+            id={dayId}
+            form={form}
+            autoFocus={autoFocus}
+            value={parts.day ? String(parts.day).padStart(2, "0") : ""}
+            required={required}
+            disabled={disabled}
+            aria-label={dayLabel}
+            aria-describedby={descriptionIds}
+            aria-invalid={computedAriaInvalid || undefined}
+            data-date-part="day"
+            className={selectClassName}
+            onChange={(event) => updatePart("day", event.target.value)}
+          >
+            <option value="">วัน</option>
+            {dayOptions.map((day) => (
+              <option key={day} value={String(day).padStart(2, "0")}>{day}</option>
+            ))}
+          </select>
 
-        <select
-          {...selectAttributes}
-          id={monthId}
-          form={form}
-          value={parts.month ? String(parts.month).padStart(2, "0") : ""}
-          required={required}
-          disabled={disabled}
-          aria-label="เดือน"
-          aria-describedby={descriptionIds}
-          aria-invalid={computedAriaInvalid || undefined}
-          data-date-part="month"
-          className={selectClassName}
-          onChange={(event) => updatePart("month", event.target.value)}
-        >
-          <option value="">เดือน</option>
-          {months.map(({ value: month, label }) => (
-            <option key={month} value={String(month).padStart(2, "0")}>{label}</option>
-          ))}
-        </select>
+          <select
+            {...selectAttributes}
+            id={monthId}
+            form={form}
+            value={parts.month ? String(parts.month).padStart(2, "0") : ""}
+            required={required}
+            disabled={disabled}
+            aria-label="เดือน"
+            aria-describedby={descriptionIds}
+            aria-invalid={computedAriaInvalid || undefined}
+            data-date-part="month"
+            className={selectClassName}
+            onChange={(event) => updatePart("month", event.target.value)}
+          >
+            <option value="">เดือน</option>
+            {months.map(({ value: month, label }) => (
+              <option key={month} value={String(month).padStart(2, "0")}>{label}</option>
+            ))}
+          </select>
 
-        <select
-          {...selectAttributes}
-          id={yearId}
-          form={form}
-          value={parts.year ? String(parts.year) : ""}
-          required={required}
-          disabled={disabled}
-          aria-label="ปี พ.ศ."
-          aria-describedby={descriptionIds}
-          aria-invalid={computedAriaInvalid || undefined}
-          data-date-part="year"
-          className={selectClassName}
-          onChange={(event) => updatePart("year", event.target.value)}
-        >
-          <option value="">ปี พ.ศ.</option>
-          {years.map((year) => (
-            <option key={year} value={String(year)}>{year + 543}</option>
-          ))}
-        </select>
-      </div>
+          <select
+            {...selectAttributes}
+            id={yearId}
+            form={form}
+            value={parts.year ? String(parts.year) : ""}
+            required={required}
+            disabled={disabled}
+            aria-label="ปี พ.ศ."
+            aria-describedby={descriptionIds}
+            aria-invalid={computedAriaInvalid || undefined}
+            data-date-part="year"
+            className={selectClassName}
+            onChange={(event) => updatePart("year", event.target.value)}
+          >
+            <option value="">ปี พ.ศ.</option>
+            {years.map((year) => (
+              <option key={year} value={String(year)}>{year + 543}</option>
+            ))}
+          </select>
+        </div>
+      </fieldset>
 
       <input
         ref={canonicalInputRef}
