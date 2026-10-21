@@ -83,7 +83,37 @@ test.describe("payment workflow improvements", () => {
         await page.goto(`/admin/${cohortCode}`, { waitUntil: "commit" });
       }
       await expect(page.getByRole("heading", { name: "แดชบอร์ดแอดมิน" })).toBeVisible({ timeout: 20_000 });
-      await expect(page.getByRole("heading", { name: "อัตราการชำระ" })).toBeVisible();
+      if (width === 390) {
+        const adminNav = page.getByRole("navigation", { name: "เมนูรุ่น" });
+        const primaryShortcut = adminNav.getByRole("link", { name: "ตรวจสอบสลิป", exact: true });
+        await expect(primaryShortcut).toBeVisible();
+        expect(await primaryShortcut.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+        await adminNav.getByRole("button").click();
+        for (const item of await page.getByRole("menuitem").all()) {
+          expect(await item.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+        }
+        await page.keyboard.press("Escape");
+      }
+      const chartHeading = page.getByRole("heading", { name: "อัตราการชำระ" });
+      const workHeading = page.getByRole("heading", { name: "งานที่ต้องทำ" });
+      const headingOrder = await page.getByRole("heading").allTextContents();
+      expect(headingOrder.indexOf("งานที่ต้องทำ")).toBeLessThan(headingOrder.indexOf("อัตราการชำระ"));
+      const chartToggle = page.getByRole("button", { name: /กราฟและตารางข้อมูล/ });
+      if (width < 1024) {
+        await expect(chartToggle).toBeVisible();
+        await expect(chartToggle).toHaveAttribute("aria-expanded", "false");
+        await expect(workHeading).toBeVisible();
+        await expect(chartHeading).toBeHidden();
+        await chartToggle.click();
+        await expect(chartToggle).toHaveAttribute("aria-expanded", "true");
+        await expect(chartHeading).toBeVisible();
+        await expect(page.locator("caption").filter({ hasText: "อัตราการชำระและจำนวนตามสถานะ" })).toBeAttached();
+        await page.getByRole("button", { name: "ซ่อนกราฟและตารางข้อมูล" }).click();
+        await expect(chartHeading).toBeHidden();
+      } else {
+        await expect(chartToggle).toBeHidden();
+        await expect(chartHeading).toBeVisible();
+      }
       const mobileSlipReviewLink = page.getByRole("link", { name: "ตรวจสอบสลิป", exact: true });
       await expect(mobileSlipReviewLink).toHaveCount(1);
       await expect(mobileSlipReviewLink).toBeVisible();
@@ -393,10 +423,16 @@ test.describe("payment workflow improvements", () => {
       await expect(filterToggle).toHaveAttribute("aria-expanded", "false");
 
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto(`/admin/${cohortCode}/payments?collectionId=${collection._id}`, { waitUntil: "commit" });
+      await page.goto(`/admin/${cohortCode}/payments?collectionId=${collection._id}&status=pending_review&q=${encodeURIComponent(studentId)}`, { waitUntil: "commit" });
       await page.waitForTimeout(900);
       await expect(filterToggle).toHaveAttribute("aria-expanded", "false");
-      await expect(filterToggle).toContainText("กำลังใช้ 1 ตัวกรอง");
+      await expect(filterToggle).toContainText("กำลังใช้ 3 ตัวกรอง");
+      await expect(filterToggle.getByText("ตัวกรอง", { exact: true })).toBeVisible();
+      await expect(filterToggle.getByText("รอตรวจสอบ", { exact: true })).toBeVisible();
+      await expect(filterToggle.getByText(title, { exact: true })).toBeVisible();
+      const queryChip = filterToggle.getByText(`คำค้นหา ${studentId}`, { exact: true });
+      await expect(queryChip).toBeVisible();
+      expect(await queryChip.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
       await expect(page.locator("#payment-filters-panel")).toBeHidden();
       await expect(page.getByLabel("สถานะ")).toBeHidden();
       await expect(page.getByRole("list", { name: "รายการชำระเงิน" })).toBeVisible();
@@ -435,6 +471,16 @@ test.describe("payment workflow improvements", () => {
       expect((await PaymentModel.findById(payment._id).lean())?.status).toBe("pending_review");
       await page.keyboard.press("Escape");
       await expect(approveDialog).toBeHidden();
+      await page.getByRole("button", { name: "ปฏิเสธ", exact: true }).click();
+      const rejectDialog = page.getByRole("alertdialog");
+      const rejectReason = rejectDialog.getByLabel("เหตุผล");
+      await expect(rejectReason).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(rejectDialog.getByRole("button", { name: "ยกเลิก" })).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(rejectDialog.getByRole("button", { name: "ยืนยันปฏิเสธ" })).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(rejectDialog).toBeHidden();
       await page.goto(`/admin/${cohortCode}/payments`, { waitUntil: "commit" });
       await expect(page.getByRole("heading", { name: "ตรวจสอบสลิป" })).toBeVisible();
 

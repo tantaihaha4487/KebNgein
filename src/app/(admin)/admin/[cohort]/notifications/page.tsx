@@ -155,7 +155,7 @@ export default async function AdminNotificationsPage({
                 <TableBody>
                   {jobs.map((job) => (
                     <TableRow key={String(job._id)}>
-                      <TableCell className="align-top whitespace-normal break-all">{job.recipientEmail}</TableCell>
+                      <TableCell className="align-top whitespace-normal"><BreakableEmail email={job.recipientEmail} /></TableCell>
                       <TableCell className="align-top whitespace-normal break-words">{TYPE_LABELS[job.type as NotificationJobType]}</TableCell>
                       <TableCell className="align-top whitespace-normal break-words">{job.collectionId ? (collectionTitleById.get(String(job.collectionId)) ?? "—") : "—"}</TableCell>
                       <TableCell className="align-top whitespace-normal"><NotificationStatusBadge status={job.status as NotificationJobStatus} /></TableCell>
@@ -174,7 +174,7 @@ export default async function AdminNotificationsPage({
               {jobs.map((job) => (
                 <RowCard
                   key={String(job._id)}
-                  title={job.recipientEmail}
+                  title={<BreakableEmail email={job.recipientEmail} />}
                   subtitle={`${TYPE_LABELS[job.type as NotificationJobType]} · ${job.collectionId ? (collectionTitleById.get(String(job.collectionId)) ?? "—") : "—"} · ${formatDateTime(job.createdAt)}`}
                   status={<NotificationStatusBadge status={job.status as NotificationJobStatus} />}
                 >
@@ -190,6 +190,27 @@ export default async function AdminNotificationsPage({
         )}
       </DataPanel>
     </AdminPage>
+  );
+}
+
+function BreakableEmail({ email }: { email: string }) {
+  const atIndex = email.lastIndexOf("@");
+  if (atIndex <= 0 || atIndex === email.length - 1) {
+    return <span title={email} aria-label={email} className="break-words">{email}</span>;
+  }
+
+  const local = email.slice(0, atIndex);
+  const domain = email.slice(atIndex + 1);
+  const segments = (value: string, keyPrefix: string) => value.split(/([._-])/).map((part, index) => (
+    part === "." || part === "_" || part === "-"
+      ? <span key={`${keyPrefix}-${index}`}>{part}<wbr /></span>
+      : <span key={`${keyPrefix}-${index}`} data-email-fragment>{part}</span>
+  ));
+
+  return (
+    <span title={email} aria-label={email} className="whitespace-normal break-normal">
+      {segments(local, "local")}<wbr />@{segments(domain, "domain")}
+    </span>
   );
 }
 

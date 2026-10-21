@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -75,6 +75,7 @@ export function CollectionEditCancelControls({
   editRecoveryPending?: boolean;
 }) {
   const router = useRouter();
+  const cancelReasonRef = useRef<HTMLTextAreaElement>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [editStep, setEditStep] = useState<"fields" | "confirm">("fields");
   const [fields, setFields] = useState<EditFields>(() => ({
@@ -285,7 +286,7 @@ export function CollectionEditCancelControls({
         />}>
           <XCircleIcon aria-hidden />ยกเลิกรายการ
         </AlertDialogTrigger>
-        <AlertDialogContent className="gap-5 sm:max-w-2xl">
+        <AlertDialogContent className="gap-5 sm:max-w-2xl" initialFocus={cancelReasonRef}>
           <AlertDialogHeader>
             <AlertDialogTitle>ยกเลิกรายการเก็บเงิน?</AlertDialogTitle>
             <AlertDialogDescription>ตรวจสมาชิกและยอดที่จะคืนให้ครบก่อนยืนยัน รายการจะถูกแช่แข็งและเก็บประวัติไว้</AlertDialogDescription>
@@ -335,7 +336,7 @@ export function CollectionEditCancelControls({
             })()}
             <div className="flex flex-col gap-2">
               <Label htmlFor="collection-cancel-reason">เหตุผลการยกเลิก (จำเป็น)</Label>
-              <Textarea id="collection-cancel-reason" value={cancelReason} maxLength={1000} onChange={(event) => setCancelReason(event.target.value)} rows={3} required />
+              <Textarea ref={cancelReasonRef} id="collection-cancel-reason" value={cancelReason} maxLength={1000} onChange={(event) => setCancelReason(event.target.value)} rows={3} required />
             </div>
           </div>
           <AlertDialogFooter>

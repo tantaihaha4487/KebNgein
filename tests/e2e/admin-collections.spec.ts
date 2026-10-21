@@ -86,7 +86,16 @@ test.describe("admin billing cycle CRUD", () => {
 
       const updatedRow = visibleRecord(page, name);
       const pauseConfirm = page.getByRole("alertdialog");
-      await clickUntilVisible(updatedRow.getByRole("button", { name: "หยุดชั่วคราว" }), pauseConfirm);
+      const pauseButton = updatedRow.getByRole("button", { name: "หยุดชั่วคราว" });
+      await expect(pauseButton).not.toHaveClass(/bg-destructive/);
+      await clickUntilVisible(pauseButton, pauseConfirm);
+      await expect(pauseConfirm).toContainText("ระบบจะไม่สร้างรายการเก็บเงินใหม่จากรอบนี้จนกว่าจะเปิดใช้งานอีกครั้ง");
+      const cancelPause = pauseConfirm.getByRole("button", { name: "ยกเลิก" });
+      await expect(cancelPause).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(pauseConfirm.getByRole("button", { name: "ยืนยัน" })).toBeFocused();
+      await page.keyboard.press("Shift+Tab");
+      await expect(cancelPause).toBeFocused();
       await pauseConfirm.getByRole("button", { name: "ยืนยัน" }).click();
       await expect(visibleRecord(page, name)).toContainText("หยุดชั่วคราว");
 

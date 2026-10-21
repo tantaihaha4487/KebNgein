@@ -4,6 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -18,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 export function RejectUserDialog({ userId, userName, triggerClassName }: { userId: string; userName: string; triggerClassName?: string }) {
   const [submitting, setSubmitting] = useState(false);
   const submissionStarted = useRef(false);
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,7 +42,7 @@ export function RejectUserDialog({ userId, userName, triggerClassName }: { userI
   return (
     <Dialog>
       <DialogTrigger render={<Button size="sm" variant="destructive" className={triggerClassName} />}>ปฏิเสธคำขอ…</DialogTrigger>
-      <DialogContent>
+      <DialogContent initialFocus={reasonRef} showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>ปฏิเสธ {userName}</DialogTitle>
           <DialogDescription>กรอกเหตุผลก่อนยืนยัน ผู้ใช้จะเห็นข้อความนี้และส่งรหัสนักศึกษาใหม่ได้</DialogDescription>
@@ -48,10 +50,11 @@ export function RejectUserDialog({ userId, userName, triggerClassName }: { userI
         <form action={`/api/admin/system/users/${userId}/reject`} method="POST" onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <Label htmlFor={`reason-${userId}`}>เหตุผล</Label>
-            <Textarea id={`reason-${userId}`} name="reason" required placeholder="เช่น รหัสนักศึกษาไม่ตรงกับข้อมูล" />
+            <Textarea ref={reasonRef} id={`reason-${userId}`} name="reason" required placeholder="เช่น รหัสนักศึกษาไม่ตรงกับข้อมูล" />
           </div>
-          <DialogFooter>
-            <Button type="submit" variant="destructive" className="w-full" disabled={submitting}>
+          <DialogFooter className="flex-col">
+            <DialogClose render={<Button type="button" variant="outline" />}>ยกเลิก</DialogClose>
+            <Button type="submit" variant="destructive" className="w-full sm:w-auto" disabled={submitting}>
               {submitting ? "กำลังปฏิเสธ…" : "ยืนยันปฏิเสธ"}
             </Button>
           </DialogFooter>
