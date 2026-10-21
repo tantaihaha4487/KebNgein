@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRightIcon, HistoryIcon, InboxIcon, WalletIcon } from "lucide-react";
+import { ChevronRightIcon, HistoryIcon, InboxIcon, LandmarkIcon, WalletIcon } from "lucide-react";
 import { requireActiveMemberPage } from "@/lib/auth/page-session";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -35,7 +35,7 @@ export default async function MemberDashboardPage() {
   const [dbUser, payments, balanceHistory, treasurySummary, cohort] = await Promise.all([
     UserModel.findById(user.id, { balanceSatang: 1 }).lean(),
     PaymentModel.find({ groupId: user.groupId, userId: user.id }).lean(),
-    MemberBalanceLedgerModel.find({ groupId: user.groupId, userId: user.id }).sort({ createdAt: -1 }).limit(20).lean(),
+    MemberBalanceLedgerModel.find({ groupId: user.groupId, userId: user.id }).sort({ createdAt: -1 }).lean(),
     getTreasurySummary(user.groupId),
     getCohortById(user.groupId),
   ]);
@@ -74,6 +74,35 @@ export default async function MemberDashboardPage() {
   const paidHistory = rows
     .filter((r) => r.collectionStatus !== "cancelled" && (r.status === "paid" || r.status === "paid_by_credit"))
     .sort((a, b) => b.dueDate.getTime() - a.dueDate.getTime());
+  const renderBalanceHistory = (entries: typeof balanceHistory) => (
+    <StaggerList className="gap-2">
+      {entries.map((entry) => {
+        const delta = entry.amountDeltaSatang;
+        return (
+          <StaggerItem key={String(entry._id)}>
+            <div className="flex items-center justify-between gap-3 rounded-md border border-border px-4 py-3">
+              <span className="flex flex-col gap-0.5">
+                <span className="text-body-sm font-medium text-foreground">
+                  {SOURCE_TYPE_LABELS[entry.sourceType as BalanceSourceType]}
+                </span>
+                <span className="text-caption text-subtle-foreground">
+                  {formatDateTime(entry.createdAt)}
+                </span>
+              </span>
+              <MoneyAmount
+                satang={delta}
+                showPlus
+                className={cn(
+                  "text-body-sm font-medium",
+                  delta < 0 ? "text-destructive" : "text-success-foreground"
+                )}
+              />
+            </div>
+          </StaggerItem>
+        );
+      })}
+    </StaggerList>
+  );
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8">
@@ -155,24 +184,6 @@ export default async function MemberDashboardPage() {
         </FadeIn>
       )}
 
-      {cancelledRows.length > 0 && (
-        <FadeIn delay={0.18}>
-          <Card>
-            <CardHeader>
-              <CardTitle>รายการที่ยกเลิกแล้ว</CardTitle>
-              <CardDescription>รายการเหล่านี้ไม่รวมในยอดค้างหรือจำนวนรายการเกินกำหนด</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <StaggerList className="gap-2">
-                {cancelledRows.map((row) => (
-                  <StaggerItem key={row.id}><PaymentRow row={row} /></StaggerItem>
-                ))}
-              </StaggerList>
-            </CardContent>
-          </Card>
-        </FadeIn>
-      )}
-
       {rows.length === 0 && (
         <FadeIn delay={0.2}>
           <Card>
@@ -193,10 +204,17 @@ export default async function MemberDashboardPage() {
 
       <FadeIn delay={0.2}>
         <Link href="/balance" className="block rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/25">
-          <Card className="transition-colors hover:border-primary hover:shadow-sm">
-            <CardHeader>
-              <CardTitle>{formatCohortFundLabel(cohort.cohortCode)}</CardTitle>
-              <CardDescription>ยอดรวมของกองกลางรุ่นนี้ ไม่ใช่เครดิตหรือยอดค้างของคุณ</CardDescription>
+          <Card className="border-primary/20 bg-secondary/30 transition-colors hover:border-primary hover:shadow-sm">
+            <CardHeader className="pb-3">
+              <div className="flex items-start gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                  <LandmarkIcon className="size-5" aria-hidden />
+                </span>
+                <div className="flex min-w-0 flex-col gap-1">
+                  <CardTitle>{formatCohortFundLabel(cohort.cohortCode)}</CardTitle>
+                  <CardDescription>เงินส่วนรวมของสมาชิกในรุ่นนี้ ไม่ใช่ยอดคงเหลือส่วนตัวของคุณ</CardDescription>
+                </div>
+              </div>
             </CardHeader>
             <CardContent className="flex flex-wrap items-center justify-between gap-3">
               <MoneyAmount
@@ -216,8 +234,9 @@ export default async function MemberDashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle>ประวัติยอดคงเหลือ</CardTitle>
+            <CardDescription>การเปลี่ยนแปลงเครดิตหรือยอดค้างส่วนตัวของคุณ</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-col gap-2">
             {balanceHistory.length === 0 ? (
               <EmptyState
                 icon={WalletIcon}
@@ -226,33 +245,18 @@ export default async function MemberDashboardPage() {
                 className="py-6"
               />
             ) : (
-              <StaggerList className="gap-2">
-                {balanceHistory.map((entry) => {
-                  const delta = entry.amountDeltaSatang;
-                  return (
-                    <StaggerItem key={String(entry._id)}>
-                      <div className="flex items-center justify-between gap-3 rounded-md border border-border px-4 py-3">
-                        <span className="flex flex-col gap-0.5">
-                          <span className="text-body-sm font-medium text-foreground">
-                            {SOURCE_TYPE_LABELS[entry.sourceType as BalanceSourceType]}
-                          </span>
-                          <span className="text-caption text-subtle-foreground">
-                            {formatDateTime(entry.createdAt)}
-                          </span>
-                        </span>
-                        <MoneyAmount
-                          satang={delta}
-                          showPlus
-                          className={cn(
-                            "text-body-sm font-medium",
-                            delta < 0 ? "text-destructive" : "text-success-foreground"
-                          )}
-                        />
-                      </div>
-                    </StaggerItem>
-                  );
-                })}
-              </StaggerList>
+              <>
+                {renderBalanceHistory(balanceHistory.slice(0, 3))}
+                {balanceHistory.length > 3 && (
+                  <details className="group flex flex-col gap-2">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-md border border-border bg-secondary/40 px-4 py-2 text-body-sm font-medium text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/25">
+                      <span>ดูทั้งหมด</span>
+                      <span className="text-caption text-subtle-foreground">{balanceHistory.length} รายการ</span>
+                    </summary>
+                    {renderBalanceHistory(balanceHistory.slice(3))}
+                  </details>
+                )}
+              </>
             )}
           </CardContent>
         </Card>
@@ -272,17 +276,56 @@ export default async function MemberDashboardPage() {
                 className="py-6"
               />
             ) : (
-              <StaggerList className="gap-2">
-                {paidHistory.map((row) => (
-                  <StaggerItem key={row.id}>
-                    <PaymentRow row={row} />
-                  </StaggerItem>
-                ))}
-              </StaggerList>
+              <div className="flex flex-col gap-2">
+                <StaggerList className="gap-2">
+                  {paidHistory.slice(0, 3).map((row) => (
+                    <StaggerItem key={row.id}>
+                      <PaymentRow row={row} />
+                    </StaggerItem>
+                  ))}
+                </StaggerList>
+                {paidHistory.length > 3 && (
+                  <details className="group flex flex-col gap-2">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-md border border-border bg-secondary/40 px-4 py-2 text-body-sm font-medium text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/25">
+                      <span>ดูทั้งหมด</span>
+                      <span className="text-caption text-subtle-foreground">{paidHistory.length} รายการ</span>
+                    </summary>
+                    <StaggerList className="gap-2">
+                      {paidHistory.slice(3).map((row) => (
+                        <StaggerItem key={row.id}>
+                          <PaymentRow row={row} />
+                        </StaggerItem>
+                      ))}
+                    </StaggerList>
+                  </details>
+                )}
+              </div>
             )}
           </CardContent>
         </Card>
       </FadeIn>
+
+      {cancelledRows.length > 0 && (
+        <FadeIn delay={0.3}>
+          <details data-cancelled-collections className="group overflow-hidden rounded-lg border border-border bg-card">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/25">
+              <span className="text-body-sm font-medium text-foreground">รายการที่ยกเลิกแล้ว</span>
+              <span className="flex items-center gap-2 text-caption text-subtle-foreground">
+                {cancelledRows.length} รายการ
+                <ChevronRightIcon className="size-4 transition-transform group-open:rotate-90" aria-hidden />
+              </span>
+            </summary>
+            <div className="flex flex-col gap-3 border-t border-border px-4 py-4">
+              <p className="text-body-sm text-subtle-foreground">รายการเหล่านี้ไม่รวมในยอดค้างหรือจำนวนรายการเกินกำหนด</p>
+              <StaggerList className="gap-2">
+                {cancelledRows.map((row) => (
+                  <StaggerItem key={row.id}><PaymentRow row={row} /></StaggerItem>
+                ))}
+              </StaggerList>
+            </div>
+          </details>
+        </FadeIn>
+      )}
 
     </main>
   );
@@ -300,6 +343,7 @@ function BalanceSummary({ balanceSatang }: { balanceSatang: number }) {
 
   return (
     <div className="flex flex-col gap-2 rounded-md border border-border bg-secondary/40 px-4 py-3">
+      <p className="text-caption font-medium text-subtle-foreground">ยอดเงินส่วนตัวของคุณ</p>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <p className="text-body-sm font-medium text-foreground">{label}</p>
         <MoneyAmount

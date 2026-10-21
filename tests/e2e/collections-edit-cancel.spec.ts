@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type BrowserContext } from "@playwright/test";
 import { loginAs } from "./helpers/login";
+import { setDateInput } from "./helpers/date-input";
 import { visibleRecord } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteMockUser, deleteCollectionsByTitle } from "./helpers/billing";
@@ -34,7 +35,7 @@ test.describe("collection edit and cancel", () => {
       await page.getByLabel("หัวข้อรายการ").fill(title);
       await page.getByLabel("เหตุผล").fill("ทดสอบการแก้ไขและยกเลิกรายการ");
       await page.getByLabel("จำนวนเงินต่อคน (฿)").fill("100");
-      await page.getByLabel("วันครบกำหนด").fill(futureDateIso());
+      await setDateInput(page, "วันครบกำหนด", futureDateIso());
       await page.getByRole("button", { name: "ตรวจสอบก่อนสร้างรายการ" }).click();
       const createDialog = page.getByRole("alertdialog");
       // The Group admin fixture is a cohort member too (§35), so both are billed.
@@ -88,7 +89,9 @@ test.describe("collection edit and cancel", () => {
       await expect(memberPage.getByRole("button", { name: /ใช้เครดิต/ })).toHaveCount(0);
 
       await memberPage.goto("/dashboard");
-      await expect(memberPage.getByRole("heading", { name: "รายการที่ยกเลิกแล้ว" })).toBeVisible();
+      const cancelledSection = memberPage.locator("details[data-cancelled-collections]");
+      await expect(cancelledSection.locator("summary")).toContainText("รายการที่ยกเลิกแล้ว");
+      await expect(cancelledSection).not.toHaveAttribute("open");
       await expect(memberPage.getByText(/ยอดรวมที่ต้องจ่าย/)).toHaveCount(0);
 
       const slipResponse = await memberContext.request.post(`/api/member/payments/${paymentId}/slip`, { multipart: {} });

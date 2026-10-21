@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type BrowserContext } from "@playwright/test";
 import { loginAs } from "./helpers/login";
+import { setDateInput } from "./helpers/date-input";
 import { clickUntilVisible, visibleRecord } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import {
@@ -54,11 +55,12 @@ test.describe("admin billing cycle CRUD", () => {
       await page.getByLabel("ชื่อรอบ").fill(name);
       await page.getByLabel("หัวข้อรายการเก็บเงิน").fill("E2E Cycle Title");
       await page.getByLabel("จำนวนเงินต่อคน (฿)").fill("50");
-      const startDate = page.getByLabel("วันที่เริ่มรอบแรก");
-      await startDate.fill("2027-01-15");
+      await setDateInput(page, "วันที่เริ่มรอบแรก", "2027-01-15");
       const thaiStartDate = new Intl.DateTimeFormat("th-TH", { timeZone: "UTC", dateStyle: "full" })
         .format(new Date("2027-01-15T12:00:00Z"));
       await expect(page.locator("#cycle-start-date-thai")).toHaveText(thaiStartDate);
+      await expect(page.locator("#cycle-start-date-year")).toHaveValue("2027");
+      await expect(page.locator("#cycle-start-date-year option:checked")).toHaveText("2570");
       await page.getByRole("button", { name: "สร้างรอบเก็บเงิน" }).click();
 
       await expect(page).toHaveURL(new RegExp(`/admin/${cohortCode}/collections$`));
@@ -144,7 +146,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
       await page.getByLabel("หัวข้อรายการเก็บเงิน").fill(collectionTitle);
       await page.getByLabel("จำนวนเงินต่อคน (฿)").fill("20");
       const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-      await page.getByLabel("วันที่เริ่มรอบแรก").fill(yesterday);
+      await setDateInput(page, "วันที่เริ่มรอบแรก", yesterday);
       await page.getByRole("button", { name: "สร้างรอบเก็บเงิน" }).click();
       await expect(page).toHaveURL(new RegExp(`/admin/${member.cohortCode}/collections$`));
 
@@ -176,7 +178,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
       // therefore already past by any afternoon run — the row would render "เกินกำหนด"
       // instead of "ยังไม่จ่าย". Pin a future date so the assertion is time-independent.
       const dueDate = futureDateIso();
-      await page.getByLabel("วันครบกำหนด").fill(dueDate);
+      await setDateInput(page, "วันครบกำหนด", dueDate);
       const dueDateInThai = new Intl.DateTimeFormat("th-TH", {
         timeZone: "UTC",
         dateStyle: "full",

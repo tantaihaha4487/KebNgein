@@ -52,7 +52,7 @@ export default async function MemberBalancePage() {
             </span>
             <div className="flex min-w-0 flex-col gap-1">
               <h1 className="font-heading text-h2 text-foreground">{formatCohortFundLabel(cohort.cohortCode)}</h1>
-              <p className="text-body-sm text-subtle-foreground">ดูยอดรวมของกองกลางและรายการรายรับรายจ่ายของรุ่นนี้</p>
+              <p className="text-body-sm text-subtle-foreground">เงินส่วนรวมของสมาชิกในรุ่นนี้ ไม่ใช่ยอดคงเหลือส่วนตัวของคุณ</p>
             </div>
           </div>
         </div>

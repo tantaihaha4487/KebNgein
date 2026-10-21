@@ -12,6 +12,7 @@ import {
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteBatchByTitle, deleteMockUser, deleteCollectionsByTitle } from "./helpers/billing";
 import { formatAdminDateInputValue } from "@/components/admin/admin-date-format";
+import { setDateInput } from "./helpers/date-input";
 import {
   CollectionBatchModel,
   CollectionModel,
@@ -108,7 +109,7 @@ test.describe("multi-cohort authorization and workflows", () => {
       await page.getByLabel("เหตุผล").fill("E2E cross-cohort collection");
       await page.getByLabel("จำนวนเงินต่อคน (฿)").fill("25");
       const dueDate = futureDateIso();
-      await page.getByLabel("วันครบกำหนด").fill(dueDate);
+      await setDateInput(page, "วันครบกำหนด", dueDate);
       await expect(page.locator("#batch-due-date-selected"))
         .toContainText(formatAdminDateInputValue(dueDate));
       await page.getByRole("button", { name: "ล้างการเลือก" }).click();

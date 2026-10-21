@@ -231,7 +231,8 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
       });
       const memberPage = await memberContext.newPage();
       await memberPage.goto("/balance");
-      await expect(memberPage.getByRole("heading", { name: `ยอดเงินกลางรุ่น ${cohortCode}`, level: 1 })).toBeVisible();
+      await expect(memberPage.getByRole("heading", { name: `กองกลางของรุ่น ${cohortCode}`, level: 1 })).toBeVisible();
+      await expect(memberPage.getByText("เงินส่วนรวมของสมาชิกในรุ่นนี้ ไม่ใช่ยอดคงเหลือส่วนตัวของคุณ")).toBeVisible();
       await expect(memberPage.getByRole("heading", { name: "แนวโน้มเงินกองกลาง" })).toBeVisible();
 
       const memberRow = treasuryEntry(memberPage, title);
@@ -267,7 +268,7 @@ test.describe("central fund (ยอดเงินกลาง)", () => {
       cohortCode,
     });
     await page.goto("/balance");
-    await expect(page.getByRole("heading", { name: `ยอดเงินกลางรุ่น ${cohortCode}`, level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: `กองกลางของรุ่น ${cohortCode}`, level: 1 })).toBeVisible();
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth
