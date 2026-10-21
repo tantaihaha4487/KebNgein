@@ -8,7 +8,7 @@ import { visibleRecord } from "./helpers/ui";
 import { connectE2eDb, createRandomTestCohort, randomTestCohortCode, randomTestStudentId } from "./helpers/db";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteMockUser } from "./helpers/billing";
-import { CohortGroupModel, CollectionModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
+import { CohortGroupModel, CollectionModel, MemberBalanceLedgerModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
 import { deleteSlipFile } from "@/lib/storage/gridfs";
 
 const SLIP_FIXTURE = path.join(__dirname, "..", "..", "public", "icons", "favicon-32.png");
@@ -200,6 +200,17 @@ test.describe("payment workflow improvements", () => {
       activeSlipSubmissionId: slip._id,
     });
     await SlipSubmissionModel.updateOne({ _id: slip._id }, { $set: { paymentId: payment._id } });
+    await MemberBalanceLedgerModel.insertMany(
+      Array.from({ length: 5 }, (_, index) => ({
+        groupId,
+        userId: member!._id,
+        studentRecordId: new mongoose.Types.ObjectId(studentRecordId),
+        sourceType: index % 2 === 0 ? "admin_adjustment" : "overpayment",
+        amountDeltaSatang: (index + 1) * 100,
+        balanceAfterSatang: -15000 + (index + 1) * 100,
+        createdAt: new Date(Date.now() - index * 60_000),
+      }))
+    );
 
     try {
       await CohortGroupModel.updateOne({ _id: groupId }, { $unset: { "settings.promptPayId": 1 } });
@@ -218,8 +229,11 @@ test.describe("payment workflow improvements", () => {
         await page.waitForTimeout(900);
         await expect(page.getByRole("heading", { name: "ยอดที่ต้องจ่ายตอนนี้" })).toBeVisible({ timeout: 20_000 });
         await expect(page.getByText("ยอดรวมในรายการที่เปิดอยู่", { exact: true })).toBeVisible();
+        await expect(page.getByText("ยอดเงินส่วนตัวของคุณ", { exact: true })).toBeVisible();
         await expect(page.getByText("ยอดค้างที่ยังไม่รวมในรายการที่เปิดอยู่", { exact: true })).toBeVisible();
         await expect(page.getByText("ยอดนี้ยังไม่รวมในรายการด้านบน และจะถูกรวมเข้าในยอดของรายการเก็บเงินครั้งถัดไป")).toBeVisible();
+        await expect(page.getByRole("heading", { name: `กองกลางของรุ่น ${isolatedCohort.cohortCode}` })).toBeVisible();
+        await expect(page.getByText("เงินส่วนรวมของสมาชิกในรุ่นนี้ ไม่ใช่ยอดคงเหลือส่วนตัวของคุณ")).toBeVisible();
         await expect(page.getByText(/฿\s*80\.00/).first()).toBeVisible();
         const headingOrder = await page.getByRole("heading").allTextContents();
         expect(headingOrder.indexOf("ยอดที่ต้องจ่ายตอนนี้")).toBeLessThan(headingOrder.indexOf("รอผลตรวจสอบ"));
@@ -245,6 +259,15 @@ test.describe("payment workflow improvements", () => {
         }
         if (captureScreenshots) {
           await captureUiScreenshot(page, path.join(screenshotDir, `member-dashboard-${width}.png`));
+        }
+        if (width === 390) {
+          const balanceHistoryDetails = page.locator("details").filter({ hasText: "5 รายการ" });
+          await expect(balanceHistoryDetails).toHaveCount(1);
+          await expect(balanceHistoryDetails).not.toHaveAttribute("open");
+          await balanceHistoryDetails.locator("summary").click();
+          await expect(balanceHistoryDetails).toHaveAttribute("open", "");
+          await expect(balanceHistoryDetails).toContainText("4.00");
+          await balanceHistoryDetails.locator("summary").click();
         }
       }
       await UserModel.updateOne({ _id: member!._id }, { $set: { balanceSatang: 15000 } });
@@ -315,7 +338,8 @@ test.describe("payment workflow improvements", () => {
       await expect(ocrProgress).toBeVisible({ timeout: 30_000 });
       await expect(ocrProgress).toHaveAttribute("aria-live", "polite");
       await amountInput.fill("0");
-      await page.getByRole("button", { name: "ส่งสลิป" }).click();
+      const slipSubmitButton = page.getByRole("button", { name: "ส่งสลิป" });
+      await expect(slipSubmitButton).toBeDisabled();
       await expect(page.getByText("กรุณากรอกยอดที่จ่ายมากกว่า ฿0.00 และมีทศนิยมไม่เกิน 2 ตำแหน่ง", { exact: true })).toBeVisible();
       await expect(amountInput).toHaveAttribute("aria-invalid", "true");
       await expect(amountInput).toHaveAttribute("aria-describedby", "paid-amount-error paid-amount-hint");

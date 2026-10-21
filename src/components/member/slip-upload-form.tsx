@@ -31,6 +31,7 @@ import {
 
 const MAX_DIMENSION = 1600;
 const COMPRESSED_TARGET_MB = 1.5;
+const INVALID_AMOUNT_MESSAGE = "กรุณากรอกยอดที่จ่ายมากกว่า ฿0.00 และมีทศนิยมไม่เกิน 2 ตำแหน่ง";
 
 // tesseract.js is dynamically imported (browser-only, heavy wasm payload) — this type-only
 // alias lets us type the worker without a static import.
@@ -61,7 +62,6 @@ export function SlipUploadForm({
   const [dragging, setDragging] = useState(false);
   const [compressing, setCompressing] = useState(false);
   const [paidAmountBaht, setPaidAmountBaht] = useState(String(satangToBaht(netAmountDueSatang)));
-  const [amountError, setAmountError] = useState<string | null>(null);
   const [amountDirty, setAmountDirty] = useState(false);
   const amountDirtyRef = useRef(false);
   const [note, setNote] = useState("");
@@ -205,8 +205,6 @@ export function SlipUploadForm({
     }
     const amount = Number.parseFloat(paidAmountBaht);
     if (!isValidPositiveAmountBaht(amount)) {
-      const message = "กรุณากรอกยอดที่จ่ายมากกว่า ฿0.00 และมีทศนิยมไม่เกิน 2 ตำแหน่ง";
-      setAmountError(message);
       amountInputRef.current?.focus();
       return;
     }
@@ -248,7 +246,6 @@ export function SlipUploadForm({
       // Hold the success state briefly before refreshing. Sending money is the moment the
       // user most needs closure — an instant re-render reads as "did that work?".
       clearErrorToast();
-      setAmountError(null);
       setSucceeded(true);
       toast.success("ส่งสลิปเรียบร้อย รอแอดมินตรวจสอบ");
       setTimeout(() => router.refresh(), 900);
@@ -262,8 +259,10 @@ export function SlipUploadForm({
   // Over/underpayment silently creates a balance ledger entry, so surface the mismatch
   // *before* submit rather than letting the user discover it on their next statement.
   const enteredBaht = Number.parseFloat(paidAmountBaht);
+  const amountIsValid = isValidPositiveAmountBaht(enteredBaht);
+  const amountError = amountIsValid ? null : INVALID_AMOUNT_MESSAGE;
   const mismatchSatang =
-    Number.isFinite(enteredBaht) && enteredBaht > 0
+    amountIsValid
       ? bahtToSatang(enteredBaht) - netAmountDueSatang
       : 0;
   const busy = compressing || submitting || succeeded;
@@ -440,10 +439,7 @@ export function SlipUploadForm({
                     onClick={() => {
                       const suggestedAmount = String(satangToBaht(ocrAmountSuggestionSatang));
                       setPaidAmountBaht(suggestedAmount);
-                      if (isValidPositiveAmountBaht(Number.parseFloat(suggestedAmount))) {
-                        setAmountError(null);
-                        clearErrorToast();
-                      }
+                      clearErrorToast();
                     }}
                   >
                     ใช้ยอดนี้
@@ -469,11 +465,7 @@ export function SlipUploadForm({
             amountDirtyRef.current = true;
             setAmountDirty(true);
             setPaidAmountBaht(e.target.value);
-            const nextAmount = Number.parseFloat(e.target.value);
-            if (isValidPositiveAmountBaht(nextAmount)) {
-              setAmountError(null);
-              clearErrorToast();
-            }
+            clearErrorToast();
           }}
           aria-invalid={amountError !== null}
           aria-describedby={amountError ? "paid-amount-error paid-amount-hint" : "paid-amount-hint"}
@@ -514,7 +506,7 @@ export function SlipUploadForm({
         <Textarea id="note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
       </div>
 
-      <Button onClick={submit} size="lg" disabled={busy || !file}>
+      <Button onClick={submit} size="lg" disabled={busy || !file || !amountIsValid}>
         {succeeded ? (
           <>
             <CheckCircle2Icon aria-hidden />
