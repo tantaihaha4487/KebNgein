@@ -23,7 +23,7 @@ export function CohortMonogram({
       className={cn(
         "inline-flex shrink-0 items-center justify-center font-money font-semibold tabular-nums",
         sizeClasses[size],
-        status === "active" ? "bg-primary text-primary-foreground" : "bg-muted text-subtle-foreground",
+        status === "active" ? "bg-primary-soft text-primary-soft-foreground" : "bg-muted text-subtle-foreground",
         className,
       )}
     >

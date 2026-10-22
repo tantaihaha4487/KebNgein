@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ChartNoAxesColumnIncreasingIcon } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { CollectionProgressRow } from "@/lib/reports/finance-chart-types";
 import { formatBahtWithUnit } from "@/lib/validation/amount";
@@ -12,7 +12,7 @@ import { formatThaiDay } from "./chart-utils";
 const progressSegments = [
   { key: "paidSatang", label: "จ่ายแล้ว", color: "var(--success)" },
   { key: "pendingReviewSatang", label: "รอตรวจสอบ", color: "var(--warning)" },
-  { key: "outstandingSatang", label: "ค้างชำระ", color: "var(--muted-foreground)" },
+  { key: "outstandingSatang", label: "ยังไม่จ่าย", color: "var(--muted-foreground)" },
   { key: "overdueSatang", label: "เกินกำหนด", color: "var(--destructive)" },
 ] as const;
 
@@ -36,14 +36,12 @@ export function CollectionProgressBars({
     <Card className="min-w-0">
       <CardHeader>
         <CardTitle>ความคืบหน้าการเก็บเงิน</CardTitle>
-        <CardDescription>ยอดของแต่ละรายการ แบ่งตามสถานะการชำระ</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
         {rows.length === 0 ? (
           <EmptyState
             icon={ChartNoAxesColumnIncreasingIcon}
-            title="ยังไม่มีรายการเรียกเก็บเงิน"
-            description="เมื่อสร้างรายการเรียกเก็บเงินแล้ว ความคืบหน้าจะแสดงที่นี่"
+            title="ยังไม่มีรายการเก็บเงิน"
             className="py-8"
           />
         ) : (
@@ -71,7 +69,7 @@ export function CollectionProgressBars({
                   <li key={row.id}>
                     <Link
                       href={basePath.replace(/\/$/, "") + "/" + row.id}
-                      className="block min-h-11 rounded-md p-2 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/25"
+                      className="block min-h-11 rounded-md p-2 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
                     >
                       <span className="flex min-w-0 items-baseline justify-between gap-2">
                         <span title={row.title} className="min-w-0 truncate text-body-sm font-medium text-foreground">
@@ -129,7 +127,7 @@ export function CollectionProgressBars({
         )}
         <ChartDataTable
           caption="ความคืบหน้าการชำระเงินแต่ละรายการ"
-          headers={["รายการ", "ครบกำหนด", "จ่ายแล้ว", "รอตรวจสอบ", "ค้างชำระ", "เกินกำหนด"]}
+          headers={["รายการ", "ครบกำหนด", "จ่ายแล้ว", "รอตรวจสอบ", "ยังไม่จ่าย", "เกินกำหนด"]}
           rows={tableRows}
         />
       </CardContent>

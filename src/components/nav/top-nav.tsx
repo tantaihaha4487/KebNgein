@@ -30,7 +30,7 @@ export function TopNav({
         <div className="flex min-w-0 items-center gap-2">
           <Link
             href={homeHref}
-            className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/25"
+            className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring"
           >
             <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-md bg-primary font-heading text-base font-bold text-primary-foreground">
               ฿

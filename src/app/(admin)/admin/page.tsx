@@ -1,7 +1,7 @@
 import type { Types } from "mongoose";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowRightIcon, CheckCircle2Icon, ChevronDownIcon, ChevronRightIcon, ClipboardCheckIcon, Layers3Icon, UserCheckIcon } from "lucide-react";
+import { ArrowRightIcon, CheckCircle2Icon, ChevronDownIcon, ChevronRightIcon, Layers3Icon, UserCheckIcon } from "lucide-react";
 import type { Session } from "next-auth";
 import { FadeIn } from "@/components/motion/fade-in";
 import { AdminPage } from "@/components/admin-ui/admin-page";
@@ -12,7 +12,6 @@ import { DataPanel } from "@/components/admin-ui/data-panel";
 import { RowCard, RowCardList } from "@/components/admin-ui/responsive-rows";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MoneyAmount } from "@/components/ui/money-amount";
-import { CohortStateBadge } from "@/components/system/cohort-state-badge";
 import {
   Table,
   TableBody,
@@ -99,22 +98,6 @@ export default async function AdminOverviewPage() {
       count: pendingUsers,
       tone: "attention" as const,
     },
-    ...active
-      .filter((row) => row.pendingReviews > 0)
-      .map((row) => ({
-        href: `/admin/${row.cohort.cohortCode}/payments?status=pending_review`,
-        icon: ClipboardCheckIcon,
-        label: "สลิปรอตรวจ",
-        description: formatCohortLabel(row.cohort, settings.currentAcademicYear),
-        count: row.pendingReviews,
-        tone: "attention" as const,
-        scope: {
-          kind: "cohort" as const,
-          cohortCode: row.cohort.cohortCode,
-          label: formatCohortLabel(row.cohort, settings.currentAcademicYear),
-          status: row.cohort.status,
-        },
-      })),
   ];
 
   return (
@@ -175,7 +158,7 @@ export default async function AdminOverviewPage() {
 
       <FadeIn delay={0.1}>
         <details className="group overflow-hidden rounded-md border border-border bg-card">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/25 sm:px-6">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring sm:px-6">
             <span className="font-heading text-h4 text-foreground">รุ่นที่เก็บถาวร ({archived.length.toLocaleString("th-TH")})</span>
             <ChevronDownIcon aria-hidden className="size-4 shrink-0 text-subtle-foreground transition-transform group-open:rotate-180" />
           </summary>
@@ -183,7 +166,7 @@ export default async function AdminOverviewPage() {
             {archived.length === 0 ? (
               <EmptyState icon={Layers3Icon} title="ยังไม่มีรุ่นที่เก็บถาวร" />
             ) : (
-              <CohortLedger rows={archived} academicYear={settings.currentAcademicYear} showState />
+              <CohortLedger rows={archived} academicYear={settings.currentAcademicYear} />
             )}
           </div>
         </details>
@@ -192,7 +175,7 @@ export default async function AdminOverviewPage() {
   );
 }
 
-function CohortLedger({ rows, academicYear, showState = false }: { rows: CohortOverview[]; academicYear: number; showState?: boolean }) {
+function CohortLedger({ rows, academicYear }: { rows: CohortOverview[]; academicYear: number }) {
   return (
     <>
       <div className="hidden @4xl/page:block">
@@ -210,30 +193,29 @@ function CohortLedger({ rows, academicYear, showState = false }: { rows: CohortO
           </TableHeader>
           <TableBody>
             {rows.map((row) => (
-              <LedgerRow key={String(row.cohort._id)} row={row} academicYear={academicYear} showState={showState} />
+              <LedgerRow key={String(row.cohort._id)} row={row} academicYear={academicYear} />
             ))}
           </TableBody>
         </Table>
       </div>
       <RowCardList className="@4xl/page:hidden">
         {rows.map((row) => (
-          <LedgerRowCard key={String(row.cohort._id)} row={row} academicYear={academicYear} showState={showState} />
+          <LedgerRowCard key={String(row.cohort._id)} row={row} academicYear={academicYear} />
         ))}
       </RowCardList>
     </>
   );
 }
 
-function LedgerRow({ row, academicYear, showState }: { row: CohortOverview; academicYear: number; showState: boolean }) {
+function LedgerRow({ row, academicYear }: { row: CohortOverview; academicYear: number }) {
   const label = formatCohortLabel(row.cohort, academicYear);
   return (
     <TableRow className="relative">
       <TableCell className="min-w-56">
-        <Link href={`/admin/${row.cohort.cohortCode}`} className="group/link inline-flex min-h-11 items-center gap-3 rounded-sm after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/25">
+        <Link href={`/admin/${row.cohort.cohortCode}`} className="group/link inline-flex min-h-11 items-center gap-3 rounded-sm after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring">
           <CohortMonogram code={row.cohort.cohortCode} status={row.cohort.status} size="md" />
           <span className="min-w-0">
             <span className="block truncate font-medium text-foreground">{label}</span>
-            {showState && <span className="mt-0.5 block"><CohortStateBadge status={row.cohort.status} /></span>}
           </span>
         </Link>
       </TableCell>
@@ -249,13 +231,12 @@ function LedgerRow({ row, academicYear, showState }: { row: CohortOverview; acad
   );
 }
 
-function LedgerRowCard({ row, academicYear, showState }: { row: CohortOverview; academicYear: number; showState: boolean }) {
+function LedgerRowCard({ row, academicYear }: { row: CohortOverview; academicYear: number }) {
   const label = formatCohortLabel(row.cohort, academicYear);
   return (
     <RowCard
       href={`/admin/${row.cohort.cohortCode}`}
       title={<span className="flex min-w-0 items-center gap-3"><CohortMonogram code={row.cohort.cohortCode} status={row.cohort.status} size="md" /><span className="truncate">{label}</span></span>}
-      status={showState ? <CohortStateBadge status={row.cohort.status} /> : undefined}
       className="transition-colors hover:bg-muted/50"
     >
       <div className="grid grid-cols-2 gap-x-4 gap-y-3">

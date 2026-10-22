@@ -2,8 +2,6 @@ import {
   ArrowDownLeftIcon,
   ArrowUpRightIcon,
   LandmarkIcon,
-  WalletCardsIcon,
-  WalletIcon,
 } from "lucide-react";
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import { MoneyAmount } from "@/components/ui/money-amount";
@@ -18,18 +16,17 @@ export function TreasurySummaryCards({ summary }: { summary: TreasurySummary }) 
         <Card variant="elevated" className="h-full">
           <CardHeader className="gap-4">
             <div className="flex items-start gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary-soft text-primary-soft-foreground">
                 <LandmarkIcon className="size-5" aria-hidden />
               </span>
               <div className="flex min-w-0 flex-col gap-1">
-                <CardTitle>ยอดเงินกลาง</CardTitle>
-                <CardDescription>เงินกองกลางที่คำนวณจากยอดยกมา รายรับ และรายจ่ายที่นับรวมในยอดปัจจุบัน</CardDescription>
+                <CardTitle>ยอดคงเหลือสุทธิ</CardTitle>
+                <CardDescription>ยอดยกมา + รายรับ − รายจ่าย</CardDescription>
               </div>
             </div>
           </CardHeader>
           <CardContent className="flex flex-1 flex-col justify-end gap-5">
             <div className="flex flex-col gap-1">
-              <span className="text-caption text-subtle-foreground">ยอดคงเหลือสุทธิ</span>
               <AnimatedNumber
                 satang={summary.centralBalanceSatang}
                 className={cn(
@@ -37,10 +34,6 @@ export function TreasurySummaryCards({ summary }: { summary: TreasurySummary }) 
                   summary.centralBalanceSatang < 0 ? "text-destructive" : "text-foreground"
                 )}
               />
-            </div>
-            <div className="grid grid-cols-2 gap-3 border-t border-border pt-4">
-              <MiniTotal label="รายรับที่มีผล" satang={summary.totalIncomeSatang} tone="success" />
-              <MiniTotal label="รายจ่ายที่มีผล" satang={summary.totalExpenseSatang} tone="destructive" />
             </div>
           </CardContent>
         </Card>
@@ -63,52 +56,6 @@ export function TreasurySummaryCards({ summary }: { summary: TreasurySummary }) 
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 @4xl/page:grid-cols-3">
-        <SummaryCard
-          title="เงินที่รับจากสมาชิก"
-          description="ยอดชำระที่อนุมัติแล้วเท่านั้น"
-          amountSatang={summary.collectedSatang}
-          icon={WalletCardsIcon}
-          tone="info"
-        />
-        <SummaryCard
-          title="รายรับที่บันทึกเอง"
-          description="รายรับที่บันทึกเองและนับรวมในยอดปัจจุบัน"
-          amountSatang={summary.manualIncomeSatang}
-          icon={ArrowUpRightIcon}
-          tone="success"
-        />
-        <SummaryCard
-          title="ยอดยกมา"
-          description="ยอดเริ่มต้นจากการตั้งค่าระบบ"
-          amountSatang={summary.openingBalanceSatang}
-          icon={WalletIcon}
-          tone="info"
-        />
-      </div>
-    </div>
-  );
-}
-
-function MiniTotal({
-  label,
-  satang,
-  tone,
-}: {
-  label: string;
-  satang: number;
-  tone: "success" | "destructive";
-}) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <span className="text-caption text-subtle-foreground">{label}</span>
-      <MoneyAmount
-        satang={satang}
-        className={cn(
-          "text-body-sm font-medium",
-          tone === "success" ? "text-success-foreground" : "text-destructive"
-        )}
-      />
     </div>
   );
 }
@@ -123,7 +70,7 @@ function SummaryCard({
   title: string;
   description: string;
   amountSatang: number;
-  icon: typeof WalletIcon;
+  icon: typeof ArrowUpRightIcon;
   tone: "success" | "destructive" | "info";
 }) {
   return (

@@ -76,10 +76,9 @@ export default async function AdminStudentsPage({
       <AdminPageHeader
         scope={scope}
         crumbs={admin.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
-        title="รายชื่อนักศึกษา"
-        description={`ข้อมูลรายชื่อและสิทธิ์การเก็บเงินของรุ่น ${cohort.cohortCode}`}
+        title="นักศึกษา"
         actions={admin.isSuperAdmin ? (
-          <Link href={manageHref} className={cn(buttonVariants({ variant: "outline" }))}>จัดการในนักศึกษาทั้งหมด</Link>
+          <Link href={manageHref} className={cn(buttonVariants({ variant: "outline" }))}>จัดการรายชื่อนักศึกษาทั้งหมด</Link>
         ) : undefined}
       />
 
@@ -117,18 +116,18 @@ export default async function AdminStudentsPage({
       </form>
 
       <DataPanel
-        title={`นักศึกษารุ่น ${cohort.cohortCode}`}
-        count={students.length}
+        title="รายชื่อนักศึกษา"
+        count={searchQuery ? undefined : students.length}
         description={searchQuery
           ? `ผลการค้นหา “${searchQuery}” · พบ ${students.length.toLocaleString("th-TH")} จาก ${totalStudentCount.toLocaleString("th-TH")} ระเบียน`
-          : "สมาชิกใช้งานได้เมื่อเข้าสู่ระบบและเชื่อมบัญชี"}
-        footer={`เฉพาะรุ่น ${cohort.cohortCode} · รายชื่อนี้เป็นข้อมูลอ่านอย่างเดียว`}
+          : "สมาชิกใช้รายการเก็บเงินได้เมื่อบัญชีใช้งานอยู่และเชื่อมรหัสนักศึกษา"}
+        footer="รายชื่อนี้เป็นข้อมูลอ่านอย่างเดียว"
       >
         {students.length === 0 ? (
           <EmptyState
             icon={UsersIcon}
-            title={searchQuery ? "ไม่พบรายชื่อนักศึกษาที่ตรงกับคำค้น" : "ยังไม่มีรายชื่อนักศึกษาในรุ่นนี้"}
-            description={searchQuery ? "ลองค้นหาด้วยชื่อ รหัสนักศึกษา หรืออีเมลอีกครั้ง" : undefined}
+            title={searchQuery ? "ไม่พบรายชื่อนักศึกษาที่ตรงกับคำค้น" : "ยังไม่มีรายชื่อนักศึกษา"}
+            description={searchQuery ? "ลองค้นชื่อ รหัส หรืออีเมลอีกครั้ง" : undefined}
             action={searchQuery ? <Link href={`/admin/${cohort.cohortCode}/students`} className={buttonVariants({ variant: "outline" })}>ล้างคำค้น</Link> : undefined}
           />
         ) : (

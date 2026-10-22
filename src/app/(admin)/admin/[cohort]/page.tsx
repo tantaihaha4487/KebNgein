@@ -72,7 +72,6 @@ export default async function AdminDashboardPage({
   const tiles: {
     href: string;
     label: string;
-    description: string;
     count: number;
     icon: LucideIcon;
     tone: "urgent" | "attention" | "neutral";
@@ -80,7 +79,6 @@ export default async function AdminDashboardPage({
     {
       href: `${cohortPath}/payments?status=pending_review`,
       label: "สลิปรอตรวจสอบ",
-      description: "สลิปที่สมาชิกส่งเข้ามาและยังไม่ได้ตรวจ",
       count: pendingSlips,
       icon: ClipboardCheckIcon,
       tone: "attention",
@@ -88,15 +86,13 @@ export default async function AdminDashboardPage({
     {
       href: `${cohortPath}/notifications?status=failed`,
       label: "แจ้งเตือนล้มเหลว",
-      description: "อีเมลที่ส่งไม่สำเร็จและควรลองส่งใหม่",
       count: failedJobs,
       icon: MailWarningIcon,
       tone: "urgent",
     },
     {
       href: `${cohortPath}/members`,
-      label: "ยอดคงเหลือไม่ตรงกัน",
-      description: "ยอดแคชที่ต้องตรวจสอบและคำนวณใหม่จากประวัติ",
+      label: "ยอดคงเหลือไม่ตรงกับประวัติ",
       count: balanceDrift.length,
       icon: ScaleIcon,
       tone: "urgent",
@@ -104,7 +100,6 @@ export default async function AdminDashboardPage({
     {
       href: `${cohortPath}/collections`,
       label: "รายการเก็บเงินที่เปิดอยู่",
-      description: "รายการที่ยังอยู่ระหว่างเก็บเงิน และรอบเก็บเงินประจำ",
       count: activeCollections,
       icon: BanknoteIcon,
       tone: "neutral",
@@ -112,14 +107,12 @@ export default async function AdminDashboardPage({
     {
       href: `${cohortPath}/members`,
       label: "สมาชิกที่ใช้งานอยู่",
-      description: "ให้/ถอดสิทธิ์แอดมินของสมาชิก",
       count: activeMembers,
       icon: UsersIcon,
       tone: "neutral",
     },
   ];
 
-  const needsAttention = tiles.filter((t) => t.tone !== "neutral" && t.count > 0);
   const scope = {
     kind: "cohort" as const,
     cohortCode: cohort.cohortCode,
@@ -132,10 +125,7 @@ export default async function AdminDashboardPage({
       <AdminPageHeader
         scope={scope}
         crumbs={admin.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
-        title="แดชบอร์ดแอดมิน"
-        description={needsAttention.length > 0
-          ? `มีรายการค้างใน ${needsAttention.length} ประเภทงาน`
-          : "ไม่มีรายการค้างที่ต้องดำเนินการ"}
+        title="แดชบอร์ด"
         actions={(
           <>
             {cohort.status === "active" && (
@@ -146,6 +136,11 @@ export default async function AdminDashboardPage({
             {cohort.status === "active" && (
               <Link href={`${cohortPath}/collections#billing-cycles`} className={cn(buttonVariants({ variant: "outline" }))}>
                 รอบเก็บเงินประจำ
+              </Link>
+            )}
+            {admin.isSuperAdmin && (
+              <Link href="/admin/system/students" className={cn(buttonVariants({ variant: "outline" }))}>
+                <UploadIcon aria-hidden />จัดการนักศึกษาทั้งหมด
               </Link>
             )}
           </>
@@ -169,13 +164,12 @@ export default async function AdminDashboardPage({
         <section className="grid gap-6 @4xl/page:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] @4xl/page:items-start">
           <StatStrip
             elevated
-            label={`ภาพรวมการเงิน รุ่น ${cohort.cohortCode}`}
+            label="ภาพรวมการเงิน"
             columns={2}
-            caption={`เฉพาะรุ่น ${cohort.cohortCode} · รวมเฉพาะรายการที่กำลังเปิด`}
             items={[
-              { label: "ยอดที่คาดว่าจะได้รับ", value: <MoneyAmount satang={dashboardSummary.totalExpectedSatang} className="text-h2" /> },
+              { label: "ยอดที่ต้องเก็บ", value: <MoneyAmount satang={dashboardSummary.totalExpectedSatang} className="text-h2" /> },
               { label: "ยอดที่ได้รับแล้ว", value: <MoneyAmount satang={dashboardSummary.totalPaidSatang} className="text-h2" />, tone: "positive" },
-              { label: "ยอดคงค้างสุทธิ", value: <MoneyAmount satang={dashboardSummary.totalOutstandingSatang} className="text-h2" />, tone: "attention" },
+              { label: "ยอดค้าง", value: <MoneyAmount satang={dashboardSummary.totalOutstandingSatang} className="text-h2" />, tone: "attention" },
               { label: "รายการเกินกำหนด", value: <span className="inline-flex items-baseline"><span className="font-money text-h2">{dashboardSummary.overdueCount.toLocaleString("th-TH")}</span>{" "}<span className="text-body-sm text-subtle-foreground">รายการ</span></span>, tone: dashboardSummary.overdueCount > 0 ? "urgent" : "neutral" },
             ]}
           />
@@ -187,25 +181,11 @@ export default async function AdminDashboardPage({
                 href: tile.href,
                 icon: tile.icon,
                 label: tile.label,
-                description: tile.description,
                 count: tile.count,
                 tone: tile.tone,
               }))}
               emptyTitle="ไม่มีงานค้าง"
-              emptyDescription="ไม่มีงานที่ต้องดำเนินการในรุ่นนี้"
             />
-            <div className="flex flex-wrap gap-x-4 gap-y-2 text-body-sm">
-              {tiles.filter((tile) => tile.tone === "neutral").map((tile) => (
-                <Link
-                  key={tile.label}
-                  href={tile.href}
-                  className="min-h-11 inline-flex items-center gap-1 text-accent underline-offset-4 hover:underline"
-                >
-                  <span>{tile.label}</span>
-                  <span className="font-money tabular-nums">{tile.count.toLocaleString("th-TH")}</span>
-                </Link>
-              ))}
-            </div>
           </div>
         </section>
       </FadeIn>
@@ -213,7 +193,6 @@ export default async function AdminDashboardPage({
       <FadeIn delay={0.05}>
         <MobileChartsDisclosure>
           <CollectionRateDonut
-            counts={dashboardSummary.statusCounts}
             paidSatang={dashboardSummary.totalPaidSatang}
             expectedSatang={dashboardSummary.totalExpectedSatang}
           />
@@ -221,18 +200,6 @@ export default async function AdminDashboardPage({
         </MobileChartsDisclosure>
       </FadeIn>
 
-      <div className="flex flex-col gap-2">
-        <h2 className="font-heading text-h4 text-foreground">ทางลัด</h2>
-        <div className="flex flex-wrap gap-2">
-          <Link href={`${cohortPath}/students`} className={cn(buttonVariants({ variant: "outline" }))}>ดูรายชื่อนักศึกษา</Link>
-          <Link href={`${cohortPath}/settings`} className={cn(buttonVariants({ variant: "outline" }))}>ตั้งค่ารุ่น</Link>
-          {admin.isSuperAdmin && (
-            <Link href="/admin/system/students" className={cn(buttonVariants({ variant: "outline" }))}>
-              <UploadIcon aria-hidden />จัดการนักศึกษาทั้งหมด
-            </Link>
-          )}
-        </div>
-      </div>
     </AdminPage>
   );
 }

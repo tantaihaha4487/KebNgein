@@ -36,7 +36,7 @@ const STATUS_OPTIONS: { value: "all" | PaymentStatus | "cancelled"; label: strin
 ];
 
 const SELECT_CLASS =
-  "h-11 w-full appearance-none rounded-md border border-input bg-card bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat py-2.5 pr-9 pl-3.5 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/10 md:text-body-sm bg-[url('data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 fill=%22none%22 stroke=%22%2364748b%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22m6 9 6 6 6-6%22/%3E%3C/svg%3E')]";
+  "h-11 w-full appearance-none rounded-md border border-input bg-card bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat py-2.5 pr-9 pl-3.5 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring md:text-body-sm bg-[url('data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 fill=%22none%22 stroke=%22%2364748b%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22m6 9 6 6 6-6%22/%3E%3C/svg%3E')]";
 
 export function CollectionPaymentRoster({
   rows,
@@ -100,7 +100,7 @@ export function CollectionPaymentRoster({
         <div className="border-t border-border p-4 sm:p-6">
           <EmptyState
             title={hasFilters ? "ไม่พบสมาชิกที่ตรงกับตัวกรอง" : "ยังไม่มีรายการจ่ายเงิน"}
-            description={hasFilters ? "ลองเปลี่ยนคำค้นหาหรือเลือกสถานะอื่น" : "รายชื่อสมาชิกและสถานะการจ่ายจะแสดงที่นี่"}
+            description={hasFilters ? "ลองเปลี่ยนคำค้นหรือเลือกสถานะอื่น" : undefined}
             action={hasFilters ? (
               <Button variant="outline" onClick={() => { setQuery(""); setStatus("all"); }}>
                 <XIcon aria-hidden />ล้างตัวกรอง
@@ -119,8 +119,8 @@ export function CollectionPaymentRoster({
                   <TableHead className="text-right">หักเครดิต</TableHead>
                   <TableHead className="text-right">ยอดค้างยกมา</TableHead>
                   <TableHead className="text-right">ยอดที่ต้องจ่าย</TableHead>
-                  <TableHead>สถานะ</TableHead>
-                  <TableHead className="text-right">การดำเนินการ</TableHead>
+                  {collectionStatus !== "cancelled" && <TableHead>สถานะ</TableHead>}
+                  {collectionStatus !== "cancelled" && <TableHead className="text-right">การดำเนินการ</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -136,8 +136,12 @@ export function CollectionPaymentRoster({
                     <TableCell className="text-right text-success-foreground">{row.creditAppliedSatang === 0 ? "—" : <MoneyAmount satang={row.creditAppliedSatang} />}</TableCell>
                     <TableCell className="text-right text-destructive">{row.carriedDebtSatang === 0 ? "—" : <MoneyAmount satang={row.carriedDebtSatang} />}</TableCell>
                     <TableCell className="text-right"><MoneyAmount satang={row.netAmountDueSatang} /></TableCell>
-                    <TableCell><PaymentStatusBadge status={row.status} dueDate={dueAt} collectionStatus={collectionStatus} /></TableCell>
-                    <TableCell className="text-right">{collectionStatus !== "cancelled" && <ManualResendButton paymentId={row.id} cohortCode={cohortCode} />}</TableCell>
+                    {collectionStatus !== "cancelled" && (
+                      <TableCell><PaymentStatusBadge status={row.status} dueDate={dueAt} collectionStatus={collectionStatus} /></TableCell>
+                    )}
+                    {collectionStatus !== "cancelled" && (
+                      <TableCell className="text-right"><ManualResendButton paymentId={row.id} cohortCode={cohortCode} /></TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>
@@ -150,7 +154,7 @@ export function CollectionPaymentRoster({
                 data-payment-row-id={row.id}
                 title={row.memberName}
                 subtitle={<span className="font-mono">{row.studentId}</span>}
-                status={<PaymentStatusBadge status={row.status} dueDate={dueAt} collectionStatus={collectionStatus} />}
+                status={collectionStatus === "cancelled" ? undefined : <PaymentStatusBadge status={row.status} dueDate={dueAt} collectionStatus={collectionStatus} />}
                 amount={<MoneyAmount satang={row.netAmountDueSatang} />}
               >
                 <dl className="grid grid-cols-2 gap-x-3 gap-y-2 border-y border-border py-3 text-body-sm">

@@ -69,7 +69,7 @@ export function getAdminNav({
             icon: ClipboardCheckIcon,
           },
           { href: `/admin/${cohortCode}/collections`, label: "รายการเก็บเงิน", icon: BanknoteIcon },
-          { href: `/admin/${cohortCode}/balance`, label: "ยอดเงินกลาง", icon: WalletCardsIcon },
+          { href: `/admin/${cohortCode}/balance`, label: "เงินกองกลาง", icon: WalletCardsIcon },
         ],
       },
       {

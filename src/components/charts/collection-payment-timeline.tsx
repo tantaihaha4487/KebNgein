@@ -2,7 +2,7 @@
 
 import { Area, AreaChart, CartesianGrid, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 import { Clock3Icon } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltipContent } from "@/components/ui/chart";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { CollectionChartData, PaymentStatusCounts } from "@/lib/reports/finance-chart-types";
@@ -116,7 +116,6 @@ export function CollectionPaymentTimeline({ data }: { data: CollectionChartData 
     <Card className="min-w-0">
       <CardHeader>
         <CardTitle>การชำระเงินตามเวลา</CardTitle>
-        <CardDescription>ยอดชำระสะสมรายวันและจำนวนตามสถานะ</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
         {data.collectionStatus === "cancelled" ? (
@@ -204,7 +203,6 @@ export function CollectionPaymentTimeline({ data }: { data: CollectionChartData 
               <EmptyState
                 icon={Clock3Icon}
                 title="ยังไม่มีรายการชำระตามวัน"
-                description="เมื่อมีการชำระเงิน ยอดสะสมรายวันจะแสดงที่นี่"
                 className="py-6"
               />
             )}
@@ -217,7 +215,6 @@ export function CollectionPaymentTimeline({ data }: { data: CollectionChartData 
           <EmptyState
             icon={Clock3Icon}
             title="ยังไม่มีข้อมูลการชำระ"
-            description="เมื่อมีรายการชำระแล้ว เส้นเวลาและสถานะจะแสดงที่นี่"
             className="py-8"
           />
         )}

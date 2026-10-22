@@ -53,8 +53,7 @@ export function LinkStudentRecordDialog({
         <DialogHeader>
           <DialogTitle>เชื่อมรหัสนักศึกษาให้ {userName}</DialogTitle>
           <DialogDescription>
-            ผู้ใช้ที่ยังไม่มีรหัสนักศึกษาจะไม่ถูกรวมในรายการเก็บเงิน แม้จะเปิด &ldquo;รวมแอดมินในรายการเก็บเงิน&rdquo; ไว้แล้วก็ตาม
-            เมื่อเชื่อมแล้วจะถูกเรียกเก็บเงินในรายการที่สร้างหลังจากนี้
+            สมาชิกที่ยังไม่เชื่อมรหัสจะไม่ถูกเก็บเงิน แม้เปิดตั้งค่าให้รวมแอดมินแล้ว เมื่อเชื่อมแล้วจะเข้ารายการเก็บเงินที่สร้างหลังจากนี้
           </DialogDescription>
         </DialogHeader>
 
@@ -70,7 +69,7 @@ export function LinkStudentRecordDialog({
                 id={`studentRecordId-${userId}`}
                 name="studentRecordId"
                 required
-                className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/25"
+                className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:ring-3 focus-visible:ring-ring"
               >
                 {orderedRecords.map((record) => (
                   <option key={record.id} value={record.id}>

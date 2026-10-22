@@ -45,7 +45,7 @@ function ReceiptLink({ entry }: { entry: TreasuryEntryRow }) {
       href={`/api/treasury/entries/${entry.id}/receipt`}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex min-h-11 items-center gap-1.5 text-body-sm font-medium text-accent underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/25"
+      className="inline-flex min-h-11 items-center gap-1.5 text-body-sm font-medium text-accent underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
     >
       <FileImageIcon className="size-4" aria-hidden />
       ดูใบเสร็จ

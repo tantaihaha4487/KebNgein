@@ -28,7 +28,7 @@ const chartConfig = {
   expense: { label: "รายจ่าย", color: "var(--destructive)" },
 };
 
-export function TreasuryTrendChart({ points }: { points: TreasuryMonthPoint[] }) {
+export function TreasuryTrendChart({ points, showDescription = true }: { points: TreasuryMonthPoint[]; showDescription?: boolean }) {
   const animation = useChartAnimation();
   const lastPoint = points.at(-1);
   const tableRows = points.map((point) => [
@@ -42,7 +42,7 @@ export function TreasuryTrendChart({ points }: { points: TreasuryMonthPoint[] })
     <Card className="min-w-0">
       <CardHeader>
         <CardTitle>แนวโน้มเงินกองกลาง</CardTitle>
-        <CardDescription>ยอดคงเหลือ รายรับ และรายจ่ายในแต่ละเดือน</CardDescription>
+        {showDescription && <CardDescription>ยอดคงเหลือ รายรับ และรายจ่ายในแต่ละเดือน</CardDescription>}
       </CardHeader>
       <CardContent className="grid gap-4">
         <Tabs defaultValue="balance">
@@ -59,7 +59,7 @@ export function TreasuryTrendChart({ points }: { points: TreasuryMonthPoint[] })
               <EmptyState
                 icon={TrendingUpIcon}
                 title="ยังไม่มีข้อมูลรายเดือน"
-                description="เมื่อมียอดเงินกองกลาง ระบบจะแสดงแนวโน้มที่นี่"
+                description={showDescription ? "เมื่อมียอดเงินกองกลาง ระบบจะแสดงแนวโน้มที่นี่" : undefined}
                 className="py-8"
               />
             ) : (
@@ -126,7 +126,7 @@ export function TreasuryTrendChart({ points }: { points: TreasuryMonthPoint[] })
               <EmptyState
                 icon={BarChart3Icon}
                 title="ยังไม่มีข้อมูลรายเดือน"
-                description="เมื่อมีรายรับหรือรายจ่าย ระบบจะแสดงรายการที่นี่"
+                description={showDescription ? "เมื่อมีรายรับหรือรายจ่าย ระบบจะแสดงรายการที่นี่" : undefined}
                 className="py-8"
               />
             ) : (

@@ -148,7 +148,7 @@ export function BatchCreateForm({
       if (!response.ok || !data?.ok) {
         if (data?.batchId) {
           setRetryBatchId(data.batchId);
-          setPartialError(data.error ?? "สร้างรายการได้บางรุ่น กดปุ่มด้านล่างเพื่อลองทำส่วนที่เหลืออีกครั้ง");
+          setPartialError(data.error ?? "สร้างได้บางรุ่น");
         } else {
           toast.error(data?.error ?? "สร้างรายการข้ามรุ่นไม่สำเร็จ");
         }
@@ -165,7 +165,7 @@ export function BatchCreateForm({
   }
 
   const stepRail = <StepRail
-    steps={[{ id: "details", label: "รายละเอียด" }, { id: "confirm", label: "ตรวจสอบก่อนยืนยัน" }, { id: "result", label: "ผลลัพธ์" }]}
+    steps={[{ id: "details", label: "ตั้งรายการ" }, { id: "confirm", label: "ตรวจสอบก่อนยืนยัน" }, { id: "result", label: "ผลลัพธ์" }]}
     current={step}
     completed={step === "details" ? [] : step === "confirm" ? ["details"] : ["details", "confirm"]}
   />;
@@ -176,10 +176,10 @@ export function BatchCreateForm({
         {stepRail}
         <header className="flex items-start gap-3 rounded-md border border-success/20 bg-success/[0.08] p-4">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-success/[0.12] text-success-foreground"><CheckCheckIcon className="size-5" aria-hidden /></span>
-          <div className="min-w-0"><h2 className="font-heading text-h3 text-foreground"><span ref={stepHeadingRef} tabIndex={-1} className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/25">สร้างรายการข้ามรุ่นเรียบร้อยแล้ว</span></h2><p className="mt-1 text-body-sm text-subtle-foreground">แต่ละรุ่นได้รับรายการเก็บเงินของตัวเอง</p></div>
+          <div className="min-w-0"><h2 className="font-heading text-h3 text-foreground"><span ref={stepHeadingRef} tabIndex={-1} className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring">สร้างรายการข้ามรุ่นเรียบร้อยแล้ว</span></h2></div>
         </header>
 
-        <DataPanel title="ผลการสร้างรายการ" count={result.cohorts.length} description="ตรวจผลแยกตามรุ่นและเปิดรายการเก็บเงินได้จากแต่ละแถว">
+        <DataPanel title="ผลการสร้างรายการ">
           <div className="hidden @2xl/page:block">
             <Table>
               <TableHeader><TableRow><TableHead>รุ่น</TableHead><TableHead className="text-right">สมาชิก</TableHead><TableHead className="text-right">ยอดรวมตั้งต้น</TableHead><TableHead>รายการเก็บเงิน</TableHead></TableRow></TableHeader>
@@ -217,7 +217,7 @@ export function BatchCreateForm({
     return (
       <div className="flex flex-col gap-6">
         {stepRail}
-        <DataPanel title={<span ref={stepHeadingRef} tabIndex={-1} className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/25">ตรวจสอบก่อนยืนยัน</span>} description="ตรวจจำนวนสมาชิก ยอดรวม และตัวอย่างอีเมลของแต่ละรุ่นให้เรียบร้อย" elevated>
+        <DataPanel title={<span ref={stepHeadingRef} tabIndex={-1} className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring">ตรวจสอบก่อนยืนยัน</span>} elevated>
           <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] border-t border-border px-4 sm:px-6">
             <SummaryItem label="หัวข้อรายการ">{title}</SummaryItem>
             <SummaryItem label="จำนวนเงินต่อคน"><MoneyAmount satang={preview.amountPerMemberSatang} /></SummaryItem>
@@ -236,10 +236,10 @@ export function BatchCreateForm({
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-secondary/60 px-4 py-4 sm:px-6 @2xl/page:hidden"><span className="text-body-sm font-medium">ยอดรวมตั้งต้นของชุดนี้ (รวมทุกรุ่นที่เลือก)</span><MoneyAmount satang={preview.grandTotalSatang} className="text-h3" /></div>
 
           {(hasEmptyCohort && !retryBatchId) && <Alert variant="destructive" className="mx-4 my-4 sm:mx-6"><InfoIcon aria-hidden /><AlertDescription>ทุกรุ่นที่เลือกต้องมีสมาชิกที่เข้าเงื่อนไขอย่างน้อย 1 คน กรุณากลับไปเลือกรุ่นใหม่</AlertDescription></Alert>}
-          {partialError && <Alert variant="destructive" className="mx-4 my-4 sm:mx-6"><InfoIcon aria-hidden /><AlertDescription>{partialError} ระบบเก็บรหัสสำหรับลองต่อไว้แล้ว กรุณากดปุ่มลองอีกครั้งโดยไม่แก้ข้อมูล</AlertDescription></Alert>}
+          {partialError && <Alert variant="destructive" className="mx-4 my-4 sm:mx-6"><InfoIcon aria-hidden /><AlertDescription>{partialError} กด “ลองอีกครั้ง” ไม่ต้องแก้ข้อมูล</AlertDescription></Alert>}
 
           <section className="flex flex-col gap-4 border-t border-border px-4 py-5 sm:px-6" aria-labelledby="batch-email-preview-title">
-            <div><h3 id="batch-email-preview-title" className="font-heading text-h4 text-foreground">ตัวอย่างอีเมลแยกตามรุ่น</h3><p className="text-body-sm text-subtle-foreground">แต่ละแท็บใช้แม่แบบและ PromptPay ของรุ่นนั้น</p></div>
+            <div><h3 id="batch-email-preview-title" className="font-heading text-h4 text-foreground">ตัวอย่างอีเมลแยกตามรุ่น</h3><p className="text-body-sm text-subtle-foreground">แต่ละรุ่นใช้เทมเพลตและ PromptPay ของตัวเอง</p></div>
             <Tabs defaultValue={preview.cohorts[0]?.groupId ?? ""}>
               <TabsList variant="line" className="h-11 w-full overflow-x-auto">
                 {preview.cohorts.map((row) => <TabsTrigger key={row.groupId} value={row.groupId} className="min-h-11 min-w-max px-4"><CohortDisplay cohort={cohortById.get(row.groupId)} code={row.cohortCode} /></TabsTrigger>)}
@@ -248,10 +248,10 @@ export function BatchCreateForm({
             </Tabs>
           </section>
 
-          <div className="border-t border-border px-4 py-4 sm:px-6"><Alert><InfoIcon aria-hidden /><AlertDescription>เมื่อยืนยัน ระบบจะสร้างรายการเร่งด่วนหนึ่งรายการต่อรุ่น และเข้าคิวอีเมลแจ้งสมาชิกที่มียอดต้องจ่าย โดยใช้แม่แบบของแต่ละรุ่น อีเมลจะถูกส่งผ่านคิวแจ้งเตือนหลังสร้างรายการ</AlertDescription></Alert></div>
+          <div className="border-t border-border px-4 py-4 sm:px-6"><Alert><InfoIcon aria-hidden /><AlertDescription>สร้างรายการด่วน 1 รายการต่อรุ่น แล้วส่งอีเมลแจ้งสมาชิกที่ต้องจ่ายผ่านคิวแจ้งเตือน</AlertDescription></Alert></div>
           <div className="flex flex-col-reverse gap-3 border-t border-border px-4 py-4 sm:flex-row sm:justify-between sm:px-6">
             <Button type="button" variant="outline" className="w-full sm:w-auto" disabled={creating || Boolean(retryBatchId)} onClick={() => { setPreview(null); setStep("details"); }}><ArrowLeftIcon aria-hidden />กลับไปแก้ข้อมูล</Button>
-            <Button type="button" className="w-full sm:w-auto" disabled={creating || (hasEmptyCohort && !retryBatchId)} onClick={() => void handleConfirm()}>{creating && <LoaderCircleIcon className="animate-spin" aria-hidden />}{retryBatchId ? "ลองสร้างส่วนที่เหลืออีกครั้ง" : "ยืนยันสร้างรายการข้ามรุ่น"}</Button>
+            <Button type="button" className="w-full sm:w-auto" disabled={creating || (hasEmptyCohort && !retryBatchId)} onClick={() => void handleConfirm()}>{creating && <LoaderCircleIcon className="animate-spin" aria-hidden />}{retryBatchId ? "ลองอีกครั้ง" : "ยืนยันสร้างรายการข้ามรุ่น"}</Button>
           </div>
         </DataPanel>
       </div>
@@ -262,7 +262,7 @@ export function BatchCreateForm({
     <div className="flex flex-col gap-6">
       {stepRail}
       <form onSubmit={handlePreview} className="grid min-w-0 gap-6 @4xl/page:grid-cols-[minmax(0,1fr)_20rem]">
-        <DataPanel title={<span ref={stepHeadingRef} tabIndex={-1} className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/25">รายละเอียดรายการ</span>} description="กรอกรายละเอียด แล้วตรวจยอดสมาชิกและตัวอย่างอีเมลก่อนยืนยัน">
+        <DataPanel title={<span ref={stepHeadingRef} tabIndex={-1} className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring">รายละเอียดรายการ</span>}>
           <div className="flex flex-col gap-4 border-t border-border px-4 py-4 sm:px-6">
             <div className="flex flex-col gap-2"><Label htmlFor="batch-title">หัวข้อรายการ</Label><Input id="batch-title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={200} required /></div>
             <div className="flex flex-col gap-2"><Label htmlFor="batch-reason">เหตุผล</Label><Textarea id="batch-reason" rows={3} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={1000} required /></div>
@@ -306,7 +306,7 @@ export function BatchCreateForm({
         </DataPanel>
 
         <aside className="min-w-0 @4xl/page:sticky @4xl/page:top-4 @4xl/page:self-start">
-          <DataPanel title="สรุปเบื้องต้น" description="จำนวนสมาชิกและยอดรวมจะแสดงหลังตรวจสอบ">
+          <DataPanel title="สรุปเบื้องต้น">
             <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] border-t border-border">
               <SummaryItem label="รุ่นที่เลือก">{selectedGroupIds.length.toLocaleString("th-TH")} รุ่น</SummaryItem>
               <SummaryItem label="จำนวนเงินต่อคน">{summaryAmountSatang === null ? "—" : <MoneyAmount satang={summaryAmountSatang} />}</SummaryItem>

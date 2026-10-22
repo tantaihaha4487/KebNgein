@@ -104,7 +104,7 @@ export default async function SystemStudentsPage({ searchParams }: {
     id: String(record._id), studentId: record.studentId, fullName: record.fullName, rosterEmail: record.rosterEmail ?? null,
   }));
   const errorCode = Array.isArray(query.error) ? query.error[0] : query.error;
-  const rosterTitle = selectedCohort ? `รายชื่อนักศึกษา — รุ่น ${selectedCohort.cohortCode}` : "รายชื่อนักศึกษาทุกรุ่น";
+  const rosterTitle = "รายชื่อนักศึกษา";
   const clearSearchHref = selectedCohort
     ? `/admin/system/students?cohort=${encodeURIComponent(selectedCohort.cohortCode)}`
     : "/admin/system/students";
@@ -114,7 +114,6 @@ export default async function SystemStudentsPage({ searchParams }: {
       <AdminPageHeader
         scope={{ kind: "system" }}
         title="นักศึกษาทุกรุ่น"
-        description="ดูแลรายชื่อนักศึกษา นำเข้า CSV เชื่อมบัญชี และย้ายสมาชิกระหว่างรุ่น"
         actions={<><AddStudentDialog /><CsvImportDialog /></>}
       />
 
@@ -128,7 +127,7 @@ export default async function SystemStudentsPage({ searchParams }: {
       {activeUnlinkedUsers.length > 0 && (
         <DataPanel
           title={<span>บัญชีที่ยังไม่เชื่อมระเบียนนักศึกษา <Badge variant="warning">{activeUnlinkedUsers.length.toLocaleString("th-TH")}</Badge></span>}
-          description="เชื่อมบัญชีกับระเบียนที่ยังว่าง เพื่อกำหนดรุ่นและสิทธิ์เข้าร่วมรายการเก็บเงิน"
+          description="เมื่อเชื่อมแล้ว สมาชิกจะอยู่ในรุ่นและร่วมรายการเก็บเงินได้"
         >
           <div className="hidden @4xl/page:block">
             <AdminDataTable label="ตารางบัญชีที่ยังไม่เชื่อมระเบียนนักศึกษา">
@@ -156,16 +155,16 @@ export default async function SystemStudentsPage({ searchParams }: {
 
       <DataPanel
         title={rosterTitle}
-        count={matchingRecordCount}
+        count={searchQuery ? undefined : matchingRecordCount}
         description={searchQuery
           ? `ผลการค้นหา “${searchQuery}” · พบ ${matchingRecordCount.toLocaleString("th-TH")} จาก ${totalRecordCount.toLocaleString("th-TH")} ระเบียน`
-          : "การย้ายรุ่นจะเปลี่ยนรุ่นของระเบียนและสมาชิก โดยเก็บประวัติเดิมไว้กับรุ่นที่เกิดรายการ"}
+          : "ย้ายรุ่นได้โดยเก็บประวัติเดิมไว้กับรุ่นต้นทาง"}
         toolbar={(
           <div className="flex flex-col gap-3">
             <form method="GET" role="search" className="grid w-full grid-cols-1 gap-3 @4xl/page:grid-cols-[minmax(14rem,0.7fr)_minmax(18rem,1fr)_auto] @4xl/page:items-end">
               <label htmlFor="cohort-filter" className="flex min-w-0 flex-col gap-2 text-body-sm font-medium">
                 กรองตามรุ่น
-                <select id="cohort-filter" name="cohort" defaultValue={selectedCohort?.cohortCode ?? ""} className="h-11 min-w-0 rounded-md border border-input bg-card px-3 text-base font-normal outline-none focus-visible:ring-3 focus-visible:ring-ring/25 md:text-body-sm">
+                <select id="cohort-filter" name="cohort" defaultValue={selectedCohort?.cohortCode ?? ""} className="h-11 min-w-0 rounded-md border border-input bg-card px-3 text-base font-normal outline-none focus-visible:ring-3 focus-visible:ring-ring md:text-body-sm">
                   <option value="">ทุกรุ่น</option>
                   {cohorts.map((cohort) => <option key={String(cohort._id)} value={cohort.cohortCode}>รุ่น {cohort.cohortCode}{cohort.nickname ? ` · ${cohort.nickname}` : ""}{cohort.status === "archived" ? " · เก็บถาวร" : ""}</option>)}
                 </select>
@@ -180,7 +179,7 @@ export default async function SystemStudentsPage({ searchParams }: {
               </div>
             </form>
             {filterCode && !selectedCohort && <Badge variant="destructive" className="w-fit">ไม่พบรุ่น {filterCode}</Badge>}
-            <p role="status" aria-live="polite" className="text-caption text-subtle-foreground">พบ {matchingRecordCount.toLocaleString("th-TH")} จาก {totalRecordCount.toLocaleString("th-TH")} ระเบียน</p>
+            <p role="status" aria-live="polite" className="sr-only">พบ {matchingRecordCount.toLocaleString("th-TH")} จาก {totalRecordCount.toLocaleString("th-TH")} ระเบียน</p>
           </div>
         )}
         footer={activeUnlinkedUsers.length === 0 ? <span className="inline-flex items-center gap-2 text-caption text-success-foreground"><CircleCheckIcon className="size-4" aria-hidden />ไม่มีบัญชีที่รอเชื่อม</span> : undefined}
@@ -190,7 +189,7 @@ export default async function SystemStudentsPage({ searchParams }: {
             <EmptyState
               icon={UsersIcon}
               title={searchQuery ? "ไม่พบรายชื่อนักศึกษาที่ตรงกับคำค้น" : "ไม่พบรายชื่อนักศึกษา"}
-              description={searchQuery ? "ลองค้นหาด้วยชื่อ รหัสนักศึกษา หรืออีเมลอีกครั้ง" : selectedCohort ? "รุ่นนี้ยังไม่มีรายชื่อ หรือไม่มีข้อมูลที่ตรงกับตัวกรอง" : "เพิ่มรายชื่อหรือใช้ไฟล์ CSV เพื่อนำเข้าหลายรายการพร้อมกัน"}
+              description={searchQuery ? "ลองค้นชื่อ รหัส หรืออีเมลอีกครั้ง" : selectedCohort ? undefined : "เพิ่มรายชื่อหรือใช้ CSV นำเข้าได้"}
               action={(searchQuery || filterCode) ? <Link href={searchQuery ? clearSearchHref : "/admin/system/students"} className={buttonVariants({ variant: "outline" })}>ล้างตัวกรอง</Link> : undefined}
             />
           </div>

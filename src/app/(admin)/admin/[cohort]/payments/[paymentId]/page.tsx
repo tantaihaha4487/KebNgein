@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import mongoose from "mongoose";
 import Link from "next/link";
 import { ExternalLinkIcon, InfoIcon, TriangleAlertIcon } from "lucide-react";
-import { CollectionStatusBadge, PaymentStatusBadge } from "@/components/ui/status-badge";
+import { PaymentStatusBadge } from "@/components/ui/status-badge";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -85,8 +85,7 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
               {collection.status === "cancelled" && (
                 <Alert role="status" className="border-destructive/30 bg-destructive/[0.06]">
                   <AlertDescription className="flex flex-col gap-2 text-destructive-hover">
-                    <CollectionStatusBadge status="cancelled" />
-                    <span>รายการนี้ถูกยกเลิกและถูกแช่แข็ง จึงไม่สามารถอนุมัติ ปฏิเสธ หรือส่งแจ้งเตือนซ้ำได้</span>
+                    <span>ยกเลิกแล้ว รายการนี้อนุมัติ ปฏิเสธ หรือส่งแจ้งเตือนซ้ำไม่ได้</span>
                   </AlertDescription>
                 </Alert>
               )}
@@ -126,12 +125,12 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
             </div>
           </DataPanel>
 
-          <DataPanel
+          {collection.status !== "cancelled" && <DataPanel
             title="การตัดสินใจ"
             className="order-3 @4xl/page:order-none"
           >
             <div className="flex flex-col gap-4 p-4 sm:p-6">
-              {collection.status !== "cancelled" && status === "pending_review" && activeSlip && (
+              {status === "pending_review" && activeSlip && (
                 <PaymentReviewActions
                   key={String(activeSlip._id)}
                   slipSubmissionId={String(activeSlip._id)}
@@ -152,14 +151,11 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
                   {payment.adminReviewNote ? " · หมายเหตุ: " + payment.adminReviewNote : ""}
                 </p>
               )}
-              {collection.status !== "cancelled" && status !== "pending_review" && status !== "paid" && status !== "rejected" && (
+              {status !== "pending_review" && status !== "paid" && status !== "rejected" && (
                 <p className="text-body-sm text-subtle-foreground">ยังไม่มีการตัดสินใจที่ต้องดำเนินการสำหรับรายการนี้</p>
               )}
-              {collection.status === "cancelled" && (
-                <p className="text-body-sm text-subtle-foreground">ไม่มีการดำเนินการที่ต้องทำสำหรับรายการที่ถูกยกเลิก</p>
-              )}
             </div>
-          </DataPanel>
+          </DataPanel>}
         </div>
 
         <DataPanel
@@ -174,7 +170,7 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
                   href={"/api/slips/" + activeSlip._id + "/file"}
                   target="_blank"
                   rel="noreferrer"
-                  className="group flex min-h-44 items-center justify-center overflow-hidden rounded-md bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/25"
+                  className="group flex min-h-44 items-center justify-center overflow-hidden rounded-md bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
                   aria-label="เปิดไฟล์สลิปขนาดเต็มในแท็บใหม่"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -188,7 +184,7 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
                   href={"/api/slips/" + activeSlip._id + "/file"}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-h-11 items-center gap-2 self-start rounded-md px-2 text-body-sm text-accent underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/25"
+                  className="inline-flex min-h-11 items-center gap-2 self-start rounded-md px-2 text-body-sm text-accent underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
                 >
                   <ExternalLinkIcon className="size-4" aria-hidden />
                   เปิดไฟล์ขนาดเต็ม
@@ -201,7 +197,7 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
         </DataPanel>
 
         <DataPanel
-          title="ข้อมูลช่วยตรวจ (OCR)"
+          title="ข้อมูลช่วยตรวจ"
           description={(
             <span className="inline-flex items-start gap-1.5">
               <InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
@@ -213,10 +209,10 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
           {activeSlip ? (
             <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-3 p-4 sm:p-6">
               <dt className="text-caption text-subtle-foreground">ข้อความที่อ่านได้</dt>
-              <dd className="break-words whitespace-pre-wrap text-body-sm">{activeSlip.ocrRawText ? activeSlip.ocrRawText.slice(0, 300) : "ไม่มีข้อมูล OCR"}</dd>
-              <dt className="text-caption text-subtle-foreground">ยอดเงินที่ OCR อ่านได้</dt>
+              <dd className="break-words whitespace-pre-wrap text-body-sm">{activeSlip.ocrRawText ? activeSlip.ocrRawText.slice(0, 300) : "ไม่มีข้อมูล"}</dd>
+              <dt className="text-caption text-subtle-foreground">ยอดเงินที่ระบบอ่านได้</dt>
               <dd className="text-body-sm">{activeSlip.ocrExtractedAmountSatang != null ? <MoneyAmount satang={activeSlip.ocrExtractedAmountSatang} /> : "—"}</dd>
-              <dt className="text-caption text-subtle-foreground">วันเวลาที่ OCR อ่านได้</dt>
+              <dt className="text-caption text-subtle-foreground">วันเวลาที่ระบบอ่านได้</dt>
               <dd className="text-body-sm">{activeSlip.ocrExtractedDateTime ? formatDateTime(activeSlip.ocrExtractedDateTime) : "—"}</dd>
               <dt className="text-caption text-subtle-foreground">เลขที่รายการ</dt>
               <dd className="break-words text-body-sm">{activeSlip.ocrExtractedReferenceId ?? "—"}</dd>
@@ -226,7 +222,7 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
               <dd className="break-words text-body-sm">{activeSlip.memberNote || "—"}</dd>
             </dl>
           ) : (
-            <div className="p-4 sm:p-6"><EmptyState title="ไม่มีข้อมูลให้ตรวจ" description="ข้อมูล OCR จะแสดงเมื่อสมาชิกส่งสลิป" /></div>
+            <div className="p-4 sm:p-6"><EmptyState title="ไม่มีข้อมูลให้ตรวจ" /></div>
           )}
         </DataPanel>
 
@@ -243,7 +239,7 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
                     href={"/api/slips/" + slip._id + "/file"}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 text-body-sm hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/25 sm:px-6"
+                    className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 text-body-sm hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring sm:px-6"
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="text-caption text-subtle-foreground">{formatDateTime(slip.createdAt)}</span>

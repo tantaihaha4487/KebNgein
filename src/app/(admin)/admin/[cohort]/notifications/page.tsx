@@ -26,7 +26,7 @@ const TYPE_LABELS: Record<NotificationJobType, string> = {
   collection_notice: "แจ้งรายการเก็บเงิน",
   payment_rejected: "แจ้งปฏิเสธสลิป",
   admin_slip_submitted: "แจ้งแอดมิน (สลิปใหม่)",
-  credit_available: "แจ้งเครดิตคงเหลือ",
+  credit_available: "แจ้งเครดิต",
   manual_resend: "ส่งซ้ำโดยแอดมิน",
 };
 
@@ -110,7 +110,6 @@ export default async function AdminNotificationsPage({
         scope={scope}
         crumbs={user.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
         title="บันทึกการแจ้งเตือน"
-        description={`เฉพาะรุ่น ${cohort.cohortCode} · แสดง ${jobs.length} รายการล่าสุด`}
         actions={(
           <form action={`/api/admin/${cohortCode}/notifications/process`} method="POST">
             <Button type="submit" variant="outline">ประมวลผลคิวตอนนี้</Button>
@@ -122,20 +121,19 @@ export default async function AdminNotificationsPage({
       {processed !== undefined && (
         <div role="status" className="rounded-md border border-primary/30 bg-primary/10 px-4 py-3 text-body-sm">
           ประมวลผล {claimed} รายการ — ส่งสำเร็จ {sent} รายการ, ล้มเหลว {failed} รายการ, ยกเลิก {cancelled} รายการ
-          {sendingDisabled && <p className="mt-1 text-destructive">การส่งอีเมลถูกปิดใช้งานอยู่ (ตั้งค่า) จึงไม่มีรายการถูกส่งจริง เปิดใช้งาน &quot;เปิดใช้งานการส่งอีเมล&quot; ที่หน้าตั้งค่าก่อน</p>}
-          {budgetExhausted && <p className="mt-1 text-warning-foreground">หมดเวลาประมวลผลรอบนี้ ยังมีงานค้าง ระบบจะทำต่อในรอบถัดไป</p>}
+          {sendingDisabled && <p className="mt-1 text-destructive">ปิดส่งอีเมลอยู่ จึงยังไม่มีอีเมลออก — เปิดได้ที่ตั้งค่า</p>}
+          {budgetExhausted && <p className="mt-1 text-warning-foreground">ยังมีงานค้าง รอบถัดไปจะทำต่อ</p>}
         </div>
       )}
 
       <DataPanel
         title="รายการแจ้งเตือน"
         count={jobs.length}
-        description="รายการที่ล้มเหลวหลังส่งครบ 3 ครั้งสามารถลองส่งใหม่ได้"
+        description="ส่งไม่สำเร็จครบ 3 ครั้งแล้วจึงกดลองใหม่ได้"
         toolbar={filterToolbar}
-        footer={`เฉพาะรุ่น ${cohort.cohortCode}`}
       >
         {jobs.length === 0 ? (
-          <EmptyState icon={MailIcon} title="ไม่พบรายการแจ้งเตือน" description="ยังไม่มีรายการในสถานะนี้" />
+          <EmptyState icon={MailIcon} title="ไม่พบรายการแจ้งเตือน" />
         ) : (
           <>
             <div className="hidden @4xl/page:block">

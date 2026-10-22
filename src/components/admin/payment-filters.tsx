@@ -17,7 +17,7 @@ import type { PaymentStatus } from "@/lib/constants";
 // default. `appearance-none` plus an inlined chevron keeps the arrow consistent across
 // platforms, where the native one varies wildly.
 const SELECT_CLASS =
-  "h-[44px] min-w-40 appearance-none rounded-md border border-input bg-card bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat py-2.5 pr-9 pl-3.5 text-base md:text-body-sm text-foreground transition-colors outline-none hover:border-primary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/10 bg-[url('data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 fill=%22none%22 stroke=%22%2364748b%22 stroke-width=%222%22 stroke-linecap=%22round%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22m6 9 6 6 6-6%22/%3E%3C/svg%3E')]";
+  "h-[44px] min-w-40 appearance-none rounded-md border border-input bg-card bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat py-2.5 pr-9 pl-3.5 text-base md:text-body-sm text-foreground transition-colors outline-none hover:border-primary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring bg-[url('data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 fill=%22none%22 stroke=%22%2364748b%22 stroke-width=%222%22 stroke-linecap=%22round%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22m6 9 6 6 6-6%22/%3E%3C/svg%3E')]";
 
 const STATUS_OPTIONS: { value: PaymentStatus | "all"; label: string }[] = [
   { value: "all", label: "ทุกสถานะ" },
@@ -113,7 +113,7 @@ export function PaymentFilters({
       </div>
       <button
         type="button"
-        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-md border border-border bg-card px-4 py-2 text-left text-body-sm font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 md:hidden"
+        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-md border border-border bg-card px-4 py-2 text-left text-body-sm font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring md:hidden"
         aria-expanded={filtersOpen}
         aria-controls="payment-filters-panel"
         onClick={() => setFiltersOpen((open) => !open)}

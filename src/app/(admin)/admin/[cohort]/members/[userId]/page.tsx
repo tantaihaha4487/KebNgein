@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AdjustBalanceDialog } from "@/components/admin/adjust-balance-dialog";
@@ -83,13 +83,12 @@ export default async function AdminMemberDetailPage({
 
       <Card variant="elevated" className="gap-4">
         <CardHeader>
-          <CardDescription>เฉพาะรุ่น {cohort.cohortCode}</CardDescription>
           <CardTitle className="text-h4">ยอดคงเหลือปัจจุบัน</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-5 @2xl/page:flex-row @2xl/page:items-end @2xl/page:justify-between">
           <div className="flex flex-col gap-1">
             <MoneyAmount satang={user.balanceSatang} className="text-display" numberClassName="font-money text-display" />
-            <p className="text-caption text-subtle-foreground">ค่าบวกคือเครดิต · ค่าลบคือยอดค้างชำระ</p>
+            <p className="text-caption text-subtle-foreground">ค่าบวกคือเครดิต · ค่าลบคือยอดค้าง</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <AdjustBalanceDialog userId={String(user._id)} userName={user.name} cohortCode={cohortCode} />
@@ -98,9 +97,9 @@ export default async function AdminMemberDetailPage({
         </CardContent>
       </Card>
 
-      <DataPanel title="ประวัติยอดคงเหลือ" count={ledgerEntries.length} description="แสดงรายการล่าสุดไม่เกิน 100 รายการ" footer={`เฉพาะรุ่น ${cohort.cohortCode}`}>
+      <DataPanel title="ประวัติยอดคงเหลือ" count={ledgerEntries.length} description="แสดงรายการล่าสุดไม่เกิน 100 รายการ">
         {ledgerEntries.length === 0 ? (
-          <EmptyState icon={HistoryIcon} title="ยังไม่มีประวัติยอดคงเหลือ" description="รายการเครดิตและยอดค้างของสมาชิกจะแสดงที่นี่" />
+          <EmptyState icon={HistoryIcon} title="ยังไม่มีประวัติยอดคงเหลือ" />
         ) : (
           <>
             <div className="hidden @4xl/page:block">

@@ -34,7 +34,7 @@ export function RowCard({
         <div className="min-w-0 flex-1">
           <h3 className="text-body-sm font-medium text-foreground">
             {href ? (
-              <Link href={href} className="inline-flex min-h-11 items-center rounded-sm outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring/25">
+              <Link href={href} className="inline-flex min-h-11 items-center rounded-sm outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring">
                 {title}
               </Link>
             ) : title}

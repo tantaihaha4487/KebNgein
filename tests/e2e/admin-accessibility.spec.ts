@@ -340,7 +340,7 @@ test.describe("admin accessibility polish", () => {
     await expectKeyboardFocusIndicator(page, page.getByRole("tabpanel"));
 
     await page.goto("/admin/system/admins");
-    await expectKeyboardFocusIndicator(page, page.getByRole("tab", { name: /Super admin/ }));
+    await expectKeyboardFocusIndicator(page, page.getByRole("tab", { name: /แอดมินระบบ/ }));
     await expectKeyboardFocusIndicator(page, page.getByRole("tabpanel"));
   });
 

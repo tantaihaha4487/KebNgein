@@ -28,13 +28,12 @@ export type BatchListRow = {
 
 export function BatchList({ batches }: { batches: BatchListRow[]; currentAcademicYear: number }) {
   return (
-    <DataPanel title="ชุดรายการ" count={batches.length} description="แต่ละชุดสร้างรายการเก็บเงินแยกในแต่ละรุ่น">
+    <DataPanel title="ชุดรายการ" count={batches.length}>
       {batches.length === 0 ? (
         <div className="px-4 pb-5 sm:px-6">
           <EmptyState
             icon={Layers3Icon}
             title="ยังไม่มีรายการข้ามรุ่น"
-            description="รายการเก็บเงินที่สร้างพร้อมกันหลายรุ่นจะแสดงที่นี่"
             action={<Button nativeButton={false} render={<Link href="/admin/system/batches/new" />}>สร้างรายการข้ามรุ่น</Button>}
           />
         </div>
@@ -56,7 +55,7 @@ export function BatchList({ batches }: { batches: BatchListRow[]; currentAcademi
                     <TableCell className="min-w-56 whitespace-normal">
                       <p className="font-medium">{batch.title}</p>
                       <p className="mt-1 text-caption text-subtle-foreground">{batch.createdBy} · {formatDateTime(batch.createdAt)}</p>
-                      <p className="mt-2 inline-flex items-center gap-1.5 text-caption text-subtle-foreground"><LockKeyholeIcon className="size-3.5" aria-hidden />แก้ไข/ยกเลิกได้เฉพาะ Super admin</p>
+                      <p className="mt-2 inline-flex items-center gap-1.5 text-caption text-subtle-foreground"><LockKeyholeIcon className="size-3.5" aria-hidden />แก้ไขหรือยกเลิกได้เฉพาะแอดมินระบบ</p>
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right"><MoneyAmount satang={batch.amountPerMemberSatang} /></TableCell>
                     <TableCell className="whitespace-nowrap text-body-sm"><time dateTime={batch.dueDate.toISOString()}>{formatDate(batch.dueDate)}</time></TableCell>
@@ -79,7 +78,7 @@ export function BatchList({ batches }: { batches: BatchListRow[]; currentAcademi
                 <div className="flex flex-col gap-3">
                   <p className="text-body-sm">ครบกำหนด <time className="font-medium" dateTime={batch.dueDate.toISOString()}>{formatDate(batch.dueDate)}</time></p>
                   <CohortLinks cohorts={batch.cohorts} />
-                  <p className="inline-flex items-center gap-1.5 text-caption text-subtle-foreground"><LockKeyholeIcon className="size-3.5" aria-hidden />แก้ไข/ยกเลิกได้เฉพาะ Super admin</p>
+                  <p className="inline-flex items-center gap-1.5 text-caption text-subtle-foreground"><LockKeyholeIcon className="size-3.5" aria-hidden />แก้ไขหรือยกเลิกได้เฉพาะแอดมินระบบ</p>
                 </div>
               </RowCard>
             ))}

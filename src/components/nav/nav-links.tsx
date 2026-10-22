@@ -96,7 +96,7 @@ export function NavLinks({
               aria-current={isActive ? "page" : undefined}
               aria-label={itemLabel(item)}
               className={cn(
-                "relative flex min-h-11 items-center gap-1.5 rounded-t-md px-3 py-3 text-body-sm whitespace-nowrap transition-colors duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/25",
+                "relative flex min-h-11 items-center gap-1.5 rounded-t-md px-3 py-3 text-body-sm whitespace-nowrap transition-colors duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring",
                 isActive ? "bg-secondary/60 font-medium text-foreground" : "text-subtle-foreground hover:bg-secondary/60 hover:text-foreground"
               )}
             >

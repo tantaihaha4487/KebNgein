@@ -31,11 +31,11 @@ export function RoleToggleDialog({
   return (
     <AlertDialog>
       <AlertDialogTrigger render={<Button size="sm" variant={isGroupAdmin ? "destructive" : "outline"} />}>
-        {isGroupAdmin ? "ถอดสิทธิ์ Group admin" : "ตั้งเป็น Group admin"}
+        {isGroupAdmin ? "ถอดสิทธิ์แอดมินรุ่น" : "ตั้งเป็นแอดมินรุ่น"}
       </AlertDialogTrigger>
       <AlertDialogContent initialFocus={cancelRef}>
         <AlertDialogHeader>
-          <AlertDialogTitle>{isGroupAdmin ? `ถอดสิทธิ์ Group admin ของ ${userName}?` : `ตั้ง ${userName} เป็น Group admin?`}</AlertDialogTitle>
+          <AlertDialogTitle>{isGroupAdmin ? `ถอดสิทธิ์แอดมินรุ่นของ ${userName}?` : `ตั้ง ${userName} เป็นแอดมินรุ่น?`}</AlertDialogTitle>
           <AlertDialogDescription>
             {isGroupAdmin
               ? "ผู้ใช้จะไม่สามารถจัดการรายการเก็บเงินและการชำระเงินของรุ่นนี้ได้อีกต่อไป"

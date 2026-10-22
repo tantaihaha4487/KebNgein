@@ -13,8 +13,8 @@ export default async function SystemSettingsPage() {
   await requireSuperAdminPage();
   const settings = await getSettings();
   return <AdminPage width="form">
-    <AdminPageHeader scope={{ kind: "system" }} title="ตั้งค่าระบบ" description="มีผลกับทุกรุ่น และบันทึกประวัติการเปลี่ยนแปลง" />
-    <DataPanel title="ปีการศึกษา" description="ปีปัจจุบันมีผลต่อการแสดงชั้นปีของทุกรุ่น">
+    <AdminPageHeader scope={{ kind: "system" }} title="ตั้งค่าระบบ" description="มีผลกับทุกรุ่น" />
+    <DataPanel title="ปีการศึกษา">
       <SettingRow label="ปีการศึกษาปัจจุบัน" control={<span className="font-heading text-h3 text-foreground">พ.ศ. {settings.currentAcademicYear}</span>} />
       <div className="border-t border-border px-4 py-3 sm:px-6">
         <Button nativeButton={false} variant="outline" render={<Link href="/admin/system/academic-year" />}><ArrowRightIcon aria-hidden />จัดการปีการศึกษา</Button>

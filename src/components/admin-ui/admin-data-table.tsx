@@ -13,7 +13,7 @@ export function AdminDataTable({
       role="region"
       aria-label={label}
       tabIndex={0}
-      className="relative w-full overflow-x-auto overscroll-x-contain rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/25"
+      className="relative w-full overflow-x-auto overscroll-x-contain rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring"
     >
       <table
         data-slot="table"

@@ -66,6 +66,8 @@
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-destructive-hover: var(--destructive-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-foreground: var(--primary-soft-foreground);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
@@ -124,19 +126,21 @@
   --shadow-color: #0f172a;
 
   --background: #f8fafc;
-  --foreground: #0f172a;
+  --foreground: #1e293b;
   --card: #ffffff;
-  --card-foreground: #0f172a;
+  --card-foreground: #1e293b;
   --popover: #ffffff;
-  --popover-foreground: #0f172a;
+  --popover-foreground: #1e293b;
 
   /* Primary Navy — primary actions, strong headers */
-  --primary: #0f172a;
+  --primary: #1e3a8a;
   --primary-foreground: #ffffff;
-  --primary-hover: #020617;
+  --primary-hover: #1e40af;
+  --primary-soft: #e8eefc;
+  --primary-soft-foreground: #1e3a8a;
 
   --secondary: #f1f5f9;
-  --secondary-foreground: #0f172a;
+  --secondary-foreground: #1e293b;
   --muted: #f1f5f9;
   --muted-foreground: #475569;
   /* Secondary Slate — secondary text */
@@ -159,24 +163,24 @@
 
   --border: #e2e8f0;
   --input: #7c8ba1;
-  --ring: #0f172a;
+  --ring: #1e3a8a;
 
-  --chart-1: #0f172a;
+  --chart-1: #1e3a8a;
   --chart-2: #059669;
-  --chart-3: #64748b;
+  --chart-3: #3b82f6;
   --chart-4: #0ea5e9;
   --chart-5: #cbd5e1;
 
   --radius: 8px;
 
   --sidebar: #ffffff;
-  --sidebar-foreground: #0f172a;
-  --sidebar-primary: #0f172a;
+  --sidebar-foreground: #1e293b;
+  --sidebar-primary: #1e3a8a;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #f1f5f9;
-  --sidebar-accent-foreground: #0f172a;
+  --sidebar-accent-foreground: #1e293b;
   --sidebar-border: #e2e8f0;
-  --sidebar-ring: #0f172a;
+  --sidebar-ring: #1e3a8a;
 }
 
 /* DESIGN.md documents light mode only. This is a coherent navy-derived inversion so the
@@ -184,6 +188,8 @@
    neutrals — nothing currently sets the `.dark` class, and no theme toggle is wired. */
 .dark {
   --shadow-color: #000000;
+  --ring: #93c5fd;
+  --sidebar-ring: #93c5fd;
 
   --background: #020617;
   --foreground: #f8fafc;
@@ -195,6 +201,8 @@
   --primary: #f8fafc;
   --primary-foreground: #0f172a;
   --primary-hover: #ffffff;
+  --primary-soft: #1e3a8a;
+  --primary-soft-foreground: #dbeafe;
 
   --secondary: #1e293b;
   --secondary-foreground: #f8fafc;

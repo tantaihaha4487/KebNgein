@@ -31,13 +31,12 @@ export default async function NewBatchPage() {
         scope={{ kind: "system" }}
         crumbs={[{ href: "/admin/system/batches", label: "รายการข้ามรุ่น" }]}
         title="สร้างรายการเก็บเงินข้ามรุ่น"
-        description="สร้างรายการเร่งด่วนหนึ่งชุด โดยแยกสมาชิกและยอดเงินตามแต่ละรุ่น"
       />
 
       {cohorts.length === 0 ? (
         <EmptyState
           title="ยังไม่มีรุ่นที่เปิดใช้งาน"
-          description="เปิดใช้งานรุ่นก่อน แล้วจึงสร้างรายการเก็บเงินข้ามรุ่นได้"
+          description="เปิดรุ่นก่อนสร้างรายการข้ามรุ่น"
           action={<Button nativeButton={false} render={<Link href="/admin/system/cohorts" />}>ไปจัดการรุ่น</Button>}
         />
       ) : (

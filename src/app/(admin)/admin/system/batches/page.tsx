@@ -58,7 +58,6 @@ export default async function BatchesPage() {
       <AdminPageHeader
         scope={{ kind: "system" }}
         title="รายการเก็บเงินข้ามรุ่น"
-        description="ดูชุดรายการที่สร้างให้หลายรุ่น พร้อมเปิดรายการของแต่ละรุ่น"
         actions={<Button nativeButton={false} render={<Link href="/admin/system/batches/new" />}>สร้างรายการข้ามรุ่น</Button>}
       />
       <BatchList batches={batches} currentAcademicYear={settings.currentAcademicYear} />

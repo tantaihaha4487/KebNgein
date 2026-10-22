@@ -116,7 +116,7 @@ export function CohortManager({ cohorts, academicYear }: { cohorts: CohortAdminR
   return (
     <div className="flex flex-col gap-6">
       <DataPanel title="รุ่นที่เปิดใช้งาน" count={active.length} actions={createAction}>
-        {active.length === 0 ? <div className="px-4 pb-5 sm:px-6"><EmptyState icon={PlusIcon} title="ยังไม่มีรุ่นที่เปิดใช้งาน" description="สร้างรุ่นก่อนเริ่มจัดการรายชื่อนักศึกษาและรายการเก็บเงิน" /></div> : <CohortRows cohorts={active} academicYear={academicYear} onRename={openRename} onArchive={openArchive} onUnarchive={setTarget} />}
+        {active.length === 0 ? <div className="px-4 pb-5 sm:px-6"><EmptyState icon={PlusIcon} title="ยังไม่มีรุ่นที่เปิดใช้งาน" /></div> : <CohortRows cohorts={active} academicYear={academicYear} onRename={openRename} onArchive={openArchive} onUnarchive={setTarget} />}
       </DataPanel>
 
       <details className="group overflow-hidden rounded-md border border-border bg-card">
@@ -161,17 +161,17 @@ function CohortRows({ cohorts, academicYear, onRename, onArchive, onUnarchive }:
 }) {
   return <>
     <div className="hidden @4xl/page:block">
-      <Table><TableHeader><TableRow><TableHead>รุ่น</TableHead><TableHead>สถานะ</TableHead><TableHead className="text-right">สมาชิก</TableHead><TableHead>Group admin</TableHead><TableHead className="text-right">จัดการ</TableHead></TableRow></TableHeader><TableBody>
+      <Table><TableHeader><TableRow><TableHead>รุ่น</TableHead><TableHead>สถานะ</TableHead><TableHead className="text-right">สมาชิก</TableHead><TableHead>แอดมินรุ่น</TableHead><TableHead className="text-right">จัดการ</TableHead></TableRow></TableHeader><TableBody>
         {cohorts.map((cohort) => <TableRow key={cohort.id}>
           <TableCell><CohortName cohort={cohort} currentAcademicYear={academicYear} size="md" /></TableCell>
           <TableCell><CohortStateBadge status={cohort.status} /></TableCell>
           <TableCell className="text-right font-money tabular-nums">{cohort.members.toLocaleString("th-TH")}</TableCell>
-          <TableCell>{cohort.groupAdmins === 0 ? <span className="text-caption text-subtle-foreground">Super admin ดูแลแทน</span> : <span className="font-money tabular-nums">{cohort.groupAdmins.toLocaleString("th-TH")}</span>}</TableCell>
+          <TableCell>{cohort.groupAdmins === 0 ? <span className="text-caption text-subtle-foreground">แอดมินระบบดูแลแทน</span> : <span className="font-money tabular-nums">{cohort.groupAdmins.toLocaleString("th-TH")}</span>}</TableCell>
           <TableCell><CohortActions cohort={cohort} onRename={onRename} onArchive={onArchive} onUnarchive={onUnarchive} compact={false} /></TableCell>
         </TableRow>)}
       </TableBody></Table>
     </div>
-    <div className="@4xl/page:hidden"><RowCardList>{cohorts.map((cohort) => <RowCard key={cohort.id} title={<CohortName cohort={cohort} currentAcademicYear={academicYear} />} subtitle={<span>{cohort.members.toLocaleString("th-TH")} สมาชิก · {cohort.groupAdmins === 0 ? "Super admin ดูแลแทน" : `${cohort.groupAdmins.toLocaleString("th-TH")} Group admin`}</span>} status={<CohortStateBadge status={cohort.status} />}><CohortActions cohort={cohort} onRename={onRename} onArchive={onArchive} onUnarchive={onUnarchive} compact /></RowCard>)}</RowCardList></div>
+    <div className="@4xl/page:hidden"><RowCardList>{cohorts.map((cohort) => <RowCard key={cohort.id} title={<CohortName cohort={cohort} currentAcademicYear={academicYear} />} subtitle={<span>{cohort.members.toLocaleString("th-TH")} สมาชิก · {cohort.groupAdmins === 0 ? "แอดมินระบบดูแลแทน" : `${cohort.groupAdmins.toLocaleString("th-TH")} แอดมินรุ่น`}</span>} status={<CohortStateBadge status={cohort.status} />}><CohortActions cohort={cohort} onRename={onRename} onArchive={onArchive} onUnarchive={onUnarchive} compact /></RowCard>)}</RowCardList></div>
   </>;
 }
 

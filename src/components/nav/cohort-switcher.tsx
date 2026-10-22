@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { rewriteCohortSwitchPath } from "@/components/nav/cohort-switcher-path";
+import { cohortNameWithoutCode } from "@/lib/cohorts/label";
 
 const COHORT_MENU_ITEM_FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
@@ -36,6 +37,9 @@ export function CohortSwitcher({
     : null;
   const currentLabel = cohorts.find((cohort) => cohort.cohortCode === currentCode)?.label ?? "ทุกรุ่น";
   const currentCohort = cohorts.find((cohort) => cohort.cohortCode === currentCode);
+  const currentName = currentCohort
+    ? cohortNameWithoutCode(currentCohort.cohortCode, currentCohort.label)
+    : currentLabel;
   const activeCohorts = cohorts.filter((cohort) => cohort.status === "active");
   const archivedCohorts = cohorts.filter((cohort) => cohort.status === "archived");
 
@@ -52,8 +56,10 @@ export function CohortSwitcher({
           </span>
         )}
         <span className="hidden min-w-0 max-w-56 truncate text-body-sm font-medium sm:inline">
-          {currentLabel}
-          {currentCohort?.status === "archived" && <span className="text-subtle-foreground"> · เก็บถาวร</span>}
+          {/* The monogram shows the code visually; screen readers still need "รุ่น NN" first. */}
+          {currentCohort && <span className="sr-only">รุ่น {currentCohort.cohortCode} · </span>}
+          {currentName}
+          {currentCohort?.status === "archived" && <span className="sr-only"> · เก็บถาวร</span>}
         </span>
         {currentCohort && <span className="sr-only sm:hidden">{currentLabel}</span>}
         {!currentCohort && <span className="text-body-sm font-medium sm:hidden">ทุกรุ่น</span>}
@@ -77,11 +83,12 @@ export function CohortSwitcher({
                 <DropdownMenuItem
                   key={cohort.cohortCode}
                   render={<Link href={rewriteCohortSwitchPath(pathname, cohort.cohortCode)} />}
+                  aria-label={cohort.label}
                   aria-current={cohort.cohortCode === currentCode ? "page" : undefined}
                   className={`min-h-11 gap-2 px-3 text-body-sm ${COHORT_MENU_ITEM_FOCUS}`}
                 >
                   <CohortMonogram code={cohort.cohortCode} status={cohort.status} size="sm" />
-                  <span className="min-w-0 truncate">{cohort.label}</span>
+                  <span className="min-w-0 truncate">{cohortNameWithoutCode(cohort.cohortCode, cohort.label)}</span>
                 </DropdownMenuItem>
               ))}
             </DropdownMenuGroup>
@@ -96,11 +103,12 @@ export function CohortSwitcher({
                 <DropdownMenuItem
                   key={cohort.cohortCode}
                   render={<Link href={rewriteCohortSwitchPath(pathname, cohort.cohortCode)} />}
+                  aria-label={cohort.label}
                   aria-current={cohort.cohortCode === currentCode ? "page" : undefined}
                   className={`min-h-11 gap-2 px-3 text-body-sm text-subtle-foreground ${COHORT_MENU_ITEM_FOCUS}`}
                 >
                   <CohortMonogram code={cohort.cohortCode} status={cohort.status} size="sm" />
-                  <span className="min-w-0 truncate">{cohort.label}</span>
+                  <span className="min-w-0 truncate">{cohortNameWithoutCode(cohort.cohortCode, cohort.label)}</span>
                 </DropdownMenuItem>
               ))}
             </DropdownMenuGroup>

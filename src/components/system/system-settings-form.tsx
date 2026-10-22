@@ -20,7 +20,7 @@ export type SystemSettingValues = {
 
 const fields: Array<{ key: keyof Pick<SystemSettingValues, "emailSendingEnabled" | "ocrEnabled" | "automaticCyclesEnabled">; label: string; description: string }> = [
   { key: "emailSendingEnabled", label: "เปิดการส่งอีเมล", description: "อนุญาตให้คิวแจ้งเตือนส่งอีเมลถึงสมาชิก" },
-  { key: "ocrEnabled", label: "เปิดอ่านข้อความจากสลิป", description: "ใช้ OCR เป็นข้อมูลช่วยตรวจสอบ ยอดจริงยังยึดตามข้อมูลที่สมาชิกส่ง" },
+  { key: "ocrEnabled", label: "เปิดอ่านข้อความจากสลิป", description: "ข้อมูลที่อ่านได้ช่วยตรวจสอบ ยอดจริงยึดตามยอดที่สมาชิกแจ้ง" },
   { key: "automaticCyclesEnabled", label: "สร้างรอบเก็บเงินอัตโนมัติ", description: "อนุญาตให้ระบบทำงานตามรอบเก็บเงินที่ตั้งไว้ของแต่ละรุ่น" },
 ];
 
@@ -64,7 +64,7 @@ export function SystemSettingsForm({ initial }: { initial: SystemSettingValues }
 
   return (
     <div className="flex flex-col gap-6 pb-24">
-      <DataPanel title="บริการของระบบ" description="เปิดหรือปิดบริการที่ทำงานร่วมกันทุกรุ่น">
+      <DataPanel title="บริการของระบบ">
         {fields.map((field) => <SettingRow key={field.key} label={field.label} description={field.description} control={<Switch checked={values[field.key]} onCheckedChange={(checked) => change(field.key, checked)} aria-label={field.label} />} className="border-t border-border first:border-t-0" />)}
       </DataPanel>
 

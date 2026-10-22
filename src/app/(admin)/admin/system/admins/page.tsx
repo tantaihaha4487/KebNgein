@@ -16,7 +16,7 @@ export default async function SystemAdminsPage() {
     id: String(cohort._id), cohortCode: cohort.cohortCode, nickname: cohort.nickname ?? null, status: cohort.status,
   }));
   return <AdminPage>
-    <AdminPageHeader scope={{ kind: "system" }} title="จัดการผู้ดูแล" description="แต่งตั้งผู้ดูแลระบบและผู้ดูแลประจำรุ่น" />
+    <AdminPageHeader scope={{ kind: "system" }} title="จัดการผู้ดูแล" />
     <AdminsManager superAdmins={superRows} cohorts={cohortRows} currentUserId={currentUser.id} />
   </AdminPage>;
 }

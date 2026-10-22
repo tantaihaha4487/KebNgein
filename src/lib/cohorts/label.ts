@@ -16,3 +16,8 @@ export function formatCohortLabel(
   const yearLabel = yearLevel <= 0 ? "ยังไม่เริ่มปี 1" : yearLevel >= 5 ? "ปี 5+" : `ปี ${yearLevel}`;
   return `รุ่น ${cohort.cohortCode} · ${yearLabel}${cohort.nickname?.trim() ? ` · ${cohort.nickname.trim()}` : ""}`;
 }
+
+export function cohortNameWithoutCode(cohortCode: string, label: string): string {
+  const prefix = `รุ่น ${cohortCode} · `;
+  return label.startsWith(prefix) ? label.slice(prefix.length) : label;
+}

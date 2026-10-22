@@ -8,7 +8,7 @@ export default async function SystemAcademicYearPage() {
   await requireSuperAdminPage();
   const settings = await getSettings();
   return <AdminPage width="form">
-    <AdminPageHeader scope={{ kind: "system" }} title="ปีการศึกษา" description="เปลี่ยนปีเพื่อคำนวณชั้นปีใหม่ของทุกรุ่นที่เปิดใช้งาน" />
+    <AdminPageHeader scope={{ kind: "system" }} title="ปีการศึกษา" />
     <AcademicYearManager currentYear={settings.currentAcademicYear} />
   </AdminPage>;
 }

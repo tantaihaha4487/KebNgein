@@ -153,7 +153,7 @@ export default async function AdminPaymentsPage({
         scope={scope}
         crumbs={user.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
         title="ตรวจสอบสลิป"
-        description={`${totalRows.toLocaleString("th-TH")} รายการ · รอตรวจสอบ ${pendingReviewCount.toLocaleString("th-TH")} รายการ`}
+        description={`รอตรวจสอบ ${pendingReviewCount.toLocaleString("th-TH")} รายการ`}
       />
 
       <div className="flex min-w-0 flex-col gap-4">

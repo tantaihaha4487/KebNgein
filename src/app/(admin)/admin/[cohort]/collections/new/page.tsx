@@ -4,8 +4,6 @@ import { RepeatIcon, ZapIcon } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BillingCycleForm } from "@/components/admin/billing-cycle-form";
 import { UrgentCollectionForm } from "@/components/admin/urgent-collection-form";
-import { EmptyState } from "@/components/ui/empty-state";
-import { ArchiveIcon } from "lucide-react";
 import { getCohortSettings } from "@/lib/cohorts";
 import { getEligibleMembers } from "@/lib/billing/collection-snapshot";
 import { AdminPage } from "@/components/admin-ui/admin-page";
@@ -50,12 +48,9 @@ export default async function NewCollectionPage({
         scope={scope}
         crumbs={user.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
         title="สร้างรายการเก็บเงิน"
-        description={`เฉพาะรุ่น ${cohort.cohortCode}`}
       />
 
-      {cohort.status === "archived" ? (
-        <EmptyState icon={ArchiveIcon} title="รุ่นนี้ปิดการใช้งานแล้ว" description="เปิดใช้งานรุ่นก่อน จึงจะสร้างรายการเก็บเงินใหม่ได้" />
-      ) : (
+      {cohort.status === "active" && (
         <>
           {/* This choice decides which of two quite different things the admin is about to do, so
           it is sized like a decision rather than like a filter: full width, 48px tall, and a

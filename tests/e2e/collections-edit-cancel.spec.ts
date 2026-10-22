@@ -83,11 +83,15 @@ test.describe("collection edit and cancel", () => {
       await cancelDialog.getByLabel("เหตุผลการยกเลิก (จำเป็น)").fill("ยกเลิกตามคำขอของกลุ่ม");
       await cancelDialog.getByRole("button", { name: "ยืนยันยกเลิกรายการ" }).click();
 
-      await expect(page.getByText("รายการนี้ถูกยกเลิกแล้วและถูกแช่แข็ง", { exact: false })).toBeVisible();
+      await expect(page.getByText("ยกเลิกแล้วและล็อกการแก้ไข ประวัติการชำระเงินยังอยู่", { exact: true })).toBeVisible();
       await expect(page.getByText("ยกเลิกแล้ว", { exact: true }).first()).toBeVisible();
-      // Frozen payment rows read as cancelled, never overdue/unpaid.
-      await expect(memberRow).toContainText("ยกเลิกแล้ว");
+      // A cancelled collection shows one status on the collection, not on every payment row.
+      await expect(memberRow.getByText("ยกเลิกแล้ว", { exact: true })).toHaveCount(0);
       await expect(memberRow.getByRole("button", { name: "ส่งอีเมลแจ้งเตือนอีกครั้ง" })).toHaveCount(0);
+
+      await page.goto(`/admin/${cohort.cohortCode}/payments/${paymentId}`);
+      await expect(page.getByRole("heading", { name: "การตัดสินใจ" })).toHaveCount(0);
+      await expect(page.getByText("ยกเลิกแล้ว รายการนี้อนุมัติ ปฏิเสธ หรือส่งแจ้งเตือนซ้ำไม่ได้", { exact: true })).toBeVisible();
 
       memberContext = await browser.newContext();
       await loginAs(memberContext, { email: memberEmail, name: memberName, status: "active" });

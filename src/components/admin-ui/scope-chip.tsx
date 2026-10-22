@@ -3,18 +3,25 @@ import { Badge } from "@/components/ui/badge";
 import { CohortMonogram } from "@/components/admin-ui/cohort-monogram";
 import type { AdminScope } from "@/components/admin-ui/scope";
 import { cn } from "@/lib/utils";
+import { cohortNameWithoutCode } from "@/lib/cohorts/label";
 
 export function ScopeChip({ scope, className }: { scope: AdminScope; className?: string }) {
   return (
-    <Badge variant="outline" className={cn("min-h-8 gap-2 rounded-md px-2.5 text-body-sm", className)}>
+    <Badge
+      variant="outline"
+      aria-label={scope.kind === "cohort" ? scope.label : "ทุกรุ่น"}
+      className={cn("min-h-8 gap-2 rounded-md px-2.5 text-body-sm", className)}
+    >
       {scope.kind === "system" ? (
-        <span aria-hidden="true" className="inline-flex size-6 items-center justify-center rounded-sm bg-primary text-primary-foreground">
+        <span aria-hidden="true" className="inline-flex size-6 items-center justify-center rounded-sm bg-primary-soft text-primary-soft-foreground">
           <Layers3Icon className="size-4" />
         </span>
       ) : (
         <CohortMonogram code={scope.cohortCode} status={scope.status} size="sm" />
       )}
-      <span className="min-w-0 truncate">{scope.kind === "system" ? "ทุกรุ่น" : scope.label}</span>
+      <span className="min-w-0 truncate">
+        {scope.kind === "system" ? "ทุกรุ่น" : cohortNameWithoutCode(scope.cohortCode, scope.label)}
+      </span>
     </Badge>
   );
 }
