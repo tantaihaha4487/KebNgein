@@ -15,7 +15,9 @@ import { isOverdue } from "@/lib/billing/overdue";
 import { formatDateTime } from "@/lib/format-date";
 import { getTreasurySummary } from "@/lib/treasury/summary";
 import { getCohortById } from "@/lib/cohorts";
-import { formatCohortFundLabel } from "@/components/member/fund-label";
+import { CohortBadge } from "@/components/cohort/cohort-badge";
+import { getSettings } from "@/lib/settings/get-settings";
+import { formatMemberFundLabel } from "@/components/member/fund-label";
 import { cn } from "@/lib/utils";
 import type { BalanceSourceType, CollectionStatus, PaymentStatus } from "@/lib/constants";
 
@@ -32,12 +34,13 @@ export default async function MemberDashboardPage() {
   if (!user.groupId) notFound();
 
   await dbConnect();
-  const [dbUser, payments, balanceHistory, treasurySummary, cohort] = await Promise.all([
+  const [dbUser, payments, balanceHistory, treasurySummary, cohort, settings] = await Promise.all([
     UserModel.findById(user.id, { balanceSatang: 1 }).lean(),
     PaymentModel.find({ groupId: user.groupId, userId: user.id }).lean(),
     MemberBalanceLedgerModel.find({ groupId: user.groupId, userId: user.id }).sort({ createdAt: -1 }).lean(),
     getTreasurySummary(user.groupId),
     getCohortById(user.groupId),
+    getSettings(),
   ]);
   if (!cohort) notFound();
   const balanceSatang = dbUser?.balanceSatang ?? 0;
@@ -107,9 +110,11 @@ export default async function MemberDashboardPage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8">
       <FadeIn>
-        <div className="flex flex-col gap-1">
-          <h1 className="font-heading text-h2 text-foreground">สวัสดี, {user.name}</h1>
-          <p className="text-body-sm text-subtle-foreground">ยินดีต้อนรับเข้าสู่ระบบเก็บเงิน</p>
+        <div className="flex flex-col items-start gap-3">
+          <h1 className="font-heading text-h2 text-foreground">ภาพรวม</h1>
+          <div role="region" aria-label="ข้อมูลรุ่นปัจจุบัน">
+            <CohortBadge cohort={cohort} currentAcademicYear={settings.currentAcademicYear} />
+          </div>
         </div>
       </FadeIn>
 
@@ -117,25 +122,21 @@ export default async function MemberDashboardPage() {
         <FadeIn delay={0.1}>
           <Card variant="elevated">
             <CardHeader>
-              <CardTitle>ยอดที่ต้องจ่ายตอนนี้</CardTitle>
-              <CardDescription>ยอดสุทธิของรายการที่ยังไม่ชำระ รวมยอดที่ถูกบันทึกไว้ในแต่ละรายการแล้ว</CardDescription>
+              <CardTitle>ยอดค้าง</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-5">
               <div className="flex flex-col gap-1">
-                <p className="text-caption text-subtle-foreground">ยอดรวมในรายการที่เปิดอยู่</p>
                 <MoneyAmount satang={totalOwedSatang} className="text-display text-foreground" />
                 <p className="text-body-sm text-subtle-foreground">
-                  จาก {actionable.length} รายการ
-                  {overdueCount > 0 ? ` · เกินกำหนดแล้ว ${overdueCount} รายการ` : ""}
+                  จาก {actionable.length} รายการ{overdueCount > 0 ? ` · เกินกำหนด ${overdueCount}` : ""}
                 </p>
               </div>
 
-              <BalanceSummary balanceSatang={balanceSatang} currentDuesSatang={totalOwedSatang} />
+              <BalanceSummary balanceSatang={balanceSatang} />
 
               <section className="flex flex-col gap-3" aria-labelledby="actionable-payments-heading">
                 <div className="flex flex-col gap-1">
                   <h2 id="actionable-payments-heading" className="font-heading text-h4 text-foreground">รายการที่ต้องจ่าย</h2>
-                  <p className="text-body-sm text-subtle-foreground">เรียงตามวันครบกำหนดใกล้สุด</p>
                 </div>
                 <StaggerList className="gap-2">
                   {actionable.map((row) => (
@@ -175,8 +176,7 @@ export default async function MemberDashboardPage() {
         <FadeIn delay={0.1}>
           <Card>
             <CardHeader>
-              <CardTitle>เครดิตและยอดยกมาของคุณ</CardTitle>
-              <CardDescription>ยอดคงเหลือจะแสดงแยกจากรายการที่ยังไม่ชำระ</CardDescription>
+              <CardTitle>เครดิตและยอดค้าง</CardTitle>
             </CardHeader>
             <CardContent>
               <BalanceSummary balanceSatang={balanceSatang} />
@@ -194,8 +194,7 @@ export default async function MemberDashboardPage() {
             <CardContent>
               <EmptyState
                 icon={InboxIcon}
-                title="ยังไม่มีรายการที่ต้องชำระ"
-                description="ตอนนี้ยังไม่มีรายการเก็บเงิน เมื่อแอดมินเปิดรายการใหม่ ระบบจะแจ้งทางอีเมลและแสดงรายการไว้ที่นี่"
+                title="ยังไม่มีรายการ"
                 className="py-6"
               />
             </CardContent>
@@ -208,12 +207,11 @@ export default async function MemberDashboardPage() {
           <Card className="border-primary/20 bg-secondary/30 transition-colors hover:border-primary hover:shadow-sm">
             <CardHeader className="pb-3">
               <div className="flex items-start gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary-soft text-primary-soft-foreground">
                   <LandmarkIcon className="size-5" aria-hidden />
                 </span>
                 <div className="flex min-w-0 flex-col gap-1">
-                  <CardTitle>{formatCohortFundLabel(cohort.cohortCode)}</CardTitle>
-                  <CardDescription>เงินส่วนรวมของสมาชิกในรุ่นนี้ ไม่ใช่ยอดคงเหลือส่วนตัวของคุณ</CardDescription>
+                  <CardTitle>{formatMemberFundLabel()}</CardTitle>
                 </div>
               </div>
             </CardHeader>
@@ -235,7 +233,6 @@ export default async function MemberDashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle>ประวัติยอดคงเหลือ</CardTitle>
-            <CardDescription>การเปลี่ยนแปลงเครดิตหรือยอดค้างส่วนตัวของคุณ</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
             {balanceHistory.length === 0 ? (
@@ -273,7 +270,6 @@ export default async function MemberDashboardPage() {
               <EmptyState
                 icon={HistoryIcon}
                 title="ยังไม่มีรายการที่จ่ายแล้ว"
-                description="รายการที่ชำระเรียบร้อยจะถูกเก็บไว้ที่นี่"
                 className="py-6"
               />
             ) : (
@@ -334,22 +330,16 @@ export default async function MemberDashboardPage() {
 
 function BalanceSummary({
   balanceSatang,
-  currentDuesSatang,
 }: {
   balanceSatang: number;
-  currentDuesSatang?: number;
 }) {
   const isDebt = balanceSatang < 0;
   const hasCredit = balanceSatang > 0;
-  const label = isDebt ? "ยอดค้างยกไป" : hasCredit ? "เครดิตคงเหลือ" : "ยอดคงเหลือ";
+  const label = isDebt ? "ยอดค้าง" : hasCredit ? "เครดิตคงเหลือ" : "ยอดคงเหลือ";
   const explanation = isDebt
-    ? currentDuesSatang == null
-      ? "ยอดนี้ยังไม่รวมในรายการที่เปิดอยู่ และจะถูกรวมเพิ่มในรายการเก็บเงินครั้งถัดไป"
-      : <>ยอดนี้ยังไม่รวมในยอดรายการที่เปิดอยู่ <MoneyAmount satang={currentDuesSatang} /> และจะรวมเพิ่มในรายการเก็บเงินครั้งถัดไป</>
+    ? "จะบวกเข้ารายการถัดไป"
     : hasCredit
-      ? currentDuesSatang == null
-        ? "เครดิตนี้ยังไม่ถูกหักจากรายการที่เปิดอยู่ เลือกใช้กับรายการที่เปิดอยู่ได้ในหน้ารายการชำระ"
-        : <>เครดิตนี้ยังไม่ถูกหักจากยอดรายการที่เปิดอยู่ <MoneyAmount satang={currentDuesSatang} /> เลือกใช้กับรายการได้ในหน้าชำระเงิน</>
+      ? "ใช้เครดิตได้ตอนจ่ายแต่ละรายการ"
       : "ตอนนี้ไม่มีเครดิตหรือยอดค้างคงเหลือ";
 
   return (
@@ -401,7 +391,7 @@ function PaymentRow({
               {row.collectionStatus === "cancelled"
                 ? "ดูรายการ"
                 : row.status === "unpaid"
-                  ? "ชำระเงิน"
+                  ? "จ่ายเงิน"
                   : row.status === "rejected"
                     ? "ส่งสลิปใหม่"
                     : "ดูสถานะ"}

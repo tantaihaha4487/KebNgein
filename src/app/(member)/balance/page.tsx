@@ -10,19 +10,16 @@ import { ArrowLeftIcon, WalletCardsIcon } from "lucide-react";
 import { listTreasuryEntries } from "@/lib/treasury/entries";
 import { getTreasurySummary } from "@/lib/treasury/summary";
 import { getTreasuryMonthlySeries } from "@/lib/reports/finance-charts";
-import { getCohortById } from "@/lib/cohorts";
-import { formatCohortFundLabel } from "@/components/member/fund-label";
+import { formatMemberFundLabel } from "@/components/member/fund-label";
 
 export default async function MemberBalancePage() {
   const user = await requireActiveMemberPage();
   if (!user.groupId) notFound();
-  const [summary, entries, cohort, monthlySeries] = await Promise.all([
+  const [summary, entries, monthlySeries] = await Promise.all([
     getTreasurySummary(user.groupId),
     listTreasuryEntries({ groupId: user.groupId, limit: 100, skip: 0 }),
-    getCohortById(user.groupId),
     getTreasuryMonthlySeries(user.groupId),
   ]);
-  if (!cohort) notFound();
   const rows: TreasuryEntryRow[] = entries.map((entry) => ({
     id: String(entry._id),
     entryType: entry.entryType,
@@ -51,8 +48,7 @@ export default async function MemberBalancePage() {
               <WalletCardsIcon className="size-5" aria-hidden />
             </span>
             <div className="flex min-w-0 flex-col gap-1">
-              <h1 className="font-heading text-h2 text-foreground">{formatCohortFundLabel(cohort.cohortCode)}</h1>
-              <p className="text-body-sm text-subtle-foreground">เงินส่วนรวมของสมาชิกในรุ่นนี้ ไม่ใช่ยอดคงเหลือส่วนตัวของคุณ</p>
+              <h1 className="font-heading text-h2 text-foreground">{formatMemberFundLabel()}</h1>
             </div>
           </div>
         </div>

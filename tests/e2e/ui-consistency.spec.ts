@@ -37,9 +37,9 @@ test("member navigation connects personal payments and the shared fund", async (
       await nav.getByRole("button").click();
       await expect(page.getByRole("menu")).toBeVisible({ timeout: 1000 });
     }).toPass();
-    await page.getByRole("menuitem", { name: "ยอดเงินกลาง" }).click();
+    await page.getByRole("menuitem", { name: "เงินกองกลาง" }).click();
   } else {
-    await nav.getByRole("link", { name: "ยอดเงินกลาง" }).click();
+    await nav.getByRole("link", { name: "เงินกองกลาง" }).click();
   }
   await expect(page).toHaveURL(/\/balance$/);
   const trendChart = page.locator("[data-member-balance-chart]");

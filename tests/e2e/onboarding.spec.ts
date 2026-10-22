@@ -140,7 +140,7 @@ test.describe("onboarding", () => {
       await page.getByRole("button", { name: "ยืนยันรหัสนักศึกษา" }).click();
 
       await expect(page).toHaveURL(/\/dashboard$/);
-      await expect(page.getByRole("heading", { name: /สวัสดี, E2E Match/ })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: "ภาพรวม" })).toBeVisible({ timeout: 15_000 });
     } finally {
       await deleteStudentRecord(studentId);
     }

@@ -42,14 +42,13 @@ test.describe("payment workflow improvements", () => {
       for (const width of [390, 820, 1440]) {
         await page.setViewportSize({ width, height: width === 820 ? 1180 : width === 1440 ? 1000 : 844 });
         if (width === 390) await page.goto("/dashboard", { waitUntil: "commit" });
-        await expect(page.getByRole("heading", { name: "สวัสดี, นักศึกษาทดสอบ" })).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByRole("heading", { name: "ภาพรวม" })).toBeVisible({ timeout: 20_000 });
         await expect(page.getByRole("heading", { name: "ประวัติยอดคงเหลือ", level: 2 })).toBeVisible();
         await expect(page.getByRole("heading", { name: "ประวัติการจ่ายเงิน", level: 2 })).toBeVisible();
         await expect(page.getByRole("heading", { name: "รายการเก็บเงิน", level: 2 })).toBeVisible();
-        await expect(page.getByText("ยังไม่มีรายการที่ต้องชำระ", { exact: true })).toBeVisible();
-        await expect(page.getByText("ตอนนี้ยังไม่มีรายการเก็บเงิน เมื่อแอดมินเปิดรายการใหม่ ระบบจะแจ้งทางอีเมลและแสดงรายการไว้ที่นี่")).toBeVisible();
+        await expect(page.getByText("ยังไม่มีรายการ", { exact: true })).toBeVisible();
         await expect(page.getByText("เมื่อมีการจ่ายเกิน จ่ายขาด หรือแอดมินปรับยอด รายการจะแสดงที่นี่")).toBeVisible();
-        await expect(page.getByText("รายการที่ชำระเรียบร้อยจะถูกเก็บไว้ที่นี่")).toBeVisible();
+        await expect(page.getByText("ยังไม่มีรายการที่จ่ายแล้ว", { exact: true })).toBeVisible();
         await page.waitForTimeout(900);
         if (captureScreenshots) {
           await captureUiScreenshot(page, path.join(screenshotDir, `member-empty-dashboard-${width}.png`));
@@ -265,18 +264,17 @@ test.describe("payment workflow improvements", () => {
         await page.setViewportSize({ width, height: width === 820 ? 1180 : width === 1440 ? 1000 : 844 });
         await page.goto("/dashboard", { waitUntil: "commit" });
         await page.waitForTimeout(900);
-        await expect(page.getByRole("heading", { name: "ยอดที่ต้องจ่ายตอนนี้" })).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByRole("heading", { name: "ยอดค้าง" })).toBeVisible({ timeout: 20_000 });
         await expect(page.getByText("ยอดรวมในรายการที่เปิดอยู่", { exact: true })).toBeVisible();
         await expect(page.getByText("ยอดเงินส่วนตัวของคุณ", { exact: true })).toBeVisible();
         await expect(page.getByText("ยอดค้างยกไป", { exact: true })).toBeVisible();
         const carriedDebtExplanation = page.getByText(/ยอดนี้ยังไม่รวมในยอดรายการที่เปิดอยู่/);
         await expect(carriedDebtExplanation).toBeVisible();
         await expect(carriedDebtExplanation).toContainText("และจะรวมเพิ่มในรายการเก็บเงินครั้งถัดไป");
-        await expect(page.getByRole("heading", { name: `กองกลางของรุ่น ${isolatedCohort.cohortCode}` })).toBeVisible();
-        await expect(page.getByText("เงินส่วนรวมของสมาชิกในรุ่นนี้ ไม่ใช่ยอดคงเหลือส่วนตัวของคุณ")).toBeVisible();
+        await expect(page.getByRole("heading", { name: "เงินกองกลาง" })).toBeVisible();
         await expect(page.getByText(/฿\s*80\.00/).first()).toBeVisible();
         const headingOrder = await page.getByRole("heading").allTextContents();
-        expect(headingOrder.indexOf("ยอดที่ต้องจ่ายตอนนี้")).toBeLessThan(headingOrder.indexOf("รอผลตรวจสอบ"));
+        expect(headingOrder.indexOf("ยอดค้าง")).toBeLessThan(headingOrder.indexOf("รอผลตรวจสอบ"));
         if (width === 390) {
           const paymentRowLayout = await page.locator('a[href^="/payments/"]').first().evaluate((link) => {
             const title = link.querySelector<HTMLElement>(".line-clamp-2");
@@ -314,9 +312,8 @@ test.describe("payment workflow improvements", () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto("/dashboard", { waitUntil: "commit" });
       await expect(page.getByText("เครดิตคงเหลือ", { exact: true })).toBeVisible();
-      const creditExplanation = page.getByText(/เครดิตนี้ยังไม่ถูกหักจากยอดรายการที่เปิดอยู่/);
+      const creditExplanation = page.getByText("ใช้เครดิตได้ตอนจ่ายแต่ละรายการ", { exact: true });
       await expect(creditExplanation).toBeVisible();
-      await expect(creditExplanation).toContainText("เลือกใช้กับรายการได้ในหน้าชำระเงิน");
       await UserModel.updateOne({ _id: member!._id }, { $set: { balanceSatang: -15000 } });
 
       await page.setViewportSize({ width: 390, height: 844 });

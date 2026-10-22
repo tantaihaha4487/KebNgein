@@ -18,6 +18,6 @@ test.describe("mock auth", () => {
 
     await page.goto("/");
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole("heading", { name: /สวัสดี, E2E Member/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "ภาพรวม" })).toBeVisible();
   });
 });

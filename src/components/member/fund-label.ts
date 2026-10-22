@@ -1,3 +1,3 @@
-export function formatCohortFundLabel(cohortCode: string): string {
-  return `กองกลางของรุ่น ${cohortCode}`;
+export function formatMemberFundLabel(): string {
+  return "เงินกองกลาง";
 }
