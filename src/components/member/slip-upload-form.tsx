@@ -153,6 +153,16 @@ export function SlipUploadForm({
     runOcr(compressed);
   }
 
+  // A file picked before hydration lands in the native input without firing React's
+  // onChange (slow phones, first visit). Pick it up on mount instead of leaving the
+  // member with a chosen file that silently does nothing.
+  useEffect(() => {
+    const pending = fileInputRef.current?.files?.[0];
+    if (pending) void handleFileChange(pending);
+    // Mount-only: later selections go through onChange.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   async function runOcr(target: File) {
     const runId = ++ocrRunIdRef.current;
     setOcrRunning(true);
