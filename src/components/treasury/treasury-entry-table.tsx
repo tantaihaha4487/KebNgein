@@ -149,9 +149,10 @@ export function TreasuryEntryTable({
           );
         })}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-md bg-secondary px-4 py-3 text-body-sm">
-          <span className="font-medium">รวมรายการที่มีผล</span>
-          <span className="inline-flex items-baseline gap-1 font-money text-body-sm">
-            <MoneyAmount satang={activeIncome} showPlus /> / <MoneyAmount satang={-activeExpense} />
+          <span className="font-medium">รายการที่มีผล (ไม่รวมยอดยกมา)</span>
+          <span className="grid grid-cols-[auto_auto] items-baseline justify-end gap-x-2 gap-y-1 text-caption">
+            <span>รายรับที่บันทึก</span><MoneyAmount satang={activeIncome} showPlus className="text-body-sm font-medium" />
+            <span>รายจ่าย</span><MoneyAmount satang={-activeExpense} className="text-body-sm font-medium" />
           </span>
         </div>
       </div>
@@ -209,10 +210,11 @@ export function TreasuryEntryTable({
           </TableBody>
           <TableFooter>
             <TableRow>
-              <TableCell colSpan={3}>รวมรายการที่มีผล</TableCell>
+              <TableCell colSpan={3}>รายการที่มีผล (ไม่รวมยอดยกมา)</TableCell>
               <TableCell className="text-right text-body-sm">
-                <span className="flex w-full items-baseline justify-end gap-1">
-                  <MoneyAmount satang={activeIncome} showPlus /> / <MoneyAmount satang={-activeExpense} />
+                <span className="grid w-full grid-cols-[auto_auto] items-baseline justify-end gap-x-2 gap-y-1 text-caption">
+                  <span>รายรับที่บันทึก</span><MoneyAmount satang={activeIncome} showPlus className="text-body-sm font-medium" />
+                  <span>รายจ่าย</span><MoneyAmount satang={-activeExpense} className="text-body-sm font-medium" />
                 </span>
               </TableCell>
               <TableCell colSpan={canManage ? 2 : 1} />

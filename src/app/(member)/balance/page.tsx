@@ -72,7 +72,7 @@ export default async function MemberBalancePage() {
           <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
             <div className="flex flex-col gap-1">
               <h2 className="font-heading text-h3 text-foreground">รายการกองกลาง</h2>
-              <p className="text-body-sm text-subtle-foreground">รายการที่ยกเลิกแล้วจะแสดงไว้เพื่อความโปร่งใส แต่ไม่รวมในยอดรวม</p>
+              <p className="text-body-sm text-subtle-foreground">รายการที่ยกเลิกแล้วจะแสดงไว้ แต่ไม่รวมในยอดคงเหลือ</p>
             </div>
             <span className="text-caption text-subtle-foreground">แสดง {rows.length} รายการล่าสุด</span>
           </div>

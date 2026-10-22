@@ -43,13 +43,13 @@ export function IncomeSourceDonut({ breakdown, showDescription = true }: { break
   return (
     <Card className="min-w-0">
       <CardHeader>
-        <CardTitle>ที่มาของรายรับ</CardTitle>
-        {showDescription && <CardDescription>สัดส่วนจากยอดยกมา เงินสมาชิก และรายรับที่บันทึกเอง</CardDescription>}
+        <CardTitle>ยอดยกมาและรายรับใหม่</CardTitle>
+        {showDescription && <CardDescription>แยกยอดยกมา รายรับจากสมาชิก และรายรับที่บันทึกเอง</CardDescription>}
       </CardHeader>
       <CardContent className="@container grid gap-4">
         <ChartFigure
           label={
-            "ที่มาของรายรับ รวมยอดที่แสดง " +
+            "ยอดยกมาและรายรับใหม่ รวมยอดในวงแหวน " +
             formatBahtWithUnit(plottedTotal) +
             (hasNegativeOpening
               ? " และมียอดยกมาติดลบ " + formatBahtWithUnit(breakdown.openingBalanceSatang)
@@ -94,7 +94,7 @@ export function IncomeSourceDonut({ breakdown, showDescription = true }: { break
                   </PieChart>
                 </ChartContainer>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-caption text-subtle-foreground">ยอดที่แสดง</span>
+                  <span className="text-caption text-subtle-foreground">ยอดในวงแหวน</span>
                   <MoneyAmount satang={plottedTotal} className="text-body-sm font-medium" />
                 </div>
               </div>
@@ -132,13 +132,13 @@ export function IncomeSourceDonut({ breakdown, showDescription = true }: { break
           </p>
         )}
         <ChartDataTable
-          caption="จำนวนเงินแยกตามที่มาของรายรับ"
-          headers={["ที่มาของรายรับ", "จำนวนเงิน"]}
+          caption="ยอดยกมาและรายรับใหม่ แยกตามที่มา"
+          headers={["ที่มา", "จำนวนเงิน"]}
           rows={[
             ["ยอดยกมา", formatBahtWithUnit(breakdown.openingBalanceSatang)],
             ["เงินที่รับจากสมาชิก", formatBahtWithUnit(breakdown.collectedSatang)],
             ["รายรับที่บันทึกเอง", formatBahtWithUnit(breakdown.manualIncomeSatang)],
-            ["ยอดที่แสดงในวงแหวน", formatBahtWithUnit(plottedTotal)],
+            ["รวมในวงแหวน", formatBahtWithUnit(plottedTotal)],
           ]}
         />
       </CardContent>
