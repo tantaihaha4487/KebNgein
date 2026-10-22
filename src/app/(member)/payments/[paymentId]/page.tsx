@@ -60,7 +60,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
       <FadeIn>
         <div className="flex flex-col gap-3">
           <Link
@@ -103,20 +103,18 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
         Money is mono + tabular so the column aligns on the decimal.
       */}
       <FadeIn delay={0.05}>
-        <Card variant="elevated">
-          <CardHeader>
+        <Card variant="elevated" className="gap-3">
+          <CardHeader className="gap-1 px-4 py-4 sm:px-6">
             <CardTitle>ยอดค้าง</CardTitle>
             {collection.reason && <CardDescription>{collection.reason}</CardDescription>}
           </CardHeader>
-          <CardContent className="flex flex-col gap-5">
-            <div className="flex flex-col gap-1">
-              <MoneyAmount
-                satang={payment.netAmountDueSatang}
-                className="text-display text-foreground"
-              />
-            </div>
-            <dl className="grid grid-cols-1 gap-x-6 gap-y-3 border-t border-border pt-4 text-body-sm sm:grid-cols-3">
-              <div className="flex justify-between gap-2 sm:flex-col sm:justify-start">
+          <CardContent className="flex flex-col gap-3 px-4 pb-4 sm:px-6 sm:pb-5">
+            <MoneyAmount
+              satang={payment.netAmountDueSatang}
+              className="text-h1 text-foreground"
+            />
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border pt-3 text-body-sm sm:grid-cols-4">
+              <div className="flex min-w-0 flex-col gap-1">
                 <dt className="text-subtle-foreground">ยอดตั้งต้น</dt>
                 <dd className="font-medium text-foreground">
                   <MoneyAmount satang={payment.originalAmountSatang} />
@@ -129,7 +127,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
                 actually happened is rendered, with its own label and sign.
               */}
               {creditAppliedSatang > 0 && (
-                <div className="flex justify-between gap-2 sm:flex-col sm:justify-start">
+                <div className="flex min-w-0 flex-col gap-1">
                   <dt className="text-subtle-foreground">ใช้เครดิต</dt>
                   <dd className="font-medium text-success-foreground">
                     <MoneyAmount satang={-creditAppliedSatang} />
@@ -137,14 +135,14 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
                 </div>
               )}
               {carriedDebtSatang > 0 && (
-                <div className="flex justify-between gap-2 sm:flex-col sm:justify-start">
+                <div className="flex min-w-0 flex-col gap-1">
                   <dt className="text-subtle-foreground">ยอดค้างยกมา</dt>
                   <dd className="font-medium text-destructive">
                     <MoneyAmount satang={carriedDebtSatang} showPlus />
                   </dd>
                 </div>
               )}
-              <div className="flex justify-between gap-2 sm:flex-col sm:justify-start">
+              <div className="flex min-w-0 flex-col gap-1">
                 <dt className="text-subtle-foreground">ครบกำหนด</dt>
                 <dd className="font-medium text-foreground">{formatDateTime(collection.dueDate)}</dd>
               </div>
@@ -225,25 +223,44 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
       )}
 
       {canPay && (
-        <FadeIn delay={0.1}>
-          <Card>
-            <CardHeader>
-              <CardTitle>1 โอนเงิน</CardTitle>
-              <CardDescription>สแกน QR หรือโอนผ่าน PromptPay แล้วแนบสลิปด้านล่าง</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <PromptPayActions
-                promptPayId={settings.promptPayId ?? null}
-                promptPayRecipientName={settings.promptPayRecipientName ?? null}
-                amountSatang={payment.netAmountDueSatang}
-                qrDataUrl={qrDataUrl}
-              />
-            </CardContent>
-          </Card>
-        </FadeIn>
+        <div className="grid min-w-0 gap-4 xl:grid-cols-2 xl:items-stretch">
+          <FadeIn delay={0.1}>
+            <Card className="h-full gap-3">
+              <CardHeader className="px-4 py-4 sm:px-6">
+                <CardTitle>1 โอนเงิน</CardTitle>
+                <CardDescription>โอนตามยอดและตรวจชื่อผู้รับก่อนยืนยัน</CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4 px-4 pb-4 sm:px-6 sm:pb-5">
+                <PromptPayActions
+                  promptPayId={settings.promptPayId ?? null}
+                  promptPayRecipientName={settings.promptPayRecipientName ?? null}
+                  amountSatang={payment.netAmountDueSatang}
+                  qrDataUrl={qrDataUrl}
+                />
+              </CardContent>
+            </Card>
+          </FadeIn>
+
+          {canSubmitSlip && !isReplacingPendingSlip && (
+            <FadeIn delay={0.15}>
+              <Card id="slip-upload-step" className="h-full gap-3 scroll-mt-32">
+                <CardHeader className="px-4 py-4 sm:px-6">
+                  <CardTitle>2 แนบสลิปโอนเงิน</CardTitle>
+                  <CardDescription>กรอกยอดที่โอนจริง (ระบบช่วยอ่านจากสลิปให้)</CardDescription>
+                </CardHeader>
+                <CardContent className="px-4 pb-4 sm:px-6 sm:pb-5">
+                  <SlipUploadForm
+                    paymentId={String(payment._id)}
+                    netAmountDueSatang={payment.netAmountDueSatang}
+                  />
+                </CardContent>
+              </Card>
+            </FadeIn>
+          )}
+        </div>
       )}
 
-      {canSubmitSlip && !isReplacingPendingSlip && (
+      {canSubmitSlip && !isReplacingPendingSlip && !canPay && (
         <FadeIn delay={0.15}>
           <Card id="slip-upload-step" className="scroll-mt-32">
             <CardHeader>

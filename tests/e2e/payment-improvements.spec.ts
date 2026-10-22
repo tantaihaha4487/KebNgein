@@ -19,9 +19,17 @@ function randomStudentId(): string {
   return randomTestStudentId();
 }
 
-async function captureUiScreenshot(page: Page, filePath: string): Promise<void> {
+async function captureUiScreenshot(page: Page, filePath: string, fullPage = true): Promise<void> {
   await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
-  await page.screenshot({ path: filePath, fullPage: true, animations: "disabled" });
+  const scrollY = await page.evaluate(async () => {
+    await document.fonts.ready;
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    return window.scrollY;
+  });
+  expect(scrollY).toBe(0);
+  await page.screenshot({ path: filePath, fullPage, animations: "disabled" });
 }
 
 test.describe("payment workflow improvements", () => {
@@ -43,16 +51,26 @@ test.describe("payment workflow improvements", () => {
         await page.setViewportSize({ width, height: width === 820 ? 1180 : width === 1440 ? 1000 : 844 });
         if (width === 390) await page.goto("/dashboard", { waitUntil: "commit" });
         await expect(page.getByRole("heading", { name: "ภาพรวม" })).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByRole("heading", { name: /เงินกองกลาง · รุ่น/ })).toBeVisible();
         const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect(pageOverflow).toBeLessThanOrEqual(1);
-        await expect(page.getByRole("heading", { name: "ประวัติยอดคงเหลือ", level: 2 })).toBeVisible();
+        await expect(page.getByText("ประวัติการปรับเครดิต/หนี้", { exact: true })).toBeVisible();
         await expect(page.getByRole("heading", { name: "ประวัติการจ่ายเงิน", level: 2 })).toBeVisible();
-        await expect(page.getByRole("heading", { name: "รายการเก็บเงิน", level: 2 })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "รายการที่ต้องทำ", level: 2 })).toBeVisible();
         await expect(page.getByText("ยังไม่มีรายการเก็บเงิน", { exact: true })).toHaveCount(1);
         await expect(page.getByText("ยังไม่มีรายการเก็บเงิน", { exact: true })).toBeVisible();
-        await expect(page.getByText("ยอดยังไม่เคยเปลี่ยน", { exact: true })).toBeVisible();
-        await expect(page.getByText("เมื่อมีการจ่ายเกิน จ่ายขาด หรือแอดมินปรับยอด รายการจะแสดงที่นี่")).toBeVisible();
+        const balanceHistory = page.locator("details[data-balance-history]");
+        await expect(balanceHistory).not.toHaveAttribute("open");
+        await expect(balanceHistory.locator("summary")).toContainText("0 รายการ");
         await expect(page.getByText("ยังไม่มีรายการที่จ่ายแล้ว", { exact: true })).toBeVisible();
+        const headingOrder = await page.getByRole("heading").allTextContents();
+        expect(headingOrder.indexOf("ภาพรวม")).toBeLessThan(headingOrder.findIndex((heading) => heading.startsWith("เงินกองกลาง · รุ่น ")));
+        expect(headingOrder.findIndex((heading) => heading.startsWith("เงินกองกลาง · รุ่น "))).toBeLessThan(headingOrder.indexOf("การเงินของฉัน"));
+        expect(headingOrder.indexOf("การเงินของฉัน")).toBeLessThan(headingOrder.indexOf("รายการที่ต้องทำ"));
+        await balanceHistory.locator("summary").click();
+        await expect(balanceHistory.getByText("ยังไม่มีประวัติการปรับเครดิตหรือหนี้", { exact: true })).toBeVisible();
+        await balanceHistory.locator("summary").click();
+        await expect(balanceHistory).not.toHaveAttribute("open");
         await page.waitForTimeout(900);
         if (captureScreenshots) {
           await captureUiScreenshot(page, path.join(screenshotDir, `member-empty-dashboard-${width}.png`));
@@ -178,6 +196,7 @@ test.describe("payment workflow improvements", () => {
     const member = await UserModel.findOne({ email: memberEmail }).lean();
     const groupId = new mongoose.Types.ObjectId(String(member!.groupId));
     const originalPromptPayId = (await CohortGroupModel.findById(groupId, { "settings.promptPayId": 1 }).lean())?.settings.promptPayId ?? null;
+    const originalPromptPayRecipientName = (await CohortGroupModel.findById(groupId, { "settings.promptPayRecipientName": 1 }).lean())?.settings.promptPayRecipientName ?? null;
     const collection = await CollectionModel.create({
       groupId,
       type: "urgent",
@@ -260,26 +279,54 @@ test.describe("payment workflow improvements", () => {
         "../../artifacts/ui-ux-loop/iteration-4",
         testInfo.project.name,
       );
+      const memberScreenshotDir = path.resolve(
+        __dirname,
+        "../../artifacts/c10/member",
+        process.env.C10_SCREENSHOT_STAGE ?? "after",
+      );
       const captureScreenshots = testInfo.project.name === "desktop-chromium";
-      if (captureScreenshots) fs.mkdirSync(screenshotDir, { recursive: true });
+      if (captureScreenshots) {
+        fs.mkdirSync(screenshotDir, { recursive: true });
+        fs.mkdirSync(memberScreenshotDir, { recursive: true });
+      }
 
       await loginAs(context, { email: memberEmail, name: memberName, status: "active", groupId: String(groupId) });
-      for (const width of [390, 820, 1440]) {
-        await page.setViewportSize({ width, height: width === 820 ? 1180 : width === 1440 ? 1000 : 844 });
+      for (const { width, height } of [
+        { width: 390, height: 844 },
+        { width: 820, height: 1180 },
+        { width: 1440, height: 900 },
+        { width: 1440, height: 1000 },
+      ]) {
+        await page.setViewportSize({ width, height });
         await page.goto("/dashboard", { waitUntil: "commit" });
         await page.waitForTimeout(900);
-        await expect(page.getByRole("heading", { name: "ยอดค้าง" })).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByRole("heading", { name: "การเงินของฉัน" })).toBeVisible({ timeout: 20_000 });
         const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect(pageOverflow).toBeLessThanOrEqual(1);
         await expect(page.getByText("จาก 1 รายการ", { exact: true })).toBeVisible();
-        await expect(page.getByText("ยอดเงินส่วนตัวของคุณ", { exact: true })).toBeVisible();
-        await expect(page.getByText("ยอดค้างยกมา", { exact: true })).toBeVisible();
-        const carriedDebtExplanation = page.getByText("ยังไม่รวมในยอดค้างข้างบน จะบวกเข้ารายการถัดไป", { exact: true });
-        await expect(carriedDebtExplanation).toBeVisible();
-        await expect(page.getByRole("heading", { name: "เงินกองกลาง" })).toBeVisible();
+        await expect(page.getByText("ยอดต้องชำระจากรายการปัจจุบัน", { exact: true })).toBeVisible();
+        await expect(page.getByText("หนี้ส่วนตัวที่จะนำไปรวมในรายการถัดไป", { exact: true })).toBeVisible();
+        await expect(page.getByText("รอผลตรวจสอบ").locator("xpath=following-sibling::*[1]")).toContainText("ไม่ต้องชำระซ้ำ");
+        await expect(page.getByRole("heading", { name: /เงินกองกลาง · รุ่น/ })).toBeVisible();
+        await expect(page.getByRole("link", { name: "ดูรายการกองกลาง" })).toBeVisible();
         await expect(page.getByText(/฿\s*80\.00/).first()).toBeVisible();
         const headingOrder = await page.getByRole("heading").allTextContents();
-        expect(headingOrder.indexOf("ยอดค้าง")).toBeLessThan(headingOrder.indexOf("รอผลตรวจสอบ"));
+        const fundHeadingIndex = headingOrder.findIndex((heading) => heading.startsWith("เงินกองกลาง · รุ่น "));
+        expect(fundHeadingIndex).toBeGreaterThan(headingOrder.indexOf("ภาพรวม"));
+        expect(fundHeadingIndex).toBeLessThan(headingOrder.indexOf("การเงินของฉัน"));
+        expect(headingOrder.indexOf("การเงินของฉัน")).toBeLessThan(headingOrder.indexOf("รายการที่ต้องทำ"));
+        expect(headingOrder.indexOf("รายการที่ต้องทำ")).toBeLessThan(headingOrder.indexOf("รอผลตรวจสอบ"));
+        expect(headingOrder.indexOf("รอผลตรวจสอบ")).toBeLessThan(headingOrder.indexOf("ประวัติการจ่ายเงิน"));
+        if (width === 1440) {
+          const fundCard = page.locator('main [aria-labelledby="member-fund-heading"]');
+          const fundAmount = fundCard.locator(".font-money").first();
+          const fundCta = page.getByRole("link", { name: "ดูรายการกองกลาง" });
+          const [amountBounds, ctaBounds] = await Promise.all([fundAmount.boundingBox(), fundCta.boundingBox()]);
+          expect(amountBounds).not.toBeNull();
+          expect(ctaBounds).not.toBeNull();
+          expect(amountBounds!.y + amountBounds!.height).toBeLessThanOrEqual(height + 1);
+          expect(ctaBounds!.y + ctaBounds!.height).toBeLessThanOrEqual(height + 1);
+        }
         if (width === 390) {
           const paymentRowLayout = await page.locator('a[href^="/payments/"]').first().evaluate((link) => {
             const title = link.querySelector<HTMLElement>(".line-clamp-2");
@@ -301,7 +348,7 @@ test.describe("payment workflow improvements", () => {
           expect(paymentRowLayout.lineClamp).toBe("2");
         }
         if (captureScreenshots) {
-          await captureUiScreenshot(page, path.join(screenshotDir, `member-dashboard-${width}.png`));
+          await captureUiScreenshot(page, path.join(memberScreenshotDir, `dashboard-${width}x${height}.png`), false);
         }
         if (width === 390) {
           const balanceHistoryDetails = page.locator("details").filter({ hasText: "5 รายการ" });
@@ -316,9 +363,7 @@ test.describe("payment workflow improvements", () => {
       await UserModel.updateOne({ _id: member!._id }, { $set: { balanceSatang: 15000 } });
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto("/dashboard", { waitUntil: "commit" });
-      await expect(page.getByText("เครดิตคงเหลือ", { exact: true })).toBeVisible();
-      const creditExplanation = page.getByText("ยังไม่หักจากยอดค้างข้างบน ใช้เครดิตได้ตอนจ่ายแต่ละรายการ", { exact: true });
-      await expect(creditExplanation).toBeVisible();
+      await expect(page.locator("#main-content").getByText("เครดิตส่วนตัวสำหรับลดรายการถัดไป", { exact: true })).toBeVisible();
       await UserModel.updateOne({ _id: member!._id }, { $set: { balanceSatang: -15000 } });
 
       await page.setViewportSize({ width: 390, height: 844 });
@@ -359,16 +404,57 @@ test.describe("payment workflow improvements", () => {
       await expect(memberNavTrigger).toBeVisible();
       await memberNavTrigger.click();
       await expect(page.getByRole("menuitem", { name: "รายการของฉัน" })).toHaveAttribute("aria-current", "page");
+      const memberMenuItems = await page.getByRole("menu").getByRole("menuitem").allTextContents();
+      expect(memberMenuItems.map((label) => label.trim())).toEqual(["เงินกองกลาง", "รายการของฉัน"]);
       await page.keyboard.press("Escape");
       await expect(page.getByRole("menu")).toBeHidden();
       if (captureScreenshots) {
-        await captureUiScreenshot(page, path.join(screenshotDir, "member-payment-detail-390.png"));
+        await captureUiScreenshot(page, path.join(memberScreenshotDir, "member-payment-detail-390.png"));
       }
 
-      await CohortGroupModel.updateOne({ _id: groupId }, { $set: { "settings.promptPayId": "0812345678" } });
+      await CohortGroupModel.updateOne({ _id: groupId }, {
+        $set: {
+          "settings.promptPayId": "0812345678",
+          "settings.promptPayRecipientName": "กองกลาง มหาวิทยาลัย",
+        },
+      });
       await page.goto(`/payments/${openPayment._id}`, { waitUntil: "commit" });
       const promptPayQr = page.getByRole("img", { name: "QR PromptPay สำหรับยอดค้าง" });
       await expect(promptPayQr).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByText("ตรวจสอบชื่อผู้รับเงินให้ตรงกับที่แสดงในแอปธนาคารก่อนยืนยันโอน", { exact: true })).toBeVisible();
+      await page.setViewportSize({ width: 820, height: 1180 });
+      await expect(promptPayQr).toBeVisible();
+      const tabletOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(tabletOverflow).toBeLessThanOrEqual(1);
+      const tabletQrBounds = await promptPayQr.boundingBox();
+      const tabletTransferAmountBounds = await page.getByRole("group", { name: "ข้อมูลการโอน" }).locator("p").first().boundingBox();
+      expect(tabletQrBounds).not.toBeNull();
+      expect(tabletTransferAmountBounds).not.toBeNull();
+      expect(tabletTransferAmountBounds!.x).toBeGreaterThanOrEqual(tabletQrBounds!.x + tabletQrBounds!.width - 1);
+      if (captureScreenshots) {
+        await captureUiScreenshot(page, path.join(memberScreenshotDir, "payment-820x1180.png"), false);
+        for (const height of [900, 1000]) {
+          await page.setViewportSize({ width: 1440, height });
+          await expect(promptPayQr).toBeVisible();
+          const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+          expect(pageOverflow).toBeLessThanOrEqual(1);
+          const desktopQrBounds = await promptPayQr.boundingBox();
+          const transferInfo = page.getByRole("group", { name: "ข้อมูลการโอน" });
+          const transferAmountBounds = await transferInfo.locator("p").first().boundingBox();
+          expect(desktopQrBounds).not.toBeNull();
+          expect(transferAmountBounds).not.toBeNull();
+          expect(transferAmountBounds!.x).toBeGreaterThanOrEqual(desktopQrBounds!.x + desktopQrBounds!.width - 1);
+          await page.waitForTimeout(300);
+          await captureUiScreenshot(page, path.join(memberScreenshotDir, `payment-1440x${height}.png`), false);
+        }
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect(promptPayQr).toBeVisible();
+        await page.waitForTimeout(300);
+        await captureUiScreenshot(page, path.join(memberScreenshotDir, "payment-390x844.png"), false);
+        await captureUiScreenshot(page, path.join(memberScreenshotDir, "payment-390x844-full.png"));
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(promptPayQr).toBeVisible();
       const qrBounds = await promptPayQr.boundingBox();
       expect(qrBounds?.width).toBeGreaterThanOrEqual(190);
       expect(qrBounds?.width).toBeLessThanOrEqual(200);
@@ -397,6 +483,11 @@ test.describe("payment workflow improvements", () => {
       await page.getByRole("link", { name: "โอนแล้ว ไปแนบสลิป" }).click();
       await expect(page).toHaveURL(/#slip-upload-step$/);
       await expect(page.locator("#slip-upload-step")).toBeInViewport();
+      const uploadCardOffset = await page.locator("#slip-upload-step").evaluate((element) => ({
+        targetTop: element.getBoundingClientRect().top,
+        stickyHeaderBottom: document.querySelector("header")?.getBoundingClientRect().bottom ?? -1,
+      }));
+      expect(uploadCardOffset.targetTop).toBeGreaterThanOrEqual(uploadCardOffset.stickyHeaderBottom - 1);
       await expect(promptPayQr).not.toBeVisible();
       const showPromptPayButton = page.getByRole("button", { name: "แสดง QR และวิธีโอน" });
       await expect(showPromptPayButton).toBeVisible();
@@ -424,6 +515,11 @@ test.describe("payment workflow improvements", () => {
         await CohortGroupModel.updateOne({ _id: groupId }, { $set: { "settings.promptPayId": originalPromptPayId } });
       } else {
         await CohortGroupModel.updateOne({ _id: groupId }, { $unset: { "settings.promptPayId": 1 } });
+      }
+      if (originalPromptPayRecipientName) {
+        await CohortGroupModel.updateOne({ _id: groupId }, { $set: { "settings.promptPayRecipientName": originalPromptPayRecipientName } });
+      } else {
+        await CohortGroupModel.updateOne({ _id: groupId }, { $unset: { "settings.promptPayRecipientName": 1 } });
       }
 
       const cohortCode = studentId.slice(0, 2);
@@ -571,6 +667,11 @@ test.describe("payment workflow improvements", () => {
         await CohortGroupModel.updateOne({ _id: groupId }, { $set: { "settings.promptPayId": originalPromptPayId } });
       } else {
         await CohortGroupModel.updateOne({ _id: groupId }, { $unset: { "settings.promptPayId": 1 } });
+      }
+      if (originalPromptPayRecipientName) {
+        await CohortGroupModel.updateOne({ _id: groupId }, { $set: { "settings.promptPayRecipientName": originalPromptPayRecipientName } });
+      } else {
+        await CohortGroupModel.updateOne({ _id: groupId }, { $unset: { "settings.promptPayRecipientName": 1 } });
       }
       await PaymentModel.deleteOne({ _id: payment._id });
       await PaymentModel.deleteOne({ _id: openPayment._id });
