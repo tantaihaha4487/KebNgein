@@ -91,6 +91,9 @@ export function PaymentFilters({
     return `${pathname}?${params.toString()}`;
   }
 
+  // A translucent badge tint disappears on the solid navy of the selected tab.
+  const activeCountClass = "bg-primary-foreground text-primary";
+
   return (
     <div className="flex flex-col gap-3">
       <div role="group" aria-label="มุมมองรายการชำระเงิน" className="grid grid-cols-2 gap-2">
@@ -100,7 +103,7 @@ export function PaymentFilters({
           className={cn(buttonVariants({ variant: initial.status === "pending_review" ? "default" : "outline" }), "min-h-11 justify-between gap-2")}
         >
           <span>รอตรวจสอบ</span>
-          <Badge variant="warning" className="shrink-0">{statusCounts.pendingReview.toLocaleString("th-TH")}</Badge>
+          <Badge variant="warning" className={cn("shrink-0", initial.status === "pending_review" && activeCountClass)}>{statusCounts.pendingReview.toLocaleString("th-TH")}</Badge>
         </Link>
         <Link
           href={statusHref("all")}
@@ -108,7 +111,7 @@ export function PaymentFilters({
           className={cn(buttonVariants({ variant: initial.status === "all" ? "default" : "outline" }), "min-h-11 justify-between gap-2")}
         >
           <span>ดูทั้งหมด</span>
-          <Badge variant="secondary" className="shrink-0">{statusCounts.all.toLocaleString("th-TH")}</Badge>
+          <Badge variant="secondary" className={cn("shrink-0", initial.status === "all" && activeCountClass)}>{statusCounts.all.toLocaleString("th-TH")}</Badge>
         </Link>
       </div>
       <button
