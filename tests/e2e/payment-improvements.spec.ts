@@ -48,10 +48,9 @@ test.describe("payment workflow improvements", () => {
         await expect(page.getByRole("heading", { name: "ประวัติยอดคงเหลือ", level: 2 })).toBeVisible();
         await expect(page.getByRole("heading", { name: "ประวัติการจ่ายเงิน", level: 2 })).toBeVisible();
         await expect(page.getByRole("heading", { name: "รายการเก็บเงิน", level: 2 })).toBeVisible();
-        const emptyStateTitles = page.getByText("ยังไม่มีรายการ", { exact: true });
-        await expect(emptyStateTitles).toHaveCount(2);
-        await expect(emptyStateTitles.nth(0)).toBeVisible();
-        await expect(emptyStateTitles.nth(1)).toBeVisible();
+        await expect(page.getByText("ยังไม่มีรายการเก็บเงิน", { exact: true })).toHaveCount(1);
+        await expect(page.getByText("ยังไม่มีรายการเก็บเงิน", { exact: true })).toBeVisible();
+        await expect(page.getByText("ยอดยังไม่เคยเปลี่ยน", { exact: true })).toBeVisible();
         await expect(page.getByText("เมื่อมีการจ่ายเกิน จ่ายขาด หรือแอดมินปรับยอด รายการจะแสดงที่นี่")).toBeVisible();
         await expect(page.getByText("ยังไม่มีรายการที่จ่ายแล้ว", { exact: true })).toBeVisible();
         await page.waitForTimeout(900);

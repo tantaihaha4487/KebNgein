@@ -194,7 +194,7 @@ export default async function MemberDashboardPage() {
             <CardContent>
               <EmptyState
                 icon={InboxIcon}
-                title="ยังไม่มีรายการ"
+                title="ยังไม่มีรายการเก็บเงิน"
                 className="py-6"
               />
             </CardContent>
@@ -238,7 +238,7 @@ export default async function MemberDashboardPage() {
             {balanceHistory.length === 0 ? (
               <EmptyState
                 icon={WalletIcon}
-                title="ยังไม่มีรายการ"
+                title="ยอดยังไม่เคยเปลี่ยน"
                 description="เมื่อมีการจ่ายเกิน จ่ายขาด หรือแอดมินปรับยอด รายการจะแสดงที่นี่"
                 className="py-6"
               />
