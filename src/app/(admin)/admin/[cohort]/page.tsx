@@ -125,7 +125,7 @@ export default async function AdminDashboardPage({
       <AdminPageHeader
         scope={scope}
         crumbs={admin.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
-        title="ภาพรวม"
+        title="แดชบอร์ด"
         actions={(
           <>
             {cohort.status === "active" && (
@@ -169,7 +169,7 @@ export default async function AdminDashboardPage({
             items={[
               { label: "ยอดที่ต้องเก็บ", value: <MoneyAmount satang={dashboardSummary.totalExpectedSatang} className="text-h2" /> },
               { label: "ยอดที่ได้รับแล้ว", value: <MoneyAmount satang={dashboardSummary.totalPaidSatang} className="text-h2" />, tone: "positive" },
-              { label: "ยอดคงค้างสุทธิ", value: <MoneyAmount satang={dashboardSummary.totalOutstandingSatang} className="text-h2" />, tone: "attention" },
+              { label: "ยอดค้าง", value: <MoneyAmount satang={dashboardSummary.totalOutstandingSatang} className="text-h2" />, tone: "attention" },
               { label: "รายการเกินกำหนด", value: <span className="inline-flex items-baseline"><span className="font-money text-h2">{dashboardSummary.overdueCount.toLocaleString("th-TH")}</span>{" "}<span className="text-body-sm text-subtle-foreground">รายการ</span></span>, tone: dashboardSummary.overdueCount > 0 ? "urgent" : "neutral" },
             ]}
           />

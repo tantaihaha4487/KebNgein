@@ -12,7 +12,7 @@ import { formatThaiDay } from "./chart-utils";
 const progressSegments = [
   { key: "paidSatang", label: "จ่ายแล้ว", color: "var(--success)" },
   { key: "pendingReviewSatang", label: "รอตรวจสอบ", color: "var(--warning)" },
-  { key: "outstandingSatang", label: "ค้างชำระ", color: "var(--muted-foreground)" },
+  { key: "outstandingSatang", label: "ยังไม่จ่าย", color: "var(--muted-foreground)" },
   { key: "overdueSatang", label: "เกินกำหนด", color: "var(--destructive)" },
 ] as const;
 
@@ -127,7 +127,7 @@ export function CollectionProgressBars({
         )}
         <ChartDataTable
           caption="ความคืบหน้าการชำระเงินแต่ละรายการ"
-          headers={["รายการ", "ครบกำหนด", "จ่ายแล้ว", "รอตรวจสอบ", "ค้างชำระ", "เกินกำหนด"]}
+          headers={["รายการ", "ครบกำหนด", "จ่ายแล้ว", "รอตรวจสอบ", "ยังไม่จ่าย", "เกินกำหนด"]}
           rows={tableRows}
         />
       </CardContent>
