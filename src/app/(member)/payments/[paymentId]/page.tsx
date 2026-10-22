@@ -72,7 +72,9 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
           </Link>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="font-heading text-h2 text-foreground">{collection.title}</h1>
-            <PaymentStatusBadge status={status} dueDate={collection.dueDate} collectionStatus={collection.status} />
+            {!cancelled && (
+              <PaymentStatusBadge status={status} dueDate={collection.dueDate} collectionStatus={collection.status} />
+            )}
           </div>
         </div>
       </FadeIn>
@@ -81,7 +83,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
         <FadeIn delay={0.05}>
           <Alert role="status" className="border-destructive/30 bg-destructive/[0.06]">
             <AlertDescription className="text-destructive-hover">
-              รายการนี้ถูกยกเลิกแล้ว จึงไม่สามารถส่งสลิป ใช้เครดิต หรือดำเนินการชำระเงินต่อได้ คุณยังดูยอดและประวัติเดิมได้
+              รายการนี้ถูกยกเลิก จ่ายหรือส่งสลิปไม่ได้แล้ว
             </AlertDescription>
           </Alert>
         </FadeIn>
@@ -90,28 +92,24 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
       {!cancelled && status === "pending_review" && (
         <FadeIn delay={0.05}>
           <Alert role="status" aria-live="polite">
-            <AlertDescription className="flex flex-col gap-1">
-              <span className="font-semibold text-foreground">สลิปรอตรวจสอบ — ไม่ต้องดำเนินการเพิ่ม</span>
-              <span>แอดมินกำลังตรวจสอบรายการนี้ หากแนบผิดไฟล์จึงค่อยเปิดตัวเลือกส่งสลิปใหม่ด้านล่าง</span>
-            </AlertDescription>
+            <AlertDescription>แอดมินกำลังตรวจสลิป ไม่ต้องทำอะไรเพิ่ม</AlertDescription>
           </Alert>
         </FadeIn>
       )}
 
       {/*
-        The amount breakdown leads, and "ยอดที่ต้องจ่าย" is the only figure given display
+        The amount breakdown leads, and "ยอดค้าง" is the only figure given display
         weight — the rest are context for a number the user has already decided to pay.
         Money is mono + tabular so the column aligns on the decimal.
       */}
       <FadeIn delay={0.05}>
         <Card variant="elevated">
           <CardHeader>
-            <CardTitle>รายละเอียดยอดที่ต้องจ่าย</CardTitle>
+            <CardTitle>ยอดค้าง</CardTitle>
             {collection.reason && <CardDescription>{collection.reason}</CardDescription>}
           </CardHeader>
           <CardContent className="flex flex-col gap-5">
             <div className="flex flex-col gap-1">
-              <p className="text-caption text-subtle-foreground">ยอดที่ต้องจ่าย</p>
               <MoneyAmount
                 satang={payment.netAmountDueSatang}
                 className="text-display text-foreground"
@@ -132,7 +130,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
               */}
               {creditAppliedSatang > 0 && (
                 <div className="flex justify-between gap-2 sm:flex-col sm:justify-start">
-                  <dt className="text-subtle-foreground">หักเครดิตคงเหลือ</dt>
+                  <dt className="text-subtle-foreground">ใช้เครดิต</dt>
                   <dd className="font-medium text-success-foreground">
                     <MoneyAmount satang={-creditAppliedSatang} />
                   </dd>
@@ -140,7 +138,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
               )}
               {carriedDebtSatang > 0 && (
                 <div className="flex justify-between gap-2 sm:flex-col sm:justify-start">
-                  <dt className="text-subtle-foreground">ยอดค้างชำระยกมา</dt>
+                  <dt className="text-subtle-foreground">ยอดค้างยกมา</dt>
                   <dd className="font-medium text-destructive">
                     <MoneyAmount satang={carriedDebtSatang} showPlus />
                   </dd>
@@ -160,7 +158,6 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
           <Card>
             <CardHeader>
               <CardTitle>สลิปที่ส่งล่าสุด</CardTitle>
-              <CardDescription>รายการที่แอดมินกำลังตรวจสอบ</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-3 text-body-sm">
               <dl className="grid gap-2 sm:grid-cols-2">
@@ -251,7 +248,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
           <Card id="slip-upload-step" className="scroll-mt-32">
             <CardHeader>
               <CardTitle>2 แนบสลิปโอนเงิน</CardTitle>
-              <CardDescription>ระบบจะช่วยอ่านข้อมูลจากสลิปให้อัตโนมัติ แต่กรุณากรอกยอดที่จ่ายเองให้ถูกต้อง</CardDescription>
+              <CardDescription>กรอกยอดที่โอนจริง (ระบบช่วยอ่านจากสลิปให้)</CardDescription>
             </CardHeader>
             <CardContent>
               <SlipUploadForm
@@ -267,10 +264,10 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
         <FadeIn delay={0.15}>
           <details className="rounded-md border border-border bg-card p-4 open:space-y-4">
             <summary className="min-h-11 cursor-pointer rounded-sm py-2 text-body-sm font-medium text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring">
-              ส่งสลิปใหม่ (เฉพาะกรณีแนบผิดไฟล์)
+              ส่งสลิปใหม่
             </summary>
             <p className="text-body-sm text-subtle-foreground">
-              การส่งสลิปใหม่จะแทนที่สลิปที่กำลังรอตรวจสอบ ใช้ตัวเลือกนี้เมื่อสลิปเดิมผิดไฟล์หรือข้อมูลไม่ถูกต้องเท่านั้น
+              สลิปเดิมจะถูกแทนที่
             </p>
             <SlipUploadForm
               paymentId={String(payment._id)}
@@ -286,7 +283,6 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
           <Card>
             <CardHeader>
               <CardTitle>ประวัติการส่งสลิป</CardTitle>
-              <CardDescription>เปิดเพื่อดูไฟล์สลิปที่เคยส่ง</CardDescription>
             </CardHeader>
             <CardContent>
               <StaggerList className="gap-2">
@@ -302,9 +298,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
                         <ExternalLinkIcon className="size-4 text-subtle-foreground" aria-hidden />
                         <span className="flex flex-wrap items-center gap-2">
                           {formatDateTime(slip.createdAt)}
-                          {String(slip._id) === String(payment.activeSlipSubmissionId) ? (
-                            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-caption text-primary">ใช้งานอยู่</span>
-                          ) : slip.supersededAt ? (
+                          {slip.supersededAt ? (
                             <span className="rounded-full bg-secondary px-2 py-0.5 text-caption text-subtle-foreground">ถูกแทนที่</span>
                           ) : null}
                         </span>

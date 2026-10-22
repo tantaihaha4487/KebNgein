@@ -24,7 +24,7 @@ import type { BalanceSourceType, CollectionStatus, PaymentStatus } from "@/lib/c
 const SOURCE_TYPE_LABELS: Record<BalanceSourceType, string> = {
   overpayment: "จ่ายเกิน",
   underpayment: "จ่ายขาด",
-  credit_applied: "ใช้ยอดคงเหลือ",
+  credit_applied: "ใช้เครดิต",
   collection_cancelled: "คืนยอดจากรายการที่ยกเลิก",
   admin_adjustment: "แอดมินปรับยอด",
 };
@@ -335,7 +335,7 @@ function BalanceSummary({
 }) {
   const isDebt = balanceSatang < 0;
   const hasCredit = balanceSatang > 0;
-  const label = isDebt ? "ยอดค้าง" : hasCredit ? "เครดิตคงเหลือ" : "ยอดคงเหลือ";
+  const label = isDebt ? "ยอดค้างยกมา" : hasCredit ? "เครดิตคงเหลือ" : "ยอดคงเหลือ";
   const explanation = isDebt
     ? "จะบวกเข้ารายการถัดไป"
     : hasCredit

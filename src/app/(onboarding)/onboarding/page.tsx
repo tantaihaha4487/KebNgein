@@ -34,37 +34,19 @@ export default async function PdpaConsentPage() {
       >
         <h2 className="mb-2 font-medium">สรุปก่อนให้ความยินยอม</h2>
         <ul className="list-disc space-y-2 pl-5 marker:text-info-foreground">
-          <li>เก็บบัญชี Google อีเมล ชื่อ รหัสนักศึกษา รายการเก็บเงิน สถานะชำระ และสลิป</li>
-          <li>ผู้ดูแลระบบใช้ข้อมูลเพื่อยืนยันตัวตน ติดตามการชำระ ตรวจสลิป และจัดทำรายงาน</li>
-          <li>คุณยังไม่ต้องยินยอมจนกว่าจะพร้อม ส่วนระยะเวลาเก็บ ช่องทางติดต่อ และวิธีขอลบหรือส่งออกข้อมูลยังไม่ระบุ โปรดสอบถามผู้ดูแลก่อน</li>
+          <li>เก็บบัญชี Google อีเมล ชื่อ รหัสนักศึกษา รายการเก็บเงิน สถานะการจ่าย และสลิป</li>
+          <li>แอดมินใช้ข้อมูลยืนยันตัวตน ติดตามการจ่าย ตรวจสลิป และทำรายงาน</li>
+          <li>ยินยอมเมื่อพร้อม · ยังไม่ระบุระยะเวลาเก็บหรือช่องทางติดต่อแอดมิน และยังไม่มีวิธีขอลบหรือส่งออกข้อมูลในแอป</li>
         </ul>
       </section>
-      <details className="rounded-md border border-border px-4 py-2 open:bg-secondary/40">
-        <summary className="min-h-11 cursor-pointer py-2 text-body-sm font-medium text-foreground outline-none focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
-          อ่านฉบับเต็ม
-        </summary>
-        <div className="flex flex-col gap-3 pb-3 text-body-sm text-muted-foreground">
-          <div
-            role="region"
-            aria-label="ข้อความแจ้งการเก็บและใช้ข้อมูลส่วนบุคคล"
-            tabIndex={0}
-            className="max-h-56 overflow-y-auto rounded-md border border-border bg-secondary/50 p-4"
-          >
-            <p className="whitespace-pre-line">{PDPA_CONSENT_TEXT_TH}</p>
-          </div>
-          <p>
-            ระบบใช้ข้อมูลบัญชี Google อีเมล ชื่อ รหัสนักศึกษา รายการเก็บเงิน สถานะชำระเงิน และสลิป
-            เพื่อยืนยันตัวตน ติดตามการชำระ ตรวจสอบหลักฐาน และจัดทำรายงาน โดยผู้ดูแลระบบ
-          </p>
-          <div className="rounded-md border border-warning/40 bg-warning/[0.08] p-3 text-warning-foreground">
-            <p className="font-medium">ข้อมูลที่ยังไม่ได้ระบุ</p>
-            <p>
-              ระบบนี้ยังไม่ได้ระบุระยะเวลาเก็บข้อมูลหรือช่องทางติดต่อผู้รับผิดชอบ และยังไม่มีเครื่องมือขอลบหรือส่งออกข้อมูลในแอป
-              หากต้องการข้อมูลเหล่านี้ โปรดสอบถามผู้ดูแลระบบก่อนให้ความยินยอม
-            </p>
-          </div>
-        </div>
-      </details>
+      <div
+        role="region"
+        aria-label="ข้อความแจ้งการเก็บและใช้ข้อมูลส่วนบุคคล"
+        tabIndex={0}
+        className="max-h-36 overflow-y-auto rounded-md border border-border bg-secondary/50 p-4 text-body-sm text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring sm:max-h-44"
+      >
+        <p className="whitespace-pre-line">{PDPA_CONSENT_TEXT_TH}</p>
+      </div>
       <form action="/api/onboarding/pdpa" method="POST" className="flex flex-col gap-4">
         <label htmlFor="pdpa-consent" className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md p-1 text-body-sm">
           <Checkbox id="pdpa-consent" name="consent" required className="mt-0.5" />

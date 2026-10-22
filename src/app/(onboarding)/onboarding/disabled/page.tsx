@@ -26,9 +26,7 @@ export default async function OnboardingDisabledPage() {
         <div className="flex flex-col gap-1.5">
           <h1 className="font-heading text-h3 text-foreground">บัญชีถูกปิดใช้งาน</h1>
           <p className="text-body-sm text-subtle-foreground">
-            บัญชีของคุณถูกปิดใช้งานโดยแอดมิน จึงไม่สามารถเข้าใช้งานระบบได้ในขณะนี้
-            หากคิดว่าปิดใช้งานผิดพลาด โปรดติดต่อผู้ดูแลรุ่นผ่านช่องทางที่คุณใช้อยู่
-            หรือลงชื่อออกเพื่อเปลี่ยนบัญชี Google
+            ติดต่อแอดมินรุ่น หรือเปลี่ยนบัญชี Google
           </p>
         </div>
       </div>

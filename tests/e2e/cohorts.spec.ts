@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers/login";
+import { expectCenteredOnboardingPanel } from "./helpers/onboarding-layout";
 import { expectDialogFocusContained } from "./helpers/dialog-focus";
 import { visibleRecord } from "./helpers/ui";
 import {
@@ -330,12 +331,12 @@ test.describe("multi-cohort authorization and workflows", () => {
       await setTestCohortStatus(cohort.cohortCode, "archived");
       await acceptPdpa(page);
       await page.getByLabel("รหัสนักศึกษา").fill(studentId);
-      await page.getByRole("button", { name: "ยืนยันรหัสนักศึกษา" }).click();
+      await page.getByRole("button", { name: "ถัดไป" }).click();
 
       await expect(page).toHaveURL(/\/onboarding\/cohort-closed$/);
-      const closedCohortMessage = page.getByText(/รุ่นนี้ปิดการใช้งานแล้ว/);
-      await expect(closedCohortMessage).toContainText("รุ่นนี้ปิดการใช้งานแล้ว");
-      await expect(closedCohortMessage).toContainText("ติดต่อผู้ดูแลรุ่นผ่านช่องทางที่คุณใช้อยู่");
+      await expect(page.getByRole("heading", { name: "รุ่นนี้ปิดการใช้งานแล้ว" })).toBeVisible();
+      await expectCenteredOnboardingPanel(page);
+      await expect(page.getByText("หากข้อมูลคลาดเคลื่อน ติดต่อแอดมินรุ่น", { exact: true })).toBeVisible();
       await connectE2eDb();
       const user = await UserModel.findOne({ email }).lean();
       const record = await StudentRecordModel.findOne({ studentId }).lean();

@@ -514,7 +514,7 @@ export function SlipUploadForm({
         )}
         <div className="flex flex-col items-start gap-2">
           <p id="paid-amount-hint" className="text-caption text-subtle-foreground">
-            ยอดที่ต้องจ่ายตามรายการ <MoneyAmount satang={netAmountDueSatang} />
+            ยอดค้างตามรายการ <MoneyAmount satang={netAmountDueSatang} />
           </p>
           <Button
             type="button"
@@ -530,7 +530,7 @@ export function SlipUploadForm({
               clearErrorToast();
             }}
           >
-            ใช้ยอดที่ต้องจ่าย <MoneyAmount satang={netAmountDueSatang} />
+            ใช้ยอดค้าง <MoneyAmount satang={netAmountDueSatang} />
           </Button>
         </div>
         <AnimatePresence>

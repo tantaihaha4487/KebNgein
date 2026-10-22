@@ -35,19 +35,18 @@ export default async function OnboardingRejectedPage({
           <AlertCircleIcon className="size-6" />
         </span>
         <div className="flex flex-col gap-1.5">
-          <h1 className="font-heading text-h3 text-foreground">คำขอไม่ผ่านการตรวจสอบ</h1>
+          <h1 className="font-heading text-h3 text-foreground">คำขอไม่ผ่าน</h1>
           <p className="text-body-sm text-subtle-foreground">
             {fields?.rejectionReason
               ? `เหตุผล: ${fields.rejectionReason}`
-              : "แอดมินไม่อนุมัติคำขอเชื่อมบัญชีของคุณ"}
+              : "แอดมินไม่อนุมัติคำขอ"}
           </p>
         </div>
         <form action="/api/onboarding/student-id" method="POST" className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="studentId">กรอกรหัสนักศึกษาใหม่อีกครั้ง</Label>
+            <Label htmlFor="studentId">รหัสนักศึกษา</Label>
             <p id="student-id-guidance" className="rounded-md border border-warning/40 bg-warning/[0.08] p-3 text-caption text-warning-foreground">
-              ตรวจว่าพิมพ์รหัสครบ 11 หลักและเลข 2 หลักแรกตรงกับรุ่น สาเหตุที่พบบ่อยคือพิมพ์ผิดหรือรหัสไม่ตรงรุ่น
-              หากรหัสถูกต้องแล้ว โปรดติดต่อผู้ดูแลรุ่นผ่านช่องทางที่คุณใช้อยู่
+              11 หลัก เช่น 65123456789 · เลข 2 หลักแรกต้องตรงกับรุ่น
             </p>
             <Input
               id="studentId"
@@ -55,7 +54,6 @@ export default async function OnboardingRejectedPage({
               inputMode="numeric"
               autoComplete="off"
               maxLength={STUDENT_ID_LENGTH}
-              placeholder="เช่น 65123456789"
               defaultValue={fields?.submittedStudentId ?? ""}
               aria-describedby={error === "invalid" ? "student-id-guidance invalid-student-id-error" : "student-id-guidance"}
               aria-invalid={error === "invalid"}
@@ -69,7 +67,7 @@ export default async function OnboardingRejectedPage({
             )}
           </div>
           <Button type="submit" className="w-full" size="lg">
-            ส่งคำขออีกครั้ง
+            ส่งอีกครั้ง
           </Button>
         </form>
       </div>

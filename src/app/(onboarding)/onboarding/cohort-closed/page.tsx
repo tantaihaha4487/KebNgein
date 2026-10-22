@@ -22,9 +22,9 @@ export default async function CohortClosedPage() {
           <BanIcon className="size-6" />
         </span>
         <div className="flex flex-col gap-1.5">
-          <h1 className="font-heading text-h3 text-foreground">เข้าใช้งานไม่ได้</h1>
+          <h1 className="font-heading text-h3 text-foreground">รุ่นนี้ปิดการใช้งานแล้ว</h1>
           <p className="text-body-sm text-subtle-foreground">
-            รุ่นนี้ปิดการใช้งานแล้ว หากคิดว่าข้อมูลคลาดเคลื่อน โปรดติดต่อผู้ดูแลรุ่นผ่านช่องทางที่คุณใช้อยู่
+            หากข้อมูลคลาดเคลื่อน ติดต่อแอดมินรุ่น
           </p>
         </div>
       </div>

@@ -33,32 +33,32 @@ export default async function StudentIdPage({
     >
       <div className="flex flex-col gap-1.5">
         <h1 className="font-heading text-h3 text-foreground">กรอกรหัสนักศึกษา</h1>
-        <p className="text-body-sm text-subtle-foreground">
-          กรอกรหัสนักศึกษา {STUDENT_ID_LENGTH} หลัก เพื่อเชื่อมบัญชีของคุณ
-        </p>
       </div>
       <form action="/api/onboarding/student-id" method="POST" className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
           <Label htmlFor="studentId">รหัสนักศึกษา</Label>
+          <p id="student-id-hint" className="text-caption text-subtle-foreground">
+            {STUDENT_ID_LENGTH} หลัก เช่น 65123456789
+          </p>
           <Input
             id="studentId"
             name="studentId"
             inputMode="numeric"
             autoComplete="off"
             maxLength={STUDENT_ID_LENGTH}
-            placeholder="เช่น 65123456789"
             defaultValue={fields.submittedStudentId ?? ""}
+            aria-describedby={error === "invalid" ? "student-id-hint invalid-student-id-error" : "student-id-hint"}
             aria-invalid={error === "invalid"}
             required
           />
           {error === "invalid" && (
-            <p role="alert" className="text-caption text-destructive">
+            <p id="invalid-student-id-error" role="alert" className="text-caption text-destructive">
               {SAFE_ERROR_MESSAGES_TH.invalidStudentId}
             </p>
           )}
         </div>
         <Button type="submit" className="w-full" size="lg">
-          ยืนยันรหัสนักศึกษา
+          ถัดไป
         </Button>
       </form>
     </OnboardingPanel>

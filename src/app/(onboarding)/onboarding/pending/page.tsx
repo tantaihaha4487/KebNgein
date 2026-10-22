@@ -29,8 +29,7 @@ export default async function OnboardingPendingPage() {
         <div className="flex flex-col gap-1.5">
           <h1 className="font-heading text-h3 text-foreground">รอแอดมินตรวจสอบ</h1>
           <p className="text-body-sm text-subtle-foreground">
-            ผู้ดูแลระบบจะตรวจสอบรหัสนักศึกษาและคำขอของคุณ กลับมากดปุ่มนี้เพื่อเช็กผลและเข้าใช้งานต่อได้
-            โดยระบบไม่มีอีเมลแจ้งผลอัตโนมัติ
+            อนุมัติแล้วจะเข้าใช้ได้ทันที
           </p>
         </div>
       </div>

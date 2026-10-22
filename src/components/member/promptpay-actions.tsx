@@ -45,7 +45,7 @@ export function PromptPayActions({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={qrDataUrl}
-                alt="QR PromptPay สำหรับยอดที่ต้องจ่าย"
+                alt="QR PromptPay สำหรับยอดค้าง"
                 className="size-48 rounded-md border border-border bg-white p-3 shadow-sm sm:size-60"
               />
             </div>
