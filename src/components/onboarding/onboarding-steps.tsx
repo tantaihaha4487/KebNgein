@@ -18,7 +18,7 @@ const STEPS = [
  */
 export function OnboardingSteps({ current }: { current: 1 | 2 | 3 }) {
   return (
-    <ol className="flex w-full max-w-md items-center gap-2" aria-label="ขั้นตอนการลงทะเบียน">
+    <ol className="flex w-full items-center gap-2" aria-label="ขั้นตอนการลงทะเบียน">
       {STEPS.map((step, index) => {
         const isDone = step.id < current;
         const isCurrent = step.id === current;

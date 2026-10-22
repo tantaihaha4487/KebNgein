@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatCohortFundLabel } from "@/components/member/fund-label";
+import { formatMemberFundLabel } from "@/components/member/fund-label";
 
-test("formats a cohort-specific central-fund label", () => {
-  assert.equal(formatCohortFundLabel("66"), "กองกลางของรุ่น 66");
-  assert.equal(formatCohortFundLabel("07"), "กองกลางของรุ่น 07");
+test("uses a short central-fund label for members", () => {
+  assert.equal(formatMemberFundLabel(), "เงินกองกลาง");
 });

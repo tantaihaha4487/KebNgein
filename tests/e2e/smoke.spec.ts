@@ -96,10 +96,9 @@ test.describe("smoke", () => {
         await loginAs(context, { email: memberEmail, name: "E2E Smoke Payer", status: "active", cohortCode });
         await page.goto("/dashboard");
         const paymentLink = page.getByRole("link", { name: new RegExp(collectionTitle) });
-        await expect(paymentLink).toContainText("ชำระเงิน");
-        await expect(page.getByText("ยอดค้างยกไป", { exact: true })).toBeVisible();
-        await expect(page.getByText(/ยอดนี้ยังไม่รวมในยอดรายการที่เปิดอยู่/)).toBeVisible();
-        await expect(page.getByText(/รวมเพิ่มในรายการเก็บเงินครั้งถัดไป/)).toBeVisible();
+        await expect(paymentLink).toContainText("จ่ายเงิน");
+        await expect(page.getByText("ยอดค้างยกมา", { exact: true })).toBeVisible();
+        await expect(page.getByText("จะบวกเข้ารายการถัดไป", { exact: true })).toBeVisible();
         await paymentLink.click();
         await expect(page.getByRole("heading", { name: collectionTitle })).toBeVisible({ timeout: 30_000 });
         const projectViewport = page.viewportSize();
@@ -114,7 +113,7 @@ test.describe("smoke", () => {
         await page.getByRole("link", { name: "โอนแล้ว ไปแนบสลิป" }).click();
         await expect(page).toHaveURL(/#slip-upload-step$/);
         await expect(page.locator("#slip-upload-step")).toBeInViewport();
-        await page.getByRole("button", { name: /ใช้ยอดที่ต้องจ่าย/ }).click();
+        await page.getByRole("button", { name: /ใช้ยอดค้าง/ }).click();
         await expect(paidAmount).toHaveValue("100");
 
         const fileInput = page.locator("#slip-file");
@@ -169,7 +168,7 @@ test.describe("smoke", () => {
         await expect(submitButton).toBeEnabled({ timeout: 20_000 });
         await submitButton.click();
 
-        await expect(page.getByText("สลิปรอตรวจสอบ — ไม่ต้องดำเนินการเพิ่ม")).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByText("แอดมินกำลังตรวจสลิป ไม่ต้องทำอะไรเพิ่ม")).toBeVisible({ timeout: 30_000 });
         const slipLink = page.getByRole("link", { name: /฿\s*100\.00/ });
         await expect(slipLink).toBeVisible();
         const slipHref = await slipLink.getAttribute("href");

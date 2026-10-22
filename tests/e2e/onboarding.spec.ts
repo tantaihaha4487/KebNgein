@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { loginAs } from "./helpers/login";
+import { expectCenteredOnboardingPanel } from "./helpers/onboarding-layout";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { deleteMockUser } from "./helpers/billing";
 import { ensureTestCohortForStudentId, randomTestStudentId } from "./helpers/db";
@@ -11,7 +12,7 @@ function randomStudentId(): string {
 
 async function acceptPdpa(page: Page): Promise<void> {
   await page.goto("/onboarding");
-  // CardTitle renders a <div>, not a semantic heading — match by text instead.
+  // Keep the legal step's visible title in the expected route before continuing.
   await expect(page.getByText("ยินยอมนโยบายความเป็นส่วนตัว (PDPA)")).toBeVisible();
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "ยินยอมและดำเนินการต่อ" }).click();
@@ -28,34 +29,42 @@ test.describe("onboarding", () => {
     const accountEmail = page.getByText(email, { exact: true });
     const expectedDisplay = (page.viewportSize()?.width ?? 1280) < 640 ? "block" : "inline";
     await expect(accountEmail).toHaveCSS("display", expectedDisplay);
+    await expectCenteredOnboardingPanel(page);
 
     const consentSummary = page.getByRole("region", { name: "สรุปการใช้ข้อมูลส่วนบุคคล" });
     await expect(consentSummary.getByRole("listitem")).toHaveCount(3);
     await expect(consentSummary).toContainText("บัญชี Google อีเมล ชื่อ รหัสนักศึกษา");
-    await expect(consentSummary).toContainText("ติดตามการชำระ ตรวจสลิป และจัดทำรายงาน");
-    await expect(consentSummary).toContainText("วิธีขอลบหรือส่งออกข้อมูลยังไม่ระบุ");
+    await expect(consentSummary).toContainText("ติดตามการจ่าย ตรวจสลิป และทำรายงาน");
+    await expect(consentSummary).toContainText("ยินยอมเมื่อพร้อม");
+    await expect(consentSummary).toContainText("ยังไม่ระบุระยะเวลาเก็บหรือช่องทางติดต่อแอดมิน");
+    await expect(consentSummary).toContainText("ยังไม่มีวิธีขอลบหรือส่งออกข้อมูลในแอป");
 
     const consentCheckbox = page.getByRole("checkbox", {
       name: "ฉันรับทราบและยินยอมให้ระบบจัดเก็บและใช้ข้อมูลตามที่ระบุข้างต้น",
     });
     const continueButton = page.getByRole("button", { name: "ยินยอมและดำเนินการต่อ" });
+    const signOutButton = page.getByRole("button", { name: "ออกจากระบบ" });
     await expect(consentCheckbox).toBeInViewport();
     await expect(continueButton).toBeInViewport();
 
-    const fullTextDisclosure = page.getByText("อ่านฉบับเต็ม", { exact: true });
-    // The region is hidden inside native <details> until the summary is expanded, so
-    // locate it in the DOM rather than the accessibility tree while it is collapsed.
+    // The full legal text sits behind a native disclosure that expands inline, so it
+    // never clips inside a nested scroll box.
+    const fullText = page.getByText("อ่านข้อความฉบับเต็ม", { exact: true });
     const consentRegion = page.locator('[role="region"][aria-label="ข้อความแจ้งการเก็บและใช้ข้อมูลส่วนบุคคล"]');
-    await expect(fullTextDisclosure).toBeVisible();
     await expect(consentRegion).not.toBeVisible();
-    await expect(consentRegion).toHaveAttribute("tabindex", "0");
-    await fullTextDisclosure.focus();
+    await signOutButton.focus();
+    await page.keyboard.press("Tab");
+    await expect(fullText).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(consentRegion).toBeVisible();
+    await expect(consentRegion).toContainText("ระบบ KebNgein");
+    const regionBox = await consentRegion.evaluate((element) => ({
+      clientHeight: element.clientHeight,
+      scrollHeight: element.scrollHeight,
+    }));
+    expect(regionBox.scrollHeight).toBeLessThanOrEqual(regionBox.clientHeight + 1);
     await page.keyboard.press("Tab");
-    await expect(consentRegion).toBeFocused();
-    await expect(consentRegion).toHaveCSS("outline-style", "solid");
-    await expect(consentRegion).toHaveCSS("outline-width", "3px");
+    await expect(consentCheckbox).toBeFocused();
 
     const consentLabel = consentCheckbox.locator("xpath=..");
     expect((await consentLabel.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -79,8 +88,8 @@ test.describe("onboarding", () => {
         await page.goto("/onboarding/pending");
         const refreshButton = page.getByRole("button", { name: "ตรวจสอบสถานะอีกครั้ง" });
         await expect(refreshButton).toBeEnabled();
-        await expect(page.getByText(/ผู้ดูแลระบบจะตรวจสอบรหัสนักศึกษาและคำขอของคุณ/)).toBeVisible();
-        await expect(page.getByText(/ไม่มีอีเมลแจ้งผลอัตโนมัติ/)).toBeVisible();
+        await expectCenteredOnboardingPanel(page);
+        await expect(page.getByText("อนุมัติแล้วจะเข้าใช้ได้ทันที", { exact: true })).toBeVisible();
         let postCount = 0;
         await page.route("**/api/auth/session*", async (route) => {
           if (route.request().method() !== "POST") {
@@ -119,8 +128,9 @@ test.describe("onboarding", () => {
     await page.goto("/dashboard");
     await expect(page).toHaveURL(/\/onboarding\/disabled$/);
     await expect(page.getByText("บัญชีถูกปิดใช้งาน")).toBeVisible();
-    await expect(page.getByRole("button", { name: "ออกจากระบบ / เปลี่ยนบัญชี" })).toBeVisible();
-    await expect(page.getByText(/ติดต่อผู้ดูแลรุ่นผ่านช่องทางที่คุณใช้อยู่/)).toBeVisible();
+    await expectCenteredOnboardingPanel(page);
+    await expect(page.getByRole("button", { name: "ออกจากระบบ" })).toBeVisible();
+    await expect(page.getByText("ติดต่อแอดมินรุ่น หรือเปลี่ยนบัญชี Google", { exact: true })).toBeVisible();
     await expect(page.getByText("ยินยอมนโยบายความเป็นส่วนตัว (PDPA)")).not.toBeVisible();
   });
 
@@ -135,12 +145,13 @@ test.describe("onboarding", () => {
     try {
       await loginAs(context, { email, name: "E2E Match", status: "onboarding" });
       await acceptPdpa(page);
+      await expectCenteredOnboardingPanel(page);
 
       await page.getByLabel("รหัสนักศึกษา").fill(studentId);
-      await page.getByRole("button", { name: "ยืนยันรหัสนักศึกษา" }).click();
+      await page.getByRole("button", { name: "ถัดไป" }).click();
 
       await expect(page).toHaveURL(/\/dashboard$/);
-      await expect(page.getByRole("heading", { name: /สวัสดี, E2E Match/ })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: "ภาพรวม" })).toBeVisible({ timeout: 15_000 });
     } finally {
       await deleteStudentRecord(studentId);
     }
@@ -158,7 +169,7 @@ test.describe("onboarding", () => {
     const pendingUserId = await loginAs(context, { email, name: "E2E Approve Me", status: "onboarding" });
     await acceptPdpa(page);
     await page.getByLabel("รหัสนักศึกษา").fill(studentId);
-    await page.getByRole("button", { name: "ยืนยันรหัสนักศึกษา" }).click();
+    await page.getByRole("button", { name: "ถัดไป" }).click();
     await expect(page).toHaveURL(/\/onboarding\/pending$/);
     await expect(page.getByText("รอแอดมินตรวจสอบ", { exact: true }).filter({ visible: true })).toBeVisible();
 
@@ -196,7 +207,7 @@ test.describe("onboarding", () => {
     const pendingUserId = await loginAs(context, { email, name: "E2E Reject Me", status: "onboarding" });
     await acceptPdpa(page);
     await page.getByLabel("รหัสนักศึกษา").fill(studentId);
-    await page.getByRole("button", { name: "ยืนยันรหัสนักศึกษา" }).click();
+    await page.getByRole("button", { name: "ถัดไป" }).click();
     await expect(page).toHaveURL(/\/onboarding\/pending$/);
 
     const adminContext = await browser.newContext();
@@ -217,18 +228,18 @@ test.describe("onboarding", () => {
     await page.getByRole("button", { name: "ตรวจสอบสถานะอีกครั้ง" }).click();
     await expect(page).toHaveURL(/\/onboarding\/rejected$/);
     await expect(page.getByText(reason)).toBeVisible();
-    const rejectedStudentId = page.getByLabel("กรอกรหัสนักศึกษาใหม่อีกครั้ง");
+    await expectCenteredOnboardingPanel(page);
+    const rejectedStudentId = page.getByLabel("รหัสนักศึกษา");
     await expect(rejectedStudentId).toHaveValue(studentId);
     await expect(rejectedStudentId).toHaveAttribute("aria-describedby", "student-id-guidance");
     await expect(rejectedStudentId).toHaveClass(/border-warning\/60/);
-    await expect(page.getByText(/สาเหตุที่พบบ่อยคือพิมพ์ผิดหรือรหัสไม่ตรงรุ่น/)).toBeVisible();
-    await expect(page.getByText(/หากรหัสถูกต้องแล้ว โปรดติดต่อผู้ดูแลรุ่นผ่านช่องทางที่คุณใช้อยู่/)).toBeVisible();
+    await expect(page.getByText("11 หลัก เช่น 65123456789 · เลข 2 หลักแรกต้องตรงกับรุ่น", { exact: true })).toBeVisible();
 
     // Retry: resubmitting a fresh (unseeded) student ID should send them back to pending.
     const retryStudentId = randomStudentId();
     await ensureTestCohortForStudentId(retryStudentId);
-    await page.getByLabel("กรอกรหัสนักศึกษาใหม่อีกครั้ง").fill(retryStudentId);
-    await page.getByRole("button", { name: "ส่งคำขออีกครั้ง" }).click();
+    await page.getByLabel("รหัสนักศึกษา").fill(retryStudentId);
+    await page.getByRole("button", { name: "ส่งอีกครั้ง" }).click();
     await expect(page).toHaveURL(/\/onboarding\/pending$/);
     await deleteMockUser(email);
   });

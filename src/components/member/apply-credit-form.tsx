@@ -42,7 +42,7 @@ export function ApplyCreditForm({
       // money resolves visibly instead of the page silently rearranging.
       setSucceeded(true);
       toast.success(
-        fullyCovered ? "ใช้เครดิตชำระครบแล้ว ไม่ต้องโอนเพิ่ม" : "ใช้เครดิตเรียบร้อย"
+        fullyCovered ? "ใช้เครดิตครบแล้ว ไม่ต้องโอนเพิ่ม" : "ใช้เครดิตเรียบร้อย"
       );
       setTimeout(() => router.refresh(), 900);
     } catch {
@@ -90,7 +90,7 @@ export function ApplyCreditForm({
               <MoneyAmount satang={creditAppliedSatang} className="font-medium" />{" "}
               กับรายการนี้?{" "}
               {fullyCovered ? (
-                "รายการจะถูกทำเครื่องหมายว่าชำระแล้ว"
+                "ยอดนี้จ่ายครบแล้ว"
               ) : (
                 <>เหลือยอดที่ต้องโอนอีก <MoneyAmount satang={remainingSatang} /></>
               )}{" "}

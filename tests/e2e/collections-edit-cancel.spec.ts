@@ -97,7 +97,8 @@ test.describe("collection edit and cancel", () => {
       await loginAs(memberContext, { email: memberEmail, name: memberName, status: "active" });
       const memberPage = await memberContext.newPage();
       await memberPage.goto(`/payments/${paymentId}`);
-      await expect(memberPage.getByText(/รายการนี้ถูกยกเลิกแล้ว/)).toBeVisible();
+      await expect(memberPage.getByText("รายการนี้ถูกยกเลิก จ่ายหรือส่งสลิปไม่ได้แล้ว", { exact: true })).toBeVisible();
+      await expect(memberPage.getByText("ยกเลิกแล้ว", { exact: true })).toHaveCount(0);
       await expect(memberPage.getByRole("heading", { name: "แนบสลิปโอนเงิน" })).toHaveCount(0);
       await expect(memberPage.getByRole("button", { name: /ใช้เครดิต/ })).toHaveCount(0);
 
