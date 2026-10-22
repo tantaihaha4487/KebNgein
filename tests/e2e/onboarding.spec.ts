@@ -47,14 +47,22 @@ test.describe("onboarding", () => {
     await expect(consentCheckbox).toBeInViewport();
     await expect(continueButton).toBeInViewport();
 
-    const consentRegion = page.getByRole("region", { name: "ข้อความแจ้งการเก็บและใช้ข้อมูลส่วนบุคคล" });
-    await expect(consentRegion).toBeVisible();
-    await expect(consentRegion).toHaveAttribute("tabindex", "0");
+    // The full legal text sits behind a native disclosure that expands inline, so it
+    // never clips inside a nested scroll box.
+    const fullText = page.getByText("อ่านข้อความฉบับเต็ม", { exact: true });
+    const consentRegion = page.locator('[role="region"][aria-label="ข้อความแจ้งการเก็บและใช้ข้อมูลส่วนบุคคล"]');
+    await expect(consentRegion).not.toBeVisible();
     await signOutButton.focus();
     await page.keyboard.press("Tab");
-    await expect(consentRegion).toBeFocused();
-    await expect(consentRegion).toHaveCSS("outline-style", "solid");
-    await expect(consentRegion).toHaveCSS("outline-width", "3px");
+    await expect(fullText).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(consentRegion).toBeVisible();
+    await expect(consentRegion).toContainText("ระบบ KebNgein");
+    const regionBox = await consentRegion.evaluate((element) => ({
+      clientHeight: element.clientHeight,
+      scrollHeight: element.scrollHeight,
+    }));
+    expect(regionBox.scrollHeight).toBeLessThanOrEqual(regionBox.clientHeight + 1);
     await page.keyboard.press("Tab");
     await expect(consentCheckbox).toBeFocused();
 

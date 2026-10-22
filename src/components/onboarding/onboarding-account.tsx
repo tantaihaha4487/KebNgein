@@ -9,10 +9,10 @@ export function OnboardingAccount({ accountLabel }: { accountLabel: string }) {
   }
 
   return (
-    <div className="flex w-full flex-wrap items-center justify-between gap-2">
-      <p className="min-w-0 flex-1 text-body-sm text-subtle-foreground">
+    <div className="flex w-full flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <p className="min-w-0 max-w-full text-body-sm text-subtle-foreground sm:flex-1">
         บัญชี Google{" "}
-        <span className="block break-all font-medium text-foreground sm:inline">{accountLabel}</span>
+        <span className="block font-medium text-foreground [overflow-wrap:anywhere] sm:inline">{accountLabel}</span>
       </p>
       <form action={signOutAction}>
         <Button type="submit" variant="outline" size="sm" className="min-h-11 shrink-0">

@@ -39,14 +39,18 @@ export default async function PdpaConsentPage() {
           <li>ยินยอมเมื่อพร้อม · ยังไม่ระบุระยะเวลาเก็บหรือช่องทางติดต่อแอดมิน และยังไม่มีวิธีขอลบหรือส่งออกข้อมูลในแอป</li>
         </ul>
       </section>
-      <div
-        role="region"
-        aria-label="ข้อความแจ้งการเก็บและใช้ข้อมูลส่วนบุคคล"
-        tabIndex={0}
-        className="max-h-36 overflow-y-auto rounded-md border border-border bg-secondary/50 p-4 text-body-sm text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring sm:max-h-44"
-      >
-        <p className="whitespace-pre-line">{PDPA_CONSENT_TEXT_TH}</p>
-      </div>
+      <details className="rounded-md border border-border px-4 py-1 open:bg-secondary/40">
+        <summary className="min-h-11 cursor-pointer py-2.5 text-body-sm font-medium text-foreground outline-none focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring">
+          อ่านข้อความฉบับเต็ม
+        </summary>
+        <div
+          role="region"
+          aria-label="ข้อความแจ้งการเก็บและใช้ข้อมูลส่วนบุคคล"
+          className="pb-3 text-body-sm text-muted-foreground"
+        >
+          <p className="whitespace-pre-line">{PDPA_CONSENT_TEXT_TH}</p>
+        </div>
+      </details>
       <form action="/api/onboarding/pdpa" method="POST" className="flex flex-col gap-4">
         <label htmlFor="pdpa-consent" className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md p-1 text-body-sm">
           <Checkbox id="pdpa-consent" name="consent" required className="mt-0.5" />
