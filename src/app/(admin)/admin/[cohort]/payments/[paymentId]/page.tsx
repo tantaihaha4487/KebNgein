@@ -67,117 +67,31 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
         scope={scope}
         crumbs={user.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
         title={collection.title}
-        description={(member?.name ?? "-") + " · " + (member?.studentId ?? "-")}
+        description={`สมาชิก: ${member?.name ?? "-"} · ${member?.studentId ?? "-"}`}
         meta={<PaymentStatusBadge status={payment.status as PaymentStatus} dueDate={collection.dueDate} collectionStatus={collection.status} />}
-        actions={collection.status !== "cancelled" ? (
-          <ManualResendButton paymentId={String(payment._id)} cohortCode={cohortCode} />
-        ) : undefined}
       />
 
-      <div className="grid min-w-0 gap-6 @4xl/page:items-start @4xl/page:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-        <div className="contents @4xl/page:sticky @4xl/page:top-4 @4xl/page:col-start-2 @4xl/page:row-start-1 @4xl/page:flex @4xl/page:self-start @4xl/page:flex-col @4xl/page:gap-6">
-          <DataPanel
-            title="ตรวจสอบยอด"
-            elevated
-            className="order-1 @4xl/page:order-none"
-          >
-            <div className="flex flex-col gap-4 p-4 sm:p-6">
-              {collection.status === "cancelled" && (
-                <Alert role="status" className="border-destructive/30 bg-destructive/[0.06]">
-                  <AlertDescription className="flex flex-col gap-2 text-destructive-hover">
-                    <span>ยกเลิกแล้ว รายการนี้อนุมัติ ปฏิเสธ หรือส่งแจ้งเตือนซ้ำไม่ได้</span>
-                  </AlertDescription>
-                </Alert>
-              )}
-
-              {hasDuplicate && (
-                <Alert variant="destructive">
-                  <AlertDescription className="flex items-start gap-2">
-                    <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-                    <span>
-                      สงสัยว่าเป็นสลิปซ้ำ:
-                      {payment.duplicateWarning?.imageHash ? " รูปภาพตรงกับสลิปอื่น" : ""}
-                      {payment.duplicateWarning?.referenceId ? " เลขที่รายการตรงกับสลิปอื่น" : ""}
-                    </span>
-                  </AlertDescription>
-                </Alert>
-              )}
-
-              <dl className="divide-y divide-border">
-                <MoneyLadderRow label="ยอดตั้งต้น" satang={payment.originalAmountSatang} />
-                <MoneyLadderRow label="ยอดที่ต้องจ่าย" satang={payment.netAmountDueSatang} />
-                <MoneyLadderRow
-                  label="ยอดที่แจ้งโอน"
-                  value={activeSlip ? <MoneyAmount satang={activeSlip.submittedPaidAmountSatang} /> : "—"}
-                />
-                {activeSlip && amountDifferenceSatang !== 0 && (
-                  <MoneyLadderRow
-                    label={amountDifferenceSatang < 0 ? "ยอดที่แจ้งขาด" : "ยอดที่แจ้งเกิน"}
-                    value={<MoneyAmount satang={Math.abs(amountDifferenceSatang)} />}
-                    tone="warning"
-                  />
-                )}
-                <MoneyLadderRow
-                  label="ยอดที่อนุมัติจริง"
-                  value={payment.paidAmountSatang > 0 ? <MoneyAmount satang={payment.paidAmountSatang} /> : "—"}
-                />
-              </dl>
-            </div>
-          </DataPanel>
-
-          {collection.status !== "cancelled" && <DataPanel
-            title="การตัดสินใจ"
-            className="order-3 @4xl/page:order-none"
-          >
-            <div className="flex flex-col gap-4 p-4 sm:p-6">
-              {status === "pending_review" && activeSlip && (
-                <PaymentReviewActions
-                  key={String(activeSlip._id)}
-                  slipSubmissionId={String(activeSlip._id)}
-                  paymentId={String(payment._id)}
-                  cohortCode={cohortCode}
-                  netAmountDueSatang={payment.netAmountDueSatang}
-                  suggestedPaidAmountSatang={activeSlip.submittedPaidAmountSatang}
-                />
-              )}
-              {status === "rejected" && payment.rejectionReason && (
-                <Alert variant="destructive">
-                  <AlertDescription>เหตุผลที่ปฏิเสธ: {payment.rejectionReason}</AlertDescription>
-                </Alert>
-              )}
-              {(status === "paid" || status === "rejected") && (
-                <p className="text-body-sm text-subtle-foreground">
-                  ตรวจสอบโดย {reviewer?.name ?? "-"} เมื่อ {payment.reviewedAt ? formatDateTime(payment.reviewedAt) : "-"}
-                  {payment.adminReviewNote ? " · หมายเหตุ: " + payment.adminReviewNote : ""}
-                </p>
-              )}
-              {status !== "pending_review" && status !== "paid" && status !== "rejected" && (
-                <p className="text-body-sm text-subtle-foreground">ยังไม่มีการตัดสินใจที่ต้องดำเนินการสำหรับรายการนี้</p>
-              )}
-            </div>
-          </DataPanel>}
-        </div>
-
+      <div className="grid min-w-0 gap-6 @4xl/page:grid-cols-[minmax(0,1.1fr)_minmax(22rem,0.9fr)] @4xl/page:items-start">
         <DataPanel
-          title="สลิปล่าสุด"
+          title="สลิปที่ส่ง"
           description={activeSlip ? "ส่งเมื่อ " + formatDateTime(activeSlip.createdAt) : undefined}
-          className="order-2 @4xl/page:order-none @4xl/page:col-start-1 @4xl/page:row-start-1"
+          className="min-w-0"
         >
-          <div className="flex flex-col gap-3 p-4 sm:p-6">
+          <div className="flex min-w-0 flex-col gap-3 px-4 pb-4 sm:px-6 sm:pb-6">
             {activeSlip ? (
               <>
                 <a
                   href={"/api/slips/" + activeSlip._id + "/file"}
                   target="_blank"
                   rel="noreferrer"
-                  className="group flex min-h-44 items-center justify-center overflow-hidden rounded-md bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
+                  className="group flex min-h-44 min-w-0 items-center justify-center overflow-hidden rounded-md bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
                   aria-label="เปิดไฟล์สลิปขนาดเต็มในแท็บใหม่"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={"/api/slips/" + activeSlip._id + "/file"}
                     alt="สลิปโอนเงิน"
-                    className="max-h-[70vh] w-full rounded-md object-contain"
+                    className="max-h-[65dvh] w-full rounded-md object-contain"
                   />
                 </a>
                 <a
@@ -197,63 +111,166 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
         </DataPanel>
 
         <DataPanel
-          title="ข้อมูลช่วยตรวจ"
-          description={(
-            <span className="inline-flex items-start gap-1.5">
-              <InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-              ใช้ประกอบการตรวจเท่านั้น ระบบไม่ใช้ยอดนี้คำนวณ
-            </span>
-          )}
-          className="order-4 @4xl/page:order-none @4xl/page:col-start-1 @4xl/page:row-start-2"
+          title="ตรวจสอบยอดและตัดสินใจ"
+          elevated
+          className="min-w-0"
         >
-          {activeSlip ? (
-            <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-3 p-4 sm:p-6">
-              <dt className="text-caption text-subtle-foreground">ข้อความที่อ่านได้</dt>
-              <dd className="break-words whitespace-pre-wrap text-body-sm">{activeSlip.ocrRawText ? activeSlip.ocrRawText.slice(0, 300) : "ไม่มีข้อมูล"}</dd>
-              <dt className="text-caption text-subtle-foreground">ยอดเงินที่ระบบอ่านได้</dt>
-              <dd className="text-body-sm">{activeSlip.ocrExtractedAmountSatang != null ? <MoneyAmount satang={activeSlip.ocrExtractedAmountSatang} /> : "—"}</dd>
-              <dt className="text-caption text-subtle-foreground">วันเวลาที่ระบบอ่านได้</dt>
-              <dd className="text-body-sm">{activeSlip.ocrExtractedDateTime ? formatDateTime(activeSlip.ocrExtractedDateTime) : "—"}</dd>
-              <dt className="text-caption text-subtle-foreground">เลขที่รายการ</dt>
-              <dd className="break-words text-body-sm">{activeSlip.ocrExtractedReferenceId ?? "—"}</dd>
-              <dt className="text-caption text-subtle-foreground">ผู้รับโอน</dt>
-              <dd className="break-words text-body-sm">{activeSlip.ocrExtractedReceiverText ?? "—"}</dd>
-              <dt className="text-caption text-subtle-foreground">หมายเหตุสมาชิก</dt>
-              <dd className="break-words text-body-sm">{activeSlip.memberNote || "—"}</dd>
-            </dl>
-          ) : (
-            <div className="p-4 sm:p-6"><EmptyState title="ไม่มีข้อมูลให้ตรวจ" /></div>
-          )}
-        </DataPanel>
+          <div className="flex min-w-0 flex-col gap-3 px-4 pb-4 sm:px-6 sm:pb-6">
+            {collection.status === "cancelled" && (
+              <Alert role="status" className="border-destructive/30 bg-destructive/[0.06]">
+                <AlertDescription className="text-destructive-hover">
+                  ยกเลิกแล้ว รายการนี้อนุมัติ ปฏิเสธ หรือส่งแจ้งเตือนซ้ำไม่ได้
+                </AlertDescription>
+              </Alert>
+            )}
 
-        {slipHistory.length > 0 && (
-          <DataPanel
-            title="ประวัติการส่งสลิป"
-            count={slipHistory.length}
-            className="order-5 @4xl/page:order-none @4xl/page:col-start-1 @4xl/page:row-start-3"
-          >
-            <ul className="divide-y divide-border">
-              {slipHistory.map((slip) => (
-                <li key={String(slip._id)}>
-                  <Link
-                    href={"/api/slips/" + slip._id + "/file"}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 text-body-sm hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring sm:px-6"
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className="text-caption text-subtle-foreground">{formatDateTime(slip.createdAt)}</span>
-                      <ExternalLinkIcon className="size-3.5 shrink-0 text-subtle-foreground" aria-hidden />
-                    </span>
-                    <span className="shrink-0"><MoneyAmount satang={slip.submittedPaidAmountSatang} /></span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </DataPanel>
-        )}
+            {hasDuplicate && (
+              <Alert variant="destructive">
+                <AlertDescription className="flex items-start gap-2">
+                  <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  <span>
+                    สงสัยว่าเป็นสลิปซ้ำ:
+                    {payment.duplicateWarning?.imageHash ? " รูปภาพตรงกับสลิปอื่น" : ""}
+                    {payment.duplicateWarning?.referenceId ? " เลขที่รายการตรงกับสลิปอื่น" : ""}
+                  </span>
+                </AlertDescription>
+              </Alert>
+            )}
+
+            <dl aria-label="ยอดตรวจสอบ" className="divide-y divide-border">
+              <MoneyLadderRow label="ยอดที่ต้องจ่าย" satang={payment.netAmountDueSatang} emphasis />
+              {payment.originalAmountSatang !== payment.netAmountDueSatang && (
+                <MoneyLadderRow label="ยอดตั้งต้น" satang={payment.originalAmountSatang} />
+              )}
+              <MoneyLadderRow
+                label="ยอดที่สมาชิกแจ้งโอน"
+                value={activeSlip ? <MoneyAmount satang={activeSlip.submittedPaidAmountSatang} /> : "—"}
+              />
+              <MoneyLadderRow
+                label={<span>ยอดที่ OCR อ่านได้ <span className="text-caption font-normal text-subtle-foreground">ข้อมูลช่วยตรวจ</span></span>}
+                value={activeSlip?.ocrExtractedAmountSatang != null ? <MoneyAmount satang={activeSlip.ocrExtractedAmountSatang} /> : "—"}
+              />
+              {status === "paid" && (
+                <MoneyLadderRow
+                  label="ยอดที่อนุมัติจริง"
+                  value={payment.paidAmountSatang > 0 ? <MoneyAmount satang={payment.paidAmountSatang} /> : "—"}
+                  emphasis
+                />
+              )}
+              {status !== "pending_review" && activeSlip && amountDifferenceSatang !== 0 && (
+                <MoneyLadderRow
+                  label={amountDifferenceSatang < 0 ? "ยอดที่สมาชิกแจ้งขาด" : "ยอดที่สมาชิกแจ้งเกิน"}
+                  value={<MoneyAmount satang={Math.abs(amountDifferenceSatang)} />}
+                  tone="warning"
+                />
+              )}
+            </dl>
+
+            {activeSlip ? (
+              <section aria-labelledby="slip-facts-heading" className="min-w-0 border-t border-border pt-3">
+                <div className="flex items-start gap-2">
+                  <InfoIcon className="mt-0.5 size-4 shrink-0 text-subtle-foreground" aria-hidden />
+                  <div className="min-w-0">
+                    <h3 id="slip-facts-heading" className="font-heading text-body-sm font-semibold">ข้อมูลช่วยตรวจ (OCR)</h3>
+                    <p className="text-caption text-subtle-foreground">ใช้ประกอบการตรวจเท่านั้น</p>
+                  </div>
+                </div>
+                <dl className="mt-2 grid min-w-0 grid-cols-1 gap-x-4 gap-y-2 @2xl/page:grid-cols-2">
+                  <ReviewFact label="ผู้รับโอน (OCR)" value={activeSlip.ocrExtractedReceiverText ?? "—"} className="@2xl/page:col-span-2" />
+                  <ReviewFact label="วันเวลาจากสลิป (OCR)" value={activeSlip.ocrExtractedDateTime ? formatDateTime(activeSlip.ocrExtractedDateTime) : "—"} />
+                  <ReviewFact label="เลขอ้างอิง (OCR)" value={activeSlip.ocrExtractedReferenceId ?? "—"} />
+                  <ReviewFact label="หมายเหตุจากสมาชิก" value={activeSlip.memberNote || "—"} className="@2xl/page:col-span-2" />
+                </dl>
+              </section>
+            ) : (
+              <EmptyState title="ไม่มีข้อมูลให้ตรวจ" />
+            )}
+
+            {collection.status !== "cancelled" && (
+              <section aria-labelledby="payment-decision-heading" className="min-w-0 border-t border-border pt-3">
+                <h3 id="payment-decision-heading" className="sr-only">การตัดสินใจ</h3>
+                {status === "pending_review" && activeSlip && (
+                  <PaymentReviewActions
+                    key={String(activeSlip._id)}
+                    slipSubmissionId={String(activeSlip._id)}
+                    paymentId={String(payment._id)}
+                    cohortCode={cohortCode}
+                    netAmountDueSatang={payment.netAmountDueSatang}
+                    suggestedPaidAmountSatang={activeSlip.submittedPaidAmountSatang}
+                  />
+                )}
+                {status === "rejected" && payment.rejectionReason && (
+                  <Alert variant="destructive">
+                    <AlertDescription>เหตุผลที่ปฏิเสธ: {payment.rejectionReason}</AlertDescription>
+                  </Alert>
+                )}
+                {(status === "paid" || status === "rejected") && (
+                  <p className="text-body-sm text-subtle-foreground">
+                    ตรวจสอบโดย {reviewer?.name ?? "-"} เมื่อ {payment.reviewedAt ? formatDateTime(payment.reviewedAt) : "-"}
+                    {payment.adminReviewNote ? " · หมายเหตุ: " + payment.adminReviewNote : ""}
+                  </p>
+                )}
+                {status !== "pending_review" && status !== "paid" && status !== "rejected" && (
+                  <p className="text-body-sm text-subtle-foreground">ยังไม่มีการตัดสินใจที่ต้องดำเนินการสำหรับรายการนี้</p>
+                )}
+                {status === "pending_review" && !activeSlip && (
+                  <p className="text-body-sm text-subtle-foreground">ไม่พบสลิปล่าสุดที่ต้องตรวจสอบ</p>
+                )}
+              </section>
+            )}
+
+            {activeSlip && (
+              <details className="border-t border-border pt-2">
+                <summary className="min-h-11 cursor-pointer py-2 text-body-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring">
+                  อ่านข้อความ OCR เพิ่มเติม
+                </summary>
+                <p className="break-words whitespace-pre-wrap pb-2 text-body-sm text-subtle-foreground">
+                  {activeSlip.ocrRawText ? activeSlip.ocrRawText.slice(0, 300) : "ไม่มีข้อความที่อ่านได้"}
+                </p>
+              </details>
+            )}
+
+            {collection.status !== "cancelled" && (
+              <div className="border-t border-border pt-3">
+                <ManualResendButton paymentId={String(payment._id)} cohortCode={cohortCode} />
+              </div>
+            )}
+          </div>
+        </DataPanel>
       </div>
+
+      {slipHistory.length > 0 && (
+        <DataPanel title="ประวัติการส่งสลิป" count={slipHistory.length}>
+          <ul className="divide-y divide-border">
+            {slipHistory.map((slip) => (
+              <li key={String(slip._id)}>
+                <Link
+                  href={"/api/slips/" + slip._id + "/file"}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 text-body-sm hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring sm:px-6"
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="text-caption text-subtle-foreground">{formatDateTime(slip.createdAt)}</span>
+                    <ExternalLinkIcon className="size-3.5 shrink-0 text-subtle-foreground" aria-hidden />
+                  </span>
+                  <span className="shrink-0"><MoneyAmount satang={slip.submittedPaidAmountSatang} /></span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </DataPanel>
+      )}
     </AdminPage>
+  );
+}
+
+function ReviewFact({ label, value, className }: { label: string; value: ReactNode; className?: string }) {
+  return (
+    <div className={cn("min-w-0", className)}>
+      <dt className="text-caption text-subtle-foreground">{label}</dt>
+      <dd className="mt-1 break-words text-body-sm">{value}</dd>
+    </div>
   );
 }
 
@@ -262,16 +279,22 @@ function MoneyLadderRow({
   satang,
   value,
   tone = "neutral",
+  emphasis = false,
 }: {
-  label: string;
+  label: ReactNode;
   satang?: number;
   value?: ReactNode;
   tone?: "neutral" | "warning";
+  emphasis?: boolean;
 }) {
   return (
-    <div className="flex min-h-14 items-center justify-between gap-4 py-3">
-      <dt className="text-caption text-subtle-foreground">{label}</dt>
-      <dd className={cn("shrink-0 text-right font-money text-h4", tone === "warning" ? "text-warning-foreground" : "text-foreground")}>
+    <div className="flex min-h-10 items-center justify-between gap-4 py-1.5">
+      <dt className="min-w-0 text-caption text-subtle-foreground">{label}</dt>
+      <dd className={cn(
+        "shrink-0 text-right",
+        emphasis ? "text-body-lg font-medium" : "text-body-sm",
+        tone === "warning" ? "text-warning-foreground" : "text-foreground"
+      )}>
         {value ?? (satang != null ? <MoneyAmount satang={satang} /> : "—")}
       </dd>
     </div>

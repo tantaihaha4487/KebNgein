@@ -36,7 +36,7 @@ import {
   MAX_AMOUNT_SATANG,
   satangToBaht,
 } from "@/lib/validation/amount";
-import { CheckIcon, Loader2Icon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { CheckIcon, Loader2Icon, XIcon } from "lucide-react";
 
 function approvalAmountError(validity?: ValidityState): string {
   if (validity?.rangeOverflow) {
@@ -77,10 +77,9 @@ export function PaymentReviewActions({
   const rejectionReasonRef = useRef<HTMLTextAreaElement>(null);
 
   const enteredBaht = Number(paidAmountBaht);
-  const mismatchSatang =
-    isValidPositiveAmountBaht(enteredBaht)
-      ? bahtToSatang(enteredBaht) - netAmountDueSatang
-      : 0;
+  const amountToApproveSatang = isValidPositiveAmountBaht(enteredBaht)
+    ? bahtToSatang(enteredBaht)
+    : null;
 
   async function approve(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -150,15 +149,35 @@ export function PaymentReviewActions({
   }
 
   return (
-    <div className="flex gap-2">
+    <div className="flex min-w-0 flex-col gap-3">
+      <div aria-live="polite" className="rounded-md border border-border bg-muted/30 p-3">
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-body-sm font-medium">ยอดที่จะอนุมัติ</span>
+          {amountToApproveSatang != null ? <MoneyAmount satang={amountToApproveSatang} /> : <span>—</span>}
+        </div>
+        <p className="mt-1 text-caption text-subtle-foreground">
+          <ApprovalOutcomeMessage amountSatang={amountToApproveSatang} dueSatang={netAmountDueSatang} />
+        </p>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
       <Dialog open={approveOpen} onOpenChange={setApproveOpen}>
         <DialogTrigger render={<Button size="sm" />}>อนุมัติ</DialogTrigger>
-        <DialogContent>
+        <DialogContent initialFocus={amountRef}>
           <DialogHeader>
             <DialogTitle>อนุมัติการชำระเงิน</DialogTitle>
             <DialogDescription>
               ยอดที่ต้องจ่าย <MoneyAmount satang={netAmountDueSatang} />
             </DialogDescription>
+            <div id="approve-amount-outcome" aria-live="polite" className="rounded-md border border-border bg-muted/30 p-3 text-body-sm">
+              <div className="flex items-center justify-between gap-4">
+                <span className="font-medium">ยอดที่จะบันทึก</span>
+                {amountToApproveSatang != null ? <MoneyAmount satang={amountToApproveSatang} /> : <span>—</span>}
+              </div>
+              <p className="mt-1 text-caption text-subtle-foreground">
+                <ApprovalOutcomeMessage amountSatang={amountToApproveSatang} dueSatang={netAmountDueSatang} />
+              </p>
+            </div>
           </DialogHeader>
           <form onSubmit={approve}>
             <div className="flex flex-col gap-4">
@@ -181,24 +200,12 @@ export function PaymentReviewActions({
                   aria-invalid={Boolean(approvalError)}
                   aria-describedby={[
                     approvalError ? "approve-amount-error" : "",
-                    mismatchSatang !== 0 ? "approve-amount-mismatch" : "",
+                    "approve-amount-outcome",
                   ].filter(Boolean).join(" ") || undefined}
                   className="font-money"
                   required
                 />
                 {approvalError && <p id="approve-amount-error" role="alert" className="text-body-sm text-destructive">{approvalError}</p>}
-                {mismatchSatang !== 0 && (
-                  <p id="approve-amount-mismatch" className="flex items-start gap-1.5 rounded-md bg-warning/[0.12] px-3 py-2 text-caption text-warning-foreground">
-                    <TriangleAlertIcon className="mt-px size-3.5 shrink-0" aria-hidden />
-                    <span>
-                      {mismatchSatang > 0 ? (
-                        <>จ่ายเกิน <MoneyAmount satang={mismatchSatang} /> — ระบบจะบันทึกเป็นเครดิตให้สมาชิก</>
-                      ) : (
-                        <>จ่ายขาด <MoneyAmount satang={Math.abs(mismatchSatang)} /> — ระบบจะบันทึกเป็นยอดค้างของสมาชิก</>
-                      )}
-                    </span>
-                  </p>
-                )}
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="approve-note">หมายเหตุ (ถ้ามี)</Label>
@@ -260,6 +267,27 @@ export function PaymentReviewActions({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      </div>
     </div>
   );
+}
+
+function ApprovalOutcomeMessage({ amountSatang, dueSatang }: { amountSatang: number | null; dueSatang: number }) {
+  if (amountSatang == null) return <>กรอกยอดที่จ่ายจริงเพื่อดูผลที่จะบันทึก</>;
+  const differenceSatang = amountSatang - dueSatang;
+  if (differenceSatang < 0) {
+    return (
+      <>
+        ยอดนี้ต่ำกว่ายอดที่ต้องจ่าย <MoneyAmount satang={Math.abs(differenceSatang)} /> — หากยืนยัน จะเพิ่มยอดค้างส่วนตัว <MoneyAmount satang={Math.abs(differenceSatang)} />
+      </>
+    );
+  }
+  if (differenceSatang > 0) {
+    return (
+      <>
+        ยอดนี้สูงกว่ายอดที่ต้องจ่าย <MoneyAmount satang={differenceSatang} /> — หากยืนยัน จะเพิ่มเครดิตคงเหลือ <MoneyAmount satang={differenceSatang} />
+      </>
+    );
+  }
+  return <>ยอดตรงกับยอดที่ต้องจ่าย — เครดิตและยอดค้างไม่เปลี่ยน</>;
 }
