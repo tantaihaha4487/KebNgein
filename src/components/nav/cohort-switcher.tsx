@@ -56,7 +56,10 @@ export function CohortSwitcher({
           </span>
         )}
         <span className="hidden min-w-0 max-w-56 truncate text-body-sm font-medium sm:inline">
+          {/* The monogram shows the code visually; screen readers still need "รุ่น NN" first. */}
+          {currentCohort && <span className="sr-only">รุ่น {currentCohort.cohortCode} · </span>}
           {currentName}
+          {currentCohort?.status === "archived" && <span className="sr-only"> · เก็บถาวร</span>}
         </span>
         {currentCohort && <span className="sr-only sm:hidden">{currentLabel}</span>}
         {!currentCohort && <span className="text-body-sm font-medium sm:hidden">ทุกรุ่น</span>}
