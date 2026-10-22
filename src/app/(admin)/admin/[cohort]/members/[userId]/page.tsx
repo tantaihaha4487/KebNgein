@@ -19,6 +19,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { HistoryIcon } from "lucide-react";
 import { getSettings } from "@/lib/settings/get-settings";
 import { formatCohortLabel } from "@/lib/cohorts/label";
+import { formatBaht } from "@/lib/validation/amount";
 
 const ERROR_MESSAGES: Record<string, string> = {
   "invalid-amount": "กรุณากรอกจำนวนเงินที่ไม่เป็นศูนย์",
@@ -82,14 +83,18 @@ export default async function AdminMemberDetailPage({
       {success === "balance-recomputed" && <Alert role="status"><AlertDescription>คำนวณยอดคงเหลือจากประวัติเรียบร้อยแล้ว</AlertDescription></Alert>}
 
       <Card variant="elevated" className="gap-4">
-        <CardHeader>
-          <CardTitle className="text-h4">ยอดคงเหลือปัจจุบัน</CardTitle>
+        <CardHeader className="gap-3">
+          <CardTitle className="text-display">
+            {user.balanceSatang < 0 ? (
+              <>ยอดค้างส่วนตัว <span className="font-money">{formatBaht(Math.abs(user.balanceSatang))}</span> <span className="text-h4">บาท</span></>
+            ) : user.balanceSatang > 0 ? (
+              <>เครดิตคงเหลือ <span className="font-money">{formatBaht(user.balanceSatang)}</span> <span className="text-h4">บาท</span></>
+            ) : (
+              <span className="text-h3">ไม่มีเครดิตหรือยอดค้าง</span>
+            )}
+          </CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col gap-5 @2xl/page:flex-row @2xl/page:items-end @2xl/page:justify-between">
-          <div className="flex flex-col gap-1">
-            <MoneyAmount satang={user.balanceSatang} className="text-display" numberClassName="font-money text-display" />
-            <p className="text-caption text-subtle-foreground">ค่าบวกคือเครดิต · ค่าลบคือยอดค้าง</p>
-          </div>
+        <CardContent className="flex flex-col gap-4 @2xl/page:flex-row @2xl/page:items-end @2xl/page:justify-between">
           <div className="flex flex-wrap gap-2">
             <AdjustBalanceDialog userId={String(user._id)} userName={user.name} cohortCode={cohortCode} />
             <RecomputeBalanceDialog userId={String(user._id)} userName={user.name} cohortCode={cohortCode} />
