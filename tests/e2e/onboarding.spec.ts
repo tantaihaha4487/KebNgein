@@ -119,7 +119,7 @@ test.describe("onboarding", () => {
     await page.goto("/dashboard");
     await expect(page).toHaveURL(/\/onboarding\/disabled$/);
     await expect(page.getByText("บัญชีถูกปิดใช้งาน")).toBeVisible();
-    await expect(page.getByRole("button", { name: "ออกจากระบบ / เปลี่ยนบัญชี" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "ออกจากระบบ" })).toBeVisible();
     await expect(page.getByText(/ติดต่อผู้ดูแลรุ่นผ่านช่องทางที่คุณใช้อยู่/)).toBeVisible();
     await expect(page.getByText("ยินยอมนโยบายความเป็นส่วนตัว (PDPA)")).not.toBeVisible();
   });

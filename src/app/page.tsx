@@ -21,7 +21,7 @@ export default async function LandingPage() {
     <main className="flex flex-1 flex-col items-center justify-center gap-8 px-4 py-12">
       <FadeIn>
         <div className="flex flex-col items-center gap-3 text-center">
-          <div className="flex size-16 items-center justify-center rounded-xl bg-primary font-heading text-3xl font-bold text-primary-foreground shadow-md">
+          <div className="flex size-16 items-center justify-center rounded-xl bg-primary-soft font-heading text-3xl font-bold text-primary-soft-foreground">
             ฿
           </div>
           <h1 className="font-heading text-h1 text-foreground">KebNgein เก็บเงิน</h1>

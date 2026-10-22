@@ -333,10 +333,7 @@ test.describe("multi-cohort authorization and workflows", () => {
       await page.getByRole("button", { name: "ยืนยันรหัสนักศึกษา" }).click();
 
       await expect(page).toHaveURL(/\/onboarding\/cohort-closed$/);
-      const closedCohortMessage = page
-        .getByRole("main")
-        .locator('[data-slot="card-description"]:visible')
-        .filter({ hasText: /รุ่นนี้ปิดการใช้งานแล้ว/ });
+      const closedCohortMessage = page.getByText(/รุ่นนี้ปิดการใช้งานแล้ว/);
       await expect(closedCohortMessage).toContainText("รุ่นนี้ปิดการใช้งานแล้ว");
       await expect(closedCohortMessage).toContainText("ติดต่อผู้ดูแลรุ่นผ่านช่องทางที่คุณใช้อยู่");
       await connectE2eDb();

@@ -44,7 +44,7 @@ export default async function MemberBalancePage() {
             กลับแดชบอร์ด
           </Link>
           <div className="flex items-start gap-3">
-            <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-md bg-secondary text-primary">
+              <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-md bg-primary-soft text-primary-soft-foreground">
               <WalletCardsIcon className="size-5" aria-hidden />
             </span>
             <div className="flex min-w-0 flex-col gap-1">
