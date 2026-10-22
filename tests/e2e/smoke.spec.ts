@@ -98,7 +98,7 @@ test.describe("smoke", () => {
         const paymentLink = page.getByRole("link", { name: new RegExp(collectionTitle) });
         await expect(paymentLink).toContainText("จ่ายเงิน");
         await expect(page.getByText("ยอดค้างยกมา", { exact: true })).toBeVisible();
-        await expect(page.getByText("จะบวกเข้ารายการถัดไป", { exact: true })).toBeVisible();
+        await expect(page.getByText("ยังไม่รวมในยอดค้างข้างบน จะบวกเข้ารายการถัดไป", { exact: true })).toBeVisible();
         await paymentLink.click();
         await expect(page.getByRole("heading", { name: collectionTitle })).toBeVisible({ timeout: 30_000 });
         const projectViewport = page.viewportSize();

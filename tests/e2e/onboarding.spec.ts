@@ -4,7 +4,8 @@ import { loginAs } from "./helpers/login";
 import { expectCenteredOnboardingPanel } from "./helpers/onboarding-layout";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { deleteMockUser } from "./helpers/billing";
-import { ensureTestCohortForStudentId, randomTestStudentId } from "./helpers/db";
+import { connectE2eDb, ensureTestCohortForStudentId, randomTestStudentId } from "./helpers/db";
+import { AppSettingsModel, APP_SETTINGS_ID } from "@/lib/db/models";
 
 function randomStudentId(): string {
   return randomTestStudentId();
@@ -46,6 +47,9 @@ test.describe("onboarding", () => {
     const signOutButton = page.getByRole("button", { name: "ออกจากระบบ" });
     await expect(consentCheckbox).toBeInViewport();
     await expect(continueButton).toBeInViewport();
+    // Continue stays disabled, with the reason beside it, until consent is ticked.
+    await expect(continueButton).toBeDisabled();
+    await expect(continueButton).toHaveAccessibleDescription("ติ๊กยินยอมด้านบนก่อน จึงจะกดต่อได้");
 
     // The full legal text sits behind a native disclosure that expands inline, so it
     // never clips inside a nested scroll box.
@@ -74,6 +78,8 @@ test.describe("onboarding", () => {
     expect(Math.round(checkboxBox?.height ?? 0)).toBe(expectedCheckboxSize);
 
     await consentCheckbox.check();
+    await expect(continueButton).toBeEnabled();
+    await expect(page.getByText("ติ๊กยินยอมด้านบนก่อน จึงจะกดต่อได้")).toHaveCount(0);
     await page.getByRole("button", { name: "ยินยอมและดำเนินการต่อ" }).click();
     await expect(page).toHaveURL(/\/onboarding\/student-id$/);
     await expect(page.getByText("กรอกรหัสนักศึกษา", { exact: true }).filter({ visible: true })).toBeVisible();
@@ -132,6 +138,26 @@ test.describe("onboarding", () => {
     await expect(page.getByRole("button", { name: "ออกจากระบบ" })).toBeVisible();
     await expect(page.getByText("ติดต่อแอดมินรุ่น หรือเปลี่ยนบัญชี Google", { exact: true })).toBeVisible();
     await expect(page.getByText("ยินยอมนโยบายความเป็นส่วนตัว (PDPA)")).not.toBeVisible();
+  });
+
+  test("a blocked account gets the system admin contact as its next step", async ({ page, context }) => {
+    await connectE2eDb();
+    const contactUrl = "https://line.me/ti/g2/kebngein-e2e";
+    const before = await AppSettingsModel.findById(APP_SETTINGS_ID, { supportContact: 1 }).lean();
+    await AppSettingsModel.updateOne({ _id: APP_SETTINGS_ID }, { $set: { supportContact: contactUrl } }, { upsert: true });
+    const email = `e2e-disabled-contact-${randomUUID()}@ubu.ac.th`;
+    try {
+      await loginAs(context, { email, name: "E2E Disabled Contact", status: "disabled" });
+      await page.goto("/onboarding/disabled");
+      const contactLink = page.getByRole("link", { name: /ติดต่อแอดมิน/ });
+      await expect(contactLink).toHaveAttribute("href", contactUrl);
+      await expect(contactLink).toHaveAttribute("target", "_blank");
+      await expect(contactLink).toHaveAttribute("rel", /noopener/);
+      await expect(page.getByText(contactUrl, { exact: true })).toBeVisible();
+    } finally {
+      await AppSettingsModel.updateOne({ _id: APP_SETTINGS_ID }, { $set: { supportContact: before?.supportContact ?? "" } });
+      await deleteMockUser(email);
+    }
   });
 
   test("student ID matching an available Student Record links and activates the member", async ({

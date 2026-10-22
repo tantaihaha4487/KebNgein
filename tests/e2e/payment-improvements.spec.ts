@@ -274,7 +274,7 @@ test.describe("payment workflow improvements", () => {
         await expect(page.getByText("จาก 1 รายการ", { exact: true })).toBeVisible();
         await expect(page.getByText("ยอดเงินส่วนตัวของคุณ", { exact: true })).toBeVisible();
         await expect(page.getByText("ยอดค้างยกมา", { exact: true })).toBeVisible();
-        const carriedDebtExplanation = page.getByText("จะบวกเข้ารายการถัดไป", { exact: true });
+        const carriedDebtExplanation = page.getByText("ยังไม่รวมในยอดค้างข้างบน จะบวกเข้ารายการถัดไป", { exact: true });
         await expect(carriedDebtExplanation).toBeVisible();
         await expect(page.getByRole("heading", { name: "เงินกองกลาง" })).toBeVisible();
         await expect(page.getByText(/฿\s*80\.00/).first()).toBeVisible();
@@ -317,7 +317,7 @@ test.describe("payment workflow improvements", () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto("/dashboard", { waitUntil: "commit" });
       await expect(page.getByText("เครดิตคงเหลือ", { exact: true })).toBeVisible();
-      const creditExplanation = page.getByText("ใช้เครดิตได้ตอนจ่ายแต่ละรายการ", { exact: true });
+      const creditExplanation = page.getByText("ยังไม่หักจากยอดค้างข้างบน ใช้เครดิตได้ตอนจ่ายแต่ละรายการ", { exact: true });
       await expect(creditExplanation).toBeVisible();
       await UserModel.updateOne({ _id: member!._id }, { $set: { balanceSatang: -15000 } });
 

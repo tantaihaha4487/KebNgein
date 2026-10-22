@@ -132,7 +132,7 @@ export default async function MemberDashboardPage() {
                 </p>
               </div>
 
-              <BalanceSummary balanceSatang={balanceSatang} />
+              <BalanceSummary balanceSatang={balanceSatang} belowOwedTotal />
 
               <section className="flex flex-col gap-3" aria-labelledby="actionable-payments-heading">
                 <div className="flex flex-col gap-1">
@@ -330,16 +330,23 @@ export default async function MemberDashboardPage() {
 
 function BalanceSummary({
   balanceSatang,
+  belowOwedTotal = false,
 }: {
   balanceSatang: number;
+  /** Rendered under the "ยอดค้าง" total, so say plainly that it is not part of it. */
+  belowOwedTotal?: boolean;
 }) {
   const isDebt = balanceSatang < 0;
   const hasCredit = balanceSatang > 0;
   const label = isDebt ? "ยอดค้างยกมา" : hasCredit ? "เครดิตคงเหลือ" : "ยอดคงเหลือ";
   const explanation = isDebt
-    ? "จะบวกเข้ารายการถัดไป"
+    ? belowOwedTotal
+      ? "ยังไม่รวมในยอดค้างข้างบน จะบวกเข้ารายการถัดไป"
+      : "จะบวกเข้ารายการถัดไป"
     : hasCredit
-      ? "ใช้เครดิตได้ตอนจ่ายแต่ละรายการ"
+      ? belowOwedTotal
+        ? "ยังไม่หักจากยอดค้างข้างบน ใช้เครดิตได้ตอนจ่ายแต่ละรายการ"
+        : "ใช้เครดิตได้ตอนจ่ายแต่ละรายการ"
       : "ตอนนี้ไม่มีเครดิตหรือยอดค้างคงเหลือ";
 
   return (
