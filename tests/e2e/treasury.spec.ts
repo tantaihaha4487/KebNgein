@@ -57,13 +57,13 @@ async function readCard(page: Page, title: string): Promise<number> {
  */
 async function expectSummaryIsSelfConsistent(page: Page) {
   const [newIncome, totalExpense, central] = [
-    await readCard(page, "รายรับไม่รวมยอดยกมา"),
+    await readCard(page, "รายรับใหม่"),
     await readCard(page, "รายจ่ายทั้งหมด"),
     await readCard(page, "ยอดคงเหลือสุทธิ"),
   ];
   const centralCard = page.getByRole("heading", { name: "ยอดคงเหลือสุทธิ", exact: true }).locator("xpath=ancestor::div[@data-slot='card'][1]");
   const formula = await centralCard.locator("[data-slot='card-description']").innerText();
-  expect(formula).toContain("รายรับไม่รวมยอดยกมา");
+  expect(formula).toContain("รายรับใหม่");
   expect(formula).toContain("− รายจ่าย");
   const openingBalance = parseBaht(formula, "ยอดยกมา");
 

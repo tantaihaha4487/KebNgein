@@ -24,7 +24,7 @@ import { formatBahtTick, formatThaiMonth, useChartAnimation } from "./chart-util
 
 const chartConfig = {
   balance: { label: "ยอดคงเหลือ", color: "var(--chart-1)" },
-  income: { label: "รายรับไม่รวมยอดยกมา", color: "var(--success)" },
+  income: { label: "รายรับใหม่", color: "var(--success)" },
   expense: { label: "รายจ่าย", color: "var(--destructive)" },
 };
 
@@ -130,7 +130,7 @@ export function TreasuryTrendChart({ points, showDescription = true }: { points:
                 className="py-8"
               />
             ) : (
-              <ChartFigure label={"รายรับไม่รวมยอดยกมาและรายจ่าย " + points.length + " เดือน"}>
+              <ChartFigure label={"รายรับใหม่และรายจ่าย " + points.length + " เดือน"}>
                 <ChartContainer config={chartConfig} className="h-64 w-full aspect-auto">
                   <BarChart data={points} margin={{ left: 8, right: 12, top: 8, bottom: 0 }}>
                     <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -190,8 +190,8 @@ export function TreasuryTrendChart({ points, showDescription = true }: { points:
           </TabsContent>
         </Tabs>
         <ChartDataTable
-          caption="ยอดเงินกองกลางแยกตามเดือน (ยอดคงเหลือรวมยอดยกมา; รายรับไม่รวมยอดยกมา)"
-          headers={["เดือน", "ยอดคงเหลือ", "รายรับไม่รวมยอดยกมา", "รายจ่าย"]}
+          caption="ยอดเงินกองกลางแยกตามเดือน (ยอดคงเหลือรวมยอดยกมา; รายรับใหม่)"
+          headers={["เดือน", "ยอดคงเหลือ", "รายรับใหม่", "รายจ่าย"]}
           rows={tableRows}
         />
       </CardContent>

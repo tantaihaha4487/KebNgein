@@ -121,18 +121,18 @@ export default async function MemberDashboardPage() {
 
       <FadeIn delay={0.2}>
         <Card variant="elevated" className="gap-3 border-primary/20" aria-labelledby="member-fund-heading">
-          <CardHeader className="flex flex-row items-center justify-between gap-3 px-4 py-4 sm:px-6">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary-soft text-primary-soft-foreground">
                 <LandmarkIcon className="size-5" aria-hidden />
               </span>
               <CardTitle id="member-fund-heading" className="text-h4 sm:text-h3">
-                {formatMemberFundLabel()} <span className="text-subtle-foreground">· รุ่น {cohort.cohortCode}</span>
+                {formatMemberFundLabel()} <span className="whitespace-nowrap text-subtle-foreground">· รุ่น {cohort.cohortCode}</span>
               </CardTitle>
             </div>
             <Link
               href="/balance"
-              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-md bg-primary px-3 text-caption font-medium text-primary-foreground outline-none transition-colors hover:bg-primary-hover focus-visible:ring-3 focus-visible:ring-ring sm:px-4 sm:text-body-sm"
+              className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1 rounded-md bg-primary px-3 sm:w-auto text-caption font-medium text-primary-foreground outline-none transition-colors hover:bg-primary-hover focus-visible:ring-3 focus-visible:ring-ring sm:px-4 sm:text-body-sm"
             >
               ดูรายการกองกลาง
               <ChevronRightIcon className="size-4" aria-hidden />
@@ -155,7 +155,7 @@ export default async function MemberDashboardPage() {
                 <dd><MoneyAmount satang={treasurySummary.openingBalanceSatang} className="text-caption font-medium sm:text-body-sm" /></dd>
               </div>
               <div className="flex min-w-0 flex-col gap-1">
-                <dt className="text-caption text-subtle-foreground">รายรับไม่รวมยอดยกมา</dt>
+                <dt className="text-caption text-subtle-foreground">รายรับใหม่</dt>
                 <dd><MoneyAmount satang={newIncomeSatang} className="text-caption font-medium sm:text-body-sm" /></dd>
               </div>
               <div className="flex min-w-0 flex-col gap-1">

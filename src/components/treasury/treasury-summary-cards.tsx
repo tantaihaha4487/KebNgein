@@ -25,7 +25,7 @@ export function TreasurySummaryCards({ summary }: { summary: TreasurySummary }) 
               <div className="flex min-w-0 flex-col gap-1">
                 <CardTitle>ยอดคงเหลือสุทธิ</CardTitle>
                 <CardDescription>
-                  ยอดยกมา {formatBahtWithUnit(summary.openingBalanceSatang)} + รายรับไม่รวมยอดยกมา {formatBahtWithUnit(incomeExcludingOpeningSatang)} − รายจ่าย {formatBahtWithUnit(summary.totalExpenseSatang)}
+                  ยอดยกมา {formatBahtWithUnit(summary.openingBalanceSatang)} + รายรับใหม่ {formatBahtWithUnit(incomeExcludingOpeningSatang)} − รายจ่าย {formatBahtWithUnit(summary.totalExpenseSatang)}
                 </CardDescription>
               </div>
             </div>
@@ -45,8 +45,8 @@ export function TreasurySummaryCards({ summary }: { summary: TreasurySummary }) 
 
         <div className="grid gap-4 @4xl/page:grid-cols-1 sm:grid-cols-2">
           <SummaryCard
-            title="รายรับไม่รวมยอดยกมา"
-            description="เงินที่รับจากสมาชิกและรายรับที่บันทึกเอง"
+            title="รายรับใหม่"
+            description="เงินจากสมาชิกและรายรับที่บันทึกเอง ไม่รวมยอดยกมา"
             amountSatang={incomeExcludingOpeningSatang}
             icon={ArrowUpRightIcon}
             tone="success"
