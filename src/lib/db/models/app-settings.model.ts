@@ -15,6 +15,8 @@ const appSettingsSchema = new Schema(
     automaticCyclesEnabled: { type: Boolean, default: true },
     timezone: { type: String, default: TIMEZONE },
     appDisplayName: { type: String, default: "KebNgein" },
+    // Shown to people who cannot get in (closed cohort, disabled account); empty hides it.
+    supportContact: { type: String, default: "" },
     updatedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
   },
   { timestamps: true, _id: false }

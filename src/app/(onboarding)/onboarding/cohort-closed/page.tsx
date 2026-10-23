@@ -3,6 +3,9 @@ import { ACTIVE_HOME_REDIRECT } from "@/lib/auth/home-path";
 import { auth } from "@/auth";
 import { OnboardingPanel } from "@/components/onboarding/onboarding-panel";
 import { BanIcon } from "lucide-react";
+import { SupportContactAction } from "@/components/onboarding/support-contact-action";
+import { getSettings } from "@/lib/settings/get-settings";
+import { parseSupportContact } from "@/lib/settings/support-contact";
 import { getCohortClosedPageDecision } from "@/components/onboarding/cohort-closed-guard";
 
 export default async function CohortClosedPage() {
@@ -11,6 +14,8 @@ export default async function CohortClosedPage() {
 
   if (decision === "sign-in") redirect("/");
   if (decision === "active-home") redirect(ACTIVE_HOME_REDIRECT);
+
+  const contact = parseSupportContact((await getSettings()).supportContact);
 
   return (
     <OnboardingPanel accountLabel={session?.user?.email ?? session?.user?.name ?? "บัญชี Google"}>
@@ -27,6 +32,7 @@ export default async function CohortClosedPage() {
             หากข้อมูลคลาดเคลื่อน ติดต่อแอดมินรุ่น
           </p>
         </div>
+        <SupportContactAction contact={contact} />
       </div>
     </OnboardingPanel>
   );

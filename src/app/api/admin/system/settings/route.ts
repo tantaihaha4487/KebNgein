@@ -5,6 +5,7 @@ import { dbConnect } from "@/lib/db/connect";
 import { AppSettingsModel, APP_SETTINGS_ID } from "@/lib/db/models";
 import { getSettings } from "@/lib/settings/get-settings";
 import { writeAuditLog } from "@/lib/audit/log";
+import { validateSupportContact } from "@/lib/settings/support-contact";
 import { authorizeSystemSuperAdmin } from "../route-helpers";
 
 export async function GET(request: Request) {
@@ -18,6 +19,7 @@ export async function GET(request: Request) {
     ocrEnabled: settings.ocrEnabled,
     automaticCyclesEnabled: settings.automaticCyclesEnabled,
     appDisplayName: settings.appDisplayName,
+    supportContact: settings.supportContact ?? "",
   });
 }
 
@@ -31,7 +33,8 @@ export async function PATCH(request: Request) {
   const body = bodyRead.value as Record<string, unknown>;
   const booleans = ["emailSendingEnabled", "ocrEnabled", "automaticCyclesEnabled"] as const;
   if (booleans.some((key) => body[key] !== undefined && typeof body[key] !== "boolean") ||
-      (body.appDisplayName !== undefined && typeof body.appDisplayName !== "string")) {
+      (body.appDisplayName !== undefined && typeof body.appDisplayName !== "string") ||
+      (body.supportContact !== undefined && typeof body.supportContact !== "string")) {
     return NextResponse.json({ error: "ข้อมูลการตั้งค่าไม่ถูกต้อง" }, { status: 400 });
   }
   const updates: Record<string, unknown> = {};
@@ -40,6 +43,11 @@ export async function PATCH(request: Request) {
     const name = body.appDisplayName.trim();
     if (!name || name.length > 60) return NextResponse.json({ error: "ชื่อแอปต้องมี 1–60 ตัวอักษร" }, { status: 400 });
     updates.appDisplayName = name;
+  }
+  if (typeof body.supportContact === "string") {
+    const contactError = validateSupportContact(body.supportContact);
+    if (contactError) return NextResponse.json({ error: contactError }, { status: 400 });
+    updates.supportContact = body.supportContact.trim();
   }
   if (Object.keys(updates).length === 0) return NextResponse.json({ error: "ไม่มีการตั้งค่าที่ต้องการบันทึก" }, { status: 400 });
   await dbConnect();

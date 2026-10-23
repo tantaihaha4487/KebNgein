@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
@@ -31,16 +33,17 @@ function parseBaht(text: string, label: string): number {
   return Number(`${match[1] === "-" ? "-" : ""}${match[2].replace(/,/g, "")}`);
 }
 
-/** Reads one summary card by its description text, which is unique per card. */
-async function readCard(page: Page, description: string): Promise<number> {
-  const card = page.getByText(description).locator("xpath=ancestor::div[@data-slot='card'][1]");
+/** Reads a summary card's figure by its visible title. */
+async function readCard(page: Page, title: string): Promise<number> {
+  const card = page.getByRole("heading", { name: title, exact: true }).locator("xpath=ancestor::div[@data-slot='card'][1]");
   await expect(card).toBeVisible();
+  const amount = card.locator("[data-slot='card-content']");
 
   // `AnimatedNumber` counts the hero figure up from zero on mount, so a single read can catch a
   // frame mid-count. Poll until two consecutive reads agree rather than hard-coding its duration.
-  let previous = parseBaht(await card.innerText(), description);
+  let previous = parseBaht(await amount.innerText(), title);
   await expect(async () => {
-    const next = parseBaht(await card.innerText(), description);
+    const next = parseBaht(await amount.innerText(), title);
     const stable = next === previous;
     previous = next;
     expect(stable, "figure is still animating").toBe(true);
@@ -53,13 +56,18 @@ async function readCard(page: Page, description: string): Promise<number> {
  * writer cannot make it disagree with itself.
  */
 async function expectSummaryIsSelfConsistent(page: Page) {
-  const [totalIncome, totalExpense, central] = [
-    await readCard(page, "รวมยอดยกมา เงินที่จ่ายจริง และรายรับที่บันทึกเอง"),
-    await readCard(page, "รวมเฉพาะรายจ่ายที่นับรวมในยอดปัจจุบัน"),
-    await readCard(page, "ยอดยกมา + รายรับ − รายจ่าย"),
+  const [newIncome, totalExpense, central] = [
+    await readCard(page, "รายรับใหม่"),
+    await readCard(page, "รายจ่ายทั้งหมด"),
+    await readCard(page, "ยอดคงเหลือสุทธิ"),
   ];
+  const centralCard = page.getByRole("heading", { name: "ยอดคงเหลือสุทธิ", exact: true }).locator("xpath=ancestor::div[@data-slot='card'][1]");
+  const formula = await centralCard.locator("[data-slot='card-description']").innerText();
+  expect(formula).toContain("รายรับใหม่");
+  expect(formula).toContain("− รายจ่าย");
+  const openingBalance = parseBaht(formula, "ยอดยกมา");
 
-  expect(central).toBeCloseTo(totalIncome - totalExpense, 2);
+  expect(central).toBeCloseTo(openingBalance + newIncome - totalExpense, 2);
 }
 
 async function deleteEntryByTitle(title: string) {
@@ -103,6 +111,27 @@ async function addExpense(
   await expect(dialog).toBeHidden();
 }
 
+async function captureC10Screenshot(page: Page, filename: string) {
+  const screenshotDir = path.resolve(
+    __dirname,
+    "../../artifacts/c10/member",
+    process.env.C10_SCREENSHOT_STAGE ?? "after",
+  );
+  fs.mkdirSync(screenshotDir, { recursive: true });
+  // Capture the settled page without transient toast/dev overlays.
+  await page.evaluate(() => {
+    document.querySelectorAll("nextjs-portal, [data-sonner-toast]").forEach((element) => element.remove());
+  });
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  });
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: path.join(screenshotDir, filename), fullPage: false, animations: "disabled" });
+}
+
 test.describe("central fund (เงินกองกลาง)", () => {
   test("an admin records an expense with a bill, and it lands on the fund page", async ({
     page,
@@ -142,6 +171,21 @@ test.describe("central fund (เงินกองกลาง)", () => {
       expect(receipt.headers()["content-type"]).toContain("image/png");
 
       await expectSummaryIsSelfConsistent(page);
+      for (const { width, height } of [
+        { width: 390, height: 844 },
+        { width: 820, height: 1180 },
+        { width: 1440, height: 900 },
+        { width: 1440, height: 1000 },
+      ]) {
+        await page.setViewportSize({ width, height });
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+        );
+        expect(overflow).toBeLessThanOrEqual(1);
+        if (test.info().project.name === "desktop-chromium") {
+          await captureC10Screenshot(page, `admin-balance-${width}x${height}.png`);
+        }
+      }
     } finally {
       await deleteEntryByTitle(title);
     }
@@ -244,6 +288,10 @@ test.describe("central fund (เงินกองกลาง)", () => {
       const memberRow = treasuryEntry(memberPage, title);
       await expect(memberRow).toBeVisible();
       await expect(memberRow).toContainText("123.45");
+      await memberPage.setViewportSize({ width: 1440, height: 1000 });
+      if (test.info().project.name === "desktop-chromium") {
+        await captureC10Screenshot(memberPage, "member-balance-entry-1440x1000.png");
+      }
 
       // Full transparency was a deliberate product decision — members can open the bill image.
       const receiptUrl = await memberRow.getByRole("link", { name: "ดูใบเสร็จ" }).getAttribute("href");
@@ -273,13 +321,24 @@ test.describe("central fund (เงินกองกลาง)", () => {
       status: "active",
       cohortCode,
     });
-    await page.goto("/balance");
-    await expect(page.getByRole("heading", { name: "เงินกองกลาง", level: 1 })).toBeVisible();
+    for (const { width, height } of [
+      { width: 390, height: 844 },
+      { width: 820, height: 1180 },
+      { width: 1440, height: 900 },
+      { width: 1440, height: 1000 },
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.goto("/balance");
+      await expect(page.getByRole("heading", { name: "เงินกองกลาง", level: 1 })).toBeVisible();
 
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
-    );
-    expect(overflow).toBeLessThanOrEqual(1);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+      );
+      expect(overflow).toBeLessThanOrEqual(1);
+      if (test.info().project.name === "desktop-chromium") {
+        await captureC10Screenshot(page, `member-balance-${width}x${height}.png`);
+      }
+    }
   });
 
   test("a non-admin member cannot create a treasury entry through the API", async ({ context }) => {

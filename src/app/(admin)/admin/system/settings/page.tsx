@@ -20,6 +20,6 @@ export default async function SystemSettingsPage() {
         <Button nativeButton={false} variant="outline" render={<Link href="/admin/system/academic-year" />}><ArrowRightIcon aria-hidden />จัดการปีการศึกษา</Button>
       </div>
     </DataPanel>
-    <SystemSettingsForm initial={{ emailSendingEnabled: settings.emailSendingEnabled, ocrEnabled: settings.ocrEnabled, automaticCyclesEnabled: settings.automaticCyclesEnabled, appDisplayName: settings.appDisplayName ?? "KebNgein" }} />
+    <SystemSettingsForm initial={{ emailSendingEnabled: settings.emailSendingEnabled, ocrEnabled: settings.ocrEnabled, automaticCyclesEnabled: settings.automaticCyclesEnabled, appDisplayName: settings.appDisplayName ?? "KebNgein", supportContact: settings.supportContact ?? "" }} />
   </AdminPage>;
 }

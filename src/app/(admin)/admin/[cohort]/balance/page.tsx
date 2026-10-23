@@ -70,7 +70,7 @@ export default async function AdminBalancePage({ params }: { params: Promise<{ c
         <DataPanel
           title="รายการกองกลาง"
           count={rows.length}
-          description="รายการที่ยกเลิกแล้วจะแสดงไว้เพื่อความโปร่งใส แต่ไม่รวมในยอดรวม"
+          description="รายการที่ยกเลิกแล้วจะแสดงไว้เพื่อความโปร่งใส แต่ไม่รวมในยอดคงเหลือ"
         >
           <TreasuryEntryTable entries={rows} canManage cohortCode={cohortCode} />
         </DataPanel>

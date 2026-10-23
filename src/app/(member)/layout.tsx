@@ -14,8 +14,8 @@ export default async function MemberLayout({ children }: { children: React.React
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <TopNav title="KebNgein" user={user} navLabel="เมนูสมาชิก" navItems={[
-        { href: "/dashboard", label: "รายการของฉัน", activePathPrefixes: ["/payments"] },
         { href: "/balance", label: "เงินกองกลาง" },
+        { href: "/dashboard", label: "รายการของฉัน", activePathPrefixes: ["/payments"] },
       ]} />
       <PageTransition className="scroll-mt-32">{children}</PageTransition>
       {/* useSearchParams needs a Suspense boundary to keep the layout statically shaped. */}

@@ -3,6 +3,9 @@ import { ACTIVE_HOME_REDIRECT } from "@/lib/auth/home-path";
 import { auth } from "@/auth";
 import { OnboardingPanel } from "@/components/onboarding/onboarding-panel";
 import { BanIcon } from "lucide-react";
+import { SupportContactAction } from "@/components/onboarding/support-contact-action";
+import { getSettings } from "@/lib/settings/get-settings";
+import { parseSupportContact } from "@/lib/settings/support-contact";
 
 export default async function OnboardingDisabledPage() {
   const session = await auth();
@@ -13,6 +16,8 @@ export default async function OnboardingDisabledPage() {
   if (status === "onboarding") redirect("/onboarding");
   if (status === "pending") redirect("/onboarding/pending");
   if (status === "rejected") redirect("/onboarding/rejected");
+
+  const contact = parseSupportContact((await getSettings()).supportContact);
 
   return (
     <OnboardingPanel accountLabel={session.user.email ?? session.user.name ?? "บัญชี Google"}>
@@ -29,6 +34,7 @@ export default async function OnboardingDisabledPage() {
             ติดต่อแอดมินรุ่น หรือเปลี่ยนบัญชี Google
           </p>
         </div>
+        <SupportContactAction contact={contact} />
       </div>
     </OnboardingPanel>
   );

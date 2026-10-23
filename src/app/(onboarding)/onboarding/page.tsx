@@ -1,11 +1,10 @@
 import { redirect } from "next/navigation";
 import { ACTIVE_HOME_REDIRECT } from "@/lib/auth/home-path";
 import { auth } from "@/auth";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { getOnboardingUserFields } from "@/lib/onboarding/get-onboarding-user";
 import { OnboardingPanel } from "@/components/onboarding/onboarding-panel";
 import { PDPA_CONSENT_TEXT_TH } from "@/lib/constants";
+import { PdpaConsentForm } from "@/components/onboarding/pdpa-consent-form";
 
 export default async function PdpaConsentPage() {
   const session = await auth();
@@ -51,15 +50,7 @@ export default async function PdpaConsentPage() {
           <p className="whitespace-pre-line">{PDPA_CONSENT_TEXT_TH}</p>
         </div>
       </details>
-      <form action="/api/onboarding/pdpa" method="POST" className="flex flex-col gap-4">
-        <label htmlFor="pdpa-consent" className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md p-1 text-body-sm">
-          <Checkbox id="pdpa-consent" name="consent" required className="mt-0.5" />
-          <span>ฉันรับทราบและยินยอมให้ระบบจัดเก็บและใช้ข้อมูลตามที่ระบุข้างต้น</span>
-        </label>
-        <Button type="submit" className="w-full" size="lg">
-          ยินยอมและดำเนินการต่อ
-        </Button>
-      </form>
+      <PdpaConsentForm />
     </OnboardingPanel>
   );
 }

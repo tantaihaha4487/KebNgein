@@ -24,7 +24,7 @@ import { formatBahtTick, formatThaiMonth, useChartAnimation } from "./chart-util
 
 const chartConfig = {
   balance: { label: "ยอดคงเหลือ", color: "var(--chart-1)" },
-  income: { label: "รายรับ", color: "var(--success)" },
+  income: { label: "รายรับใหม่", color: "var(--success)" },
   expense: { label: "รายจ่าย", color: "var(--destructive)" },
 };
 
@@ -42,7 +42,7 @@ export function TreasuryTrendChart({ points, showDescription = true }: { points:
     <Card className="min-w-0">
       <CardHeader>
         <CardTitle>แนวโน้มเงินกองกลาง</CardTitle>
-        {showDescription && <CardDescription>ยอดคงเหลือ รายรับ และรายจ่ายในแต่ละเดือน</CardDescription>}
+        {showDescription && <CardDescription>ยอดคงเหลือรวมยอดยกมา พร้อมรายรับใหม่และรายจ่ายรายเดือน</CardDescription>}
       </CardHeader>
       <CardContent className="grid gap-4">
         <Tabs defaultValue="balance">
@@ -51,7 +51,7 @@ export function TreasuryTrendChart({ points, showDescription = true }: { points:
               ยอดคงเหลือ
             </TabsTrigger>
             <TabsTrigger value="flows" className="min-h-11 text-caption sm:text-body-sm">
-              รายรับ-รายจ่าย
+              รายรับใหม่-รายจ่าย
             </TabsTrigger>
           </TabsList>
           <TabsContent value="balance" className="mt-3">
@@ -130,7 +130,7 @@ export function TreasuryTrendChart({ points, showDescription = true }: { points:
                 className="py-8"
               />
             ) : (
-              <ChartFigure label={"รายรับและรายจ่าย " + points.length + " เดือน"}>
+              <ChartFigure label={"รายรับใหม่และรายจ่าย " + points.length + " เดือน"}>
                 <ChartContainer config={chartConfig} className="h-64 w-full aspect-auto">
                   <BarChart data={points} margin={{ left: 8, right: 12, top: 8, bottom: 0 }}>
                     <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -155,7 +155,7 @@ export function TreasuryTrendChart({ points, showDescription = true }: { points:
                           formatter={(value, name) => (
                             <span className="flex items-center justify-between gap-4">
                               <span className="text-muted-foreground">
-                                {name === "income" ? "รายรับ" : "รายจ่าย"}
+                                {chartConfig[String(name) as "income" | "expense"]?.label ?? String(name)}
                               </span>
                               <span className="font-money font-medium text-foreground">
                                 {formatBahtWithUnit(Number(value))}
@@ -190,8 +190,8 @@ export function TreasuryTrendChart({ points, showDescription = true }: { points:
           </TabsContent>
         </Tabs>
         <ChartDataTable
-          caption="ยอดเงินกองกลางแยกตามเดือน"
-          headers={["เดือน", "ยอดคงเหลือ", "รายรับ", "รายจ่าย"]}
+          caption="ยอดเงินกองกลางแยกตามเดือน (ยอดคงเหลือรวมยอดยกมา; รายรับใหม่)"
+          headers={["เดือน", "ยอดคงเหลือ", "รายรับใหม่", "รายจ่าย"]}
           rows={tableRows}
         />
       </CardContent>

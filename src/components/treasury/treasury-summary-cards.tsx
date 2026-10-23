@@ -7,9 +7,12 @@ import { AnimatedNumber } from "@/components/motion/animated-number";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { TreasurySummary } from "@/lib/treasury/summary";
+import { formatBahtWithUnit } from "@/lib/validation/amount";
 import { cn } from "@/lib/utils";
 
 export function TreasurySummaryCards({ summary }: { summary: TreasurySummary }) {
+  const incomeExcludingOpeningSatang = summary.collectedSatang + summary.manualIncomeSatang;
+
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-4 @4xl/page:grid-cols-[minmax(0,1.15fr)_minmax(18rem,0.85fr)]">
@@ -21,7 +24,9 @@ export function TreasurySummaryCards({ summary }: { summary: TreasurySummary }) 
               </span>
               <div className="flex min-w-0 flex-col gap-1">
                 <CardTitle>ยอดคงเหลือสุทธิ</CardTitle>
-                <CardDescription>ยอดยกมา + รายรับ − รายจ่าย</CardDescription>
+                <CardDescription>
+                  ยอดยกมา {formatBahtWithUnit(summary.openingBalanceSatang)} + รายรับใหม่ {formatBahtWithUnit(incomeExcludingOpeningSatang)} − รายจ่าย {formatBahtWithUnit(summary.totalExpenseSatang)}
+                </CardDescription>
               </div>
             </div>
           </CardHeader>
@@ -40,9 +45,9 @@ export function TreasurySummaryCards({ summary }: { summary: TreasurySummary }) 
 
         <div className="grid gap-4 @4xl/page:grid-cols-1 sm:grid-cols-2">
           <SummaryCard
-            title="รายรับทั้งหมด"
-            description="รวมยอดยกมา เงินที่จ่ายจริง และรายรับที่บันทึกเอง"
-            amountSatang={summary.totalIncomeSatang}
+            title="รายรับใหม่"
+            description="เงินจากสมาชิกและรายรับที่บันทึกเอง ไม่รวมยอดยกมา"
+            amountSatang={incomeExcludingOpeningSatang}
             icon={ArrowUpRightIcon}
             tone="success"
           />
