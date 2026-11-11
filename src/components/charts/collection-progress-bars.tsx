@@ -49,7 +49,7 @@ export function CollectionProgressBars({
             interactive
             label={"ความคืบหน้าการเก็บเงิน " + rows.length + " รายการ แตะชื่อเพื่อดูรายละเอียด"}
           >
-            <ul className="grid gap-3">
+            <ul className="grid min-w-0 gap-3">
               {rows.map((row) => {
                 const amounts = {
                   paidSatang: Math.max(0, row.paidSatang),
@@ -66,7 +66,7 @@ export function CollectionProgressBars({
                   .map((segment) => segment.label + " " + formatBahtWithUnit(amounts[segment.key]))
                   .join(", ");
                 return (
-                  <li key={row.id}>
+                  <li key={row.id} className="min-w-0">
                     <Link
                       href={basePath.replace(/\/$/, "") + "/" + row.id}
                       className="block min-h-11 rounded-md p-2 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"

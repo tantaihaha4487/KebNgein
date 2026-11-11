@@ -51,6 +51,8 @@ test.describe("smoke", () => {
       const adminEmail = `e2e-smoke-admin-${randomUUID()}@ubu.ac.th`;
       const memberEmail = `e2e-smoke-payer-${randomUUID()}@ubu.ac.th`;
       const outsiderEmail = `e2e-smoke-outsider-${randomUUID()}@ubu.ac.th`;
+      const crossCohortAdminEmail = `e2e-smoke-cross-admin-${randomUUID()}@ubu.ac.th`;
+      const crossCohortCode = cohortCode === "00" ? "01" : "00";
 
       const studentRecordId = await createAvailableStudentRecord({
         studentId,
@@ -189,11 +191,38 @@ test.describe("smoke", () => {
           await outsiderContext.close();
         }
 
+        // A Group admin of the payment's cohort may inspect the slip, while an
+        // admin assigned to a different cohort gets the same privacy-preserving 404.
+        await loginAs(context, {
+          email: adminEmail,
+          name: "E2E Smoke Admin",
+          isGroupAdmin: true,
+          cohortCode,
+          status: "active",
+        });
+        const sameCohortAdminResponse = await context.request.get(slipHref!);
+        expect(sameCohortAdminResponse.status()).toBe(200);
+        expect(sameCohortAdminResponse.headers()["content-type"]).toContain("image/png");
+
+        const crossCohortAdminContext = await browser.newContext();
+        try {
+          await loginAs(crossCohortAdminContext, {
+            email: crossCohortAdminEmail,
+            name: "E2E Smoke Cross-cohort Admin",
+            isGroupAdmin: true,
+            cohortCode: crossCohortCode,
+            status: "active",
+          });
+          const crossCohortResponse = await crossCohortAdminContext.request.get(slipHref!);
+          expect(crossCohortResponse.status()).toBe(404);
+        } finally {
+          await crossCohortAdminContext.close();
+        }
+
         // Regression for QA_REPORT.md Top Issue #2: /admin/65/payments used to
         // 500 as soon as any payment existed, because of an under-projected
         // Collection query. Log back in as the same admin (replaces the
         // outsider/member session cookie in this context) and load it.
-        await loginAs(context, { email: adminEmail, name: "E2E Smoke Admin", isGroupAdmin: true, cohortCode, status: "active" });
         // The review table only renders at xl; below that it is a card list, so the 390px
         // viewport from the slip-upload checks would leave every `tbody tr` hidden.
         if (projectViewport) await page.setViewportSize(projectViewport);
@@ -217,6 +246,7 @@ test.describe("smoke", () => {
         await deleteCollectionsByTitle(collectionTitle);
         await deleteMockUser(memberEmail);
         await deleteMockUser(outsiderEmail);
+        await deleteMockUser(crossCohortAdminEmail);
         await deleteStudentRecord(studentId);
       }
     });

@@ -78,13 +78,14 @@ export function AdminsManager({ superAdmins, cohorts, currentUserId }: { superAd
     return () => controller.abort();
   }, [selectedCohort]);
 
-  async function mutate(url: string, method: string, body?: { userId?: string; enabled?: boolean; targetUserId?: string }, success = "บันทึกสิทธิ์แล้ว") {
+  async function mutate(url: string, method: string, body?: { userId?: string; enabled?: boolean; targetUserId?: string }, success = "บันทึกสิทธิ์แล้ว", onSuccess?: () => void) {
     setBusyUser(url);
     try {
       const response = await fetch(url, { method, ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) });
       const data = await response.json() as { error?: string };
       if (!response.ok) throw new Error(data.error ?? "ดำเนินการไม่สำเร็จ");
       toast.success(success);
+      onSuccess?.();
       if (url.includes("/admins/super")) router.refresh();
       else setMembers((rows) => rows.map((member) => member.id === body?.userId ? { ...member, isGroupAdmin: Boolean(body?.enabled) } : member));
       setMatches((rows) => rows.filter((user) => user.id !== body?.targetUserId));
@@ -168,14 +169,14 @@ export function AdminsManager({ superAdmins, cohorts, currentUserId }: { superAd
       <AlertDialog open={Boolean(demoteTarget)} onOpenChange={(open) => !open && setDemoteTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader><AlertDialogTitle>ลดสิทธิ์ {demoteTarget?.name}?</AlertDialogTitle><AlertDialogDescription>ต้องเหลือแอดมินระบบที่ใช้งานได้อย่างน้อย 1 บัญชี</AlertDialogDescription></AlertDialogHeader>
-          <AlertDialogFooter><AlertDialogCancel>ยกเลิก</AlertDialogCancel><AlertDialogAction variant="destructive" disabled={!demoteTarget || Boolean(busyUser)} onClick={() => demoteTarget && void mutate(`/api/admin/system/admins/super/${demoteTarget.id}`, "DELETE", undefined, "ลดสิทธิ์แอดมินระบบแล้ว")}>ลดสิทธิ์แอดมินระบบ</AlertDialogAction></AlertDialogFooter>
+          <AlertDialogFooter><AlertDialogCancel>ยกเลิก</AlertDialogCancel><AlertDialogAction variant="destructive" disabled={!demoteTarget || Boolean(busyUser)} onClick={() => demoteTarget && void mutate(`/api/admin/system/admins/super/${demoteTarget.id}`, "DELETE", undefined, "ลดสิทธิ์แอดมินระบบแล้ว", () => setDemoteTarget(null))}>ลดสิทธิ์แอดมินระบบ</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
       <AlertDialog open={Boolean(removeTarget)} onOpenChange={(open) => !open && setRemoveTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader><AlertDialogTitle>ถอดสิทธิ์แอดมินรุ่นของ {removeTarget?.name}?</AlertDialogTitle><AlertDialogDescription>บัญชียังเป็นสมาชิก แต่จัดการรายการเก็บเงินและสมาชิกไม่ได้</AlertDialogDescription></AlertDialogHeader>
-          <AlertDialogFooter><AlertDialogCancel>ยกเลิก</AlertDialogCancel><AlertDialogAction variant="destructive" disabled={!removeTarget || Boolean(busyUser)} onClick={() => removeTarget && void mutate("/api/admin/system/admins/groups", "POST", { userId: removeTarget.id, enabled: false })}>ถอดสิทธิ์แอดมินรุ่น</AlertDialogAction></AlertDialogFooter>
+          <AlertDialogFooter><AlertDialogCancel>ยกเลิก</AlertDialogCancel><AlertDialogAction variant="destructive" disabled={!removeTarget || Boolean(busyUser)} onClick={() => removeTarget && void mutate("/api/admin/system/admins/groups", "POST", { userId: removeTarget.id, enabled: false }, "บันทึกสิทธิ์แล้ว", () => setRemoveTarget(null))}>ถอดสิทธิ์แอดมินรุ่น</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </Tabs>

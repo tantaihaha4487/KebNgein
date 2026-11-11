@@ -4,7 +4,9 @@ import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import { connectE2eDb, randomTestCohortCode } from "./helpers/db";
+import { deleteMockUser } from "./helpers/billing";
 import { loginAs } from "./helpers/login";
+import { AuditLogModel } from "@/lib/db/models";
 
 /**
  * The central fund is the one screen every member is invited to audit, so it has to survive a real
@@ -56,24 +58,44 @@ async function readCard(page: Page, title: string): Promise<number> {
  * writer cannot make it disagree with itself.
  */
 async function expectSummaryIsSelfConsistent(page: Page) {
-  const [newIncome, totalExpense, central] = [
+  const [newIncome, totalExpense] = [
     await readCard(page, "รายรับใหม่"),
     await readCard(page, "รายจ่ายทั้งหมด"),
-    await readCard(page, "ยอดคงเหลือสุทธิ"),
   ];
   const centralCard = page.getByRole("heading", { name: "ยอดคงเหลือสุทธิ", exact: true }).locator("xpath=ancestor::div[@data-slot='card'][1]");
   const formula = await centralCard.locator("[data-slot='card-description']").innerText();
   expect(formula).toContain("รายรับใหม่");
   expect(formula).toContain("− รายจ่าย");
   const openingBalance = parseBaht(formula, "ยอดยกมา");
+  const expectedCentral = openingBalance + newIncome - totalExpense;
 
-  expect(central).toBeCloseTo(openingBalance + newIncome - totalExpense, 2);
+  // The hero uses AnimatedNumber and can be observed at an intermediate satang value even after
+  // two immediate reads agree. Poll for the exact formula result so the assertion waits for the
+  // animation's settled state instead of accepting a coincidentally stable frame.
+  await expect
+    .poll(
+      async () => parseBaht(await centralCard.locator("[data-slot='card-content']").innerText(), "ยอดคงเหลือสุทธิ"),
+      { timeout: 5000, intervals: [50, 100, 250] }
+    )
+    .toBe(expectedCentral);
 }
 
-async function deleteEntryByTitle(title: string) {
+async function deleteEntryByTitle(title: string, { deleteCreatedAudit = false }: { deleteCreatedAudit?: boolean } = {}) {
   const mongooseInstance = await connectE2eDb();
   const db = mongooseInstance.connection.db;
-  if (db) await db.collection("treasuryentries").deleteMany({ title });
+  if (!db) return;
+  if (deleteCreatedAudit) {
+    const entries = await db.collection("treasuryentries").find({ title }, { projection: { _id: 1 } }).toArray();
+    const entryIds = entries.map((entry) => String(entry._id));
+    if (entryIds.length > 0) {
+      await AuditLogModel.deleteMany({
+        action: "entry_created",
+        entityType: "TreasuryEntry",
+        entityId: { $in: entryIds },
+      });
+    }
+  }
+  await db.collection("treasuryentries").deleteMany({ title });
 }
 
 function treasuryEntry(page: Page, title: string) {
@@ -211,6 +233,69 @@ test.describe("central fund (เงินกองกลาง)", () => {
       await expect(row.getByRole("link", { name: "ดูใบเสร็จ" })).toHaveCount(0);
     } finally {
       await deleteEntryByTitle(title);
+    }
+  });
+
+  test("admin fund trend tabs switch by keyboard and expose the monthly data table", async ({ page, context }) => {
+    const title = `แนวโน้มทดสอบ ${randomUUID().slice(0, 8)}`;
+    const cohortCode = randomTestCohortCode();
+    const email = `treasury-chart-admin-${randomUUID()}@ubu.ac.th`;
+
+    await loginAs(context, {
+      email,
+      name: "Treasury Chart Admin",
+      isGroupAdmin: true,
+      cohortCode,
+      status: "active",
+    });
+
+    try {
+      await page.goto(`/admin/${cohortCode}/balance`);
+      await expect(page.getByRole("heading", { name: "แนวโน้มเงินกองกลาง" })).toBeVisible();
+
+      const dataTable = page.getByRole("table", {
+        name: "ยอดเงินกองกลางแยกตามเดือน (ยอดคงเหลือรวมยอดยกมา; รายรับใหม่)",
+      });
+      const latestMonthExpense = dataTable.getByRole("row").last().getByRole("cell").nth(3);
+      await expect(latestMonthExpense).toBeAttached();
+      const expenseBefore = parseBaht(await latestMonthExpense.innerText(), "current month expense before");
+
+      await addExpense(page, { title, amountBaht: "250.00", withReceipt: false });
+
+      const chartTabs = page.getByRole("tablist");
+      const balanceTab = chartTabs.getByRole("tab", { name: "ยอดคงเหลือ", exact: true });
+      const flowsTab = chartTabs.getByRole("tab", { name: "รายรับใหม่-รายจ่าย", exact: true });
+      const panel = page.getByRole("tabpanel");
+
+      await expect(balanceTab).toHaveAttribute("aria-selected", "true");
+      await expect(panel.getByRole("img", { name: /ยอดคงเหลือ/ })).toBeVisible();
+      await expect(dataTable.getByRole("columnheader", { name: "เดือน" })).toBeAttached();
+      await expect(dataTable.getByRole("row").nth(1)).toBeAttached();
+      await expect
+        .poll(
+          async () => parseBaht(await latestMonthExpense.innerText(), "current month expense after"),
+          { timeout: 10_000, intervals: [100, 250, 500] },
+        )
+        .toBe(expenseBefore + 250);
+
+      await balanceTab.focus();
+      await balanceTab.press("ArrowRight");
+      await expect(flowsTab).toBeFocused();
+      await flowsTab.press("Enter");
+      await expect(flowsTab).toHaveAttribute("aria-selected", "true");
+      await expect(panel.getByRole("img", { name: /รายรับใหม่และรายจ่าย/ })).toBeVisible();
+
+      await flowsTab.press("ArrowLeft");
+      await expect(balanceTab).toBeFocused();
+      await balanceTab.press("Enter");
+      await expect(balanceTab).toHaveAttribute("aria-selected", "true");
+      await expect(panel.getByRole("img", { name: /ยอดคงเหลือ/ })).toBeVisible();
+    } finally {
+      try {
+        await deleteEntryByTitle(title, { deleteCreatedAudit: true });
+      } finally {
+        await deleteMockUser(email);
+      }
     }
   });
 

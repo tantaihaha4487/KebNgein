@@ -1,5 +1,6 @@
 "use client";
 
+import type { Session } from "next-auth";
 import { SessionProvider as NextAuthSessionProvider } from "next-auth/react";
 
 /**
@@ -8,6 +9,16 @@ import { SessionProvider as NextAuthSessionProvider } from "next-auth/react";
  * (see AGENTS.md "Auth.js v5 gotchas") — the server still re-derives the
  * session from the cookie on every request regardless of this provider.
  */
-export function SessionProvider({ children }: { children: React.ReactNode }) {
-  return <NextAuthSessionProvider>{children}</NextAuthSessionProvider>;
+export function SessionProvider({
+  children,
+  session,
+}: {
+  children: React.ReactNode;
+  session: Session | null;
+}) {
+  return (
+    <NextAuthSessionProvider session={session} refetchOnWindowFocus={false}>
+      {children}
+    </NextAuthSessionProvider>
+  );
 }

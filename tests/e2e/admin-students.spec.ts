@@ -104,6 +104,9 @@ test.describe("admin student records", () => {
       await expect(page.getByText("ไม่พบรายชื่อนักศึกษาที่ตรงกับคำค้น", { exact: true })).toBeVisible();
       await page.getByRole("link", { name: "ล้างตัวกรอง" }).last().click();
       await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBeNull();
+      await expect(page.getByRole("search").getByRole("searchbox")).toHaveValue("");
+      await expect(page.locator('tbody tr:visible, [data-slot="row-card"]:visible').first()).toBeVisible();
+      await searchFor(studentId);
       await expect(visibleRecord(page, studentId)).toBeVisible();
     } finally {
       await deleteStudentRecord(studentId);

@@ -1,11 +1,25 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDownIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
+const DESKTOP_QUERY = "(min-width: 1024px)";
+
 export function MobileChartsDisclosure({ children }: { children: ReactNode }) {
   const [expanded, setExpanded] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(false);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia(DESKTOP_QUERY);
+    const updateDesktopState = () => setIsDesktop(mediaQuery.matches);
+
+    updateDesktopState();
+    mediaQuery.addEventListener("change", updateDesktopState);
+    return () => mediaQuery.removeEventListener("change", updateDesktopState);
+  }, []);
+
+  const shouldRenderCharts = expanded || isDesktop;
 
   return (
     <div className="grid gap-4">
@@ -25,7 +39,7 @@ export function MobileChartsDisclosure({ children }: { children: ReactNode }) {
         aria-label="กราฟและข้อมูลการเก็บเงิน"
         className={expanded ? "grid gap-6 @4xl/page:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]" : "hidden gap-6 lg:grid @4xl/page:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"}
       >
-        {children}
+        {shouldRenderCharts ? children : null}
       </section>
     </div>
   );

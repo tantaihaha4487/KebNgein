@@ -307,11 +307,11 @@ export function BatchCreateForm({
 
         <aside className="min-w-0 @4xl/page:sticky @4xl/page:top-4 @4xl/page:self-start">
           <DataPanel title="สรุปเบื้องต้น">
-            <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] border-t border-border">
+            <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
               <SummaryItem label="รุ่นที่เลือก">{selectedGroupIds.length.toLocaleString("th-TH")} รุ่น</SummaryItem>
               <SummaryItem label="จำนวนเงินต่อคน">{summaryAmountSatang === null ? "—" : <MoneyAmount satang={summaryAmountSatang} />}</SummaryItem>
             </dl>
-            {selectedGroupIds.length === 0 && <p className="px-4 pb-4 text-caption text-subtle-foreground sm:px-6">เลือกรุ่นอย่างน้อย 1 รุ่นเพื่อไปขั้นตรวจสอบ</p>}
+            {selectedGroupIds.length === 0 && <p className="border-t border-border px-4 py-3 text-caption text-subtle-foreground sm:px-6">เลือกรุ่นอย่างน้อย 1 รุ่นเพื่อไปขั้นตรวจสอบ</p>}
           </DataPanel>
         </aside>
       </form>
@@ -321,8 +321,8 @@ export function BatchCreateForm({
 
 function SummaryItem({ label, children }: { label: string; children: ReactNode }) {
   return <>
-    <dt className="border-b border-border py-4 pr-3 text-caption text-subtle-foreground">{label}</dt>
-    <dd className="border-b border-border py-4 text-right text-body-sm font-medium text-foreground">{children}</dd>
+    <dt className="border-t border-border py-4 pr-3 pl-4 text-caption text-subtle-foreground sm:pl-6">{label}</dt>
+    <dd className="border-t border-border py-4 pr-4 text-right text-body-sm font-medium text-foreground sm:pr-6">{children}</dd>
   </>;
 }
 

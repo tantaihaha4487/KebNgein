@@ -54,7 +54,7 @@ export default async function OnboardingRejectedPage({
               inputMode="numeric"
               autoComplete="off"
               maxLength={STUDENT_ID_LENGTH}
-              defaultValue={fields?.submittedStudentId ?? ""}
+              defaultValue={error === "invalid" ? "" : fields?.submittedStudentId ?? ""}
               aria-describedby={error === "invalid" ? "student-id-guidance invalid-student-id-error" : "student-id-guidance"}
               aria-invalid={error === "invalid"}
               className="border-warning/60 focus-visible:ring-warning/30"

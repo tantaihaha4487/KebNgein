@@ -40,7 +40,8 @@ export async function POST(request: Request) {
   const formData = bodyRead.value;
   const validation = validateStudentId(String(formData.get("studentId") ?? ""));
   if (!validation.valid) {
-    const url = new URL("/onboarding/student-id", request.url);
+    const destination = sessionUser.status === "rejected" ? "/onboarding/rejected" : "/onboarding/student-id";
+    const url = new URL(destination, request.url);
     url.searchParams.set("error", "invalid");
     return NextResponse.redirect(url, 303);
   }

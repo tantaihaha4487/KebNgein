@@ -1,4 +1,4 @@
-import type { Types } from "mongoose";
+import { Types } from "mongoose";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowRightIcon, CheckCircle2Icon, ChevronDownIcon, ChevronRightIcon, Layers3Icon, UserCheckIcon } from "lucide-react";
@@ -24,9 +24,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { requireActiveMemberPage, requireSuperAdminPage } from "@/lib/auth/page-session";
 import { AuthorizationError, requireAnyAdmin } from "@/lib/auth/session";
 import { formatCohortLabel, getCohortById, listCohorts } from "@/lib/cohorts";
-import { getAdminDashboardSummary } from "@/lib/billing/dashboard-summary";
-import { getTreasurySummary } from "@/lib/treasury/summary";
-import { CollectionModel, PaymentModel, UserModel } from "@/lib/db/models";
+import { OVERDUE_PERSISTED_STATUSES } from "@/lib/billing/overdue";
+import { CollectionModel, PaymentModel, TreasuryEntryModel, UserModel } from "@/lib/db/models";
 import { dbConnect } from "@/lib/db/connect";
 import { getSettings } from "@/lib/settings/get-settings";
 import { cn } from "@/lib/utils";
@@ -38,6 +37,33 @@ type CohortOverview = {
   pendingReviews: number;
   outstandingSatang: number;
   centralBalanceSatang: number;
+};
+
+type CountByGroup = {
+  _id: Types.ObjectId;
+  count: number;
+};
+
+type DashboardByGroup = {
+  _id: Types.ObjectId;
+  expectedSatang: number;
+  paidSatang: number;
+  overdueCount: number;
+};
+
+type PendingReviewsByGroup = CountByGroup;
+
+type CollectedByGroup = {
+  _id: Types.ObjectId;
+  total: number;
+};
+
+type TreasuryByGroup = {
+  _id: {
+    groupId: Types.ObjectId;
+    entryType: string;
+  };
+  total: number;
 };
 
 export default async function AdminOverviewPage() {
@@ -65,24 +91,7 @@ export default async function AdminOverviewPage() {
     getSettings(),
     UserModel.countDocuments({ status: "pending" }),
   ]);
-  const overview: CohortOverview[] = await Promise.all(cohorts.map(async (cohort) => {
-    const groupId = String(cohort._id);
-    const [members, activeCollections, pendingReviews, dashboard, treasury] = await Promise.all([
-      UserModel.countDocuments({ groupId, status: "active", studentRecordId: { $ne: null } }),
-      CollectionModel.countDocuments({ groupId, status: "active" }),
-      PaymentModel.countDocuments({ groupId, status: "pending_review", collectionId: { $nin: await cancelledCollectionIds(groupId) } }),
-      getAdminDashboardSummary(groupId),
-      getTreasurySummary(groupId),
-    ]);
-    return {
-      cohort,
-      members,
-      activeCollections,
-      pendingReviews,
-      outstandingSatang: dashboard.totalOutstandingSatang,
-      centralBalanceSatang: treasury.centralBalanceSatang,
-    };
-  }));
+  const overview = await buildCohortOverview(cohorts);
   // Keep the existing order: cohorts with the most review work first, then cohort code.
   const active = overview
     .filter((row) => row.cohort.status === "active")
@@ -111,7 +120,7 @@ export default async function AdminOverviewPage() {
             <Link href="/admin/system/batches/new" className={cn(buttonVariants())}>สร้างรายการข้ามรุ่น</Link>
             <div className="grid grid-cols-2 gap-2 @2xl/page:flex">
               <Link href="/admin/system/cohorts" className={cn(buttonVariants({ variant: "outline" }))}>จัดการรุ่น</Link>
-              <Link href="/admin/system/academic-year" className={cn(buttonVariants({ variant: "outline" }))}>เลื่อนปีการศึกษา</Link>
+              <Link href="/admin/system/settings#academic-year" className={cn(buttonVariants({ variant: "outline" }))}>เลื่อนปีการศึกษา</Link>
             </div>
           </>
         }
@@ -173,6 +182,119 @@ export default async function AdminOverviewPage() {
       </FadeIn>
     </AdminPage>
   );
+}
+
+/**
+ * The system overview is rendered for every cohort, so keep all cohort-scoped
+ * totals in a handful of grouped queries instead of issuing one query fan-out
+ * per cohort. The predicates mirror the cohort dashboard and treasury helpers.
+ */
+async function buildCohortOverview(
+  cohorts: Awaited<ReturnType<typeof listCohorts>>
+): Promise<CohortOverview[]> {
+  if (cohorts.length === 0) return [];
+
+  const groupIds = cohorts.map((cohort) => new Types.ObjectId(String(cohort._id)));
+  const now = new Date();
+  const [memberRows, collectionRows, dashboardRows, pendingReviewRows, collectedRows, treasuryRows] = await Promise.all([
+    UserModel.aggregate<CountByGroup>([
+      { $match: { groupId: { $in: groupIds }, status: "active", studentRecordId: { $ne: null } } },
+      { $group: { _id: "$groupId", count: { $sum: 1 } } },
+    ]),
+    CollectionModel.aggregate<CountByGroup>([
+      { $match: { groupId: { $in: groupIds }, status: "active" } },
+      { $group: { _id: "$groupId", count: { $sum: 1 } } },
+    ]),
+    PaymentModel.aggregate<DashboardByGroup>([
+      { $match: { groupId: { $in: groupIds } } },
+      {
+        $lookup: {
+          from: "collections",
+          let: { collectionId: "$collectionId" },
+          pipeline: [
+            { $match: { $expr: { $and: [{ $eq: ["$_id", "$$collectionId"] }, { $eq: ["$status", "active"] }] } } },
+            { $project: { _id: 1, dueDate: 1 } },
+          ],
+          as: "collection",
+        },
+      },
+      { $unwind: "$collection" },
+      {
+        $group: {
+          _id: "$groupId",
+          expectedSatang: { $sum: "$netAmountDueSatang" },
+          paidSatang: {
+            $sum: {
+              $cond: [{ $in: ["$status", ["paid", "paid_by_credit"]] }, "$paidAmountSatang", 0],
+            },
+          },
+          overdueCount: {
+            $sum: {
+              $cond: [
+                { $and: [{ $lt: ["$collection.dueDate", now] }, { $in: ["$status", OVERDUE_PERSISTED_STATUSES] }] },
+                1,
+                0,
+              ],
+            },
+          },
+        },
+      },
+    ]),
+    PaymentModel.aggregate<PendingReviewsByGroup>([
+      { $match: { groupId: { $in: groupIds }, status: "pending_review" } },
+      {
+        $lookup: {
+          from: "collections",
+          localField: "collectionId",
+          foreignField: "_id",
+          as: "collection",
+        },
+      },
+      // Preserve the existing rule: pending reviews in cancelled collections
+      // are frozen and excluded from the work queue.
+      { $match: { "collection.status": { $ne: "cancelled" } } },
+      { $group: { _id: "$groupId", count: { $sum: 1 } } },
+    ]),
+    PaymentModel.aggregate<CollectedByGroup>([
+      { $match: { groupId: { $in: groupIds }, status: "paid" } },
+      { $group: { _id: "$groupId", total: { $sum: "$paidAmountSatang" } } },
+    ]),
+    TreasuryEntryModel.aggregate<TreasuryByGroup>([
+      { $match: { groupId: { $in: groupIds }, status: "active" } },
+      { $group: { _id: { groupId: "$groupId", entryType: "$entryType" }, total: { $sum: "$amountSatang" } } },
+    ]),
+  ]);
+
+  const membersByGroup = new Map(memberRows.map((row) => [String(row._id), row.count]));
+  const collectionsByGroup = new Map(collectionRows.map((row) => [String(row._id), row.count]));
+  const dashboardByGroup = new Map(dashboardRows.map((row) => [String(row._id), row]));
+  const pendingReviewsByGroup = new Map(pendingReviewRows.map((row) => [String(row._id), row.count]));
+  const collectedByGroup = new Map(collectedRows.map((row) => [String(row._id), row.total]));
+  const treasuryByGroup = new Map<string, { income: number; expense: number }>();
+  for (const row of treasuryRows) {
+    const groupId = String(row._id.groupId);
+    const current = treasuryByGroup.get(groupId) ?? { income: 0, expense: 0 };
+    if (row._id.entryType === "income") current.income = row.total;
+    if (row._id.entryType === "expense") current.expense = row.total;
+    treasuryByGroup.set(groupId, current);
+  }
+
+  return cohorts.map((cohort) => {
+    const groupId = String(cohort._id);
+    const dashboard = dashboardByGroup.get(groupId);
+    const treasury = treasuryByGroup.get(groupId) ?? { income: 0, expense: 0 };
+    const openingBalanceSatang = cohort.settings.treasuryOpeningBalanceSatang ?? 0;
+    const totalExpectedSatang = dashboard?.expectedSatang ?? 0;
+    const totalPaidSatang = dashboard?.paidSatang ?? 0;
+    return {
+      cohort,
+      members: membersByGroup.get(groupId) ?? 0,
+      activeCollections: collectionsByGroup.get(groupId) ?? 0,
+      pendingReviews: pendingReviewsByGroup.get(groupId) ?? 0,
+      outstandingSatang: Math.max(0, totalExpectedSatang - totalPaidSatang),
+      centralBalanceSatang: openingBalanceSatang + (collectedByGroup.get(groupId) ?? 0) + treasury.income - treasury.expense,
+    };
+  });
 }
 
 function CohortLedger({ rows, academicYear }: { rows: CohortOverview[]; academicYear: number }) {
@@ -252,9 +374,4 @@ function LedgerRowCard({ row, academicYear }: { row: CohortOverview; academicYea
 
 function LedgerMetric({ label, value, attention = false }: { label: string; value: string; attention?: boolean }) {
   return <div><p className="text-caption text-subtle-foreground">{label}</p><p className={cn("font-money text-body-sm tabular-nums", attention && "font-medium text-warning-foreground")}>{value}</p></div>;
-}
-
-/** Slips waiting in a cancelled collection are frozen, so they don't count as work to review. */
-async function cancelledCollectionIds(groupId: string): Promise<Types.ObjectId[]> {
-  return CollectionModel.distinct("_id", { groupId, status: "cancelled" }) as Promise<Types.ObjectId[]>;
 }

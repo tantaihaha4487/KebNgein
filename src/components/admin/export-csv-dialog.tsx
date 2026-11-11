@@ -10,9 +10,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { buttonVariants, Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DEFAULT_EXPORT_FIELD_KEYS, EXPORT_FIELD_DEFINITIONS } from "@/lib/csv/export-payments";
+import { cn } from "@/lib/utils";
 
 export function ExportCsvDialog({ collectionId, cohortCode }: { collectionId: string; cohortCode: string }) {
   const [selected, setSelected] = useState<Set<string>>(new Set(DEFAULT_EXPORT_FIELD_KEYS));
@@ -28,7 +29,10 @@ export function ExportCsvDialog({ collectionId, cohortCode }: { collectionId: st
 
   const defaultFields = EXPORT_FIELD_DEFINITIONS.filter((f) => f.defaultSelected);
   const optionalFields = EXPORT_FIELD_DEFINITIONS.filter((f) => !f.defaultSelected);
-  const exportHref = `/api/admin/${cohortCode}/collections/${collectionId}/export?fields=${[...selected].join(",")}`;
+  const hasSelectedFields = selected.size > 0;
+  const exportHref = hasSelectedFields
+    ? `/api/admin/${cohortCode}/collections/${collectionId}/export?fields=${[...selected].join(",")}`
+    : undefined;
 
   return (
     <Dialog>
@@ -67,9 +71,18 @@ export function ExportCsvDialog({ collectionId, cohortCode }: { collectionId: st
         </div>
 
         <DialogFooter>
-          <Button render={<a href={exportHref} />} className="w-full" disabled={selected.size === 0}>
+          <a
+            href={exportHref}
+            aria-disabled={!hasSelectedFields ? "true" : undefined}
+            tabIndex={hasSelectedFields ? undefined : -1}
+            className={cn(
+              buttonVariants(),
+              "w-full",
+              !hasSelectedFields && "pointer-events-none cursor-not-allowed opacity-40",
+            )}
+          >
             ดาวน์โหลด CSV
-          </Button>
+          </a>
         </DialogFooter>
       </DialogContent>
     </Dialog>

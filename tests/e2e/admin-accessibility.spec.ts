@@ -11,9 +11,10 @@ import { CollectionModel, NotificationJobModel, PaymentModel, SlipSubmissionMode
 registerTestCohortReservationCleanup();
 
 async function expectKeyboardFocusIndicator(page: Page, control: Locator) {
-  await control.evaluate((element: HTMLElement) => element.focus());
-  await page.keyboard.press("Tab");
+  await control.focus();
+  await expect(control).toBeFocused();
   await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
   await expect(control).toBeFocused();
   expect(await control.evaluate((element) => {
     const style = getComputedStyle(element);
@@ -229,7 +230,6 @@ test.describe("admin accessibility polish", () => {
         "/admin",
         "/admin/system/pending",
         "/admin/system/cohorts",
-        "/admin/system/academic-year",
         "/admin/system/students",
         "/admin/system/batches",
         "/admin/system/batches/new",
@@ -359,6 +359,9 @@ test.describe("admin accessibility polish", () => {
 
     await page.goto("/admin/system/batches/new");
     const batchDueDate = page.getByLabel("วันครบกำหนด");
+    await page.waitForLoadState("networkidle");
+    await expect(batchDueDate).toBeVisible();
+    await expect(batchDueDate).toBeEnabled();
     await expectKeyboardFocusIndicator(page, batchDueDate);
     expect(await batchDueDate.evaluate((element) => getComputedStyle(element).outlineWidth)).toBe("3px");
   });
@@ -390,7 +393,6 @@ test.describe("admin accessibility polish", () => {
         `/admin/${cohort.cohortCode}`,
         "/admin/system/batches",
         "/admin/system/batches/new",
-        "/admin/system/academic-year",
         "/admin/system/admins",
         "/admin/system/settings",
         "/admin/system/cohorts",

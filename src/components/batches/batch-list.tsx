@@ -3,7 +3,7 @@ import { ArrowUpRightIcon, Layers3Icon, LockKeyholeIcon } from "lucide-react";
 import { CohortMonogram } from "@/components/admin-ui/cohort-monogram";
 import { DataPanel } from "@/components/admin-ui/data-panel";
 import { RowCard, RowCardList } from "@/components/admin-ui/responsive-rows";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -34,7 +34,7 @@ export function BatchList({ batches }: { batches: BatchListRow[]; currentAcademi
           <EmptyState
             icon={Layers3Icon}
             title="ยังไม่มีรายการข้ามรุ่น"
-            action={<Button nativeButton={false} render={<Link href="/admin/system/batches/new" />}>สร้างรายการข้ามรุ่น</Button>}
+            action={<Link href="/admin/system/batches/new" className={buttonVariants()}>สร้างรายการข้ามรุ่น</Link>}
           />
         </div>
       ) : (

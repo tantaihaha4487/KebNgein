@@ -46,7 +46,7 @@ export default async function StudentIdPage({
             inputMode="numeric"
             autoComplete="off"
             maxLength={STUDENT_ID_LENGTH}
-            defaultValue={fields.submittedStudentId ?? ""}
+            defaultValue={error === "invalid" ? "" : fields.submittedStudentId ?? ""}
             aria-describedby={error === "invalid" ? "student-id-hint invalid-student-id-error" : "student-id-hint"}
             aria-invalid={error === "invalid"}
             required

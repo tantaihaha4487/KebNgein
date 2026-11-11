@@ -2,7 +2,6 @@ import type { LucideIcon } from "lucide-react";
 import {
   ArrowLeftIcon,
   BanknoteIcon,
-  CalendarRangeIcon,
   ClipboardCheckIcon,
   FolderKanbanIcon,
   GraduationCapIcon,
@@ -105,7 +104,6 @@ export function getAdminNav({
       label: "โครงสร้างรุ่น",
       items: [
         { href: "/admin/system/cohorts", label: "จัดการรุ่น", icon: FolderKanbanIcon },
-        { href: "/admin/system/academic-year", label: "ปีการศึกษา", icon: CalendarRangeIcon },
         { href: "/admin/system/students", label: "นักศึกษาทั้งหมด", icon: GraduationCapIcon },
       ],
     },

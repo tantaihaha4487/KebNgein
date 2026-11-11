@@ -83,10 +83,10 @@ export function SettingsForm({
   );
 
   const promptPayChanged = promptPayResult.valid && promptPayResult.value !== savedValues.promptPayId;
-  // An empty or half-typed time only matters while a send time is actually in use — the API
-  // rejects it either way, so block the save here rather than after a round trip.
-  const sendTimeValid =
-    values.sendCycleNoticesInstantly || /^([01]\d|2[0-3]):[0-5]\d$/.test(values.defaultCycleSendTime);
+  // The API validates the stored schedule even when notices are sent instantly. Keep the
+  // invariant here too, while still letting an admin turn the switch off to repair a hidden
+  // invalid value before saving.
+  const sendTimeValid = /^([01]\d|2[0-3]):[0-5]\d$/.test(values.defaultCycleSendTime);
   const openingBalanceValid = isValidAmountBaht(values.treasuryOpeningBalanceBaht) && values.treasuryOpeningBalanceBaht >= 0;
   const canSave = promptPayResult.valid && recipientNameResult.valid && templateResult.valid && sendTimeValid && openingBalanceValid;
   const hasChanges = (Object.keys(values) as (keyof SettingsFormValues)[]).some((key) =>

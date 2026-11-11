@@ -1,14 +1,8 @@
+import { redirect } from "next/navigation";
 import { requireSuperAdminPage } from "@/lib/auth/page-session";
-import { AcademicYearManager } from "@/components/system/academic-year-manager";
-import { getSettings } from "@/lib/settings/get-settings";
-import { AdminPage } from "@/components/admin-ui/admin-page";
-import { AdminPageHeader } from "@/components/admin-ui/page-header";
 
+/** The academic year now lives in system settings; old links and bookmarks land there. */
 export default async function SystemAcademicYearPage() {
   await requireSuperAdminPage();
-  const settings = await getSettings();
-  return <AdminPage width="form">
-    <AdminPageHeader scope={{ kind: "system" }} title="ปีการศึกษา" />
-    <AcademicYearManager currentYear={settings.currentAcademicYear} />
-  </AdminPage>;
+  redirect("/admin/system/settings#academic-year");
 }
