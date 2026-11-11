@@ -219,6 +219,7 @@ test("admin member balance and slip decision stay clear at desktop and mobile wi
 
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(reviewUrl, { waitUntil: "commit" });
+    await page.waitForLoadState("networkidle");
     await expect(page.getByRole("heading", { name: "ค่ากิจกรรมภาคสนาม", level: 1 })).toBeVisible({ timeout: 20_000 });
     if (!CAPTURE_BEFORE) {
       const approveTrigger = page.getByRole("button", { name: "อนุมัติ", exact: true });

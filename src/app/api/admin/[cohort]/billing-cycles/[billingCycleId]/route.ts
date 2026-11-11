@@ -1,5 +1,6 @@
 import { readFormBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
+import mongoose from "mongoose";
 import { AuthorizationError } from "@/lib/auth/session";
 import { requireCohortAdminForRoute } from "@/lib/auth/cohort-route";
 import { dbConnect } from "@/lib/db/connect";
@@ -34,6 +35,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
   }
 
   const { billingCycleId } = await params;
+  const errorRedirect = (error: string) => {
+    const url = new URL(`/admin/${cohortCode}/collections`, request.url);
+    url.searchParams.set("error", error);
+    return NextResponse.redirect(url, 303);
+  };
+
+  if (!mongoose.isValidObjectId(billingCycleId)) return errorRedirect("not-found");
+
   const bodyRead = await readFormBody(request);
   if (!bodyRead.ok) return bodyRead.response;
   const formData = bodyRead.value;
@@ -43,12 +52,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
   const intervalDays = Number(formData.get("intervalDays"));
   const dueInDays = Number(formData.get("dueInDays"));
   const description = String(formData.get("description") ?? "").trim();
-
-  const errorRedirect = (error: string) => {
-    const url = new URL(`/admin/${cohortCode}/collections`, request.url);
-    url.searchParams.set("error", error);
-    return NextResponse.redirect(url, 303);
-  };
 
   if (!name) return errorRedirect("missing-name");
   if (!collectionTitleTemplate) return errorRedirect("missing-title-template");

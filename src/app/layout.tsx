@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Noto_Sans_Thai, Plus_Jakarta_Sans, DM_Sans, Fira_Code, Manrope } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
-import { SessionProvider } from "@/components/providers/session-provider";
 import { MotionProvider } from "@/components/motion/motion-provider";
 import "./globals.css";
 
@@ -75,12 +74,10 @@ export default function RootLayout({
       className={`${notoSansThai.variable} ${plusJakartaSans.variable} ${dmSans.variable} ${firaCode.variable} ${manrope.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">
-        <SessionProvider>
-          <MotionProvider>
-            {children}
-            <Toaster richColors position="top-center" />
-          </MotionProvider>
-        </SessionProvider>
+        <MotionProvider>
+          {children}
+          <Toaster richColors position="top-center" />
+        </MotionProvider>
       </body>
     </html>
   );

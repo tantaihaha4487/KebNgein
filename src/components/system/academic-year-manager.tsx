@@ -63,7 +63,7 @@ export function AcademicYearManager({ currentYear }: { currentYear: number }) {
       <StepRail steps={[{ id: "year", label: "เลือกปี" }, { id: "preview", label: "ตรวจสอบป้ายรุ่น" }, { id: "confirm", label: "ยืนยัน" }]} current={currentStep} completed={preview !== null ? ["year"] : []} />
       {error && <Alert variant="destructive"><TriangleAlertIcon aria-hidden /><div><AlertTitle>การเปลี่ยนปีการศึกษาไม่สำเร็จ</AlertTitle><AlertDescription>{error}</AlertDescription></div></Alert>}
 
-      <section className="overflow-hidden rounded-md bg-card shadow-md" aria-labelledby="current-academic-year-title">
+      <section className="overflow-hidden rounded-md border border-border bg-card" aria-labelledby="current-academic-year-title">
         <div className="grid items-center gap-6 p-5 @2xl/page:grid-cols-[minmax(0,1fr)_auto] @2xl/page:p-7">
           <div><p id="current-academic-year-title" className="text-caption font-medium text-subtle-foreground">ปีการศึกษาปัจจุบัน</p><p className="mt-1 font-heading text-display text-foreground">พ.ศ. {currentYear}</p><p className="mt-1 text-body-sm text-subtle-foreground">ระบบใช้ปี พ.ศ. นี้คำนวณชั้นปีของทุกรุ่น</p></div>
           <div className="grid gap-3 @2xl/page:grid-cols-[12rem_auto] @2xl/page:items-end">

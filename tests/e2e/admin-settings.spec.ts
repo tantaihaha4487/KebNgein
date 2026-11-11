@@ -2,10 +2,15 @@ import { randomInt, randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers/login";
-import { connectE2eDb, randomTestCohortCode, randomTestStudentId } from "./helpers/db";
+import {
+  connectE2eDb,
+  ensureTestCohort,
+  randomTestCohortCode,
+  randomTestStudentId,
+} from "./helpers/db";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteMockUser } from "./helpers/billing";
-import { CohortGroupModel, CollectionModel, PaymentModel, UserModel } from "@/lib/db/models";
+import { AuditLogModel, CohortGroupModel, CollectionModel, PaymentModel, UserModel } from "@/lib/db/models";
 
 test.describe("admin settings", () => {
   test("non-admin is redirected away from the settings page", async ({ page, context }) => {
@@ -51,6 +56,76 @@ test.describe("admin settings", () => {
     await expect(page.getByRole("button", { name: "บันทึกการตั้งค่า" })).toBeDisabled();
   });
 
+  test("group admin can reset a saved setting draft and block unknown subject placeholders", async ({ page, context }) => {
+    const cohortCode = "65";
+    const groupIdText = await ensureTestCohort(cohortCode);
+    const groupId = new mongoose.Types.ObjectId(groupIdText);
+    const email = `e2e-settings-reset-${randomUUID()}@ubu.ac.th`;
+    const savedSubject = `E2E saved ${randomUUID().slice(0, 8)} {collectionTitle}`;
+    const draftSubject = `E2E draft ${randomUUID().slice(0, 8)} {collectionTitle}`;
+    const unknownPlaceholder = "unknownQaPlaceholder";
+    let originalSubject = "";
+    let adminId: string | null = null;
+
+    try {
+      await connectE2eDb();
+      const original = await CohortGroupModel.findById(groupId, { "settings.emailTemplateSubject": 1 }).lean();
+      originalSubject = original?.settings?.emailTemplateSubject ?? "";
+      adminId = await loginAs(context, {
+        email,
+        name: "E2E Settings Reset",
+        isGroupAdmin: true,
+        cohortCode,
+        status: "active",
+      });
+      await page.goto(`/admin/${cohortCode}/settings`);
+
+      const subject = page.getByLabel("หัวข้ออีเมล");
+      const saveRegion = page.getByRole("region", { name: "การบันทึกการตั้งค่ารุ่น" });
+      const saveButton = saveRegion.getByRole("button", { name: "บันทึกการตั้งค่า" });
+
+      await expect(subject).toHaveValue(originalSubject);
+      await subject.fill(savedSubject);
+      await expect(saveRegion.getByRole("status")).toHaveText("มีการเปลี่ยนแปลงที่ยังไม่บันทึก");
+      const saveResponse = page.waitForResponse((response) =>
+        response.url().endsWith(`/api/admin/${cohortCode}/settings`) && response.request().method() === "POST",
+      );
+      await saveButton.click();
+      expect((await saveResponse).ok()).toBe(true);
+      await expect(saveRegion.getByRole("status")).toHaveText("บันทึกการตั้งค่าแล้ว");
+      await expect(subject).toHaveValue(savedSubject);
+
+      const persistedSaved = await CohortGroupModel.findById(groupId, { "settings.emailTemplateSubject": 1 }).lean();
+      expect(persistedSaved?.settings?.emailTemplateSubject).toBe(savedSubject);
+
+      await subject.fill(draftSubject);
+      await expect(saveRegion.getByRole("status")).toHaveText("มีการเปลี่ยนแปลงที่ยังไม่บันทึก");
+      await saveRegion.getByRole("button", { name: "คืนค่า" }).click();
+      await expect(subject).toHaveValue(savedSubject);
+      await expect(saveButton).toHaveCount(0);
+
+      await page.reload();
+      await expect(page.getByLabel("หัวข้ออีเมล")).toHaveValue(savedSubject);
+      const persistedAfterReset = await CohortGroupModel.findById(groupId, { "settings.emailTemplateSubject": 1 }).lean();
+      expect(persistedAfterReset?.settings?.emailTemplateSubject).toBe(savedSubject);
+
+      await subject.fill(`${savedSubject} {${unknownPlaceholder}}`);
+      await expect(page.getByText(`ไม่รู้จักตัวแปร {${unknownPlaceholder}}`, { exact: true })).toBeVisible();
+      await expect(subject).toHaveAttribute("aria-invalid", "true");
+      await expect(saveButton).toBeDisabled();
+      const persistedAfterInvalid = await CohortGroupModel.findById(groupId, { "settings.emailTemplateSubject": 1 }).lean();
+      expect(persistedAfterInvalid?.settings?.emailTemplateSubject).toBe(savedSubject);
+    } finally {
+      await connectE2eDb();
+      await CohortGroupModel.updateOne(
+        { _id: groupId },
+        { $set: { "settings.emailTemplateSubject": originalSubject } },
+      );
+      if (adminId) await AuditLogModel.deleteMany({ actorUserId: new mongoose.Types.ObjectId(adminId) });
+      await deleteMockUser(email);
+    }
+  });
+
   test("the PromptPay QR preview tracks the ID being typed", async ({ page, context }) => {
     const email = `e2e-settings-qr-${randomUUID()}@ubu.ac.th`;
     const cohortCode = randomTestCohortCode();
@@ -59,6 +134,12 @@ test.describe("admin settings", () => {
 
     const promptPayInput = page.getByLabel("PromptPay ID");
     const qr = page.getByRole("img", { name: /^ตัวอย่าง QR PromptPay/ });
+    const savedPromptPayId = (await promptPayInput.inputValue()).replaceAll("-", "");
+    // The shared E2E database can retain a previous run's saved ID on the randomly
+    // selected cohort. Pick the usual fixture value unless it is already saved, so
+    // the unsaved badge always represents a real change.
+    const promptPayId = savedPromptPayId === "0812345678" ? "0812345679" : "0812345678";
+    const formattedPromptPayId = `${promptPayId.slice(0, 3)}-${promptPayId.slice(3, 6)}-${promptPayId.slice(6)}`;
 
     // A half-typed or malformed ID must not render a QR — a scannable code for the wrong
     // account is worse than no code, because it looks like confirmation.
@@ -66,9 +147,9 @@ test.describe("admin settings", () => {
     await expect(qr).toHaveCount(0);
     await expect(page.getByText("กรอก PromptPay ID เพื่อดูตัวอย่าง")).toBeVisible();
 
-    await promptPayInput.fill("0812345678");
+    await promptPayInput.fill(promptPayId);
     await expect(qr).toBeVisible();
-    await expect(qr).toHaveAttribute("alt", "ตัวอย่าง QR PromptPay สำหรับ 0812345678");
+    await expect(qr).toHaveAttribute("alt", `ตัวอย่าง QR PromptPay สำหรับ ${promptPayId}`);
     // Flags that what's on screen isn't what the app is billing with yet.
     await expect(page.getByText("ยังไม่บันทึก", { exact: true })).toBeVisible();
 
@@ -79,7 +160,7 @@ test.describe("admin settings", () => {
     await promptPayInput.fill("");
     await expect(qr).toHaveCount(0);
 
-    await promptPayInput.fill("081-234-5678");
+    await promptPayInput.fill(formattedPromptPayId);
     await page.getByRole("button", { name: "บันทึกการตั้งค่า" }).click();
     const confirmation = page.getByRole("alertdialog");
     await expect(confirmation.getByRole("heading", { name: "ยืนยันการเปลี่ยน PromptPay ID?" })).toBeVisible();
@@ -87,7 +168,7 @@ test.describe("admin settings", () => {
     const saveRegion = page.getByRole("region", { name: "การบันทึกการตั้งค่ารุ่น" });
     await expect(saveRegion.getByRole("status")).toHaveText("บันทึกการตั้งค่าแล้ว");
     await expect(saveRegion.getByRole("button", { name: "บันทึกการตั้งค่า" })).toHaveCount(0);
-    await expect(page.locator("#promptPayId")).toHaveValue("0812345678");
+    await expect(page.locator("#promptPayId")).toHaveValue(promptPayId);
     await expect(page.getByText("ยังไม่บันทึก", { exact: true })).toHaveCount(0);
   });
 
@@ -178,7 +259,7 @@ test.describe("admin settings", () => {
       await page.reload();
       await expect(page.getByLabel("ชื่อผู้รับเงิน (ไม่บังคับ)")).toHaveValue(recipientName);
       await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
-      await page.screenshot({ path: testInfo.outputPath("cohort-promptpay-recipient-390.png"), fullPage: true });
+      await page.screenshot({ path: testInfo.outputPath("cohort-promptpay-recipient-390.png"), fullPage: true, caret: "initial" });
 
       studentRecordId = await createAvailableStudentRecord({ studentId, fullName: "E2E Recipient Member" });
       await createActiveLinkedMember({ email: memberEmail, name: "E2E Recipient Member", studentRecordId });
@@ -213,17 +294,17 @@ test.describe("admin settings", () => {
       await expect(page.getByText(`ผู้รับเงิน: ${recipientName}`, { exact: true })).toBeVisible();
       await expect(page.getByText("ตรวจสอบชื่อผู้รับเงินให้ตรงกับที่แสดงในแอปธนาคารก่อนยืนยันโอน", { exact: true })).toBeVisible();
       await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
-      await page.screenshot({ path: testInfo.outputPath("member-promptpay-recipient-390.png"), fullPage: true });
+      await page.screenshot({ path: testInfo.outputPath("member-promptpay-recipient-390.png"), fullPage: true, caret: "initial" });
       await page.getByRole("link", { name: "โอนแล้ว ไปแนบสลิป" }).click();
       await expect(page.getByText(`ผู้รับเงิน: ${recipientName}`, { exact: true })).toBeHidden();
       await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
-      await page.screenshot({ path: testInfo.outputPath("member-promptpay-recipient-qr-collapsed-390.png"), fullPage: true });
+      await page.screenshot({ path: testInfo.outputPath("member-promptpay-recipient-qr-collapsed-390.png"), fullPage: true, caret: "initial" });
       const showPromptPayButton = page.getByRole("button", { name: "แสดง QR และวิธีโอน" });
       await expect(showPromptPayButton).toBeVisible();
       await showPromptPayButton.click();
       await expect(page.getByText(`ผู้รับเงิน: ${recipientName}`, { exact: true })).toBeVisible();
       await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
-      await page.screenshot({ path: testInfo.outputPath("member-promptpay-recipient-qr-reopened-390.png"), fullPage: true });
+      await page.screenshot({ path: testInfo.outputPath("member-promptpay-recipient-qr-reopened-390.png"), fullPage: true, caret: "initial" });
     } finally {
       if (paymentId) await PaymentModel.deleteOne({ _id: paymentId });
       if (collectionId) await CollectionModel.deleteOne({ _id: collectionId });

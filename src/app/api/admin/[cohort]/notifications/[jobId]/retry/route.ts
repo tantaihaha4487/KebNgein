@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import mongoose from "mongoose";
 import { AuthorizationError } from "@/lib/auth/session";
 import { requireCohortAdminForRoute } from "@/lib/auth/cohort-route";
 import { dbConnect } from "@/lib/db/connect";
@@ -34,6 +35,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
     url.searchParams.set("error", error);
     return NextResponse.redirect(url, 303);
   };
+
+  if (!mongoose.isValidObjectId(jobId)) return errorRedirect("not-found");
 
   await dbConnect();
   const job = await retryNotificationJob(jobId, new Date(), groupId);

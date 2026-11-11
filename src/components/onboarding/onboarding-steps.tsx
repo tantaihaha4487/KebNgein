@@ -18,45 +18,47 @@ const STEPS = [
  */
 export function OnboardingSteps({ current }: { current: 1 | 2 | 3 }) {
   return (
-    <ol className="flex w-full items-center gap-2" aria-label="ขั้นตอนการลงทะเบียน">
+    <ol className="grid w-full grid-cols-3" aria-label="ขั้นตอนการลงทะเบียน">
       {STEPS.map((step, index) => {
         const isDone = step.id < current;
         const isCurrent = step.id === current;
         return (
-          <li key={step.id} className="flex flex-1 items-center gap-2">
-            <div className="flex flex-1 flex-col gap-1.5">
-              <div className="flex items-center gap-2">
-                <span
-                  aria-hidden
-                  className={cn(
-                    "flex size-6 shrink-0 items-center justify-center rounded-full text-caption transition-colors",
-                    isDone && "bg-success/[0.15] text-success-foreground",
-                    isCurrent && "bg-primary text-primary-foreground",
-                    !isDone && !isCurrent && "bg-secondary text-subtle-foreground"
-                  )}
-                >
-                  {isDone ? <CheckIcon className="size-3.5" /> : step.id}
-                </span>
-                {index < STEPS.length - 1 && (
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "h-px flex-1 transition-colors",
-                      isDone ? "bg-success/40" : "bg-border"
-                    )}
-                  />
-                )}
-              </div>
+          <li
+            key={step.id}
+            aria-current={isCurrent ? "step" : undefined}
+            className="relative flex flex-col items-center gap-1.5 text-center"
+          >
+            {index < STEPS.length - 1 && (
+              // Runs from this circle's edge to the next one's, so every step sits
+              // centred in its own third and the line reads as one continuous track.
               <span
+                aria-hidden
                 className={cn(
-                  "text-caption",
-                  isCurrent ? "font-medium text-foreground" : "text-subtle-foreground"
+                  "absolute top-3.5 right-[calc(-50%+1.375rem)] left-[calc(50%+1.375rem)] h-0.5 -translate-y-1/2 rounded-full transition-colors",
+                  isDone ? "bg-success/50" : "bg-border"
                 )}
-              >
-                {step.label}
-                {isCurrent && <span className="sr-only"> (ขั้นตอนปัจจุบัน)</span>}
-              </span>
-            </div>
+              />
+            )}
+            <span
+              aria-hidden
+              className={cn(
+                "flex size-7 shrink-0 items-center justify-center rounded-full text-caption font-medium transition-colors",
+                isDone && "bg-success/[0.15] text-success-foreground",
+                isCurrent && "bg-primary text-primary-foreground ring-4 ring-primary/15",
+                !isDone && !isCurrent && "bg-secondary text-subtle-foreground"
+              )}
+            >
+              {isDone ? <CheckIcon className="size-4" /> : step.id}
+            </span>
+            <span
+              className={cn(
+                "text-caption text-balance",
+                isCurrent ? "font-medium text-foreground" : "text-subtle-foreground"
+              )}
+            >
+              {step.label}
+              {isCurrent && <span className="sr-only"> (ขั้นตอนปัจจุบัน)</span>}
+            </span>
           </li>
         );
       })}

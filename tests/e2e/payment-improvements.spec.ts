@@ -308,7 +308,16 @@ test.describe("payment workflow improvements", () => {
         await expect(page.getByText("หนี้ส่วนตัวที่จะนำไปรวมในรายการถัดไป", { exact: true })).toBeVisible();
         await expect(page.getByText("รอผลตรวจสอบ").locator("xpath=following-sibling::*[1]")).toContainText("ไม่ต้องชำระซ้ำ");
         await expect(page.getByRole("heading", { name: /เงินกองกลาง · รุ่น/ })).toBeVisible();
-        await expect(page.getByRole("link", { name: "ดูรายการกองกลาง" })).toBeVisible();
+        const fundCta = page.getByRole("link", { name: "ดูรายการกองกลาง" });
+        await expect(fundCta).toBeVisible();
+        if (width === 390) {
+          await fundCta.click();
+          await expect(page).toHaveURL(/\/balance$/);
+          await expect(page.getByRole("heading", { name: "เงินกองกลาง", level: 1 })).toBeVisible({ timeout: 20_000 });
+          await expect(page.getByRole("heading", { name: "รายการกองกลาง", level: 2 })).toBeVisible();
+          await page.goto("/dashboard", { waitUntil: "commit" });
+          await expect(page.getByRole("heading", { name: "การเงินของฉัน" })).toBeVisible({ timeout: 20_000 });
+        }
         await expect(page.getByText(/฿\s*80\.00/).first()).toBeVisible();
         const headingOrder = await page.getByRole("heading").allTextContents();
         const fundHeadingIndex = headingOrder.findIndex((heading) => heading.startsWith("เงินกองกลาง · รุ่น "));
@@ -320,7 +329,6 @@ test.describe("payment workflow improvements", () => {
         if (width === 1440) {
           const fundCard = page.locator('main [aria-labelledby="member-fund-heading"]');
           const fundAmount = fundCard.locator(".font-money").first();
-          const fundCta = page.getByRole("link", { name: "ดูรายการกองกลาง" });
           const [amountBounds, ctaBounds] = await Promise.all([fundAmount.boundingBox(), fundCta.boundingBox()]);
           expect(amountBounds).not.toBeNull();
           expect(ctaBounds).not.toBeNull();

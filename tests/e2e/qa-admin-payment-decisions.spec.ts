@@ -1,0 +1,290 @@
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { expect, test } from "@playwright/test";
+import mongoose from "mongoose";
+import { loginAs } from "./helpers/login";
+import {
+  connectE2eDb,
+  createRandomTestCohort,
+  randomTestStudentId,
+  registerTestCohortReservationCleanup,
+} from "./helpers/db";
+import { createActiveLinkedMember, deleteMockUser } from "./helpers/billing";
+import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
+import {
+  AuditLogModel,
+  CohortGroupModel,
+  CollectionModel,
+  NotificationJobModel,
+  PaymentModel,
+  SlipSubmissionModel,
+  UserModel,
+} from "@/lib/db/models";
+import { deleteSlipFile, uploadSlipFile } from "@/lib/storage/gridfs";
+
+registerTestCohortReservationCleanup();
+
+const SLIP_FIXTURE = path.resolve(__dirname, "../../public/icons/favicon-32.png");
+const AMOUNT_SATANG = 10_000;
+
+type PaymentDecisionFixture = {
+  cohortCode: string;
+  groupId: mongoose.Types.ObjectId;
+  studentId: string;
+  studentRecordId: string;
+  memberEmail: string;
+  adminEmail: string;
+  collectionId: mongoose.Types.ObjectId;
+  paymentId: mongoose.Types.ObjectId;
+  slipId: mongoose.Types.ObjectId;
+  slipFileId: mongoose.Types.ObjectId;
+  title: string;
+};
+
+async function createPaymentDecisionFixture(kind: "approve" | "reject"): Promise<PaymentDecisionFixture> {
+  const token = randomUUID();
+  const { cohortCode, groupId: groupIdText } = await createRandomTestCohort();
+  const groupId = new mongoose.Types.ObjectId(groupIdText);
+  const studentId = randomTestStudentId(cohortCode);
+  const memberEmail = `e2e-qa-payment-${kind}-member-${token}@ubu.ac.th`;
+  const adminEmail = `e2e-qa-payment-${kind}-admin-${token}@ubu.ac.th`;
+  const memberName = `นักศึกษาทดสอบตัดสินใจ ${kind}`;
+  const title = `E2E QA ตัดสินใจสลิป ${kind} ${token}`;
+  const studentRecordId = await createAvailableStudentRecord({ studentId, fullName: memberName });
+  await createActiveLinkedMember({ email: memberEmail, name: memberName, studentRecordId });
+  await connectE2eDb();
+
+  const member = await UserModel.findOne({ email: memberEmail }).lean();
+  if (!member) throw new Error(`Could not create ${kind} payment fixture member`);
+
+  const collectionId = new mongoose.Types.ObjectId();
+  const paymentId = new mongoose.Types.ObjectId();
+  const slipId = new mongoose.Types.ObjectId();
+  const slipBytes = await readFile(SLIP_FIXTURE);
+  const slipFileId = await uploadSlipFile(slipBytes, `qa-payment-${kind}-${token}.png`, "image/png");
+
+  await CollectionModel.create({
+    _id: collectionId,
+    groupId,
+    type: "urgent",
+    title,
+    reason: "การทดสอบตัดสินใจสลิป",
+    amountPerMemberSatang: AMOUNT_SATANG,
+    dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    status: "active",
+    memberSnapshot: [{
+      userId: member._id,
+      studentRecordId: new mongoose.Types.ObjectId(studentRecordId),
+      studentId,
+      name: memberName,
+    }],
+  });
+  await PaymentModel.create({
+    _id: paymentId,
+    groupId,
+    collectionId,
+    userId: member._id,
+    studentRecordId: new mongoose.Types.ObjectId(studentRecordId),
+    originalAmountSatang: AMOUNT_SATANG,
+    netAmountDueSatang: AMOUNT_SATANG,
+    status: "pending_review",
+    activeSlipSubmissionId: slipId,
+  });
+  await SlipSubmissionModel.create({
+    _id: slipId,
+    groupId,
+    paymentId,
+    userId: member._id,
+    gridfsFileId: slipFileId,
+    fileHash: `qa-payment-${kind}-${token}`,
+    mimeType: "image/png",
+    fileSize: slipBytes.byteLength,
+    submittedPaidAmountSatang: AMOUNT_SATANG,
+    ocrExtractedAmountSatang: AMOUNT_SATANG,
+    ocrExtractedReceiverText: "กองทุนทดสอบ KebNgein",
+    memberNote: "สลิปสำหรับการทดสอบ E2E เท่านั้น",
+  });
+
+  return {
+    cohortCode,
+    groupId,
+    studentId,
+    studentRecordId,
+    memberEmail,
+    adminEmail,
+    collectionId,
+    paymentId,
+    slipId,
+    slipFileId,
+    title,
+  };
+}
+
+async function cleanupPaymentDecisionFixture(fixture: PaymentDecisionFixture): Promise<void> {
+  await connectE2eDb();
+  await NotificationJobModel.deleteMany({ paymentId: fixture.paymentId });
+  await SlipSubmissionModel.deleteMany({ _id: fixture.slipId });
+  await PaymentModel.deleteMany({ _id: fixture.paymentId });
+  await CollectionModel.deleteMany({ _id: fixture.collectionId });
+  await AuditLogModel.deleteMany({ groupId: fixture.groupId });
+  await deleteSlipFile(fixture.slipFileId).catch(() => undefined);
+  await deleteMockUser(fixture.memberEmail);
+  await deleteMockUser(fixture.adminEmail);
+  await deleteStudentRecord(fixture.studentId);
+  await CohortGroupModel.deleteOne({ _id: fixture.groupId });
+}
+
+test.describe("QA group-admin payment decisions", () => {
+  test("approves a payment from its detail dialog and completes the collection", async ({ page, context }) => {
+    test.setTimeout(120_000);
+    const fixture = await createPaymentDecisionFixture("approve");
+
+    try {
+      await loginAs(context, {
+        email: fixture.adminEmail,
+        name: "ผู้ดูแลทดสอบอนุมัติ",
+        isGroupAdmin: true,
+        cohortCode: fixture.cohortCode,
+        status: "active",
+      });
+
+      const detailUrl = `/admin/${fixture.cohortCode}/payments/${fixture.paymentId}`;
+      await page.goto(detailUrl, { waitUntil: "commit" });
+      // The detail page is server-rendered, but the review controls are a client
+      // component. Wait for the initial navigation to settle before clicking the
+      // trigger so the click is handled after hydration.
+      await page.waitForLoadState("networkidle");
+      await expect(page.getByRole("heading", { name: fixture.title, level: 1 })).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByRole("button", { name: "อนุมัติ", exact: true })).toBeVisible();
+
+      await page.getByRole("button", { name: "อนุมัติ", exact: true }).click();
+      const approveDialog = page.getByRole("dialog");
+      await expect(approveDialog).toBeVisible();
+      const amountInput = approveDialog.getByLabel("ยอดที่จ่ายจริง (฿)");
+      await expect(amountInput).toHaveValue("100");
+
+      await amountInput.fill("0");
+      await approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" }).click();
+      await expect(amountInput).toHaveAttribute("aria-invalid", "true");
+      await expect(approveDialog.locator("#approve-amount-error")).toHaveText(
+        "กรุณากรอกยอดที่จ่ายจริงให้มากกว่า 0 บาท",
+      );
+      expect((await PaymentModel.findById(fixture.paymentId).lean())?.status).toBe("pending_review");
+
+      await amountInput.fill("100");
+      const approveResponsePromise = page.waitForResponse((response) =>
+        response.request().method() === "POST" &&
+        response.url().endsWith(`/api/admin/${fixture.cohortCode}/payments/${fixture.paymentId}/approve`),
+      );
+      await approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" }).click();
+      const approveResponse = await approveResponsePromise;
+      expect(approveResponse.status()).toBe(200);
+      expect(await approveResponse.json()).toEqual({ ok: true });
+
+      await expect(approveDialog).toBeHidden();
+      await page.reload({ waitUntil: "commit" });
+      await expect(page.getByText("จ่ายแล้ว", { exact: true })).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByRole("button", { name: "อนุมัติ", exact: true })).toHaveCount(0);
+      const approvedAmountRow = page.getByText("ยอดที่อนุมัติจริง", { exact: true }).locator("xpath=..");
+      await expect(approvedAmountRow.getByText("100.00", { exact: true })).toBeVisible();
+
+      await expect.poll(async () => {
+        const [payment, collection] = await Promise.all([
+          PaymentModel.findById(fixture.paymentId).lean(),
+          CollectionModel.findById(fixture.collectionId).lean(),
+        ]);
+        return {
+          paymentStatus: payment?.status,
+          paidAmountSatang: payment?.paidAmountSatang,
+          collectionStatus: collection?.status,
+        };
+      }).toEqual({
+        paymentStatus: "paid",
+        paidAmountSatang: AMOUNT_SATANG,
+        collectionStatus: "completed",
+      });
+    } finally {
+      await cleanupPaymentDecisionFixture(fixture);
+    }
+  });
+
+  test("rejects a payment only after a reason and persists the queued notice", async ({ page, context }) => {
+    test.setTimeout(120_000);
+    const fixture = await createPaymentDecisionFixture("reject");
+    const rejectionReason = "ยอดโอนไม่ตรงกับรายการทดสอบ";
+
+    try {
+      const adminId = await loginAs(context, {
+        email: fixture.adminEmail,
+        name: "ผู้ดูแลทดสอบปฏิเสธ",
+        isGroupAdmin: true,
+        cohortCode: fixture.cohortCode,
+        status: "active",
+      });
+
+      const detailUrl = `/admin/${fixture.cohortCode}/payments/${fixture.paymentId}`;
+      await page.goto(detailUrl, { waitUntil: "commit" });
+      // The detail page is server-rendered, but the review controls are a client
+      // component. Wait for the initial navigation to settle before clicking the
+      // trigger so the click is handled after hydration.
+      await page.waitForLoadState("networkidle");
+      await expect(page.getByRole("heading", { name: fixture.title, level: 1 })).toBeVisible({ timeout: 20_000 });
+      await page.getByRole("button", { name: "ปฏิเสธ", exact: true }).click();
+
+      const rejectDialog = page.getByRole("alertdialog");
+      const reasonInput = rejectDialog.getByLabel("เหตุผล");
+      const rejectConfirm = rejectDialog.getByRole("button", { name: "ยืนยันปฏิเสธ" });
+      await expect(reasonInput).toBeFocused();
+      await expect(rejectConfirm).toBeDisabled();
+      await reasonInput.fill("   ");
+      await expect(rejectConfirm).toBeDisabled();
+      await reasonInput.fill(rejectionReason);
+      await expect(rejectConfirm).toBeEnabled();
+
+      const rejectResponsePromise = page.waitForResponse((response) =>
+        response.request().method() === "POST" &&
+        response.url().endsWith(`/api/admin/${fixture.cohortCode}/payments/${fixture.paymentId}/reject`),
+      );
+      await rejectConfirm.click();
+      const rejectResponse = await rejectResponsePromise;
+      expect(rejectResponse.status()).toBe(200);
+      expect(await rejectResponse.json()).toEqual({ ok: true });
+
+      await expect(rejectDialog).toBeHidden();
+      await page.reload({ waitUntil: "commit" });
+      await expect(page.getByText("ถูกปฏิเสธ", { exact: true })).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByText(`เหตุผลที่ปฏิเสธ: ${rejectionReason}`, { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "ปฏิเสธ", exact: true })).toHaveCount(0);
+
+      await expect.poll(async () => {
+        const [payment, collection, notification] = await Promise.all([
+          PaymentModel.findById(fixture.paymentId).lean(),
+          CollectionModel.findById(fixture.collectionId).lean(),
+          NotificationJobModel.findOne({ paymentId: fixture.paymentId, type: "payment_rejected" }).lean(),
+        ]);
+        return {
+          paymentStatus: payment?.status,
+          rejectionReason: payment?.rejectionReason,
+          reviewedBy: payment?.reviewedBy ? String(payment.reviewedBy) : null,
+          collectionStatus: collection?.status,
+          notificationStatus: notification?.status,
+          queuedReason: notification?.templateData &&
+            typeof notification.templateData === "object" &&
+            "rejectionReason" in notification.templateData
+            ? String(notification.templateData.rejectionReason)
+            : null,
+        };
+      }).toEqual({
+        paymentStatus: "rejected",
+        rejectionReason,
+        reviewedBy: adminId,
+        collectionStatus: "active",
+        notificationStatus: "queued",
+        queuedReason: rejectionReason,
+      });
+    } finally {
+      await cleanupPaymentDecisionFixture(fixture);
+    }
+  });
+});

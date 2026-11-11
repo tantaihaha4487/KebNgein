@@ -8,6 +8,11 @@ import { assertSafeTestUri } from "./helpers/db";
 const APP_DIR = path.join(__dirname, "..", "..", "src", "app");
 const DUMMY_OBJECT_ID = "000000000000000000000000";
 const WARMUP_EMAIL = "e2e-warmup-admin@ubu.ac.th";
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+const API_WARMUP_ATTEMPTS = 3;
+const API_WARMUP_RETRY_DELAYS_MS = [250, 750];
+const API_WARMUP_TIMEOUT_MS = 60_000;
+const WARMUP_CROSS_SITE_ORIGIN = "https://e2e-warmup.invalid";
 
 /**
  * Specs only ever touch their own randomly-named fixtures, and several never delete
@@ -94,6 +99,63 @@ async function waitForServer(baseURL: string) {
   throw new Error(`E2E warm-up: ${baseURL} did not come up within 120s`);
 }
 
+function isSafeMethod(method: string) {
+  return SAFE_METHODS.has(method.toUpperCase());
+}
+
+function describeError(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+async function warmApiRoute(api: Awaited<ReturnType<typeof request.newContext>>, baseURL: string, url: string, method: string) {
+  let lastFailure = "unknown failure";
+  const unsafe = !isSafeMethod(method);
+
+  for (let attempt = 0; attempt < API_WARMUP_ATTEMPTS; attempt += 1) {
+    if (attempt > 0) {
+      await new Promise((resolve) => setTimeout(resolve, API_WARMUP_RETRY_DELAYS_MS[attempt - 1]));
+    }
+
+    try {
+      const response = await api.fetch(url, {
+        method,
+        maxRedirects: 0,
+        failOnStatusCode: false,
+        timeout: API_WARMUP_TIMEOUT_MS,
+        // Every state-changing route performs this CSRF check before reading a
+        // body or touching the database. The deliberately foreign origin makes
+        // POST/PATCH/DELETE warm-ups read-only while still compiling that method.
+        ...(unsafe
+          ? {
+              headers: {
+                origin: WARMUP_CROSS_SITE_ORIGIN,
+                "sec-fetch-site": "cross-site",
+              },
+            }
+          : {}),
+      });
+      const status = response.status();
+      const contentType = response.headers()["content-type"]?.toLowerCase() ?? "";
+      const body = status === 404 || status >= 500 ? await response.text().catch(() => "") : "";
+      const jsonResponse = contentType.includes("application/json") || /^\s*[\[{]/.test(body);
+      const nextHtmlRouteFailure =
+        !jsonResponse &&
+        (status === 404 || status >= 500) &&
+        (contentType.includes("text/html") || /<!doctype html|<html|_not-found|404/i.test(body));
+
+      if (!nextHtmlRouteFailure) return;
+
+      lastFailure = `Next returned HTML ${status} (${body.replace(/\s+/g, " ").trim().slice(0, 180) || "empty body"})`;
+    } catch (error) {
+      lastFailure = `request error: ${describeError(error)}`;
+    }
+  }
+
+  throw new Error(
+    `E2E warm-up: ${method} ${baseURL}${url} did not register after ${API_WARMUP_ATTEMPTS} attempts; ${lastFailure}`
+  );
+}
+
 /**
  * `next dev` compiles each route — server and client — on its first request. With four
  * workers starting at once, those first hits landed mid-test: dialogs whose trigger hadn't
@@ -101,8 +163,9 @@ async function waitForServer(baseURL: string) {
  * a 5s assertion. Which tests failed changed every run. Compiling everything up front,
  * serially, before any worker starts takes that cost out of every test's timing.
  *
- * API routes are hit with no cookies and no body, so each only compiles and answers
- * 401/400/404 — nothing is created or changed.
+ * API routes are hit with no cookies and no body. Safe methods compile directly;
+ * state-changing methods carry a foreign Origin so the app's CSRF guard rejects
+ * them before auth, body parsing, or database writes. Nothing is created or changed.
  */
 async function warmUpRoutes(baseURL: string) {
   const { pages, handlers } = discoverRoutes();
@@ -113,7 +176,7 @@ async function warmUpRoutes(baseURL: string) {
       // Auth.js logs every unparseable action as an error; the mock login below compiles it anyway.
       if (url.startsWith("/api/auth/")) continue;
       for (const method of methods) {
-        await api.fetch(url, { method, maxRedirects: 0, failOnStatusCode: false, timeout: 120_000 }).catch(() => {});
+        await warmApiRoute(api, baseURL, url, method);
       }
     }
   } finally {

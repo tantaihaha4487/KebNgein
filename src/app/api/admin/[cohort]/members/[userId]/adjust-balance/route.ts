@@ -1,4 +1,5 @@
 import { readFormBody } from "@/lib/http/request-body";
+import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 import { AuthorizationError } from "@/lib/auth/session";
 import { requireCohortAdminForRoute } from "@/lib/auth/cohort-route";
@@ -31,17 +32,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
   }
 
   const { userId } = await params;
-  const bodyRead = await readFormBody(request);
-  if (!bodyRead.ok) return bodyRead.response;
-  const formData = bodyRead.value;
-  const amountBaht = Number.parseFloat(String(formData.get("amountBaht") ?? ""));
-  const reason = String(formData.get("reason") ?? "").trim();
-
   const errorRedirect = (error: string) => {
     const url = new URL(`/admin/${cohortCode}/members/${userId}`, request.url);
     url.searchParams.set("error", error);
     return NextResponse.redirect(url, 303);
   };
+
+  if (!mongoose.isValidObjectId(userId)) return errorRedirect("invalid-member");
+
+  const bodyRead = await readFormBody(request);
+  if (!bodyRead.ok) return bodyRead.response;
+  const formData = bodyRead.value;
+  const amountBaht = Number.parseFloat(String(formData.get("amountBaht") ?? ""));
+  const reason = String(formData.get("reason") ?? "").trim();
 
   // Signed: an adjustment may legitimately be negative. isValidAmountBaht also rejects sub-satang
   // precision and anything too large to sum exactly, which bare isFinite let straight through.
