@@ -3,6 +3,7 @@ import { CircleAlertIcon, CircleCheckIcon, UsersIcon } from "lucide-react";
 import { requireSuperAdminPage } from "@/lib/auth/page-session";
 import { AddStudentDialog } from "@/components/admin/add-student-dialog";
 import { CsvImportDialog } from "@/components/admin/csv-import-dialog";
+import { RegRosterImportDialog } from "@/components/admin/reg-roster-import-dialog";
 import { EditStudentDialog } from "@/components/admin/edit-student-dialog";
 import { LinkStudentRecordDialog, type LinkableStudentRecord } from "@/components/admin/link-student-record-dialog";
 import { ToggleStudentStatusDialog } from "@/components/admin/toggle-student-status-dialog";
@@ -114,7 +115,7 @@ export default async function SystemStudentsPage({ searchParams }: {
       <AdminPageHeader
         scope={{ kind: "system" }}
         title="นักศึกษาทุกรุ่น"
-        actions={<><AddStudentDialog /><CsvImportDialog /></>}
+        actions={<><AddStudentDialog /><RegRosterImportDialog /><CsvImportDialog /></>}
       />
 
       {errorCode && (

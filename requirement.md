@@ -475,6 +475,33 @@ Rules:
 - Do not partially import valid rows from an invalid file
 - Reject a row whose student ID prefix maps to a cohort that does not exist (§35.10)
 
+### 11.3.1 REG roster import
+
+Super admins can also import Student Records from the roster file downloaded from UBU REG
+(`reg3.ubu.ac.th/registrar/studentByProgram.asp`, the Word icon above the roster table). The
+download is named `.doc` but is RTF with Thai text in code page 874. It holds one table with the
+columns ลำดับ, รหัสประจำตัว, ชื่อ and สถานภาพ (a numeric status code), plus a legend of status codes.
+
+Rules:
+
+- The import is a two-step flow: a preview that writes nothing, then an explicit confirmation.
+  The server parses and plans the file again on confirmation; it never trusts the preview.
+- Only students still enrolled are imported: status 10 (กำลังศึกษา), 11 (รักษาสภาพนักศึกษา),
+  12 (ลาพักการศึกษา) and 13 (ขอผ่อนผันชำระค่าธรรมเนียม). Every other status, such as 60 (ลาออก)
+  or 70 (ไม่มารายงานตัว), is skipped and listed in the preview with its status.
+- A student ID that already exists is skipped and its record is left untouched, so a newer
+  download of the same roster can be imported again. This differs from CSV import (§11.3), which
+  rejects the file.
+- `fullName` is stored as REG writes it, including the title (นาย, นางสาว). `nickname` and
+  `email` are not in the file and stay empty.
+- The whole file is rejected, with row-level errors, if it is not a REG roster, a student ID is
+  invalid, a name is missing, or a student ID appears twice in the file.
+- The whole file is rejected if an enrolled student's ID prefix maps to a cohort that does not
+  exist (§35.10). Cohorts are never created by import.
+- Limits: 5 MB and 10,000 students per file.
+- An import that adds at least one student writes one `students_imported` audit entry with the
+  counts added and skipped. It never stores names or the file.
+
 ### 11.4 Member activation
 
 Only active linked users can become payable members.
