@@ -1,0 +1,47 @@
+[
+  {
+    "file": "noto-sans-thai.woff2",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansthai/NotoSansThai%5Bwdth%2Cwght%5D.ttf",
+    "license": "SIL Open Font License 1.1",
+    "licenseFile": "noto-sans-thai-OFL.txt",
+    "sourceSha256": "5a1c559bb539583c8a1fd99d1c5b9491e5e14478c9cd2bd0970d5c3096cc9ef8",
+    "sha256": "dd872021073824fa185b2765c57dca282748ee212740a76a4606920c5fcb62da",
+    "conversion": "Lossless WOFF2 compression with woff2_compress"
+  },
+  {
+    "file": "plus-jakarta-sans.woff2",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/plusjakartasans/PlusJakartaSans%5Bwght%5D.ttf",
+    "license": "SIL Open Font License 1.1",
+    "licenseFile": "plus-jakarta-sans-OFL.txt",
+    "sourceSha256": "89b3fb38aa0d275d7a731d0d817a4f1622b316b4d7fbdedcf02ee9099ff68bc8",
+    "sha256": "316f2544b4f2ae200eb2706bb8197056297a7e333ba0dc037ccae2efc6559ae3",
+    "conversion": "Lossless WOFF2 compression with woff2_compress"
+  },
+  {
+    "file": "dm-sans.woff2",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/dmsans/DMSans%5Bopsz%2Cwght%5D.ttf",
+    "license": "SIL Open Font License 1.1",
+    "licenseFile": "dm-sans-OFL.txt",
+    "sourceSha256": "8cd08d97e89c24d0aa92edd2f0f4c8ee6195eee9b7c9f154865a58b02f0c1c0d",
+    "sha256": "7be3da06aef9dc9e9b6b784d7c7515abadf9457fd1a96fc2246c78755de6c09a",
+    "conversion": "Lossless WOFF2 compression with woff2_compress"
+  },
+  {
+    "file": "fira-code.woff2",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/firacode/FiraCode%5Bwght%5D.ttf",
+    "license": "SIL Open Font License 1.1",
+    "licenseFile": "fira-code-OFL.txt",
+    "sourceSha256": "9335b082b3c7850d98a64b584f3417f65355f3471278bb5eeb8c6c0e8657aeeb",
+    "sha256": "2f52d6de586110dc743bddc4e4027f28255a6ffe15cd7b6c6f7726f5fc6264d4",
+    "conversion": "Lossless WOFF2 compression with woff2_compress"
+  },
+  {
+    "file": "manrope.woff2",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf",
+    "license": "SIL Open Font License 1.1",
+    "licenseFile": "manrope-OFL.txt",
+    "sourceSha256": "3ae11c49db0455a3cc33e37d380f20fdb8c7f8b41dc07625c177e3d87a9d6ae6",
+    "sha256": "4fd316d47ceab59b4186cffb92fcb98b15b7808be525ade8ab3b835f2994e18a",
+    "conversion": "Lossless WOFF2 compression with woff2_compress"
+  }
+]

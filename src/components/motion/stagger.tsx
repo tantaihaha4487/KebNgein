@@ -5,9 +5,8 @@ import { fadeInUp, staggerContainer } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 /**
- * A list whose children arrive 30ms apart. Reading a staggered list feels faster than the
- * same list appearing at once, because the eye is given an order to follow instead of a
- * wall to parse.
+ * Shared list motion boundary. Initial content stays visible, including before
+ * hydration and in browsers that pause animation playback.
  */
 export function StaggerList({
   children,
@@ -20,7 +19,7 @@ export function StaggerList({
     <m.div
       className={cn("flex flex-col", className)}
       variants={staggerContainer}
-      initial="hidden"
+      initial={false}
       animate="visible"
     >
       {children}

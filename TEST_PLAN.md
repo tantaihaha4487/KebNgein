@@ -1,5 +1,8 @@
 # QA Test Plan — KebNgein Exploratory Smoke Test
 
+> Historical plan for the earlier single-cohort exploratory run. Use
+> `docs/QUALITY.md` for current release checks and test-isolation requirements.
+
 Base URL: http://localhost:3000 (local, test DB, mock auth enabled)
 Viewport: 1440x900, Chromium
 Discovered via: live navigation in a real browser (Playwright MCP) + the

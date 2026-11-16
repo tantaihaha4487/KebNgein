@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Noto_Sans_Thai, Plus_Jakarta_Sans, DM_Sans, Fira_Code, Manrope } from "next/font/google";
+import localFont from "next/font/local";
 import { Toaster } from "@/components/ui/sonner";
 import { MotionProvider } from "@/components/motion/motion-provider";
 import "./globals.css";
@@ -7,38 +7,39 @@ import "./globals.css";
 // Thai carries ~95% of this UI, so it stays the fallback face in every stack — the browser
 // resolves per-glyph, letting Latin and brand text pick up the Verdana identity without
 // ever handing Thai glyphs to a font that has none.
-const notoSansThai = Noto_Sans_Thai({
+// Bundle the font files so production builds do not depend on Google Fonts responses.
+const notoSansThai = localFont({
+  src: "./fonts/noto-sans-thai.woff2",
   variable: "--font-thai",
-  subsets: ["thai", "latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: "400 700",
   display: "swap",
 });
 
-const plusJakartaSans = Plus_Jakarta_Sans({
+const plusJakartaSans = localFont({
+  src: "./fonts/plus-jakarta-sans.woff2",
   variable: "--font-jakarta",
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+  weight: "500 700",
   display: "swap",
 });
 
-const dmSans = DM_Sans({
+const dmSans = localFont({
+  src: "./fonts/dm-sans.woff2",
   variable: "--font-dm-sans",
-  subsets: ["latin"],
-  weight: ["400", "500"],
+  weight: "400 500",
   display: "swap",
 });
 
-const firaCode = Fira_Code({
+const firaCode = localFont({
+  src: "./fonts/fira-code.woff2",
   variable: "--font-fira",
-  subsets: ["latin"],
-  weight: ["400", "500"],
+  weight: "400 500",
   display: "swap",
 });
 
-const manrope = Manrope({
+const manrope = localFont({
+  src: "./fonts/manrope.woff2",
   variable: "--font-money-manrope",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: "400 700",
   display: "swap",
 });
 

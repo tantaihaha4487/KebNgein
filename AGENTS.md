@@ -247,6 +247,20 @@ scripts/
 
 ## Testing
 
+- **QA output stays local.** Keep screenshots, traces, logs, fixture dumps, generated
+  galleries and temporary test configs under `artifacts/`. Exclude `/artifacts/` in
+  this checkout's `.git/info/exclude`; never force-add or commit those files. Promote
+  durable findings into `AGENTS.md`, `DESIGN.md`, or `docs/QUALITY.md` after checking
+  the current source. Old hand-off files, reviewer scores and logs are historical
+  evidence, not current instructions or proof that a release is ready.
+- **E2E global setup clears its entire configured test database.** Before a release
+  run, use a fresh test-named database for that run, separate from both dev data and
+  any manual-demo/test fixtures worth keeping. `playwright.config.ts` loads
+  `.env.test` into `process.env`, so a shell URI override alone is insufficient:
+  an isolated config must override both worker `process.env` and `webServer.env`
+  after importing the base config. Set `reuseExistingServer: false` and use a free
+  port. Use `--workers=1` for the full acceptance suite: some AppSettings scenarios
+  intentionally skip unless there is only one worker. See `docs/QUALITY.md`.
 - `tests/setup/test-db.ts` refuses to connect unless `MONGODB_TEST_URI` (a) is set,
   (b) differs from `MONGODB_URI`, and (c) has "test" in the resolved database name.
   DB-backed unit tests must call `connectTestDb()`/`disconnectTestDb()` and only

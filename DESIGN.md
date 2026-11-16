@@ -135,7 +135,8 @@ toggle, audit §6 component states first — several were tuned for light only.
 
 ### Font stacks
 
-Loaded via `next/font/google` in `src/app/layout.tsx`, exposed as
+Loaded via `next/font/local` in `src/app/layout.tsx` from the bundled WOFF2 files in
+`src/app/fonts/`, exposed as
 `--font-sans` / `--font-heading` / `--font-mono`, plus `--font-money-manrope`.
 
 | Class | Stack | Use |
@@ -151,8 +152,12 @@ browser resolves fonts per glyph, so Latin and brand text pick up the Verdana id
 Thai instead of a random system font. Never remove `var(--font-thai)` from a stack, and
 never put a Latin-only face last.
 
-Weights actually loaded: Jakarta 500/600/700, DM Sans 400/500, Fira Code 400/500, Manrope
-400/500/600/700, Noto Sans Thai 400/500/600/700. Anything else silently synthesises — don't use it.
+Variable weight ranges: Jakarta 500–700, DM Sans 400–500, Fira Code 400–500, Manrope
+400–700, Noto Sans Thai 400–700. Stay inside those ranges. Each font's OFL license,
+upstream download URL and source/bundled SHA-256 hashes are retained alongside it.
+Production builds must not fetch fonts from Google; the local files avoid the
+extensionless Google-font URL failure tracked in
+[Next.js #99114](https://github.com/vercel/next.js/issues/99114).
 
 ### Scale
 
@@ -460,6 +465,10 @@ React owns.
 
 ### Accessibility and budget
 
+- Essential sections and list rows must be visible in the server-rendered HTML.
+  `FadeIn` and `StaggerList` use `initial={false}` so delayed hydration or paused
+  animations cannot leave member pages at opacity zero. Entrance effects must not
+  be a prerequisite for reading content.
 - `MotionProvider` wraps the app in `LazyMotion features={domAnimation} strict` +
   `MotionConfig reducedMotion="user"`. **Every component below it must use `m.*`, not
   `motion.*`**, or `strict` throws and the tree-shaking is defeated.

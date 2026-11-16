@@ -1,5 +1,9 @@
 # QA Report — KebNgein Exploratory Smoke Test
 
+> Historical exploratory run against the earlier single-cohort app. Findings,
+> route names and counts below describe that run, not today's release readiness.
+> Current verification procedure and retained limitations: `docs/QUALITY.md`.
+
 Generated live against `http://localhost:3000` (local dev, test DB, mock auth).
 See `TEST_PLAN.md` for scope and methodology. Findings appended as testing
 proceeds — this file is authoritative over any summary given in chat.

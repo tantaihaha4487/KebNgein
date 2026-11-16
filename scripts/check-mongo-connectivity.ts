@@ -14,7 +14,7 @@ async function checkUri(label: string, uri: string | undefined) {
     await conn.close();
     console.log(`  ${label}: OK (${safeUri})`);
     return true;
-  } catch (err) {
+  } catch {
     console.log(`  ${label}: FAILED (${safeUri})`);
     console.log("    Connection details omitted.");
     return false;

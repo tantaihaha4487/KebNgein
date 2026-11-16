@@ -1,5 +1,9 @@
 # Production hardening audit
 
+> Historical hardening audit. Preserve the regression lessons, but verify deferred
+> findings against current source. The current hosting direction is self-hosting
+> through Cloudflare Tunnel; see `docs/SELF_HOSTING.md` and `docs/QUALITY.md`.
+
 Date: 2026-07-26  
 Target: Vercel Hobby, approximately 100 members per collection  
 Supersedes: `QA_REPORT.md` for production-hardening status

@@ -1,5 +1,9 @@
 # Production-hardening handoff — remaining work
 
+> Historical hand-off. Its commit baseline, unfinished-work list and Vercel target
+> are not current release status. Use `AGENTS.md`, `docs/QUALITY.md` and
+> `docs/SELF_HOSTING.md`; verify old findings against the owning source.
+
 Target: **Vercel Hobby**, ~100 members per collection. Read `AGENTS.md` first — its invariants
 (integer satang, no multi-document transactions, audit every state change, `syncCollectionCompletion`
 is the only writer of `completed`) constrain every fix below.

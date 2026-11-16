@@ -3,7 +3,7 @@
 Version: 1.0 draft  
 Status: Full product requirements  
 Primary UI language: Thai-first  
-Deployment target: Vercel-first  
+Deployment target: Self-hosted through Cloudflare Tunnel
 Product type: Student money collection web app
 
 ## 1. Summary
@@ -69,7 +69,7 @@ KebNgein centralizes collection, notification, payment proof, review, and report
 - Use MongoDB Atlas in production and local MongoDB for local development
 - Use NextAuth/Auth.js with Google provider
 - Use Resend for email delivery
-- Use Vercel Cron for recurring cycle and background job processing
+- Use a server-side scheduler for recurring cycle and background job processing
 - Use a MongoDB-backed notification queue
 - Keep secrets in environment variables only
 - Keep admin-configurable business defaults in app settings
@@ -158,15 +158,18 @@ Rules:
 
 ## 6. Deployment Requirements
 
-### 6.1 Vercel-first deployment
+### 6.1 Self-hosted deployment
 
-The production target is Vercel.
+The deployment direction confirmed on November 16, 2026 is a self-hosted Next.js
+server exposed through Cloudflare Tunnel. See `docs/SELF_HOSTING.md` for setup and
+verification requirements. The actual server and tunnel are not yet verified.
 
 Production must use:
 
-- Vercel app hosting
-- MongoDB Atlas
-- Vercel Cron
+- A production Next.js server (`bun run build`, then `bun run start`)
+- Cloudflare Tunnel with a stable public HTTPS hostname
+- Persistent MongoDB storage (self-hosted or Atlas), including GridFS files
+- Server-side timers/cron calling the protected cron routes
 - Resend API
 
 Local development may use:
@@ -181,9 +184,13 @@ Cron routes must be protected by `CRON_SECRET`.
 
 Required cron jobs:
 
-- Recurring billing cycle generation
-- Notification queue processing
+- Recurring billing cycle generation, daily at 08:00 Asia/Bangkok
+- Notification queue processing, every five minutes
 - Optional overdue status refresh if overdue is stored instead of computed
+
+`vercel.json` does not install these schedules on a self-hosted server. The server
+scheduler must call the same endpoints with the bearer secret, preferably through
+the local origin, and its actual scheduled invocations must be verified.
 
 Manual admin fallback must exist for:
 
@@ -596,7 +603,7 @@ Rules:
 
 ### 13.3 Automatic execution
 
-Recurring cycles run automatically through Vercel Cron hitting a secret-protected API route.
+Recurring cycles run automatically through the server scheduler hitting a secret-protected API route.
 
 When a cycle is due:
 
@@ -1123,7 +1130,7 @@ Do not add Redis or a dedicated worker service in v1.
 
 ### 20.2 Queue processing
 
-Vercel Cron calls a secret-protected API route to process queued notifications.
+The server scheduler calls a secret-protected API route to process queued notifications.
 
 Manual admin fallback must allow retrying failures.
 
@@ -1647,7 +1654,7 @@ Before v1 is considered done:
 - Build passes
 - Business/API automated tests pass
 - Playwright E2E tests pass
-- Manual smoke test passes on Vercel preview or production-like environment
+- Manual smoke test passes on a production-like environment and the intended self-hosted HTTPS deployment
 
 ## 31. Acceptance Criteria
 
@@ -1676,7 +1683,7 @@ Before v1 is considered done:
 
 - Admin can create urgent collection with confirmation
 - Admin can create multiple recurring billing cycles
-- Vercel Cron can generate due recurring collections
+- The server scheduler can generate due recurring collections
 - Manual due-cycle fallback works
 - Collections snapshot included members
 - New members are not auto-added to old collections
@@ -1755,7 +1762,7 @@ Before v1 is considered done:
 
 - Add urgent collection create/confirm
 - Add billing cycle CRUD
-- Add Vercel Cron route with `CRON_SECRET`
+- Add a scheduler-triggered cron route with `CRON_SECRET`
 - Add manual due-cycle fallback
 - Add collection membership snapshot
 
