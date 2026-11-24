@@ -3,7 +3,7 @@
 `requirement.md` §30.4 defines the release gates. A successful build alone does not
 verify sign-in, payment review, cohort separation, or external delivery.
 
-Latest recorded run: [November 16, 2026](QA_2026-11-16.md).
+Latest recorded run: [November 24, 2026 follow-up](QA_2026-11-16.md#november-24-follow-up).
 
 ## Run safely
 
