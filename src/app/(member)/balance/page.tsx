@@ -60,7 +60,7 @@ export default async function MemberBalancePage() {
         <section className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <div
             data-member-balance-chart
-            className="min-w-0 rounded-lg focus-within:ring-3 focus-within:ring-ring"
+            className="min-w-0 rounded-lg focus-within:ring-3 focus-within:ring-ring [&>div]:h-full"
           >
             <TreasuryTrendChart points={monthlySeries} />
           </div>

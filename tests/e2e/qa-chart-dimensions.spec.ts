@@ -86,6 +86,7 @@ test("collapsed mobile dashboard charts do not initialize with zero dimensions",
     }
 
     await expect(chartHeading).toBeVisible();
+    await expect(chartSection.locator('[data-slot="chart"] svg.recharts-surface')).toBeVisible();
     await expect.poll(() => chartWarnings.length, chartWarnings.join("\n")).toBe(0);
     const dimensions = await chartSection.locator('[data-slot="chart"]').evaluateAll((elements) =>
       elements.map((element) => {

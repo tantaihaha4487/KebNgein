@@ -39,7 +39,7 @@ export function TreasuryTrendChart({ points, showDescription = true }: { points:
   ]);
 
   return (
-    <Card className="min-w-0">
+    <Card className="h-full min-w-0">
       <CardHeader>
         <CardTitle>แนวโน้มเงินกองกลาง</CardTitle>
         {showDescription && <CardDescription>ยอดคงเหลือรวมยอดยกมา พร้อมรายรับใหม่และรายจ่ายรายเดือน</CardDescription>}

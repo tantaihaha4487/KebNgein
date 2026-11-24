@@ -13,7 +13,7 @@ export default async function MemberLayout({ children }: { children: React.React
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
-      <TopNav title="KebNgein" user={user} navLabel="เมนูสมาชิก" navItems={[
+      <TopNav title="KebNgein" user={user} navLabel="เมนูสมาชิก" navMobileLayout="links" navItems={[
         { href: "/balance", label: "เงินกองกลาง" },
         { href: "/dashboard", label: "รายการของฉัน", activePathPrefixes: ["/payments"] },
       ]} />

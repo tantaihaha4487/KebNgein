@@ -41,7 +41,7 @@ export function IncomeSourceDonut({ breakdown, showDescription = true }: { break
   const hasNegativeOpening = breakdown.openingBalanceSatang < 0;
 
   return (
-    <Card className="min-w-0">
+    <Card className="h-full min-w-0">
       <CardHeader>
         <CardTitle>ยอดยกมาและรายรับใหม่</CardTitle>
         {showDescription && <CardDescription>แยกยอดยกมา รายรับจากสมาชิก และรายรับที่บันทึกเอง</CardDescription>}

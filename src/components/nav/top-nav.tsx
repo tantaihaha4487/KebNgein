@@ -12,6 +12,7 @@ export function TopNav({
   navItems,
   navLabel,
   mobilePrimaryHref,
+  navMobileLayout,
   homeHref = "/dashboard",
 }: {
   title: string;
@@ -19,6 +20,7 @@ export function TopNav({
   navItems?: NavItem[];
   navLabel?: string;
   mobilePrimaryHref?: string;
+  navMobileLayout?: "dropdown" | "links";
   homeHref?: string;
 }) {
   const displayName = user.name ?? user.email ?? "";
@@ -71,7 +73,7 @@ export function TopNav({
       </div>
       {navItems && navItems.length > 0 ? (
         <div className="mx-auto w-full max-w-6xl px-4">
-          <NavLinks items={navItems} label={navLabel} mobilePrimaryHref={mobilePrimaryHref} />
+          <NavLinks items={navItems} label={navLabel} mobilePrimaryHref={mobilePrimaryHref} mobileLayout={navMobileLayout} />
         </div>
       ) : null}
     </header>

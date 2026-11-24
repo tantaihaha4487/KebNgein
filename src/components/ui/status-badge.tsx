@@ -100,8 +100,9 @@ function StatusChip({ spec, className }: { spec: StatusSpec; className?: string 
   const Icon = spec.icon
   return (
     <Badge
+      data-slot="badge"
       variant={spec.variant}
-      className={cn("gap-1.5", className)}
+      className={cn("h-7 gap-1.5", className)}
     >
       <Icon aria-hidden />
       {spec.label}
@@ -177,8 +178,9 @@ function TreasuryEntryBadge({
   status: TreasuryEntryStatus
   className?: string
 }) {
+  const badgeClassName = cn("w-28", className)
   if (status === "voided") {
-    return <StatusChip spec={{ label: "ยกเลิกแล้ว", variant: "secondary", icon: BanIcon }} className={className} />
+    return <StatusChip spec={{ label: "ยกเลิกแล้ว", variant: "secondary", icon: BanIcon }} className={badgeClassName} />
   }
 
   return (
@@ -188,7 +190,7 @@ function TreasuryEntryBadge({
           ? { label: "รายรับ", variant: "success", icon: TrendingUpIcon }
           : { label: "รายจ่าย", variant: "destructive", icon: TrendingDownIcon }
       }
-      className={className}
+      className={badgeClassName}
     />
   )
 }

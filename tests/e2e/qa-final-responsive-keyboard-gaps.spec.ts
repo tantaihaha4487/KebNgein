@@ -109,11 +109,11 @@ test.describe("QA: final responsive and keyboard gaps", () => {
       await expectNoHorizontalOverflow(page);
       await exerciseSkipLink(page);
 
-      await exerciseTabletMenu(page, "เมนูสมาชิก");
       const navigation = page.getByRole("navigation", { name: "เมนูสมาชิก" });
-      await navigation.getByRole("button").focus();
+      const fundLink = navigation.getByRole("link", { name: "เงินกองกลาง", exact: true });
+      await expect(navigation.getByRole("button")).toHaveCount(0);
+      await fundLink.focus();
       await page.keyboard.press("Enter");
-      await page.getByRole("menu").getByRole("menuitem", { name: "เงินกองกลาง", exact: true }).click();
 
       await expect(page).toHaveURL(/\/balance\/?$/);
       await expect(page.getByRole("heading", { name: "เงินกองกลาง", level: 1 })).toBeVisible();

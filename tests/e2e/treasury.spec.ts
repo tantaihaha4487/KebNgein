@@ -63,10 +63,9 @@ async function expectSummaryIsSelfConsistent(page: Page) {
     await readCard(page, "รายจ่ายทั้งหมด"),
   ];
   const centralCard = page.getByRole("heading", { name: "ยอดคงเหลือสุทธิ", exact: true }).locator("xpath=ancestor::div[@data-slot='card'][1]");
-  const formula = await centralCard.locator("[data-slot='card-description']").innerText();
-  expect(formula).toContain("รายรับใหม่");
-  expect(formula).toContain("− รายจ่าย");
-  const openingBalance = parseBaht(formula, "ยอดยกมา");
+  const openingRow = centralCard.locator("dl");
+  await expect(openingRow.getByText("ยอดยกมา", { exact: true })).toBeVisible();
+  const openingBalance = parseBaht(await openingRow.locator("dd").innerText(), "ยอดยกมา");
   const expectedCentral = openingBalance + newIncome - totalExpense;
 
   // The hero uses AnimatedNumber and can be observed at an intermediate satang value even after

@@ -11,6 +11,7 @@ registerTestCohortReservationCleanup();
 async function expectPositiveChartDimensions(panel: Locator) {
   const chart = panel.locator('[data-slot="chart"]');
   await expect(chart).toBeVisible();
+  await expect(chart.locator("svg.recharts-surface")).toBeVisible();
   await expect(async () => {
     const box = await chart.boundingBox();
     expect(box?.width ?? 0).toBeGreaterThan(0);

@@ -20,10 +20,12 @@ export function NavLinks({
   items,
   label = "เมนูแอดมิน",
   mobilePrimaryHref,
+  mobileLayout = "dropdown",
 }: {
   items: NavItem[];
   label?: string;
   mobilePrimaryHref?: string;
+  mobileLayout?: "dropdown" | "links";
 }) {
   const pathname = usePathname();
   const activeItem = resolveActiveItem(items, pathname);
@@ -39,7 +41,7 @@ export function NavLinks({
   return (
     <nav aria-label={label}>
       <div className={cn(
-        "pb-3 lg:hidden",
+        mobileLayout === "links" ? "hidden" : "pb-3 lg:hidden",
         mobilePrimaryItem && activeItem?.href !== mobilePrimaryItem.href && "grid grid-cols-[minmax(0,1fr)_minmax(7rem,auto)] gap-2"
       )}>
         {mobilePrimaryItem && activeItem?.href !== mobilePrimaryItem.href && (
@@ -86,7 +88,7 @@ export function NavLinks({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <div className="-mb-px hidden flex-wrap gap-1 lg:flex">
+      <div className={cn("-mb-px flex-wrap gap-1", mobileLayout === "links" ? "flex" : "hidden lg:flex")}>
         {items.map((item) => {
           const isActive = item.href === activeItem?.href;
           return (

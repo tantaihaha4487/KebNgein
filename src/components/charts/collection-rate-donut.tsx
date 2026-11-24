@@ -39,7 +39,7 @@ export function CollectionRateDonut({
     : [];
 
   return (
-    <Card className="min-w-0">
+    <Card className="h-full min-w-0">
       <CardHeader>
         <CardTitle>อัตราการชำระ</CardTitle>
       </CardHeader>

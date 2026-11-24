@@ -7,7 +7,6 @@ import { AnimatedNumber } from "@/components/motion/animated-number";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { TreasurySummary } from "@/lib/treasury/summary";
-import { formatBahtWithUnit } from "@/lib/validation/amount";
 import { cn } from "@/lib/utils";
 
 export function TreasurySummaryCards({ summary }: { summary: TreasurySummary }) {
@@ -18,15 +17,12 @@ export function TreasurySummaryCards({ summary }: { summary: TreasurySummary }) 
       <div className="grid gap-4 @4xl/page:grid-cols-[minmax(0,1.15fr)_minmax(18rem,0.85fr)]">
         <Card variant="elevated" className="h-full">
           <CardHeader className="gap-4">
-            <div className="flex items-start gap-3">
+            <div className="flex items-center gap-3">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary-soft text-primary-soft-foreground">
                 <LandmarkIcon className="size-5" aria-hidden />
               </span>
               <div className="flex min-w-0 flex-col gap-1">
                 <CardTitle>ยอดคงเหลือสุทธิ</CardTitle>
-                <CardDescription>
-                  ยอดยกมา {formatBahtWithUnit(summary.openingBalanceSatang)} + รายรับใหม่ {formatBahtWithUnit(incomeExcludingOpeningSatang)} − รายจ่าย {formatBahtWithUnit(summary.totalExpenseSatang)}
-                </CardDescription>
               </div>
             </div>
           </CardHeader>
@@ -40,6 +36,12 @@ export function TreasurySummaryCards({ summary }: { summary: TreasurySummary }) 
                 )}
               />
             </div>
+            <dl className="border-t border-border pt-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-body-sm">
+                <dt className="text-subtle-foreground">ยอดยกมา</dt>
+                <dd><MoneyAmount satang={summary.openingBalanceSatang} className="text-body-sm font-medium" /></dd>
+              </div>
+            </dl>
           </CardContent>
         </Card>
 

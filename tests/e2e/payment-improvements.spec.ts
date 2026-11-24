@@ -408,14 +408,9 @@ test.describe("payment workflow improvements", () => {
       expect(skipTargetOffsets.contentTop).toBeGreaterThanOrEqual(skipTargetOffsets.stickyHeaderBottom - 1);
 
       const memberNav = page.getByRole("navigation", { name: "เมนูสมาชิก" });
-      const memberNavTrigger = memberNav.getByRole("button", { name: "เมนูสมาชิก: รายการของฉัน" });
-      await expect(memberNavTrigger).toBeVisible();
-      await memberNavTrigger.click();
-      await expect(page.getByRole("menuitem", { name: "รายการของฉัน" })).toHaveAttribute("aria-current", "page");
-      const memberMenuItems = await page.getByRole("menu").getByRole("menuitem").allTextContents();
-      expect(memberMenuItems.map((label) => label.trim())).toEqual(["เงินกองกลาง", "รายการของฉัน"]);
-      await page.keyboard.press("Escape");
-      await expect(page.getByRole("menu")).toBeHidden();
+      await expect(memberNav.getByRole("link", { name: "รายการของฉัน", exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(memberNav.getByRole("link", { name: "เงินกองกลาง", exact: true })).toBeVisible();
+      await expect(memberNav.getByRole("button")).toHaveCount(0);
       if (captureScreenshots) {
         await captureUiScreenshot(page, path.join(memberScreenshotDir, "member-payment-detail-390.png"));
       }

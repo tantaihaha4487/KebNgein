@@ -110,8 +110,21 @@ Never fill a status chip solid — a solid chip competes with a button for atten
 status is information, not an action. Use `bg-<hue>/[0.12]` + `text-<hue>-foreground`, which
 is what the `Badge` variants already do.
 
+### Financial summaries and status chips
+
+The shared-fund summary shows its opening balance as a separate labelled row
+below the main balance, rather than a compact formula in the card header. Income
+and expenses remain in their own cards. Status chips share a 28px height; treasury
+income/expense/voided chips additionally share a 112px width on cards and tables.
+
 ### Charts
 
+- Render a real SVG at first paint through `ChartContainer`, with interactive
+  Recharts taking over after hydration. A measured container or hidden data table
+  alone does not count as a visible chart. Verify SVG paths/segments as well as
+  dimensions, including with client bundles blocked.
+- Side-by-side chart cards share a bottom edge. Wrappers must stretch their card
+  to the grid track height, and chart content must shrink within narrow columns.
 - Use semantic hues when a series represents a status (paid, pending review, overdue); use
   --chart-* for other series.
 - Animate chart entry through useChartAnimation only; disable it when reduced motion is on.
@@ -407,7 +420,8 @@ navy `rounded-md` tile with `฿` + the app title at `text-h4`.
 
 Navigation: below `lg`, a labelled Base UI dropdown shows the current page and every
 destination. At `lg`, links wrap with a quiet surface and navy underline on the active
-page. Members use the same pattern for their payments and the shared fund.
+page. The member area's two destinations (payments and shared fund) remain visible
+as top navigation links at every width; they do not use a mobile dropdown.
 
 Nav badges are **for work waiting on the admin, not inventory**. They carry the amber of
 the `pending` chip, disappear entirely at 0 (never render "0"), and put the count in an
