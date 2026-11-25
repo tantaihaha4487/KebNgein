@@ -24,6 +24,7 @@ const approveBody = z.object({
       referenceId: z.string().trim().refine(isSlipTransactionReference),
     }).optional(),
   }).optional(),
+  confirmDistinctReference: z.literal(true).optional(),
   correctedOcr: z.object({
     amountBaht: z.number().optional(),
     dateTime: z.string().max(80).optional(),
@@ -78,9 +79,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
       note: body.note,
       correctedOcr: body.correctedOcr,
       manualSlipReview: body.manualSlipReview,
+      confirmDistinctReference: body.confirmDistinctReference,
       admin,
     });
-    if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error, ...(result.code && { code: result.code }) }, { status: result.status });
+    }
     return NextResponse.json({ ok: true });
   } finally {
     await releaseCollectionMutationLock({ collectionId: payment.collectionId, groupId, token: lock.token });

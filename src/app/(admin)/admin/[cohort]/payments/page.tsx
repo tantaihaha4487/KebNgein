@@ -7,7 +7,7 @@ import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { isOverdue } from "@/lib/billing/overdue";
 import { compareSlipOcr, slipTransactionKey } from "@/lib/billing/slip-transaction";
-import { findUsedSlipTransactionKeys } from "@/lib/billing/slip-transaction-store";
+import { findReferencesUsedWithOtherBank, findUsedSlipTransactionKeys } from "@/lib/billing/slip-transaction-store";
 import type { PaymentStatus } from "@/lib/constants";
 import { AdminPage } from "@/components/admin-ui/admin-page";
 import { AdminPageHeader } from "@/components/admin-ui/page-header";
@@ -86,11 +86,15 @@ export default async function AdminPaymentsPage({
     { paymentId: 1, submittedPaidAmountSatang: 1, qrTransaction: 1, ocrExtractedReferenceId: 1 }
   ).lean();
   const activeSlipById = new Map(activeSlips.map((slip) => [String(slip._id), slip]));
-  const usedTransactionKeys = await findUsedSlipTransactionKeys(payments.flatMap((payment) => {
+  const pendingTransactions = payments.flatMap((payment) => {
     if (payment.status !== "pending_review") return [];
     const slip = activeSlipById.get(String(payment.activeSlipSubmissionId));
-    return slip?.qrTransaction ? [slipTransactionKey(slip.qrTransaction)] : [];
-  }));
+    return slip?.qrTransaction ? [slip.qrTransaction] : [];
+  });
+  const [usedTransactionKeys, otherBankKeys] = await Promise.all([
+    findUsedSlipTransactionKeys(pendingTransactions.map(slipTransactionKey)),
+    findReferencesUsedWithOtherBank(pendingTransactions),
+  ]);
 
   const query = queryText.trim().toLowerCase();
 
@@ -107,6 +111,7 @@ export default async function AdminPaymentsPage({
     if (status === "pending_review" && activeSlip) {
       if (!activeSlip.qrTransaction) transactionNotice = "unreadable";
       else if (usedTransactionKeys.has(slipTransactionKey(activeSlip.qrTransaction))) transactionNotice = "used";
+      else if (otherBankKeys.has(slipTransactionKey(activeSlip.qrTransaction))) transactionNotice = "other_bank";
       else if (compareSlipOcr(activeSlip.qrTransaction, activeSlip.ocrExtractedReferenceId) === "mismatch") transactionNotice = "mismatch";
     }
     const hasDuplicate = transactionNotice === "used" || payment.duplicateWarning?.imageHash || payment.duplicateWarning?.referenceId;

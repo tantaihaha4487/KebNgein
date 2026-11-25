@@ -16,8 +16,8 @@ import { DataPanel } from "@/components/admin-ui/data-panel";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
 import { getDisplayPaymentStatus } from "@/lib/billing/overdue";
-import { compareSlipOcr, DUPLICATE_SLIP_TRANSACTION, slipTransactionKey } from "@/lib/billing/slip-transaction";
-import { findUsedSlipTransactionKeys, readSlipQrTransaction } from "@/lib/billing/slip-transaction-store";
+import { compareSlipOcr, DUPLICATE_SLIP_TRANSACTION, REFERENCE_USED_WITH_OTHER_BANK, slipTransactionKey } from "@/lib/billing/slip-transaction";
+import { findUsedSlipTransactionKeys, isReferenceUsedWithOtherBank, readSlipQrTransaction } from "@/lib/billing/slip-transaction-store";
 import { getSettings } from "@/lib/settings/get-settings";
 import { formatCohortLabel } from "@/lib/cohorts/label";
 import { formatDateTime } from "@/lib/format-date";
@@ -60,6 +60,9 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
   const ocrComparison = qrTransaction ? compareSlipOcr(qrTransaction, ocrReference) : "unavailable";
   const transactionUsed = status === "pending_review" && qrTransaction
     ? (await findUsedSlipTransactionKeys([slipTransactionKey(qrTransaction)])).size > 0
+    : false;
+  const referenceUsedWithOtherBank = status === "pending_review" && qrTransaction && !transactionUsed
+    ? await isReferenceUsedWithOtherBank(qrTransaction)
     : false;
   const transactionReview = payment.slipTransactionReview;
   const hasDuplicate = Boolean(payment.duplicateWarning?.imageHash || payment.duplicateWarning?.referenceId);
@@ -184,6 +187,11 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
                     <AlertDescription>{DUPLICATE_SLIP_TRANSACTION}</AlertDescription>
                   </Alert>
                 )}
+                {referenceUsedWithOtherBank && (
+                  <Alert className="mt-2">
+                    <AlertDescription>{REFERENCE_USED_WITH_OTHER_BANK}</AlertDescription>
+                  </Alert>
+                )}
                 {status === "paid" && transactionReview?.source === "admin" ? (
                   <dl className="mt-2 grid gap-2 @2xl/page:grid-cols-2">
                     <ReviewFact label="รหัสธนาคารต้นทาง" value={transactionReview.bankCode} />
@@ -241,6 +249,7 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
                     netAmountDueSatang={payment.netAmountDueSatang}
                     suggestedPaidAmountSatang={activeSlip.submittedPaidAmountSatang}
                     transactionUsed={transactionUsed}
+                    referenceUsedWithOtherBank={referenceUsedWithOtherBank}
                     needsManualSlipReview={!qrTransaction}
                     ocrReference={ocrReference}
                   />

@@ -35,11 +35,12 @@ export type BulkPaymentRow = {
   dueDate: string;
   hasMismatch: boolean;
   hasDuplicate: boolean;
-  transactionNotice: "used" | "mismatch" | "unreadable" | null;
+  transactionNotice: "used" | "other_bank" | "mismatch" | "unreadable" | null;
 };
 
 const transactionNotices = {
   used: DUPLICATE_SLIP_TRANSACTION,
+  other_bank: "เลขรายการนี้เคยใช้กับธนาคารอื่น",
   mismatch: "เลขจาก QR กับ OCR ไม่ตรงกัน",
   unreadable: "อ่าน QR ไม่ได้",
 };

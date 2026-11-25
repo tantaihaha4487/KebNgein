@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import { approvePayment } from "@/lib/billing/approve-payment";
 import { AuditLogModel, CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
-import { DUPLICATE_SLIP_TRANSACTION, type SlipTransaction } from "@/lib/billing/slip-transaction";
+import {
+  DUPLICATE_SLIP_TRANSACTION,
+  REFERENCE_USED_WITH_OTHER_BANK,
+  REFERENCE_USED_WITH_OTHER_BANK_CODE,
+  type SlipTransaction,
+} from "@/lib/billing/slip-transaction";
 import { clearCollections, connectTestDb, disconnectTestDb, TEST_GROUP_ID } from "../setup/test-db";
 
 describe("approvePayment", () => {
@@ -70,8 +75,29 @@ describe("approvePayment", () => {
     assert.equal(await PaymentModel.countDocuments({ status: "paid", approvedSlipTransactionKey: "004:000aBc123" }), 1);
     assert.equal(await AuditLogModel.countDocuments({ action: "approved" }), 1);
 
+    // Same reference under another bank code is a distinct key, but needs explicit confirmation.
+    const otherBank = await makePendingPayment(TEST_GROUP_ID, { bankCode: "014", referenceId: "000aBc123" });
+    const otherBankApproval = {
+      paymentId: otherBank.payment._id,
+      groupId: otherBank.payment.groupId,
+      expectedSlipSubmissionId: otherBank.slip._id,
+      paidAmountSatang: 10000,
+      admin,
+    };
+    const flagged = await approvePayment(otherBankApproval);
+    assert.equal(flagged.ok, false);
+    if (!flagged.ok) {
+      assert.equal(flagged.status, 409);
+      assert.equal(flagged.code, REFERENCE_USED_WITH_OTHER_BANK_CODE);
+      assert.equal(flagged.error, REFERENCE_USED_WITH_OTHER_BANK);
+    }
+    assert.equal((await PaymentModel.findById(otherBank.payment._id).lean())?.status, "pending_review");
+    assert.equal((await approvePayment({ ...otherBankApproval, requireExactAmount: true })).ok, false);
+    assert.equal((await approvePayment({ ...otherBankApproval, confirmDistinctReference: true })).ok, true);
+    const confirmedAudit = await AuditLogModel.findOne({ entityId: otherBank.payment._id, action: "approved" }).lean();
+    assert.equal(confirmedAudit?.metadata?.confirmedDistinctReference, true);
+
     for (const transaction of [
-      { bankCode: "014", referenceId: "000aBc123" },
       { bankCode: "004", referenceId: "000abc123" },
       { bankCode: "004", referenceId: "aBc123" },
     ]) {
@@ -123,6 +149,13 @@ describe("approvePayment", () => {
     });
     assert.equal(manualDuplicate.ok, false);
     if (!manualDuplicate.ok) assert.equal(manualDuplicate.error, DUPLICATE_SLIP_TRANSACTION);
+    // A mistyped bank code would form a fresh key; the reference match flags it instead.
+    const manualOtherBank = await approvePayment({
+      ...approval(withoutQr),
+      manualSlipReview: { confirmedBankDeposit: true, transaction: { bankCode: "006", referenceId: "000aBc123" } },
+    });
+    assert.equal(manualOtherBank.ok, false);
+    if (!manualOtherBank.ok) assert.equal(manualOtherBank.code, REFERENCE_USED_WITH_OTHER_BANK_CODE);
 
     const manual = await approvePayment({
       ...approval(withoutQr),

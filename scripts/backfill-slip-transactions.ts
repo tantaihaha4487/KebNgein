@@ -119,7 +119,12 @@ async function main() {
 
 main()
   .catch((error: unknown) => {
-    console.error(error instanceof Error ? error.name : "Unknown error", "Slip transaction backfill did not finish.");
+    // Operators need the message to fix the problem and rerun. Redact any connection
+    // string a driver error might echo, since it can carry database credentials.
+    const detail = error instanceof Error
+      ? `${error.name}: ${error.message.replace(/mongodb(?:\+srv)?:\/\/\S+/gi, "<redacted-uri>")}`
+      : "Unknown error";
+    console.error(`Slip transaction backfill did not finish. ${detail}`);
     process.exitCode = 1;
   })
   .finally(() => mongoose.disconnect());

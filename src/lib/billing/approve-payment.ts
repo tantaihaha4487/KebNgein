@@ -13,11 +13,17 @@ import {
   compareSlipOcr,
   DUPLICATE_SLIP_TRANSACTION,
   isSlipBankCode,
+  REFERENCE_USED_WITH_OTHER_BANK,
+  REFERENCE_USED_WITH_OTHER_BANK_CODE,
   isSlipTransactionReference,
   slipTransactionKey,
   type SlipTransaction,
 } from "./slip-transaction";
-import { ensureApprovedSlipTransactionIndex, readSlipQrTransaction } from "./slip-transaction-store";
+import {
+  ensureApprovedSlipTransactionIndex,
+  isReferenceUsedWithOtherBank,
+  readSlipQrTransaction,
+} from "./slip-transaction-store";
 
 export type PaymentApprovalAdmin = {
   id: string;
@@ -45,12 +51,14 @@ export type ApprovePaymentInput = {
   note?: string | null;
   correctedOcr?: CorrectedApprovalOcr;
   manualSlipReview?: ManualSlipReview;
+  /** The admin checked that a reference already paid under another bank code is a different transfer. */
+  confirmDistinctReference?: boolean;
   admin: PaymentApprovalAdmin;
 };
 
 export type ApprovePaymentResult =
   | { ok: true; paymentId: string }
-  | { ok: false; status: 400 | 404 | 409; error: string; paymentId: string };
+  | { ok: false; status: 400 | 404 | 409; error: string; paymentId: string; code?: typeof REFERENCE_USED_WITH_OTHER_BANK_CODE };
 
 /**
  * The complete per-payment approval path. The status CAS is deliberately kept here so both
@@ -126,6 +134,18 @@ export async function approvePayment(input: ApprovePaymentInput): Promise<Approv
     };
   }
   const transaction = qrTransaction ?? adminTransaction;
+  // Advisory, not a lock: two different bank codes never collide in the unique index, so a
+  // concurrent pair can still both pass. The exact-key claim below remains the guarantee.
+  const confirmedDistinctReference = Boolean(transaction && input.confirmDistinctReference === true);
+  if (transaction && !confirmedDistinctReference && await isReferenceUsedWithOtherBank(transaction)) {
+    return {
+      ok: false,
+      status: 409,
+      error: REFERENCE_USED_WITH_OTHER_BANK,
+      code: REFERENCE_USED_WITH_OTHER_BANK_CODE,
+      paymentId,
+    };
+  }
   if (transaction) await ensureApprovedSlipTransactionIndex();
 
   const approved = await PaymentModel.findOneAndUpdate(
@@ -157,6 +177,7 @@ export async function approvePayment(input: ApprovePaymentInput): Promise<Approv
           bankCode: transaction?.bankCode ?? null,
           referenceId: transaction?.referenceId ?? null,
           reason: qrTransaction ? null : reason,
+          confirmedDistinctReference,
         },
         pendingApproval: {
           operationId: new mongoose.Types.ObjectId(),
@@ -243,6 +264,7 @@ export async function recoverPendingApproval(paymentId: Types.ObjectId | string)
       ...(payment.slipTransactionReview && {
         slipTransactionSource: payment.slipTransactionReview.source,
         ...(payment.slipTransactionReview.reason && { slipTransactionReason: payment.slipTransactionReview.reason }),
+        ...(payment.slipTransactionReview.confirmedDistinctReference && { confirmedDistinctReference: true }),
       }),
     },
   });

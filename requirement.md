@@ -878,6 +878,10 @@ Admin may approve amount mismatch with warning.
 - A confirmed transaction reference can settle only one payment across all cohorts. Claim
   it atomically with the paid status. A duplicate keeps its current status and the error
   reveals only that the reference has already been used.
+- When the same reference is already claimed under a different sending bank code (a mistyped
+  code or a slip printed with another bank), the approval stops with a warning. The admin may
+  approve individually after confirming it is a different transfer; the confirmation is
+  logged. Bulk approval skips such payments.
 - When the QR is unreadable, the admin confirms checking the bank deposit and either
   confirms the sending bank code and reference (OCR can prefill it) or records a reason
   for approving without a reference. Log the reference source and any exception reason.

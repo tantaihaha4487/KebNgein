@@ -13,6 +13,7 @@ const transactionReviewSchema = new Schema({
   bankCode: { type: String, default: null },
   referenceId: { type: String, default: null },
   reason: { type: String, default: null },
+  confirmedDistinctReference: { type: Boolean, default: false },
 }, { _id: false });
 
 const pendingApprovalSchema = new Schema({
@@ -70,6 +71,14 @@ const paymentSchema = new Schema(
 paymentSchema.index({ groupId: 1, collectionId: 1, userId: 1 }, { unique: true });
 paymentSchema.index({ groupId: 1, userId: 1, status: 1 });
 paymentSchema.index({ approvedSlipTransactionKey: 1 }, APPROVED_SLIP_TRANSACTION_INDEX);
+paymentSchema.index(
+  { "slipTransactionReview.referenceId": 1 },
+  {
+    name: "approved_slip_reference",
+    partialFilterExpression: { "slipTransactionReview.referenceId": { $type: "string" } },
+    collation: { locale: "simple" },
+  },
+);
 
 export type PaymentDoc = InferSchemaType<typeof paymentSchema>;
 

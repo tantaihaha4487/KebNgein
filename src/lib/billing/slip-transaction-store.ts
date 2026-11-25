@@ -3,7 +3,7 @@ import { APPROVED_SLIP_TRANSACTION_INDEX, PaymentModel } from "@/lib/db/models/p
 import { downloadSlipFile } from "@/lib/storage/gridfs";
 import { SLIP_MAX_SIZE_BYTES } from "@/lib/constants";
 import type { Types } from "mongoose";
-import type { SlipTransaction } from "./slip-transaction";
+import { slipTransactionKey, type SlipTransaction } from "./slip-transaction";
 
 let indexReady: Promise<string> | undefined;
 
@@ -27,6 +27,40 @@ export async function findUsedSlipTransactionKeys(keys: string[]): Promise<Set<s
     { _id: 0, approvedSlipTransactionKey: 1 },
   ).collation({ locale: "simple" }).lean();
   return new Set(payments.flatMap((payment) => payment.approvedSlipTransactionKey ?? []));
+}
+
+// A mistyped bank code (or a slip printed with the receiving bank) yields a different key
+// for the same transfer, so the unique index alone cannot catch it. Return the keys of the
+// supplied transactions whose reference is already claimed under a different bank code.
+// Like findUsedSlipTransactionKeys, this exposes only facts about the caller's own keys.
+export async function findReferencesUsedWithOtherBank(transactions: SlipTransaction[]): Promise<Set<string>> {
+  if (transactions.length === 0) return new Set();
+  const claimed = await PaymentModel.find(
+    {
+      "slipTransactionReview.referenceId": { $in: [...new Set(transactions.map((t) => t.referenceId))] },
+      approvedSlipTransactionKey: { $type: "string" },
+    },
+    { _id: 0, approvedSlipTransactionKey: 1, "slipTransactionReview.referenceId": 1 },
+  ).collation({ locale: "simple" }).lean();
+  const keysByReference = new Map<string, Set<string>>();
+  for (const payment of claimed) {
+    const reference = payment.slipTransactionReview?.referenceId;
+    if (!reference || !payment.approvedSlipTransactionKey) continue;
+    const keys = keysByReference.get(reference) ?? new Set<string>();
+    keys.add(payment.approvedSlipTransactionKey);
+    keysByReference.set(reference, keys);
+  }
+  const flagged = new Set<string>();
+  for (const transaction of transactions) {
+    const key = slipTransactionKey(transaction);
+    const keys = keysByReference.get(transaction.referenceId);
+    if (keys && [...keys].some((other) => other !== key)) flagged.add(key);
+  }
+  return flagged;
+}
+
+export async function isReferenceUsedWithOtherBank(transaction: SlipTransaction): Promise<boolean> {
+  return (await findReferencesUsedWithOtherBank([transaction])).size > 0;
 }
 
 export async function readSlipQrTransaction(slip: {

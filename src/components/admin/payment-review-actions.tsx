@@ -31,6 +31,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import {
   isSlipTransactionReference,
+  REFERENCE_USED_WITH_OTHER_BANK,
+  REFERENCE_USED_WITH_OTHER_BANK_CODE,
   SLIP_TRANSACTION_REFERENCE_MAX,
 } from "@/lib/billing/slip-transaction";
 import {
@@ -63,6 +65,7 @@ export function PaymentReviewActions({
   netAmountDueSatang,
   suggestedPaidAmountSatang,
   transactionUsed,
+  referenceUsedWithOtherBank = false,
   needsManualSlipReview,
   ocrReference,
 }: {
@@ -72,6 +75,7 @@ export function PaymentReviewActions({
   netAmountDueSatang: number;
   suggestedPaidAmountSatang: number | null;
   transactionUsed: boolean;
+  referenceUsedWithOtherBank?: boolean;
   needsManualSlipReview: boolean;
   ocrReference: string | null;
 }) {
@@ -87,6 +91,10 @@ export function PaymentReviewActions({
   const [bankCode, setBankCode] = useState("");
   const [confirmedBankDeposit, setConfirmedBankDeposit] = useState(false);
   const [manualReason, setManualReason] = useState("");
+  // The server can also report the other-bank match for a manually entered reference.
+  const [serverFlaggedReference, setServerFlaggedReference] = useState(false);
+  const [confirmDistinctReference, setConfirmDistinctReference] = useState(false);
+  const needsDistinctConfirm = referenceUsedWithOtherBank || serverFlaggedReference;
   const [rejectionReason, setRejectionReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [approvalError, setApprovalError] = useState("");
@@ -98,9 +106,15 @@ export function PaymentReviewActions({
     ? bahtToSatang(enteredBaht)
     : null;
 
+  function resetDistinctReference() {
+    setServerFlaggedReference(false);
+    setConfirmDistinctReference(false);
+  }
+
   async function approve(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (transactionUsed || (needsManualSlipReview && !confirmedBankDeposit)) return;
+    if (transactionUsed || (needsManualSlipReview && !confirmedBankDeposit) ||
+        (needsDistinctConfirm && !confirmDistinctReference)) return;
     const amount = Number(paidAmountBaht);
     if (!isValidPositiveAmountBaht(amount)) {
       setApprovalError(approvalAmountError(amountRef.current?.validity));
@@ -117,6 +131,7 @@ export function PaymentReviewActions({
           slipSubmissionId,
           paidAmountBaht: amount,
           note: note.trim() || null,
+          ...(needsDistinctConfirm && confirmDistinctReference && { confirmDistinctReference: true }),
           ...(needsManualSlipReview && {
             manualSlipReview: {
               confirmedBankDeposit,
@@ -127,9 +142,15 @@ export function PaymentReviewActions({
           }),
         }),
       });
-      const data = (await res.json()) as { ok?: boolean; error?: string };
+      const data = (await res.json()) as { ok?: boolean; error?: string; code?: string };
       if (!res.ok || !data.ok) {
         const message = data.error ?? "อนุมัติไม่สำเร็จ กรุณาตรวจสอบสถานะล่าสุด";
+        if (data.code === REFERENCE_USED_WITH_OTHER_BANK_CODE) {
+          // Keep the dialog open so the admin can compare and explicitly confirm.
+          setServerFlaggedReference(true);
+          setConfirmDistinctReference(false);
+          return;
+        }
         if (res.status === 400 && /ยอด|จำนวนเงิน/.test(message)) {
           setApprovalError(message);
           amountRef.current?.focus();
@@ -253,11 +274,11 @@ export function PaymentReviewActions({
                     <div className="flex flex-col gap-3">
                       <div className="flex flex-col gap-1.5">
                         <Label htmlFor="approve-bank-code">รหัสธนาคารต้นทาง</Label>
-                        <Input id="approve-bank-code" inputMode="numeric" pattern="[0-9]{3}" maxLength={3} placeholder="เช่น 004 สำหรับกสิกรไทย" value={bankCode} onChange={(event) => setBankCode(event.target.value)} required />
+                        <Input id="approve-bank-code" inputMode="numeric" pattern="[0-9]{3}" maxLength={3} placeholder="เช่น 004 สำหรับกสิกรไทย" value={bankCode} onChange={(event) => { setBankCode(event.target.value); resetDistinctReference(); }} required />
                       </div>
                       <div className="flex flex-col gap-1.5">
                         <Label htmlFor="approve-reference">เลขรายการโอน</Label>
-                        <Input id="approve-reference" autoCapitalize="off" spellCheck={false} maxLength={SLIP_TRANSACTION_REFERENCE_MAX} value={referenceId} onChange={(event) => setReferenceId(event.target.value)} required />
+                        <Input id="approve-reference" autoCapitalize="off" spellCheck={false} maxLength={SLIP_TRANSACTION_REFERENCE_MAX} value={referenceId} onChange={(event) => { setReferenceId(event.target.value); resetDistinctReference(); }} required />
                       </div>
                     </div>
                   ) : (
@@ -272,9 +293,19 @@ export function PaymentReviewActions({
                   </label>
                 </fieldset>
               )}
+              {needsDistinctConfirm && (
+                <div className="flex flex-col gap-1 rounded-md border border-warning/40 p-3">
+                  <p role="alert" className="text-body-sm text-warning-foreground">{REFERENCE_USED_WITH_OTHER_BANK}</p>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-3 text-body-sm">
+                    <Checkbox aria-label="ตรวจแล้วว่าเป็นคนละรายการโอน" checked={confirmDistinctReference} onCheckedChange={setConfirmDistinctReference} />
+                    ตรวจแล้วว่าเป็นคนละรายการโอน
+                  </label>
+                </div>
+              )}
             </div>
             <DialogFooter>
-              <Button type="submit" disabled={submitting || transactionUsed || (needsManualSlipReview && !confirmedBankDeposit)} className="w-full">
+              <Button type="submit" disabled={submitting || transactionUsed || (needsManualSlipReview && !confirmedBankDeposit) ||
+                (needsDistinctConfirm && !confirmDistinctReference)} className="w-full">
                 {submitting ? (
                   <>
                     <Loader2Icon className="animate-spin" aria-hidden />

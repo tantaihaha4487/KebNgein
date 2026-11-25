@@ -1,4 +1,7 @@
 export const DUPLICATE_SLIP_TRANSACTION = "เลขรายการนี้ถูกใช้ชำระแล้ว";
+export const REFERENCE_USED_WITH_OTHER_BANK =
+  "เลขรายการนี้เคยใช้ชำระแล้วกับรหัสธนาคารอื่น ตรวจในแอปธนาคารว่าเป็นคนละรายการก่อนอนุมัติ";
+export const REFERENCE_USED_WITH_OTHER_BANK_CODE = "reference_used_with_other_bank";
 export const SLIP_TRANSACTION_REFERENCE_MAX = 25;
 
 export type SlipTransaction = {
