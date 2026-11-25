@@ -32,6 +32,7 @@ Always use `bun run <script>`, not `npx`/direct binary invocation — Bun auto-l
 | `bun run db:seed` | Ensures the `AppSettings` singleton exists, prints bootstrap info |
 | `bun run db:reconcile-collections` | Re-derives every collection's `completed` status from its payments |
 | `bun run db:recompute-balances` | Repairs cached balances that differ from their ledger totals |
+| `bun run db:backfill-slip-transactions` | Reports paid and pending slip QR coverage and historical duplicates. Use `--apply` during the documented cutover to store the derived fields. |
 
 ## Local MongoDB: use `bun run db:start`, not the system `mongod` service
 
@@ -167,6 +168,12 @@ scripts/
 - **OCR is advisory-only.** The server never trusts `ocrExtracted*` fields for
   authorization or totals — only session identity, server-sniffed file bytes/MIME,
   file size, and the member-entered `submittedPaidAmountSatang`.
+- **A slip transaction can settle one payment across all cohorts.** The server reads the
+  QR from uploaded bytes. When it is unreadable, a reviewer confirms the bank deposit
+  and supplies the bank and reference or an exception reason. A global unique index
+  claims the confirmed bank/reference in the same update that sets `Payment.status` to
+  `paid`. The transaction-key lookup projects matching keys only. Other cohort queries
+  continue to require `groupId`. See `docs/SELF_HOSTING.md` for initial backfill.
 - **No multi-document Mongo transactions.** Local `mongod` is a standalone instance
   (no replica set). Cached fields (`User.balanceSatang`) are treated as recomputable
   from `MemberBalanceLedger`, never as the only copy of the truth. Without a

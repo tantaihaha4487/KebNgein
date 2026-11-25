@@ -248,6 +248,7 @@ test.describe("payment workflow improvements", () => {
       mimeType: "image/png",
       fileSize: 10,
       submittedPaidAmountSatang: 10000,
+      qrTransaction: { bankCode: "004", referenceId: new mongoose.Types.ObjectId().toString() },
     });
     const payment = await PaymentModel.create({
       groupId,

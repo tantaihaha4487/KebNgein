@@ -2,17 +2,21 @@ import { after, before, beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import { approvePayment } from "@/lib/billing/approve-payment";
-import { AuditLogModel, CollectionModel, PaymentModel } from "@/lib/db/models";
+import { AuditLogModel, CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
+import { DUPLICATE_SLIP_TRANSACTION, type SlipTransaction } from "@/lib/billing/slip-transaction";
 import { clearCollections, connectTestDb, disconnectTestDb, TEST_GROUP_ID } from "../setup/test-db";
 
 describe("approvePayment", () => {
   before(connectTestDb);
   after(disconnectTestDb);
-  beforeEach(() => clearCollections("collections", "payments", "auditlogs"));
+  beforeEach(() => clearCollections("collections", "payments", "auditlogs", "slipsubmissions"));
 
-  async function makePendingPayment() {
+  async function makePendingPayment(
+    groupId = TEST_GROUP_ID,
+    qrTransaction: SlipTransaction | null = { bankCode: "004", referenceId: "000aBc123" },
+  ) {
     const collection = await CollectionModel.create({
-      groupId: TEST_GROUP_ID,
+      groupId,
       type: "urgent",
       title: "ค่ากิจกรรมทดสอบ",
       amountPerMemberSatang: 10000,
@@ -21,7 +25,7 @@ describe("approvePayment", () => {
       memberSnapshot: [],
     });
     const payment = await PaymentModel.create({
-      groupId: TEST_GROUP_ID,
+      groupId,
       collectionId: collection._id,
       userId: new mongoose.Types.ObjectId(),
       studentRecordId: new mongoose.Types.ObjectId(),
@@ -30,10 +34,106 @@ describe("approvePayment", () => {
       netAmountDueSatang: 10000,
       status: "pending_review",
     });
-    return { collection, payment };
+    const slip = await SlipSubmissionModel.create({
+      groupId,
+      paymentId: payment._id,
+      userId: payment.userId,
+      gridfsFileId: new mongoose.Types.ObjectId(),
+      fileHash: "fixture",
+      mimeType: "image/png",
+      fileSize: 1,
+      submittedPaidAmountSatang: 10000,
+      qrTransaction,
+    });
+    payment.activeSlipSubmissionId = slip._id;
+    await payment.save();
+    return { collection, payment, slip };
   }
 
   const admin = { id: new mongoose.Types.ObjectId().toString(), email: "admin@ubu.ac.th" };
+
+  test("reserves one approval for each exact bank reference globally, including a simultaneous bulk approval", async () => {
+    const first = await makePendingPayment();
+    const second = await makePendingPayment(new mongoose.Types.ObjectId());
+    const results = await Promise.all([first, second].map(({ payment, slip }, index) => approvePayment({
+      paymentId: payment._id,
+      groupId: payment.groupId,
+      expectedSlipSubmissionId: slip._id,
+      paidAmountSatang: 10000,
+      requireExactAmount: index === 1,
+      admin,
+    })));
+    assert.equal(results.filter((result) => result.ok).length, 1);
+    const loser = results.find((result) => !result.ok);
+    assert.equal(loser?.status, 409);
+    assert.equal(loser?.error, DUPLICATE_SLIP_TRANSACTION);
+    assert.equal(await PaymentModel.countDocuments({ status: "paid", approvedSlipTransactionKey: "004:000aBc123" }), 1);
+    assert.equal(await AuditLogModel.countDocuments({ action: "approved" }), 1);
+
+    for (const transaction of [
+      { bankCode: "014", referenceId: "000aBc123" },
+      { bankCode: "004", referenceId: "000abc123" },
+      { bankCode: "004", referenceId: "aBc123" },
+    ]) {
+      const { payment, slip } = await makePendingPayment(TEST_GROUP_ID, transaction);
+      const result = await approvePayment({
+        paymentId: payment._id,
+        groupId: payment.groupId,
+        expectedSlipSubmissionId: slip._id,
+        paidAmountSatang: 10000,
+        admin,
+      });
+      assert.equal(result.ok, true);
+    }
+  });
+
+  test("requires manual confirmation or a reason and checks admin references against QR keys", async () => {
+    const withQr = await makePendingPayment();
+    const withoutQr = await makePendingPayment(TEST_GROUP_ID, null);
+    const approval = ({ payment, slip }: Awaited<ReturnType<typeof makePendingPayment>>) => ({
+      paymentId: payment._id,
+      groupId: payment.groupId,
+      expectedSlipSubmissionId: slip._id,
+      paidAmountSatang: 10000,
+      admin,
+    });
+    await SlipSubmissionModel.updateOne(
+      { _id: withQr.slip._id },
+      { $set: { ocrExtractedReferenceId: "aDifferentReference" } },
+    );
+    const bulk = await approvePayment({ ...approval(withQr), requireExactAmount: true });
+    assert.equal(bulk.ok, false);
+    const qr = await approvePayment({
+      ...approval(withQr),
+      manualSlipReview: { confirmedBankDeposit: true, transaction: { bankCode: "004", referenceId: "ignored" } },
+    });
+    assert.equal(qr.ok, true);
+    assert.equal((await PaymentModel.findById(withQr.payment._id).lean())?.approvedSlipTransactionKey, "004:000aBc123");
+
+    const unconfirmed = await approvePayment(approval(withoutQr));
+    assert.equal(unconfirmed.ok, false);
+    if (!unconfirmed.ok) assert.equal(unconfirmed.status, 400);
+    assert.equal((await approvePayment({
+      ...approval(withoutQr),
+      manualSlipReview: { confirmedBankDeposit: true, reason: "  " },
+    })).ok, false);
+    const manualDuplicate = await approvePayment({
+      ...approval(withoutQr),
+      manualSlipReview: { confirmedBankDeposit: true, transaction: { bankCode: "004", referenceId: "000aBc123" } },
+    });
+    assert.equal(manualDuplicate.ok, false);
+    if (!manualDuplicate.ok) assert.equal(manualDuplicate.error, DUPLICATE_SLIP_TRANSACTION);
+
+    const manual = await approvePayment({
+      ...approval(withoutQr),
+      manualSlipReview: { confirmedBankDeposit: true, reason: "ตรวจยอดกับแอปธนาคารแล้ว" },
+    });
+    assert.equal(manual.ok, true);
+    assert.equal((await PaymentModel.findById(withoutQr.payment._id).lean())?.approvedSlipTransactionKey, null);
+    const audit = await AuditLogModel.findOne({ entityId: withoutQr.payment._id, action: "approved" }).lean();
+    assert.equal(audit?.metadata?.slipTransactionSource, "without_reference");
+    assert.equal(audit?.metadata?.slipTransactionReason, "ตรวจยอดกับแอปธนาคารแล้ว");
+  });
 
   test("approves an exact amount and writes one audit row without a ledger delta", async () => {
     const { payment } = await makePendingPayment();

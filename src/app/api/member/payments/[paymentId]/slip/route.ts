@@ -8,6 +8,7 @@ import { CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/mod
 import { deleteSlipFile, uploadSlipFile } from "@/lib/storage/gridfs";
 import { validateSlipFile } from "@/lib/validation/slip-upload";
 import { detectDuplicateSlip } from "@/lib/validation/duplicate-slip";
+import { decodeSlipTransaction } from "@/lib/billing/decode-slip-transaction";
 import { isValidPositiveAmountBaht, bahtToSatang } from "@/lib/validation/amount";
 import { writeAuditLog } from "@/lib/audit/log";
 import { enqueueAdminSlipSubmittedNotice } from "@/lib/notifications/enqueue";
@@ -105,9 +106,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
     return NextResponse.json({ error: validation.error }, { status: 400 });
   }
 
+  const [qrTransaction, duplicateWarning] = await Promise.all([
+    decodeSlipTransaction(buffer),
+    detectDuplicateSlip(String(user.groupId), validation.fileHash, ocrReferenceId),
+  ]);
   const gridfsFileId = await uploadSlipFile(buffer, file.name || "slip", validation.mimeType);
-
-  const duplicateWarning = await detectDuplicateSlip(String(user.groupId), validation.fileHash, ocrReferenceId);
 
   const previousActiveSlipSubmissionId = payment.activeSlipSubmissionId;
   const slipSubmission = await SlipSubmissionModel.create({
@@ -125,6 +128,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
     ocrExtractedDateTime,
     ocrExtractedReferenceId: ocrReferenceId,
     ocrExtractedReceiverText: ocrReceiverText,
+    qrTransaction,
   });
 
   if (!await renewCollectionMutationLock({ collectionId: payment.collectionId, groupId: payment.groupId, token: lock.token })) {

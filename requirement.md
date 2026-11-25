@@ -806,18 +806,17 @@ Rules:
 - Admin corrects OCR fields during review if needed.
 - Raw OCR text should be stored for review/debugging.
 
-### 16.6 Duplicate slip warnings
+### 16.6 Duplicate slip detection
 
 The app should detect possible duplicate slips by:
 
 - Exact image hash
 - OCR transaction/reference ID when available
 
-Duplicate detection rules:
-
-- Do not block submission
-- Do not auto-reject
-- Show warning to admin during review
+Image hashes and client OCR are advisory within the cohort. Slip submission and replacement
+remain available. At upload, read the Thai bank verification QR on the server and validate
+its format and checksum. Use the exact sending bank code and transaction reference, retaining
+case and leading zeroes. Show the reference and whether OCR agrees on the review page.
 
 ## 17. Payment Review Requirements
 
@@ -875,6 +874,15 @@ When admin approves:
 - Add AuditLog entry
 
 Admin may approve amount mismatch with warning.
+
+- A confirmed transaction reference can settle only one payment across all cohorts. Claim
+  it atomically with the paid status. A duplicate keeps its current status and the error
+  reveals only that the reference has already been used.
+- When the QR is unreadable, the admin confirms checking the bank deposit and either
+  confirms the sending bank code and reference (OCR can prefill it) or records a reason
+  for approving without a reference. Log the reference source and any exception reason.
+- Bulk approval requires a readable QR, no discrepancy between QR and any available OCR
+  reference, no duplicate warnings, and an exact amount. The admin verifies that funds arrived.
 
 ### 17.5 Reject payment
 

@@ -27,7 +27,12 @@ import { Button } from "@/components/ui/button";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  isSlipTransactionReference,
+  SLIP_TRANSACTION_REFERENCE_MAX,
+} from "@/lib/billing/slip-transaction";
 import {
   bahtToSatang,
   formatBaht,
@@ -57,12 +62,18 @@ export function PaymentReviewActions({
   cohortCode,
   netAmountDueSatang,
   suggestedPaidAmountSatang,
+  transactionUsed,
+  needsManualSlipReview,
+  ocrReference,
 }: {
   paymentId: string;
   slipSubmissionId: string;
   cohortCode: string;
   netAmountDueSatang: number;
   suggestedPaidAmountSatang: number | null;
+  transactionUsed: boolean;
+  needsManualSlipReview: boolean;
+  ocrReference: string | null;
 }) {
   const router = useRouter();
   const [approveOpen, setApproveOpen] = useState(false);
@@ -70,6 +81,12 @@ export function PaymentReviewActions({
     String(satangToBaht(suggestedPaidAmountSatang ?? netAmountDueSatang))
   );
   const [note, setNote] = useState("");
+  const suggestedReference = ocrReference && isSlipTransactionReference(ocrReference) ? ocrReference : "";
+  const [hasManualReference, setHasManualReference] = useState(Boolean(suggestedReference));
+  const [referenceId, setReferenceId] = useState(suggestedReference);
+  const [bankCode, setBankCode] = useState("");
+  const [confirmedBankDeposit, setConfirmedBankDeposit] = useState(false);
+  const [manualReason, setManualReason] = useState("");
   const [rejectionReason, setRejectionReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [approvalError, setApprovalError] = useState("");
@@ -83,6 +100,7 @@ export function PaymentReviewActions({
 
   async function approve(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (transactionUsed || (needsManualSlipReview && !confirmedBankDeposit)) return;
     const amount = Number(paidAmountBaht);
     if (!isValidPositiveAmountBaht(amount)) {
       setApprovalError(approvalAmountError(amountRef.current?.validity));
@@ -95,7 +113,19 @@ export function PaymentReviewActions({
       const res = await fetch(`/api/admin/${cohortCode}/payments/${paymentId}/approve`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slipSubmissionId, paidAmountBaht: amount, note: note.trim() || null }),
+        body: JSON.stringify({
+          slipSubmissionId,
+          paidAmountBaht: amount,
+          note: note.trim() || null,
+          ...(needsManualSlipReview && {
+            manualSlipReview: {
+              confirmedBankDeposit,
+              ...(hasManualReference
+                ? { transaction: { bankCode: bankCode.trim(), referenceId: referenceId.trim() } }
+                : { reason: manualReason.trim() }),
+            },
+          }),
+        }),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) {
@@ -162,7 +192,7 @@ export function PaymentReviewActions({
 
       <div className="flex flex-wrap gap-2">
       <Dialog open={approveOpen} onOpenChange={setApproveOpen}>
-        <DialogTrigger render={<Button size="sm" />}>อนุมัติ</DialogTrigger>
+        <DialogTrigger disabled={transactionUsed} render={<Button size="sm" />}>อนุมัติ</DialogTrigger>
         <DialogContent initialFocus={amountRef}>
           <DialogHeader>
             <DialogTitle>อนุมัติการชำระเงิน</DialogTitle>
@@ -211,9 +241,40 @@ export function PaymentReviewActions({
                 <Label htmlFor="approve-note">หมายเหตุ (ถ้ามี)</Label>
                 <Textarea id="approve-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
               </div>
+              {needsManualSlipReview && (
+                <fieldset className="flex min-w-0 flex-col gap-3 rounded-md border border-border p-3">
+                  <legend className="px-1 text-body-sm font-medium">ตรวจเลขรายการด้วยตนเอง</legend>
+                  <p className="text-caption text-subtle-foreground">เทียบกับรายการเงินเข้าในแอปธนาคารก่อนยืนยัน</p>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-3 text-body-sm">
+                    <Checkbox aria-label="ระบุเลขรายการที่ตรวจสอบได้" checked={hasManualReference} onCheckedChange={setHasManualReference} />
+                    ระบุเลขรายการที่ตรวจสอบได้
+                  </label>
+                  {hasManualReference ? (
+                    <div className="flex flex-col gap-3">
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="approve-bank-code">รหัสธนาคารต้นทาง</Label>
+                        <Input id="approve-bank-code" inputMode="numeric" pattern="[0-9]{3}" maxLength={3} placeholder="เช่น 004 สำหรับกสิกรไทย" value={bankCode} onChange={(event) => setBankCode(event.target.value)} required />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="approve-reference">เลขรายการโอน</Label>
+                        <Input id="approve-reference" autoCapitalize="off" spellCheck={false} maxLength={SLIP_TRANSACTION_REFERENCE_MAX} value={referenceId} onChange={(event) => setReferenceId(event.target.value)} required />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-1.5">
+                      <Label htmlFor="approve-no-reference-reason">เหตุผลที่อนุมัติโดยไม่มีเลขรายการ</Label>
+                      <Textarea id="approve-no-reference-reason" value={manualReason} onChange={(event) => setManualReason(event.target.value)} maxLength={1000} rows={2} required />
+                    </div>
+                  )}
+                  <label className="flex min-h-11 cursor-pointer items-center gap-3 text-body-sm">
+                    <Checkbox aria-label="ตรวจสอบยอดเงินเข้าแล้ว" checked={confirmedBankDeposit} onCheckedChange={setConfirmedBankDeposit} />
+                    ตรวจสอบยอดเงินเข้าแล้ว
+                  </label>
+                </fieldset>
+              )}
             </div>
             <DialogFooter>
-              <Button type="submit" disabled={submitting} className="w-full">
+              <Button type="submit" disabled={submitting || transactionUsed || (needsManualSlipReview && !confirmedBankDeposit)} className="w-full">
                 {submitting ? (
                   <>
                     <Loader2Icon className="animate-spin" aria-hidden />

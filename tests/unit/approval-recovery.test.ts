@@ -15,7 +15,7 @@ describe("approval interruption recovery", () => {
     const user = await UserModel.create({ groupId: TEST_GROUP_ID, googleId: `approval-${id}`, email: `approval-${id}@ubu.ac.th`, name: "fixture", status: "active", studentRecordId });
     const collection = await CollectionModel.create({ groupId: TEST_GROUP_ID, type: "urgent", title: "fixture", amountPerMemberSatang: 10000, dueDate: new Date("2026-12-31"), memberSnapshot: [] });
     const payment = await PaymentModel.create({ groupId: TEST_GROUP_ID, collectionId: collection._id, userId: user._id, studentRecordId, originalAmountSatang: 10000, netAmountDueSatang: 10000, status: "pending_review" });
-    const slip = await SlipSubmissionModel.create({ groupId: TEST_GROUP_ID, paymentId: payment._id, userId: user._id, gridfsFileId: new mongoose.Types.ObjectId(), fileHash: "fixture", mimeType: "image/png", fileSize: 1, submittedPaidAmountSatang: paidAmountSatang });
+    const slip = await SlipSubmissionModel.create({ groupId: TEST_GROUP_ID, paymentId: payment._id, userId: user._id, gridfsFileId: new mongoose.Types.ObjectId(), fileHash: "fixture", mimeType: "image/png", fileSize: 1, submittedPaidAmountSatang: paidAmountSatang, qrTransaction: { bankCode: "004", referenceId: String(id) } });
     await PaymentModel.updateOne({ _id: payment._id }, { $set: { activeSlipSubmissionId: slip._id } });
     // An outstanding sibling keeps credit notices applicable without completing the collection.
     await PaymentModel.create({ groupId: TEST_GROUP_ID, collectionId: collection._id, userId: new mongoose.Types.ObjectId(), studentRecordId: new mongoose.Types.ObjectId(), originalAmountSatang: 10000, netAmountDueSatang: 10000 });

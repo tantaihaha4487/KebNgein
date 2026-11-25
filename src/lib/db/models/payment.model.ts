@@ -1,6 +1,20 @@
 import { Schema, model, models, type InferSchemaType, type Model } from "mongoose";
 import { PAYMENT_STATUSES } from "@/lib/constants";
 
+export const APPROVED_SLIP_TRANSACTION_INDEX = {
+  name: "unique_approved_slip_transaction",
+  unique: true,
+  partialFilterExpression: { approvedSlipTransactionKey: { $type: "string" as const } },
+  collation: { locale: "simple" },
+};
+
+const transactionReviewSchema = new Schema({
+  source: { type: String, enum: ["qr", "admin", "without_reference"], required: true },
+  bankCode: { type: String, default: null },
+  referenceId: { type: String, default: null },
+  reason: { type: String, default: null },
+}, { _id: false });
+
 const pendingApprovalSchema = new Schema({
   operationId: { type: Schema.Types.ObjectId, required: true },
   actorUserId: { type: Schema.Types.ObjectId, required: true },
@@ -31,6 +45,8 @@ const paymentSchema = new Schema(
     lastBalanceOperationId: { type: Schema.Types.ObjectId, default: null },
     balanceInitializationPending: { type: Boolean, default: false },
     pendingApproval: { type: pendingApprovalSchema, default: null },
+    approvedSlipTransactionKey: { type: String, default: null },
+    slipTransactionReview: { type: transactionReviewSchema, default: null },
     netAmountDueSatang: { type: Number, required: true },
     paidAmountSatang: { type: Number, default: 0 },
     status: { type: String, enum: PAYMENT_STATUSES, default: "unpaid" },
@@ -53,6 +69,7 @@ const paymentSchema = new Schema(
 
 paymentSchema.index({ groupId: 1, collectionId: 1, userId: 1 }, { unique: true });
 paymentSchema.index({ groupId: 1, userId: 1, status: 1 });
+paymentSchema.index({ approvedSlipTransactionKey: 1 }, APPROVED_SLIP_TRANSACTION_INDEX);
 
 export type PaymentDoc = InferSchemaType<typeof paymentSchema>;
 

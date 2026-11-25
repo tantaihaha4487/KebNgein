@@ -16,6 +16,8 @@ import { DataPanel } from "@/components/admin-ui/data-panel";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
 import { getDisplayPaymentStatus } from "@/lib/billing/overdue";
+import { compareSlipOcr, DUPLICATE_SLIP_TRANSACTION, slipTransactionKey } from "@/lib/billing/slip-transaction";
+import { findUsedSlipTransactionKeys, readSlipQrTransaction } from "@/lib/billing/slip-transaction-store";
 import { getSettings } from "@/lib/settings/get-settings";
 import { formatCohortLabel } from "@/lib/cohorts/label";
 import { formatDateTime } from "@/lib/format-date";
@@ -53,6 +55,13 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
     ? activeSlip.submittedPaidAmountSatang - payment.netAmountDueSatang
     : 0;
   const status = getDisplayPaymentStatus(payment.status as PaymentStatus, collection.dueDate);
+  const qrTransaction = activeSlip ? await readSlipQrTransaction(activeSlip) : null;
+  const ocrReference = activeSlip?.ocrExtractedReferenceId?.trim() || null;
+  const ocrComparison = qrTransaction ? compareSlipOcr(qrTransaction, ocrReference) : "unavailable";
+  const transactionUsed = status === "pending_review" && qrTransaction
+    ? (await findUsedSlipTransactionKeys([slipTransactionKey(qrTransaction)])).size > 0
+    : false;
+  const transactionReview = payment.slipTransactionReview;
   const hasDuplicate = Boolean(payment.duplicateWarning?.imageHash || payment.duplicateWarning?.referenceId);
   const scope = {
     kind: "cohort" as const,
@@ -167,6 +176,40 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
             </dl>
 
             {activeSlip ? (
+              <>
+              <section aria-labelledby="slip-transaction-heading" className="min-w-0 border-t border-border pt-3">
+                <h3 id="slip-transaction-heading" className="font-heading text-body-sm font-semibold">เลขรายการโอน</h3>
+                {transactionUsed && (
+                  <Alert variant="destructive" className="mt-2">
+                    <AlertDescription>{DUPLICATE_SLIP_TRANSACTION}</AlertDescription>
+                  </Alert>
+                )}
+                {status === "paid" && transactionReview?.source === "admin" ? (
+                  <dl className="mt-2 grid gap-2 @2xl/page:grid-cols-2">
+                    <ReviewFact label="รหัสธนาคารต้นทาง" value={transactionReview.bankCode} />
+                    <ReviewFact label="เลขที่แอดมินยืนยัน" value={transactionReview.referenceId} />
+                  </dl>
+                ) : qrTransaction ? (
+                  <>
+                    <dl className="mt-2 grid gap-2 @2xl/page:grid-cols-2">
+                      <ReviewFact label="รหัสธนาคารต้นทาง" value={qrTransaction.bankCode} />
+                      <ReviewFact label={ocrComparison === "match" ? "เลขจาก QR และ OCR ตรงกัน" : "เลขจาก QR"} value={qrTransaction.referenceId} />
+                      {ocrComparison === "mismatch" && <ReviewFact label="เลขจาก OCR" value={ocrReference} />}
+                    </dl>
+                    {ocrComparison === "mismatch" && <p className="mt-2 text-caption text-warning-foreground">QR กับ OCR อ่านได้คนละเลข กรุณาเทียบกับสลิปแล้วตรวจรายตัว</p>}
+                  </>
+                ) : (
+                  <>
+                    <p className="mt-1 text-caption text-subtle-foreground">
+                      {transactionReview?.source === "without_reference"
+                        ? "อนุมัติโดยไม่มีเลขรายการ"
+                        : status === "paid" ? "ไม่มีเลขรายการสำหรับตรวจซ้ำย้อนหลัง" : "อ่าน QR บนสลิปไม่ได้"}
+                    </p>
+                    {transactionReview?.reason && <p className="mt-1 break-words text-body-sm">{transactionReview.reason}</p>}
+                    {ocrReference && <dl className="mt-2"><ReviewFact label="เลขจาก OCR" value={ocrReference} /></dl>}
+                  </>
+                )}
+              </section>
               <section aria-labelledby="slip-facts-heading" className="min-w-0 border-t border-border pt-3">
                 <div className="flex items-start gap-2">
                   <InfoIcon className="mt-0.5 size-4 shrink-0 text-subtle-foreground" aria-hidden />
@@ -178,10 +221,10 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
                 <dl className="mt-2 grid min-w-0 grid-cols-1 gap-x-4 gap-y-2 @2xl/page:grid-cols-2">
                   <ReviewFact label="ผู้รับโอน (OCR)" value={activeSlip.ocrExtractedReceiverText ?? "—"} className="@2xl/page:col-span-2" />
                   <ReviewFact label="วันเวลาจากสลิป (OCR)" value={activeSlip.ocrExtractedDateTime ? formatDateTime(activeSlip.ocrExtractedDateTime) : "—"} />
-                  <ReviewFact label="เลขอ้างอิง (OCR)" value={activeSlip.ocrExtractedReferenceId ?? "—"} />
                   <ReviewFact label="หมายเหตุจากสมาชิก" value={activeSlip.memberNote || "—"} className="@2xl/page:col-span-2" />
                 </dl>
               </section>
+              </>
             ) : (
               <EmptyState title="ไม่มีข้อมูลให้ตรวจ" />
             )}
@@ -197,6 +240,9 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
                     cohortCode={cohortCode}
                     netAmountDueSatang={payment.netAmountDueSatang}
                     suggestedPaidAmountSatang={activeSlip.submittedPaidAmountSatang}
+                    transactionUsed={transactionUsed}
+                    needsManualSlipReview={!qrTransaction}
+                    ocrReference={ocrReference}
                   />
                 )}
                 {status === "rejected" && payment.rejectionReason && (

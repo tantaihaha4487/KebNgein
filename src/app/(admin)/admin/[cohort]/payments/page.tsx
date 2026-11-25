@@ -6,6 +6,8 @@ import { AdminPagination } from "@/components/admin-ui/admin-pagination";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { isOverdue } from "@/lib/billing/overdue";
+import { compareSlipOcr, slipTransactionKey } from "@/lib/billing/slip-transaction";
+import { findUsedSlipTransactionKeys } from "@/lib/billing/slip-transaction-store";
 import type { PaymentStatus } from "@/lib/constants";
 import { AdminPage } from "@/components/admin-ui/admin-page";
 import { AdminPageHeader } from "@/components/admin-ui/page-header";
@@ -81,21 +83,33 @@ export default async function AdminPaymentsPage({
   const activeSlipIds = payments.map((p) => p.activeSlipSubmissionId).filter((id): id is NonNullable<typeof id> => !!id);
   const activeSlips = await SlipSubmissionModel.find(
     { _id: { $in: activeSlipIds }, groupId },
-    { paymentId: 1, submittedPaidAmountSatang: 1 }
+    { paymentId: 1, submittedPaidAmountSatang: 1, qrTransaction: 1, ocrExtractedReferenceId: 1 }
   ).lean();
-  const activeSlipByPaymentId = new Map(activeSlips.map((s) => [String(s.paymentId), s]));
+  const activeSlipById = new Map(activeSlips.map((slip) => [String(slip._id), slip]));
+  const usedTransactionKeys = await findUsedSlipTransactionKeys(payments.flatMap((payment) => {
+    if (payment.status !== "pending_review") return [];
+    const slip = activeSlipById.get(String(payment.activeSlipSubmissionId));
+    return slip?.qrTransaction ? [slipTransactionKey(slip.qrTransaction)] : [];
+  }));
 
   const query = queryText.trim().toLowerCase();
 
   let rows: BulkPaymentRow[] = payments.map((payment) => {
     const collection = collectionById.get(String(payment.collectionId));
     const member = collection?.memberSnapshot?.find((m) => String(m.studentRecordId) === String(payment.studentRecordId));
-    const activeSlip = activeSlipByPaymentId.get(String(payment._id));
+    const currentSlip = activeSlipById.get(String(payment.activeSlipSubmissionId));
+    const activeSlip = String(currentSlip?.paymentId) === String(payment._id) ? currentSlip : undefined;
     const status = payment.status as PaymentStatus;
     const dueDate = collection?.dueDate ?? payment.createdAt;
     const displayStatus: PaymentStatus = isOverdue(status, dueDate) ? "overdue" : status;
     const hasMismatch = activeSlip != null && activeSlip.submittedPaidAmountSatang !== payment.netAmountDueSatang;
-    const hasDuplicate = payment.duplicateWarning?.imageHash || payment.duplicateWarning?.referenceId;
+    let transactionNotice: BulkPaymentRow["transactionNotice"] = null;
+    if (status === "pending_review" && activeSlip) {
+      if (!activeSlip.qrTransaction) transactionNotice = "unreadable";
+      else if (usedTransactionKeys.has(slipTransactionKey(activeSlip.qrTransaction))) transactionNotice = "used";
+      else if (compareSlipOcr(activeSlip.qrTransaction, activeSlip.ocrExtractedReferenceId) === "mismatch") transactionNotice = "mismatch";
+    }
+    const hasDuplicate = transactionNotice === "used" || payment.duplicateWarning?.imageHash || payment.duplicateWarning?.referenceId;
 
     return {
       id: String(payment._id),
@@ -110,6 +124,7 @@ export default async function AdminPaymentsPage({
       dueDate: dueDate.toISOString(),
       hasMismatch,
       hasDuplicate: Boolean(hasDuplicate),
+      transactionNotice,
     };
   });
 
@@ -158,7 +173,7 @@ export default async function AdminPaymentsPage({
 
       <div className="flex min-w-0 flex-col gap-4">
         <BulkApproveBar
-          key={visibleRows.map((row) => `${row.id}:${row.slipSubmissionId}:${row.status}:${row.hasDuplicate}:${row.hasMismatch}`).join("|")}
+          key={visibleRows.map((row) => `${row.id}:${row.slipSubmissionId}:${row.status}:${row.hasDuplicate}:${row.hasMismatch}:${row.transactionNotice}`).join("|")}
           rows={visibleRows}
           cohortCode={cohortCode}
           toolbar={(

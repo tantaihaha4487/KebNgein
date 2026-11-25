@@ -54,6 +54,20 @@ Persist MongoDB data, including both GridFS buckets: `slips` and `receipts`. Bac
 the database and verify a restore before relying on it for real collections. Keep
 database access private to the application/server network.
 
+For the first deployment with slip transaction checks, run
+`bun run db:backfill-slip-transactions` against the intended database for a read-only
+report. It scans the active slip for each paid or pending payment and prints counts and
+historical conflict IDs. Keep the report local for Super admin review.
+
+Stop old application instances or pause slip uploads and both payment approval routes
+after draining in-flight requests. Run `bun run db:backfill-slip-transactions --apply`
+with the same database configuration, then start the new release and resume reviews.
+The command creates the unique index and records readable keys, choosing the earliest
+historical approval when multiple payments share a key. Existing approvals, balances,
+and settlements are preserved. Missing or unreadable historical slips are counted
+without registering any key. A second dry run after apply should report zero new keys.
+Keep payment writes paused if apply fails, then fix the reported problem and rerun it.
+
 Run the gates in `QUALITY.md`. Then verify the real hostname on desktop and phone:
 Google login and logout; secure cookies and redirect URLs; member slip upload;
 admin review and CSV download; cohort access boundaries; successful email from a
