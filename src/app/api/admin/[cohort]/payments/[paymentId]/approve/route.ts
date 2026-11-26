@@ -9,12 +9,22 @@ import { PaymentModel } from "@/lib/db/models";
 import { acquireCollectionMutationLock, releaseCollectionMutationLock, renewCollectionMutationLock } from "@/lib/billing/collection-mutation-lock";
 import { isValidPositiveAmountBaht, bahtToSatang } from "@/lib/validation/amount";
 import { approvePayment } from "@/lib/billing/approve-payment";
+import { isSlipBankCode, isSlipTransactionReference } from "@/lib/billing/slip-transaction";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 const approveBody = z.object({
   slipSubmissionId: z.string().regex(/^[a-f\d]{24}$/i),
   paidAmountBaht: z.number().refine(isValidPositiveAmountBaht),
   note: z.string().trim().max(1000).nullish(),
+  manualSlipReview: z.object({
+    confirmedBankDeposit: z.literal(true),
+    reason: z.string().trim().max(1000).optional(),
+    transaction: z.object({
+      bankCode: z.string().trim().refine(isSlipBankCode),
+      referenceId: z.string().trim().refine(isSlipTransactionReference),
+    }).optional(),
+  }).optional(),
+  confirmDistinctReference: z.literal(true).optional(),
   correctedOcr: z.object({
     amountBaht: z.number().optional(),
     dateTime: z.string().max(80).optional(),
@@ -68,9 +78,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
       paidAmountSatang: bahtToSatang(body.paidAmountBaht),
       note: body.note,
       correctedOcr: body.correctedOcr,
+      manualSlipReview: body.manualSlipReview,
+      confirmDistinctReference: body.confirmDistinctReference,
       admin,
     });
-    if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error, ...(result.code && { code: result.code }) }, { status: result.status });
+    }
     return NextResponse.json({ ok: true });
   } finally {
     await releaseCollectionMutationLock({ collectionId: payment.collectionId, groupId, token: lock.token });

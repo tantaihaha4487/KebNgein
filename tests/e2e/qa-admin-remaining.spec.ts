@@ -132,6 +132,7 @@ async function createAdminFixture(inputs: FixturePaymentInput[], titlePrefix: st
         fileSize: slipBytes.byteLength,
         submittedPaidAmountSatang: input.submittedPaidAmountSatang,
         ocrExtractedAmountSatang: input.submittedPaidAmountSatang,
+        qrTransaction: { bankCode: "004", referenceId: String(slipId) },
         ocrExtractedReceiverText: "กองทุนทดสอบ KebNgein",
         memberNote: "สลิปสำหรับการทดสอบ E2E เท่านั้น",
       });

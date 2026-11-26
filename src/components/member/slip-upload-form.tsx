@@ -337,7 +337,7 @@ export function SlipUploadForm({
             accept="image/jpeg,image/png,image/webp"
             onChange={(e) => handleFileChange(e.target.files?.[0] ?? null)}
             className="absolute inset-0 size-full cursor-pointer border-0 bg-transparent opacity-0"
-            aria-describedby="slip-file-hint"
+            aria-describedby="slip-file-hint slip-one-transfer-hint"
           />
           <UploadCloudIcon
             className={cn("size-7", dragging ? "text-accent" : "text-subtle-foreground")}
@@ -351,6 +351,9 @@ export function SlipUploadForm({
           </p>
         </div>
       </div>
+      <p id="slip-one-transfer-hint" className="text-caption text-subtle-foreground">
+        หนึ่งสลิปใช้ชำระได้รายการเดียว ถ้าต้องจ่ายหลายรายการ ให้โอนแยกทีละรายการ
+      </p>
 
       <AnimatePresence mode="popLayout">
         {compressing && (

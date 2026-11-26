@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import mongoose from "mongoose";
+import sharp from "sharp";
+import { makeSlipQrImage } from "../setup/slip-qr-fixture";
 import { loginAs } from "./helpers/login";
 import {
   connectE2eDb,
@@ -38,7 +40,6 @@ type PaymentDecisionFixture = {
   collectionId: mongoose.Types.ObjectId;
   paymentId: mongoose.Types.ObjectId;
   slipId: mongoose.Types.ObjectId;
-  slipFileId: mongoose.Types.ObjectId;
   title: string;
 };
 
@@ -102,6 +103,8 @@ async function createPaymentDecisionFixture(kind: "approve" | "reject"): Promise
     fileSize: slipBytes.byteLength,
     submittedPaidAmountSatang: AMOUNT_SATANG,
     ocrExtractedAmountSatang: AMOUNT_SATANG,
+    ocrExtractedReferenceId: "000OCRabc",
+    qrTransaction: null,
     ocrExtractedReceiverText: "กองทุนทดสอบ KebNgein",
     memberNote: "สลิปสำหรับการทดสอบ E2E เท่านั้น",
   });
@@ -116,7 +119,6 @@ async function createPaymentDecisionFixture(kind: "approve" | "reject"): Promise
     collectionId,
     paymentId,
     slipId,
-    slipFileId,
     title,
   };
 }
@@ -124,11 +126,12 @@ async function createPaymentDecisionFixture(kind: "approve" | "reject"): Promise
 async function cleanupPaymentDecisionFixture(fixture: PaymentDecisionFixture): Promise<void> {
   await connectE2eDb();
   await NotificationJobModel.deleteMany({ paymentId: fixture.paymentId });
-  await SlipSubmissionModel.deleteMany({ _id: fixture.slipId });
+  const slips = await SlipSubmissionModel.find({ paymentId: fixture.paymentId, groupId: fixture.groupId }, { gridfsFileId: 1 }).lean();
+  await SlipSubmissionModel.deleteMany({ paymentId: fixture.paymentId, groupId: fixture.groupId });
   await PaymentModel.deleteMany({ _id: fixture.paymentId });
   await CollectionModel.deleteMany({ _id: fixture.collectionId });
   await AuditLogModel.deleteMany({ groupId: fixture.groupId });
-  await deleteSlipFile(fixture.slipFileId).catch(() => undefined);
+  await Promise.all(slips.map((slip) => deleteSlipFile(slip.gridfsFileId).catch(() => undefined)));
   await deleteMockUser(fixture.memberEmail);
   await deleteMockUser(fixture.adminEmail);
   await deleteStudentRecord(fixture.studentId);
@@ -161,6 +164,11 @@ test.describe("QA group-admin payment decisions", () => {
       await page.getByRole("button", { name: "อนุมัติ", exact: true }).click();
       const approveDialog = page.getByRole("dialog");
       await expect(approveDialog).toBeVisible();
+      await expect(approveDialog.getByLabel("เลขรายการโอน")).toHaveValue("000OCRabc");
+      await approveDialog.getByRole("checkbox", { name: "ระบุเลขรายการที่ตรวจสอบได้" }).uncheck();
+      await approveDialog.getByLabel("เหตุผลที่อนุมัติโดยไม่มีเลขรายการ").fill("ตรวจยอดเงินเข้าแล้วจากแอปธนาคาร");
+      await expect(approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" })).toBeDisabled();
+      await approveDialog.getByRole("checkbox", { name: "ตรวจสอบยอดเงินเข้าแล้ว" }).check();
       const amountInput = approveDialog.getByLabel("ยอดที่จ่ายจริง (฿)");
       await expect(amountInput).toHaveValue("100");
 
@@ -186,6 +194,7 @@ test.describe("QA group-admin payment decisions", () => {
       await page.reload({ waitUntil: "commit" });
       await expect(page.getByText("จ่ายแล้ว", { exact: true })).toBeVisible({ timeout: 20_000 });
       await expect(page.getByRole("button", { name: "อนุมัติ", exact: true })).toHaveCount(0);
+      await expect(page.getByText("อนุมัติโดยไม่มีเลขรายการ", { exact: true })).toBeVisible();
       const approvedAmountRow = page.getByText("ยอดที่อนุมัติจริง", { exact: true }).locator("xpath=..");
       await expect(approvedAmountRow.getByText("100.00", { exact: true })).toBeVisible();
 
@@ -206,6 +215,129 @@ test.describe("QA group-admin payment decisions", () => {
       });
     } finally {
       await cleanupPaymentDecisionFixture(fixture);
+    }
+  });
+
+  test("reads a replacement's QR, compares OCR, and blocks the same reference across cohorts", async ({ page, context }) => {
+    test.setTimeout(120_000);
+    const first = await createPaymentDecisionFixture("approve");
+    const second = await createPaymentDecisionFixture("approve");
+    const referenceId = "00Qa" + randomUUID().replaceAll("-", "").slice(0, 16);
+    const firstImage = await makeSlipQrImage("004", referenceId);
+    const secondImage = await sharp(firstImage).rotate(90).jpeg({ quality: 62 }).toBuffer();
+
+    async function uploadAsMember(fixture: PaymentDecisionFixture, buffer: Buffer, type: "png" | "jpeg", ocrReferenceId: string) {
+      await loginAs(context, {
+        email: fixture.memberEmail,
+        cohortCode: fixture.cohortCode,
+        studentRecordId: fixture.studentRecordId,
+      });
+      const upload = await context.request.post(`/api/member/payments/${fixture.paymentId}/slip`, {
+        multipart: {
+          file: { name: `slip.${type}`, mimeType: `image/${type}`, buffer },
+          paidAmountBaht: "100",
+          ocrReferenceId,
+        },
+      });
+      expect(upload.status()).toBe(200);
+      const { slipSubmissionId } = await upload.json();
+      const slip = await SlipSubmissionModel.findById(slipSubmissionId).lean();
+      expect(slip?.qrTransaction).toEqual({ bankCode: "004", referenceId });
+      return String(slipSubmissionId);
+    }
+
+    async function signInAsAdmin(fixture: PaymentDecisionFixture) {
+      await loginAs(context, { email: fixture.adminEmail, cohortCode: fixture.cohortCode, isGroupAdmin: true });
+    }
+
+    try {
+      const firstSlip = await uploadAsMember(first, firstImage, "png", referenceId);
+      const secondSlip = await uploadAsMember(second, secondImage, "jpeg", "00WrongOCR");
+      await signInAsAdmin(first);
+      await page.goto(`/admin/${first.cohortCode}/payments/${first.paymentId}`);
+      await expect(page.getByText("เลขจาก QR และ OCR ตรงกัน", { exact: true })).toBeVisible();
+      const originalPath = `/api/admin/${first.cohortCode}/payments/${first.paymentId}/approve`;
+      const stale = await context.request.post(originalPath, {
+        data: { slipSubmissionId: String(first.slipId), paidAmountBaht: 100 },
+      });
+      expect(stale.status()).toBe(409);
+      const approved = await context.request.post(originalPath, {
+        data: { slipSubmissionId: firstSlip, paidAmountBaht: 100 },
+      });
+      expect(approved.status()).toBe(200);
+
+      await signInAsAdmin(second);
+      await page.goto(`/admin/${second.cohortCode}/payments/${second.paymentId}`);
+      // The alert adds guidance after the shared message: one transfer pays one payment.
+      await expect(page.getByText(/^เลขรายการนี้ถูกใช้ชำระแล้ว หนึ่งรายการโอนใช้ชำระได้รายการเดียว/)).toBeVisible();
+      await expect(page.getByText("00WrongOCR", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "อนุมัติ", exact: true })).toBeDisabled();
+      const duplicate = await context.request.post(`/api/admin/${second.cohortCode}/payments/${second.paymentId}/approve`, {
+        data: { slipSubmissionId: secondSlip, paidAmountBaht: 100 },
+      });
+      expect(duplicate.status()).toBe(409);
+      expect(await duplicate.json()).toEqual({ error: "เลขรายการนี้ถูกใช้ชำระแล้ว" });
+      expect((await PaymentModel.findById(second.paymentId).lean())?.status).toBe("pending_review");
+    } finally {
+      await cleanupPaymentDecisionFixture(first);
+      await cleanupPaymentDecisionFixture(second);
+    }
+  });
+
+  test("stops a manual reference already paid under another bank code until the admin confirms", async ({ page, context }) => {
+    test.setTimeout(120_000);
+    const first = await createPaymentDecisionFixture("approve");
+    const second = await createPaymentDecisionFixture("approve");
+    const referenceId = "00Qb" + randomUUID().replaceAll("-", "").slice(0, 16);
+
+    try {
+      // The fixture slips have no QR, so both go through the manual reference path.
+      await loginAs(context, { email: first.adminEmail, cohortCode: first.cohortCode, isGroupAdmin: true });
+      const firstApproval = await context.request.post(`/api/admin/${first.cohortCode}/payments/${first.paymentId}/approve`, {
+        data: {
+          slipSubmissionId: String(first.slipId),
+          paidAmountBaht: 100,
+          manualSlipReview: { confirmedBankDeposit: true, transaction: { bankCode: "004", referenceId } },
+        },
+      });
+      expect(firstApproval.status()).toBe(200);
+
+      await SlipSubmissionModel.updateOne(
+        { _id: second.slipId, groupId: second.groupId },
+        { $set: { ocrExtractedReferenceId: referenceId } },
+      );
+      await loginAs(context, { email: second.adminEmail, cohortCode: second.cohortCode, isGroupAdmin: true });
+      await page.goto(`/admin/${second.cohortCode}/payments/${second.paymentId}`, { waitUntil: "commit" });
+      await page.waitForLoadState("networkidle");
+      await page.getByRole("button", { name: "อนุมัติ", exact: true }).click();
+      const approveDialog = page.getByRole("dialog");
+      await expect(approveDialog.getByLabel("เลขรายการโอน")).toHaveValue(referenceId);
+      // A mistyped sending bank would otherwise form a new key for the same transfer.
+      await approveDialog.getByLabel("รหัสธนาคารต้นทาง").fill("006");
+      await approveDialog.getByRole("checkbox", { name: "ตรวจสอบยอดเงินเข้าแล้ว" }).check();
+      const approvePath = `/api/admin/${second.cohortCode}/payments/${second.paymentId}/approve`;
+      const flaggedPromise = page.waitForResponse((response) =>
+        response.request().method() === "POST" && response.url().endsWith(approvePath));
+      await approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" }).click();
+      expect((await flaggedPromise).status()).toBe(409);
+      await expect(approveDialog.getByText(/เลขรายการนี้เคยใช้ชำระแล้วกับรหัสธนาคารอื่น/)).toBeInViewport();
+      await expect(approveDialog.getByRole("checkbox", { name: "ตรวจแล้วว่าเป็นคนละรายการโอน" })).toBeFocused();
+      await expect(approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" })).toBeDisabled();
+      expect((await PaymentModel.findById(second.paymentId).lean())?.status).toBe("pending_review");
+
+      await approveDialog.getByRole("checkbox", { name: "ตรวจแล้วว่าเป็นคนละรายการโอน" }).check();
+      const approvedPromise = page.waitForResponse((response) =>
+        response.request().method() === "POST" && response.url().endsWith(approvePath));
+      await approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" }).click();
+      expect((await approvedPromise).status()).toBe(200);
+      await expect(approveDialog).toBeHidden();
+      const approved = await PaymentModel.findById(second.paymentId).lean();
+      expect(approved?.status).toBe("paid");
+      expect(approved?.approvedSlipTransactionKey).toBe(`006:${referenceId}`);
+      expect(approved?.slipTransactionReview?.confirmedDistinctReference).toBe(true);
+    } finally {
+      await cleanupPaymentDecisionFixture(first);
+      await cleanupPaymentDecisionFixture(second);
     }
   });
 

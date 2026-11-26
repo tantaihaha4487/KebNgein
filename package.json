@@ -15,6 +15,7 @@
     "db:check": "node --env-file=.env --import tsx scripts/check-mongo-connectivity.ts",
     "db:seed": "node --env-file=.env --import tsx scripts/seed-dev.ts",
     "db:seed-demo": "node --env-file=.env --import tsx scripts/seed-demo.ts",
+    "db:backfill-slip-transactions": "node --env-file=.env --import tsx scripts/backfill-slip-transactions.ts",
     "db:reconcile-collections": "node --env-file=.env --import tsx scripts/reconcile-collections.ts",
     "db:recompute-balances": "node --env-file=.env --import tsx scripts/recompute-balances.ts"
   },
@@ -24,6 +25,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "file-type": "^22.0.1",
+    "jsqr": "1.4.0",
     "lucide-react": "^1.26.0",
     "mongoose": "^9.8.0",
     "motion": "^12.42.2",
@@ -37,6 +39,7 @@
     "recharts": "3.8.0",
     "resend": "^6.18.0",
     "shadcn": "^4.14.1",
+    "sharp": "0.34.5",
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.6.0",
     "tesseract.js": "^7.0.0",

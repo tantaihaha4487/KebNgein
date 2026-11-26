@@ -1,5 +1,7 @@
 "use client";
 
+import { DUPLICATE_SLIP_TRANSACTION } from "@/lib/billing/slip-transaction";
+
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -33,7 +35,25 @@ export type BulkPaymentRow = {
   dueDate: string;
   hasMismatch: boolean;
   hasDuplicate: boolean;
+  transactionNotice: "used" | "other_bank" | "mismatch" | "unreadable" | "unchecked" | null;
 };
+
+const transactionNotices = {
+  used: DUPLICATE_SLIP_TRANSACTION,
+  other_bank: "เลขรายการนี้เคยใช้กับธนาคารอื่น",
+  mismatch: "เลขจาก QR กับ OCR ไม่ตรงกัน",
+  unreadable: "อ่าน QR ไม่ได้",
+  unchecked: "ยังไม่ได้อ่าน QR เปิดดูรายตัว",
+};
+
+function TransactionNotice({ notice }: { notice: keyof typeof transactionNotices }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1", notice === "used" ? "text-destructive-hover" : "text-warning-foreground")}>
+      <TriangleAlertIcon className="size-3.5 shrink-0" aria-hidden />
+      {transactionNotices[notice]}
+    </span>
+  );
+}
 
 type BulkApproveResult = { paymentId: string; ok: boolean; error?: string };
 
@@ -52,7 +72,8 @@ export function BulkApproveBar({
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const selectableRows = rows.filter(
-    (row) => row.status === "pending_review" && !row.hasMismatch && !row.hasDuplicate && row.submittedPaidAmountSatang != null
+    (row) => row.status === "pending_review" && !row.hasMismatch && !row.hasDuplicate &&
+      !row.transactionNotice && row.submittedPaidAmountSatang != null
   );
   const selectableIds = selectableRows.map((row) => row.id);
   const selectedSet = new Set(selectedIds);
@@ -192,8 +213,9 @@ export function BulkApproveBar({
                               )}
                             </span>
                           )}
-                          {row.hasDuplicate && <span className="inline-flex items-center gap-1 text-destructive-hover"><CopyIcon className="size-3.5" aria-hidden />สลิปซ้ำ</span>}
-                          {row.status === "pending_review" && !canSelect && !row.hasMismatch && !row.hasDuplicate && (
+                          {row.hasDuplicate && row.transactionNotice !== "used" && <span className="inline-flex items-center gap-1 text-destructive-hover"><CopyIcon className="size-3.5" aria-hidden />สลิปซ้ำ</span>}
+                          {row.transactionNotice && <TransactionNotice notice={row.transactionNotice} />}
+                          {row.status === "pending_review" && !canSelect && !row.hasMismatch && !row.hasDuplicate && !row.transactionNotice && (
                             <span className="text-subtle-foreground">ตรวจข้อมูลก่อนอนุมัติ</span>
                           )}
                         </div>
@@ -270,7 +292,7 @@ export function BulkApproveBar({
                               </dd>
                             </div>
                           </dl>
-                          {(row.hasMismatch || row.hasDuplicate) && (
+                          {(row.hasMismatch || row.hasDuplicate || row.transactionNotice) && (
                             <div className="mt-1 flex flex-col items-end gap-1 text-caption">
                               {row.hasMismatch && (
                                 <span className="inline-flex items-center gap-1 text-warning-foreground">
@@ -280,7 +302,8 @@ export function BulkApproveBar({
                                   )}
                                 </span>
                               )}
-                              {row.hasDuplicate && <span className="inline-flex items-center gap-1 text-destructive-hover"><CopyIcon className="size-3.5" aria-hidden />สลิปซ้ำ</span>}
+                              {row.hasDuplicate && row.transactionNotice !== "used" && <span className="inline-flex items-center gap-1 text-destructive-hover"><CopyIcon className="size-3.5" aria-hidden />สลิปซ้ำ</span>}
+                              {row.transactionNotice && <TransactionNotice notice={row.transactionNotice} />}
                             </div>
                           )}
                         </TableCell>

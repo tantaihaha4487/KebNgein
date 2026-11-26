@@ -186,7 +186,7 @@ test("admin member balance and slip decision stay clear at desktop and mobile wi
         await expect(approvalPreview.getByText("440.00", { exact: true })).toBeVisible();
         await expect(page.getByText("ผู้รับโอน (OCR)", { exact: true })).toBeVisible();
         await expect(page.getByText("วันเวลาจากสลิป (OCR)", { exact: true })).toBeVisible();
-        await expect(page.getByText("เลขอ้างอิง (OCR)", { exact: true })).toBeVisible();
+        await expect(page.getByText("เลขจาก OCR", { exact: true })).toBeVisible();
         await expect(page.getByText("ยอดนี้ต่ำกว่ายอดที่ต้องจ่าย", { exact: false })).toBeVisible();
         await expect(page.getByText("เพิ่มยอดค้างส่วนตัว", { exact: false })).toBeVisible();
         await expect(page.getByText("ยอดที่จะอนุมัติ", { exact: true })).toBeVisible();

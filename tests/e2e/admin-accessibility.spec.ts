@@ -489,6 +489,8 @@ test.describe("admin accessibility polish", () => {
       mimeType: "image/png",
       fileSize: 10,
       submittedPaidAmountSatang: 5000,
+      // Bulk approval requires a readable slip QR; a unique reference keeps runs independent.
+      qrTransaction: { bankCode: "004", referenceId: `a11y${randomUUID().replaceAll("-", "").slice(0, 20)}` },
     });
     await PaymentModel.updateOne({ _id: payment._id, groupId }, { $set: { activeSlipSubmissionId: slip._id } });
     await UserModel.create({

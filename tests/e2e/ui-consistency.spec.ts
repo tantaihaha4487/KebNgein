@@ -28,19 +28,12 @@ test("cohort destinations stay reachable and the active page stays identifiable"
   await expect(page.locator("#main-content")).toBeFocused();
 });
 
-test("member navigation connects personal payments and the shared fund", async ({ page, context, isMobile }) => {
+test("member navigation connects personal payments and the shared fund", async ({ page, context }) => {
   await loginAs(context, { email: `e2e-ui-member-${randomUUID()}@ubu.ac.th` });
   await page.goto("/dashboard");
+  // Both desktop and phone layouts show the member links directly; there is no menu button.
   const nav = page.getByRole("navigation", { name: "เมนูสมาชิก" });
-  if (isMobile) {
-    await expect(async () => {
-      await nav.getByRole("button").click();
-      await expect(page.getByRole("menu")).toBeVisible({ timeout: 1000 });
-    }).toPass();
-    await page.getByRole("menuitem", { name: "เงินกองกลาง" }).click();
-  } else {
-    await nav.getByRole("link", { name: "เงินกองกลาง" }).click();
-  }
+  await nav.getByRole("link", { name: "เงินกองกลาง" }).click();
   await expect(page).toHaveURL(/\/balance$/);
   const trendChart = page.locator("[data-member-balance-chart]");
   const balancePanel = trendChart.getByRole("tabpanel").first();

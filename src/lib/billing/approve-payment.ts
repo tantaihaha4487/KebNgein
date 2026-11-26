@@ -9,6 +9,21 @@ import { dbConnect } from "@/lib/db/connect";
 import { createDeadline, type Deadline } from "@/lib/runtime/deadline";
 import { paymentRevisionFilter } from "@/lib/db/payment-revision";
 import { isValidPositiveAmountBaht, bahtToSatang } from "@/lib/validation/amount";
+import {
+  compareSlipOcr,
+  DUPLICATE_SLIP_TRANSACTION,
+  isSlipBankCode,
+  REFERENCE_USED_WITH_OTHER_BANK,
+  REFERENCE_USED_WITH_OTHER_BANK_CODE,
+  isSlipTransactionReference,
+  slipTransactionKey,
+  type SlipTransaction,
+} from "./slip-transaction";
+import {
+  ensureApprovedSlipTransactionIndex,
+  isReferenceUsedWithOtherBank,
+  readSlipQrTransaction,
+} from "./slip-transaction-store";
 
 export type PaymentApprovalAdmin = {
   id: string;
@@ -21,6 +36,12 @@ export type CorrectedApprovalOcr = {
   referenceId?: string;
 };
 
+export type ManualSlipReview = {
+  confirmedBankDeposit: true;
+  transaction?: SlipTransaction;
+  reason?: string;
+};
+
 export type ApprovePaymentInput = {
   paymentId: Types.ObjectId | string;
   groupId: Types.ObjectId | string;
@@ -29,12 +50,15 @@ export type ApprovePaymentInput = {
   requireExactAmount?: boolean;
   note?: string | null;
   correctedOcr?: CorrectedApprovalOcr;
+  manualSlipReview?: ManualSlipReview;
+  /** The admin checked that a reference already paid under another bank code is a different transfer. */
+  confirmDistinctReference?: boolean;
   admin: PaymentApprovalAdmin;
 };
 
 export type ApprovePaymentResult =
   | { ok: true; paymentId: string }
-  | { ok: false; status: 400 | 404 | 409; error: string; paymentId: string };
+  | { ok: false; status: 400 | 404 | 409; error: string; paymentId: string; code?: typeof REFERENCE_USED_WITH_OTHER_BANK_CODE };
 
 /**
  * The complete per-payment approval path. The status CAS is deliberately kept here so both
@@ -81,6 +105,49 @@ export async function approvePayment(input: ApprovePaymentInput): Promise<Approv
     return { ok: false, status: 400, error: "รายการนี้ไม่ได้อยู่ในสถานะรอตรวจสอบ", paymentId };
   }
 
+  if (!input.expectedSlipSubmissionId || String(payment.activeSlipSubmissionId) !== String(input.expectedSlipSubmissionId)) {
+    return approvalConflict();
+  }
+  const slip = await SlipSubmissionModel.findOne(
+    { _id: input.expectedSlipSubmissionId, paymentId, groupId: input.groupId },
+    { groupId: 1, qrTransaction: 1, gridfsFileId: 1, fileSize: 1, ocrExtractedReferenceId: 1 },
+  ).lean();
+  if (!slip) return approvalConflict();
+
+  const qrTransaction = await readSlipQrTransaction(slip);
+  if (input.requireExactAmount &&
+      (!qrTransaction || compareSlipOcr(qrTransaction, slip.ocrExtractedReferenceId) === "mismatch")) {
+    return { ok: false, status: 409, error: "กรุณาตรวจเลขรายการของสลิปนี้ก่อนอนุมัติรายตัว", paymentId };
+  }
+
+  const manual = input.manualSlipReview;
+  const reason = manual?.reason?.trim() || null;
+  const adminTransaction = manual?.transaction;
+  if (!qrTransaction && (manual?.confirmedBankDeposit !== true || (!adminTransaction && !reason) ||
+      (reason && reason.length > 1000) ||
+      (adminTransaction && (!isSlipBankCode(adminTransaction.bankCode) || !isSlipTransactionReference(adminTransaction.referenceId))))) {
+    return {
+      ok: false,
+      status: 400,
+      error: "กรุณายืนยันว่าตรวจยอดเข้าแล้วและกรอกเลขรายการที่ตรวจสอบได้หรือระบุเหตุผล",
+      paymentId,
+    };
+  }
+  const transaction = qrTransaction ?? adminTransaction;
+  // Advisory, not a lock: two different bank codes never collide in the unique index, so a
+  // concurrent pair can still both pass. The exact-key claim below remains the guarantee.
+  const confirmedDistinctReference = Boolean(transaction && input.confirmDistinctReference === true);
+  if (transaction && !confirmedDistinctReference && await isReferenceUsedWithOtherBank(transaction)) {
+    return {
+      ok: false,
+      status: 409,
+      error: REFERENCE_USED_WITH_OTHER_BANK,
+      code: REFERENCE_USED_WITH_OTHER_BANK_CODE,
+      paymentId,
+    };
+  }
+  if (transaction) await ensureApprovedSlipTransactionIndex();
+
   const approved = await PaymentModel.findOneAndUpdate(
     {
       _id: payment._id,
@@ -104,6 +171,14 @@ export async function approvePayment(input: ApprovePaymentInput): Promise<Approv
         reviewedBy: new mongoose.Types.ObjectId(input.admin.id),
         reviewedAt: new Date(),
         adminReviewNote: input.note?.trim() || null,
+        approvedSlipTransactionKey: transaction ? slipTransactionKey(transaction) : null,
+        slipTransactionReview: {
+          source: qrTransaction ? "qr" : adminTransaction ? "admin" : "without_reference",
+          bankCode: transaction?.bankCode ?? null,
+          referenceId: transaction?.referenceId ?? null,
+          reason: qrTransaction ? null : reason,
+          confirmedDistinctReference,
+        },
         pendingApproval: {
           operationId: new mongoose.Types.ObjectId(),
           actorUserId: new mongoose.Types.ObjectId(input.admin.id),
@@ -120,7 +195,17 @@ export async function approvePayment(input: ApprovePaymentInput): Promise<Approv
       },
     },
     { returnDocument: "after" }
-  );
+  ).catch((error: unknown) => {
+    if (error instanceof mongoose.mongo.MongoServerError &&
+        error.code === 11000 && error.keyPattern?.approvedSlipTransactionKey === 1) {
+      return false as const;
+    }
+    throw error;
+  });
+
+  if (approved === false) {
+    return { ok: false, status: 409, error: DUPLICATE_SLIP_TRANSACTION, paymentId };
+  }
 
   if (!approved) {
     return approvalConflict();
@@ -176,6 +261,11 @@ export async function recoverPendingApproval(paymentId: Types.ObjectId | string)
       paidAmountSatang: pending.paidAmountSatang,
       netAmountDueSatang: pending.netAmountDueSatang,
       balanceDeltaSatang: delta.amountDeltaSatang,
+      ...(payment.slipTransactionReview && {
+        slipTransactionSource: payment.slipTransactionReview.source,
+        ...(payment.slipTransactionReview.reason && { slipTransactionReason: payment.slipTransactionReview.reason }),
+        ...(payment.slipTransactionReview.confirmedDistinctReference && { confirmedDistinctReference: true }),
+      }),
     },
   });
   if (delta.sourceType === "overpayment") {

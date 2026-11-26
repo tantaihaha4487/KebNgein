@@ -1,5 +1,10 @@
 import { Schema, model, models, type InferSchemaType, type Model } from "mongoose";
 
+const qrTransactionSchema = new Schema({
+  bankCode: { type: String, required: true },
+  referenceId: { type: String, required: true },
+}, { _id: false });
+
 const slipSubmissionSchema = new Schema(
   {
     groupId: { type: Schema.Types.ObjectId, ref: "CohortGroup", required: true, index: true },
@@ -16,6 +21,7 @@ const slipSubmissionSchema = new Schema(
     ocrExtractedDateTime: { type: Date, default: null },
     ocrExtractedReferenceId: { type: String, default: null },
     ocrExtractedReceiverText: { type: String, default: null },
+    qrTransaction: { type: qrTransactionSchema, default: undefined },
     supersededAt: { type: Date, default: null },
     supersededBy: { type: Schema.Types.ObjectId, ref: "SlipSubmission", default: null },
     adminCorrectedFields: {
