@@ -65,7 +65,9 @@ with the same database configuration, then start the new release and resume revi
 The command creates the unique index and records readable keys, choosing the earliest
 historical approval when multiple payments share a key. Existing approvals, balances,
 and settlements are preserved. Missing or unreadable historical slips are counted
-without registering any key. A second dry run after apply should report zero new keys.
+without registering any key. `scanFailed` counts slips whose QR scan could not run (not
+unreadable ones); rerun until it is zero. A second dry run after apply should report zero
+new keys.
 Keep payment writes paused if apply fails, then fix the reported problem and rerun it.
 
 Run the gates in `QUALITY.md`. Then verify the real hostname on desktop and phone:

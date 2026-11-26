@@ -1,5 +1,6 @@
 import { dbConnect } from "@/lib/db/connect";
 import { APPROVED_SLIP_TRANSACTION_INDEX, PaymentModel } from "@/lib/db/models/payment.model";
+import { SlipSubmissionModel } from "@/lib/db/models/slip-submission.model";
 import { downloadSlipFile } from "@/lib/storage/gridfs";
 import { SLIP_MAX_SIZE_BYTES } from "@/lib/constants";
 import type { Types } from "mongoose";
@@ -63,15 +64,40 @@ export async function isReferenceUsedWithOtherBank(transaction: SlipTransaction)
   return (await findReferencesUsedWithOtherBank([transaction])).size > 0;
 }
 
-export async function readSlipQrTransaction(slip: {
+/**
+ * Slips uploaded before QR reading have no `qrTransaction` field. Decode those from GridFS
+ * once and cache the result (including "unreadable" as null) on the slip, scoped by its
+ * cohort, so later page views and approvals do not decode the same file again. A scan that
+ * could not run is reported as null for this request but not cached.
+ */
+type StoredSlip = {
+  _id?: Types.ObjectId;
+  groupId?: Types.ObjectId;
   qrTransaction?: SlipTransaction | null;
   gridfsFileId: Types.ObjectId;
   fileSize: number;
-}): Promise<SlipTransaction | null> {
+};
+
+/** Like readSlipQrTransaction without caching; `undefined` means the scan could not run. */
+export async function decodeStoredSlip(slip: StoredSlip): Promise<SlipTransaction | null | undefined> {
   if (slip.qrTransaction !== undefined) return slip.qrTransaction;
   if (slip.fileSize > SLIP_MAX_SIZE_BYTES) return null;
   const file = await downloadSlipFile(slip.gridfsFileId);
   if (!file || file.buffer.length > SLIP_MAX_SIZE_BYTES) return null;
   const { decodeSlipTransaction } = await import("./decode-slip-transaction");
   return decodeSlipTransaction(file.buffer);
+}
+
+export async function readSlipQrTransaction(slip: StoredSlip): Promise<SlipTransaction | null> {
+  if (slip.qrTransaction !== undefined) return slip.qrTransaction;
+  const transaction = await decodeStoredSlip(slip);
+  if (transaction === undefined) return null;
+  if (slip._id && slip.groupId) {
+    await SlipSubmissionModel.updateOne(
+      { _id: slip._id, groupId: slip.groupId, qrTransaction: { $exists: false } },
+      { $set: { qrTransaction: transaction } },
+      { timestamps: false },
+    );
+  }
+  return transaction;
 }

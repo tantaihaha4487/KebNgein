@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -100,6 +100,16 @@ export function PaymentReviewActions({
   const [approvalError, setApprovalError] = useState("");
   const amountRef = useRef<HTMLInputElement>(null);
   const rejectionReasonRef = useRef<HTMLTextAreaElement>(null);
+  const distinctReferenceRef = useRef<HTMLDivElement>(null);
+
+  // The warning renders below the fold of a long dialog; bring it and its checkbox into
+  // view after the server flags the reference, or the submit appears to do nothing.
+  useEffect(() => {
+    if (!serverFlaggedReference) return;
+    const warning = distinctReferenceRef.current;
+    warning?.scrollIntoView({ block: "nearest" });
+    warning?.querySelector<HTMLElement>("[role=checkbox]")?.focus();
+  }, [serverFlaggedReference]);
 
   const enteredBaht = Number(paidAmountBaht);
   const amountToApproveSatang = isValidPositiveAmountBaht(enteredBaht)
@@ -294,7 +304,7 @@ export function PaymentReviewActions({
                 </fieldset>
               )}
               {needsDistinctConfirm && (
-                <div className="flex flex-col gap-1 rounded-md border border-warning/40 p-3">
+                <div ref={distinctReferenceRef} className="flex flex-col gap-1 rounded-md border border-warning/40 p-3">
                   <p role="alert" className="text-body-sm text-warning-foreground">{REFERENCE_USED_WITH_OTHER_BANK}</p>
                   <label className="flex min-h-11 cursor-pointer items-center gap-3 text-body-sm">
                     <Checkbox aria-label="ตรวจแล้วว่าเป็นคนละรายการโอน" checked={confirmDistinctReference} onCheckedChange={setConfirmDistinctReference} />

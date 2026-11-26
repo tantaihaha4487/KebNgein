@@ -1,6 +1,6 @@
 import mongoose, { type Types } from "mongoose";
 import { PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
-import { ensureApprovedSlipTransactionIndex, readSlipQrTransaction } from "@/lib/billing/slip-transaction-store";
+import { decodeStoredSlip, ensureApprovedSlipTransactionIndex } from "@/lib/billing/slip-transaction-store";
 import { slipTransactionKey } from "@/lib/billing/slip-transaction";
 
 type PaymentRow = {
@@ -42,6 +42,7 @@ async function main() {
     readable: 0,
     withoutReference: 0,
     missingSlip: 0,
+    scanFailed: 0,
     existingKeys: owners.size,
     newKeys: 0,
     historicalDuplicates: 0,
@@ -70,7 +71,13 @@ async function main() {
       continue;
     }
 
-    const transaction = await readSlipQrTransaction(slip);
+    const decoded = await decodeStoredSlip(slip);
+    if (decoded === undefined) {
+      // Not "unreadable": the scan itself failed. Leave the slip unset so a rerun retries it.
+      summary.scanFailed++;
+      continue;
+    }
+    const transaction = decoded;
     if (apply && slip.qrTransaction === undefined) {
       await SlipSubmissionModel.updateOne(
         { _id: slip._id, paymentId: payment._id, groupId: payment.groupId, qrTransaction: { $exists: false } },

@@ -35,7 +35,7 @@ export type BulkPaymentRow = {
   dueDate: string;
   hasMismatch: boolean;
   hasDuplicate: boolean;
-  transactionNotice: "used" | "other_bank" | "mismatch" | "unreadable" | null;
+  transactionNotice: "used" | "other_bank" | "mismatch" | "unreadable" | "unchecked" | null;
 };
 
 const transactionNotices = {
@@ -43,6 +43,7 @@ const transactionNotices = {
   other_bank: "เลขรายการนี้เคยใช้กับธนาคารอื่น",
   mismatch: "เลขจาก QR กับ OCR ไม่ตรงกัน",
   unreadable: "อ่าน QR ไม่ได้",
+  unchecked: "ยังไม่ได้อ่าน QR เปิดดูรายตัว",
 };
 
 function TransactionNotice({ notice }: { notice: keyof typeof transactionNotices }) {

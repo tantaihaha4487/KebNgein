@@ -877,7 +877,9 @@ Admin may approve amount mismatch with warning.
 
 - A confirmed transaction reference can settle only one payment across all cohorts. Claim
   it atomically with the paid status. A duplicate keeps its current status and the error
-  reveals only that the reference has already been used.
+  reveals only that the reference has already been used. One transfer pays one payment:
+  there is no override. A member who combined several payments in one transfer is rejected
+  and asked to transfer separately; the upload form and the review page say so.
 - When the same reference is already claimed under a different sending bank code (a mistyped
   code or a slip printed with another bank), the approval stops with a warning. The admin may
   approve individually after confirming it is a different transfer; the confirmation is

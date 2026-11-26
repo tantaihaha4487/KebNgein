@@ -268,7 +268,8 @@ test.describe("QA group-admin payment decisions", () => {
 
       await signInAsAdmin(second);
       await page.goto(`/admin/${second.cohortCode}/payments/${second.paymentId}`);
-      await expect(page.getByText("เลขรายการนี้ถูกใช้ชำระแล้ว", { exact: true })).toBeVisible();
+      // The alert adds guidance after the shared message: one transfer pays one payment.
+      await expect(page.getByText(/^เลขรายการนี้ถูกใช้ชำระแล้ว หนึ่งรายการโอนใช้ชำระได้รายการเดียว/)).toBeVisible();
       await expect(page.getByText("00WrongOCR", { exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "อนุมัติ", exact: true })).toBeDisabled();
       const duplicate = await context.request.post(`/api/admin/${second.cohortCode}/payments/${second.paymentId}/approve`, {
@@ -277,6 +278,63 @@ test.describe("QA group-admin payment decisions", () => {
       expect(duplicate.status()).toBe(409);
       expect(await duplicate.json()).toEqual({ error: "เลขรายการนี้ถูกใช้ชำระแล้ว" });
       expect((await PaymentModel.findById(second.paymentId).lean())?.status).toBe("pending_review");
+    } finally {
+      await cleanupPaymentDecisionFixture(first);
+      await cleanupPaymentDecisionFixture(second);
+    }
+  });
+
+  test("stops a manual reference already paid under another bank code until the admin confirms", async ({ page, context }) => {
+    test.setTimeout(120_000);
+    const first = await createPaymentDecisionFixture("approve");
+    const second = await createPaymentDecisionFixture("approve");
+    const referenceId = "00Qb" + randomUUID().replaceAll("-", "").slice(0, 16);
+
+    try {
+      // The fixture slips have no QR, so both go through the manual reference path.
+      await loginAs(context, { email: first.adminEmail, cohortCode: first.cohortCode, isGroupAdmin: true });
+      const firstApproval = await context.request.post(`/api/admin/${first.cohortCode}/payments/${first.paymentId}/approve`, {
+        data: {
+          slipSubmissionId: String(first.slipId),
+          paidAmountBaht: 100,
+          manualSlipReview: { confirmedBankDeposit: true, transaction: { bankCode: "004", referenceId } },
+        },
+      });
+      expect(firstApproval.status()).toBe(200);
+
+      await SlipSubmissionModel.updateOne(
+        { _id: second.slipId, groupId: second.groupId },
+        { $set: { ocrExtractedReferenceId: referenceId } },
+      );
+      await loginAs(context, { email: second.adminEmail, cohortCode: second.cohortCode, isGroupAdmin: true });
+      await page.goto(`/admin/${second.cohortCode}/payments/${second.paymentId}`, { waitUntil: "commit" });
+      await page.waitForLoadState("networkidle");
+      await page.getByRole("button", { name: "อนุมัติ", exact: true }).click();
+      const approveDialog = page.getByRole("dialog");
+      await expect(approveDialog.getByLabel("เลขรายการโอน")).toHaveValue(referenceId);
+      // A mistyped sending bank would otherwise form a new key for the same transfer.
+      await approveDialog.getByLabel("รหัสธนาคารต้นทาง").fill("006");
+      await approveDialog.getByRole("checkbox", { name: "ตรวจสอบยอดเงินเข้าแล้ว" }).check();
+      const approvePath = `/api/admin/${second.cohortCode}/payments/${second.paymentId}/approve`;
+      const flaggedPromise = page.waitForResponse((response) =>
+        response.request().method() === "POST" && response.url().endsWith(approvePath));
+      await approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" }).click();
+      expect((await flaggedPromise).status()).toBe(409);
+      await expect(approveDialog.getByText(/เลขรายการนี้เคยใช้ชำระแล้วกับรหัสธนาคารอื่น/)).toBeInViewport();
+      await expect(approveDialog.getByRole("checkbox", { name: "ตรวจแล้วว่าเป็นคนละรายการโอน" })).toBeFocused();
+      await expect(approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" })).toBeDisabled();
+      expect((await PaymentModel.findById(second.paymentId).lean())?.status).toBe("pending_review");
+
+      await approveDialog.getByRole("checkbox", { name: "ตรวจแล้วว่าเป็นคนละรายการโอน" }).check();
+      const approvedPromise = page.waitForResponse((response) =>
+        response.request().method() === "POST" && response.url().endsWith(approvePath));
+      await approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" }).click();
+      expect((await approvedPromise).status()).toBe(200);
+      await expect(approveDialog).toBeHidden();
+      const approved = await PaymentModel.findById(second.paymentId).lean();
+      expect(approved?.status).toBe("paid");
+      expect(approved?.approvedSlipTransactionKey).toBe(`006:${referenceId}`);
+      expect(approved?.slipTransactionReview?.confirmedDistinctReference).toBe(true);
     } finally {
       await cleanupPaymentDecisionFixture(first);
       await cleanupPaymentDecisionFixture(second);

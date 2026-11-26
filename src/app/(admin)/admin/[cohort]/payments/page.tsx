@@ -7,7 +7,7 @@ import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { isOverdue } from "@/lib/billing/overdue";
 import { compareSlipOcr, slipTransactionKey } from "@/lib/billing/slip-transaction";
-import { findReferencesUsedWithOtherBank, findUsedSlipTransactionKeys } from "@/lib/billing/slip-transaction-store";
+import { findReferencesUsedWithOtherBank, findUsedSlipTransactionKeys, readSlipQrTransaction } from "@/lib/billing/slip-transaction-store";
 import type { PaymentStatus } from "@/lib/constants";
 import { AdminPage } from "@/components/admin-ui/admin-page";
 import { AdminPageHeader } from "@/components/admin-ui/page-header";
@@ -44,6 +44,8 @@ function firstPageValue(value?: string | string[]): number {
   const parsed = Number.parseInt(firstParam(value), 10);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : 1;
 }
+
+const LEGACY_QR_DECODES_PER_RENDER = 10;
 
 /** Requirement §17.2/§17.3: pending slip reviews first, with filters for collection/status/member/duplicate/mismatch/overdue. */
 export default async function AdminPaymentsPage({
@@ -83,9 +85,19 @@ export default async function AdminPaymentsPage({
   const activeSlipIds = payments.map((p) => p.activeSlipSubmissionId).filter((id): id is NonNullable<typeof id> => !!id);
   const activeSlips = await SlipSubmissionModel.find(
     { _id: { $in: activeSlipIds }, groupId },
-    { paymentId: 1, submittedPaidAmountSatang: 1, qrTransaction: 1, ocrExtractedReferenceId: 1 }
+    { groupId: 1, paymentId: 1, submittedPaidAmountSatang: 1, qrTransaction: 1, ocrExtractedReferenceId: 1, gridfsFileId: 1, fileSize: 1 }
   ).lean();
   const activeSlipById = new Map(activeSlips.map((slip) => [String(slip._id), slip]));
+  // Pending slips from before QR reading (normally filled by the backfill) are decoded and
+  // cached on first view. Cap the work per render; the rest stay unselectable until read.
+  let legacyDecodeBudget = LEGACY_QR_DECODES_PER_RENDER;
+  for (const payment of payments) {
+    if (payment.status !== "pending_review") continue;
+    const slip = activeSlipById.get(String(payment.activeSlipSubmissionId));
+    if (!slip || slip.qrTransaction !== undefined || String(slip.paymentId) !== String(payment._id)) continue;
+    if (legacyDecodeBudget-- <= 0) break;
+    slip.qrTransaction = await readSlipQrTransaction(slip);
+  }
   const pendingTransactions = payments.flatMap((payment) => {
     if (payment.status !== "pending_review") return [];
     const slip = activeSlipById.get(String(payment.activeSlipSubmissionId));
@@ -109,7 +121,8 @@ export default async function AdminPaymentsPage({
     const hasMismatch = activeSlip != null && activeSlip.submittedPaidAmountSatang !== payment.netAmountDueSatang;
     let transactionNotice: BulkPaymentRow["transactionNotice"] = null;
     if (status === "pending_review" && activeSlip) {
-      if (!activeSlip.qrTransaction) transactionNotice = "unreadable";
+      if (activeSlip.qrTransaction === undefined) transactionNotice = "unchecked";
+      else if (!activeSlip.qrTransaction) transactionNotice = "unreadable";
       else if (usedTransactionKeys.has(slipTransactionKey(activeSlip.qrTransaction))) transactionNotice = "used";
       else if (otherBankKeys.has(slipTransactionKey(activeSlip.qrTransaction))) transactionNotice = "other_bank";
       else if (compareSlipOcr(activeSlip.qrTransaction, activeSlip.ocrExtractedReferenceId) === "mismatch") transactionNotice = "mismatch";

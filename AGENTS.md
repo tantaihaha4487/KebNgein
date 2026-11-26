@@ -174,6 +174,11 @@ scripts/
   claims the confirmed bank/reference in the same update that sets `Payment.status` to
   `paid`. The transaction-key lookup projects matching keys only. Other cohort queries
   continue to require `groupId`. See `docs/SELF_HOSTING.md` for initial backfill.
+  There is deliberately no override for one transfer covering several payments. The same
+  reference under another bank code is advisory: approval stops until an admin confirms
+  it is a different transfer (`confirmDistinctReference`, audited); bulk skips it. jsQR is
+  synchronous, so `decodeSlipTransaction()` runs it in a worker thread — keep it off the
+  request thread.
 - **No multi-document Mongo transactions.** Local `mongod` is a standalone instance
   (no replica set). Cached fields (`User.balanceSatang`) are treated as recomputable
   from `MemberBalanceLedger`, never as the only copy of the truth. Without a

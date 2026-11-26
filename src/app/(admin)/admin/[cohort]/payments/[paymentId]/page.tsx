@@ -184,7 +184,10 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
                 <h3 id="slip-transaction-heading" className="font-heading text-body-sm font-semibold">เลขรายการโอน</h3>
                 {transactionUsed && (
                   <Alert variant="destructive" className="mt-2">
-                    <AlertDescription>{DUPLICATE_SLIP_TRANSACTION}</AlertDescription>
+                    <AlertDescription>
+                      {DUPLICATE_SLIP_TRANSACTION} หนึ่งรายการโอนใช้ชำระได้รายการเดียว
+                      ถ้าสมาชิกโอนรวมหลายรายการ ให้ปฏิเสธพร้อมแจ้งให้โอนแยกทีละรายการ
+                    </AlertDescription>
                   </Alert>
                 )}
                 {referenceUsedWithOtherBank && (

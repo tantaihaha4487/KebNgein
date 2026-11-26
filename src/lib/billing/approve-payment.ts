@@ -110,7 +110,7 @@ export async function approvePayment(input: ApprovePaymentInput): Promise<Approv
   }
   const slip = await SlipSubmissionModel.findOne(
     { _id: input.expectedSlipSubmissionId, paymentId, groupId: input.groupId },
-    { qrTransaction: 1, gridfsFileId: 1, fileSize: 1, ocrExtractedReferenceId: 1 },
+    { groupId: 1, qrTransaction: 1, gridfsFileId: 1, fileSize: 1, ocrExtractedReferenceId: 1 },
   ).lean();
   if (!slip) return approvalConflict();
 

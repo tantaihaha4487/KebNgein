@@ -10,6 +10,8 @@ import {
   type SlipTransaction,
 } from "@/lib/billing/slip-transaction";
 import { clearCollections, connectTestDb, disconnectTestDb, TEST_GROUP_ID } from "../setup/test-db";
+import { deleteSlipFile, uploadSlipFile } from "@/lib/storage/gridfs";
+import { makeSlipQrImage } from "../setup/slip-qr-fixture";
 
 describe("approvePayment", () => {
   before(connectTestDb);
@@ -166,6 +168,31 @@ describe("approvePayment", () => {
     const audit = await AuditLogModel.findOne({ entityId: withoutQr.payment._id, action: "approved" }).lean();
     assert.equal(audit?.metadata?.slipTransactionSource, "without_reference");
     assert.equal(audit?.metadata?.slipTransactionReason, "ตรวจยอดกับแอปธนาคารแล้ว");
+  });
+
+  test("decodes a slip stored before QR reading once and caches the result on the slip", async () => {
+    const { payment, slip } = await makePendingPayment();
+    const image = await makeSlipQrImage("004", "legacy0001");
+    const fileId = await uploadSlipFile(image, "legacy.png", "image/png");
+    try {
+      await SlipSubmissionModel.collection.updateOne(
+        { _id: slip._id },
+        { $unset: { qrTransaction: "" }, $set: { gridfsFileId: fileId, fileSize: image.length } },
+      );
+      const result = await approvePayment({
+        paymentId: payment._id,
+        groupId: payment.groupId,
+        expectedSlipSubmissionId: slip._id,
+        paidAmountSatang: 10000,
+        admin,
+      });
+      assert.equal(result.ok, true);
+      assert.equal((await PaymentModel.findById(payment._id).lean())?.approvedSlipTransactionKey, "004:legacy0001");
+      const cached = await SlipSubmissionModel.findById(slip._id).lean();
+      assert.deepEqual(cached?.qrTransaction, { bankCode: "004", referenceId: "legacy0001" });
+    } finally {
+      await deleteSlipFile(fileId);
+    }
   });
 
   test("approves an exact amount and writes one audit row without a ledger delta", async () => {
