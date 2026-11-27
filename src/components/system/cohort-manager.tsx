@@ -1,5 +1,9 @@
 "use client";
 
+import { systemCohortManagerMessages as messages } from "@/i18n/messages/th/admin/system";
+import { formatMessage } from "@/i18n/format-message";
+
+
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -30,10 +34,10 @@ export type CohortAdminRow = {
 type CyclePreview = { cycleId: string; name: string; nextRunAt: string };
 
 function previewLabel(code: string, nickname: string, academicYear: number) {
-  if (!/^\d{2}$/.test(code)) return "รุ่น 00 · ยังไม่เริ่มปี 1";
+  if (!/^\d{2}$/.test(code)) return messages.text;
   const yearLevel = academicYear - (2500 + Number(code)) + 1;
-  const year = yearLevel <= 0 ? "ยังไม่เริ่มปี 1" : yearLevel >= 5 ? "ปี 5+" : `ปี ${yearLevel}`;
-  return `รุ่น ${code} · ${year}${nickname.trim() ? ` · ${nickname.trim()}` : ""}`;
+  const year = yearLevel <= 0 ? messages.year : yearLevel >= 5 ? messages.year2 : formatMessage(messages.year3, { yearLevel: `${yearLevel}` });
+  return formatMessage(messages.text2, { code: `${code}`, year: `${year}`, value3: `${nickname.trim() ? ` · ${nickname.trim()}` : ""}` });
 }
 
 export function CohortManager({ cohorts, academicYear }: { cohorts: CohortAdminRow[]; academicYear: number }) {
@@ -59,15 +63,15 @@ export function CohortManager({ cohorts, academicYear }: { cohorts: CohortAdminR
     try {
       const response = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = await response.json() as { error?: string };
-      if (!response.ok) throw new Error(data.error ?? "บันทึกไม่สำเร็จ");
-      toast.success("บันทึกข้อมูลรุ่นแล้ว");
+      if (!response.ok) throw new Error(data.error ?? messages.saveError);
+      toast.success(messages.successToast);
       setCreateOpen(false);
       setEditing(null);
       setArchiveOpen(false);
       setTarget(null);
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ");
+      toast.error(error instanceof Error ? error.message : messages.saveError);
     } finally {
       setLoading(false);
     }
@@ -83,10 +87,10 @@ export function CohortManager({ cohorts, academicYear }: { cohorts: CohortAdminR
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "preview_archive" }),
       });
       const data = await response.json() as { error?: string; activeCycles?: CyclePreview[] };
-      if (!response.ok) throw new Error(data.error ?? "โหลดรอบเก็บเงินไม่สำเร็จ");
+      if (!response.ok) throw new Error(data.error ?? messages.error);
       setCycles(data.activeCycles ?? []);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "โหลดรอบเก็บเงินไม่สำเร็จ");
+      toast.error(error instanceof Error ? error.message : messages.error);
       setArchiveOpen(false);
     } finally {
       setLoading(false);
@@ -100,53 +104,53 @@ export function CohortManager({ cohorts, academicYear }: { cohorts: CohortAdminR
 
   const createAction = (
     <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-      <DialogTrigger render={<Button />}><PlusIcon aria-hidden />สร้างรุ่น</DialogTrigger>
+      <DialogTrigger render={<Button />}><PlusIcon aria-hidden />{messages.createAction}</DialogTrigger>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader><DialogTitle>สร้างรุ่น</DialogTitle><DialogDescription>กำหนดรหัสตามสองหลักหน้าของรหัสนักศึกษา แล้วใส่ชื่อเล่นได้ตามต้องการ</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{messages.createAction}</DialogTitle><DialogDescription>{messages.createAction2}</DialogDescription></DialogHeader>
         <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2"><Label htmlFor="cohort-code">รหัสรุ่น</Label><Input id="cohort-code" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 2))} inputMode="numeric" maxLength={2} placeholder="เช่น 68" /></div>
-          <div className="flex flex-col gap-2"><Label htmlFor="cohort-nickname">ชื่อเล่น (ไม่บังคับ)</Label><Input id="cohort-nickname" value={nickname} onChange={(event) => setNickname(event.target.value)} placeholder="เช่น รุ่นพี่ใหญ่" /></div>
-          <div className="flex items-center gap-3 rounded-md border border-border bg-secondary/50 p-3" aria-live="polite"><CohortMonogram code={/^\d{2}$/.test(code) ? code : "··"} size="lg" /><div className="min-w-0"><p className="text-caption text-subtle-foreground">ตัวอย่างป้ายรุ่น</p><p className="text-body-sm font-medium">{liveLabel}</p></div></div>
+          <div className="flex flex-col gap-2"><Label htmlFor="cohort-code">{messages.createAction3}</Label><Input id="cohort-code" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 2))} inputMode="numeric" maxLength={2} placeholder={messages.placeholder} /></div>
+          <div className="flex flex-col gap-2"><Label htmlFor="cohort-nickname">{messages.createAction4}</Label><Input id="cohort-nickname" value={nickname} onChange={(event) => setNickname(event.target.value)} placeholder={messages.placeholder2} /></div>
+          <div className="flex items-center gap-3 rounded-md border border-border bg-secondary/50 p-3" aria-live="polite"><CohortMonogram code={/^\d{2}$/.test(code) ? code : "··"} size="lg" /><div className="min-w-0"><p className="text-caption text-subtle-foreground">{messages.createAction5}</p><p className="text-body-sm font-medium">{liveLabel}</p></div></div>
         </div>
-        <DialogFooter><Button className="w-full" disabled={!/^\d{2}$/.test(code) || loading} onClick={() => saveJson("/api/admin/system/cohorts", "POST", { cohortCode: code, nickname })}>สร้างรุ่น</Button></DialogFooter>
+        <DialogFooter><Button className="w-full" disabled={!/^\d{2}$/.test(code) || loading} onClick={() => saveJson("/api/admin/system/cohorts", "POST", { cohortCode: code, nickname })}>{messages.createAction}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );
 
   return (
     <div className="flex flex-col gap-6">
-      <DataPanel title="รุ่นที่เปิดใช้งาน" count={active.length} actions={createAction}>
-        {active.length === 0 ? <div className="px-4 pb-5 sm:px-6"><EmptyState icon={PlusIcon} title="ยังไม่มีรุ่นที่เปิดใช้งาน" /></div> : <CohortRows cohorts={active} academicYear={academicYear} onRename={openRename} onArchive={openArchive} onUnarchive={setTarget} />}
+      <DataPanel title={messages.title} count={active.length} actions={createAction}>
+        {active.length === 0 ? <div className="px-4 pb-5 sm:px-6"><EmptyState icon={PlusIcon} title={messages.title2} /></div> : <CohortRows cohorts={active} academicYear={academicYear} onRename={openRename} onArchive={openArchive} onUnarchive={setTarget} />}
       </DataPanel>
 
       <details className="group overflow-hidden rounded-md border border-border bg-card">
-        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 font-heading text-h3 sm:px-6 [&::-webkit-details-marker]:hidden"><span>รุ่นที่เก็บถาวร <span className="font-money text-body-sm text-subtle-foreground">({archived.length.toLocaleString("th-TH")})</span></span><ChevronDownIcon className="size-4 text-subtle-foreground group-open:rotate-180" aria-hidden /></summary>
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 font-heading text-h3 sm:px-6 [&::-webkit-details-marker]:hidden"><span>{messages.copy}<span className="font-money text-body-sm text-subtle-foreground">({archived.length.toLocaleString("th-TH")})</span></span><ChevronDownIcon className="size-4 text-subtle-foreground group-open:rotate-180" aria-hidden /></summary>
         <div className="border-t border-border">
-          {archived.length === 0 ? <div className="px-4 py-4 sm:px-6"><EmptyState icon={ArchiveIcon} title="ยังไม่มีรุ่นที่เก็บถาวร" /></div> : <CohortRows cohorts={archived} academicYear={academicYear} onRename={openRename} onArchive={openArchive} onUnarchive={setTarget} />}
+          {archived.length === 0 ? <div className="px-4 py-4 sm:px-6"><EmptyState icon={ArchiveIcon} title={messages.title3} /></div> : <CohortRows cohorts={archived} academicYear={academicYear} onRename={openRename} onArchive={openArchive} onUnarchive={setTarget} />}
         </div>
       </details>
 
       <Dialog open={Boolean(editing)} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader><DialogTitle>เปลี่ยนชื่อรุ่น {editing?.cohortCode}</DialogTitle><DialogDescription>รหัสรุ่นจะไม่เปลี่ยน ชื่อเล่นนี้ใช้ต่อท้ายป้ายรุ่นในระบบ</DialogDescription></DialogHeader>
-          <div className="flex flex-col gap-2"><Label htmlFor="rename-cohort">ชื่อเล่น</Label><Input id="rename-cohort" value={rename} onChange={(event) => setRename(event.target.value)} maxLength={80} /></div>
-          {editing && <div className="flex items-center gap-3 rounded-md border border-border bg-secondary/50 p-3" aria-live="polite"><CohortMonogram code={editing.cohortCode} status={editing.status} size="lg" /><div className="min-w-0"><p className="text-caption text-subtle-foreground">ตัวอย่างป้ายรุ่น</p><p className="text-body-sm font-medium">{previewLabel(editing.cohortCode, rename, academicYear)}</p></div></div>}
-          <DialogFooter><Button className="w-full" disabled={loading} onClick={() => editing && saveJson(`/api/admin/system/cohorts/${editing.id}`, "PATCH", { nickname: rename.trim() || null })}>บันทึกชื่อรุ่น</Button></DialogFooter>
+          <DialogHeader><DialogTitle>{messages.copy2}{editing?.cohortCode}</DialogTitle><DialogDescription>{messages.copy3}</DialogDescription></DialogHeader>
+          <div className="flex flex-col gap-2"><Label htmlFor="rename-cohort">{messages.nickname}</Label><Input id="rename-cohort" value={rename} onChange={(event) => setRename(event.target.value)} maxLength={80} /></div>
+          {editing && <div className="flex items-center gap-3 rounded-md border border-border bg-secondary/50 p-3" aria-live="polite"><CohortMonogram code={editing.cohortCode} status={editing.status} size="lg" /><div className="min-w-0"><p className="text-caption text-subtle-foreground">{messages.createAction5}</p><p className="text-body-sm font-medium">{previewLabel(editing.cohortCode, rename, academicYear)}</p></div></div>}
+          <DialogFooter><Button className="w-full" disabled={loading} onClick={() => editing && saveJson(`/api/admin/system/cohorts/${editing.id}`, "PATCH", { nickname: rename.trim() || null })}>{messages.save}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
       <AlertDialog open={archiveOpen} onOpenChange={setArchiveOpen}>
         <AlertDialogContent className="sm:max-w-lg" initialFocus={archiveCancelRef}>
-          <AlertDialogHeader><AlertDialogTitle>ปิดใช้งานรุ่น {target?.cohortCode}?</AlertDialogTitle><AlertDialogDescription>รอบเก็บเงินที่กำลังเปิดจะหยุดทำงาน สมาชิกยังดูประวัติและชำระรายการเดิมได้</AlertDialogDescription></AlertDialogHeader>
-          {loading ? <p className="flex items-center gap-2 text-body-sm text-subtle-foreground"><LoaderCircleIcon className="size-4 animate-spin" aria-hidden />กำลังตรวจสอบรอบเก็บเงิน…</p> : cycles.length > 0 ? (
-            <div className="max-h-52 overflow-y-auto rounded-md border border-border p-3"><p className="mb-2 text-body-sm font-medium">รอบต่อไปนี้จะหยุดทำงาน</p><ul className="flex flex-col gap-3">{cycles.map((cycle) => <li key={cycle.cycleId} className="flex items-start gap-3 border-t border-border pt-3"><PauseCircleIcon className="mt-0.5 size-4 shrink-0 text-warning-foreground" aria-hidden /><div className="min-w-0"><p className="text-body-sm font-medium">{cycle.name}</p><p className="text-caption text-subtle-foreground">กำหนดรอบถัดไป {formatDateTime(new Date(cycle.nextRunAt))}</p></div></li>)}</ul></div>
-          ) : <p className="text-body-sm text-subtle-foreground">ไม่มีรอบเก็บเงินที่กำลังเปิดอยู่</p>}
-          <AlertDialogFooter><AlertDialogCancel ref={archiveCancelRef}>ยกเลิก</AlertDialogCancel><AlertDialogAction disabled={loading || !target} variant="destructive" onClick={() => target && saveJson(`/api/admin/system/cohorts/${target.id}`, "POST", { action: "archive" })}>ปิดใช้งานรุ่น</AlertDialogAction></AlertDialogFooter>
+          <AlertDialogHeader><AlertDialogTitle>{messages.close}{target?.cohortCode}?</AlertDialogTitle><AlertDialogDescription>{messages.pending}</AlertDialogDescription></AlertDialogHeader>
+          {loading ? <p className="flex items-center gap-2 text-body-sm text-subtle-foreground"><LoaderCircleIcon className="size-4 animate-spin" aria-hidden />{messages.loading}</p> : cycles.length > 0 ? (
+            <div className="max-h-52 overflow-y-auto rounded-md border border-border p-3"><p className="mb-2 text-body-sm font-medium">{messages.pending2}</p><ul className="flex flex-col gap-3">{cycles.map((cycle) => <li key={cycle.cycleId} className="flex items-start gap-3 border-t border-border pt-3"><PauseCircleIcon className="mt-0.5 size-4 shrink-0 text-warning-foreground" aria-hidden /><div className="min-w-0"><p className="text-body-sm font-medium">{cycle.name}</p><p className="text-caption text-subtle-foreground">{messages.copy4}{formatDateTime(new Date(cycle.nextRunAt))}</p></div></li>)}</ul></div>
+          ) : <p className="text-body-sm text-subtle-foreground">{messages.empty}</p>}
+          <AlertDialogFooter><AlertDialogCancel ref={archiveCancelRef}>{messages.cancel}</AlertDialogCancel><AlertDialogAction disabled={loading || !target} variant="destructive" onClick={() => target && saveJson(`/api/admin/system/cohorts/${target.id}`, "POST", { action: "archive" })}>{messages.close2}</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
       <AlertDialog open={Boolean(target && target.status === "archived" && !archiveOpen)} onOpenChange={(open) => !open && setTarget(null)}>
-        <AlertDialogContent initialFocus={unarchiveCancelRef}><AlertDialogHeader><AlertDialogTitle>เปิดใช้งานรุ่น {target?.cohortCode}?</AlertDialogTitle><AlertDialogDescription>สมาชิกจะกลับมาใช้งานได้ตามปกติ รอบเก็บเงินที่เคยหยุดจะยังคงหยุดอยู่ ต้องเปิดแต่ละรอบด้วยตนเอง</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel ref={unarchiveCancelRef}>ยกเลิก</AlertDialogCancel><AlertDialogAction disabled={loading || !target} onClick={() => target && saveJson(`/api/admin/system/cohorts/${target.id}`, "POST", { action: "unarchive" })}><RotateCcwIcon aria-hidden />เปิดใช้งานรุ่น</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
+        <AlertDialogContent initialFocus={unarchiveCancelRef}><AlertDialogHeader><AlertDialogTitle>{messages.copy5}{target?.cohortCode}?</AlertDialogTitle><AlertDialogDescription>{messages.copy6}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel ref={unarchiveCancelRef}>{messages.cancel}</AlertDialogCancel><AlertDialogAction disabled={loading || !target} onClick={() => target && saveJson(`/api/admin/system/cohorts/${target.id}`, "POST", { action: "unarchive" })}><RotateCcwIcon aria-hidden />{messages.copy7}</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
       </AlertDialog>
     </div>
   );
@@ -161,17 +165,17 @@ function CohortRows({ cohorts, academicYear, onRename, onArchive, onUnarchive }:
 }) {
   return <>
     <div className="hidden @4xl/page:block">
-      <Table><TableHeader><TableRow><TableHead>รุ่น</TableHead><TableHead>สถานะ</TableHead><TableHead className="text-right">สมาชิก</TableHead><TableHead>แอดมินรุ่น</TableHead><TableHead className="text-right">จัดการ</TableHead></TableRow></TableHeader><TableBody>
+      <Table><TableHeader><TableRow><TableHead>{messages.cohort}</TableHead><TableHead>{messages.status}</TableHead><TableHead className="text-right">{messages.members}</TableHead><TableHead>{messages.copy8}</TableHead><TableHead className="text-right">{messages.copy9}</TableHead></TableRow></TableHeader><TableBody>
         {cohorts.map((cohort) => <TableRow key={cohort.id}>
           <TableCell><CohortName cohort={cohort} currentAcademicYear={academicYear} size="md" /></TableCell>
           <TableCell><CohortStateBadge status={cohort.status} /></TableCell>
           <TableCell className="text-right font-money tabular-nums">{cohort.members.toLocaleString("th-TH")}</TableCell>
-          <TableCell>{cohort.groupAdmins === 0 ? <span className="text-caption text-subtle-foreground">แอดมินระบบดูแลแทน</span> : <span className="font-money tabular-nums">{cohort.groupAdmins.toLocaleString("th-TH")}</span>}</TableCell>
+          <TableCell>{cohort.groupAdmins === 0 ? <span className="text-caption text-subtle-foreground">{messages.copy10}</span> : <span className="font-money tabular-nums">{cohort.groupAdmins.toLocaleString("th-TH")}</span>}</TableCell>
           <TableCell><CohortActions cohort={cohort} onRename={onRename} onArchive={onArchive} onUnarchive={onUnarchive} compact={false} /></TableCell>
         </TableRow>)}
       </TableBody></Table>
     </div>
-    <div className="@4xl/page:hidden"><RowCardList>{cohorts.map((cohort) => <RowCard key={cohort.id} title={<CohortName cohort={cohort} currentAcademicYear={academicYear} />} subtitle={<span>{cohort.members.toLocaleString("th-TH")} สมาชิก · {cohort.groupAdmins === 0 ? "แอดมินระบบดูแลแทน" : `${cohort.groupAdmins.toLocaleString("th-TH")} แอดมินรุ่น`}</span>} status={<CohortStateBadge status={cohort.status} />}><CohortActions cohort={cohort} onRename={onRename} onArchive={onArchive} onUnarchive={onUnarchive} compact /></RowCard>)}</RowCardList></div>
+    <div className="@4xl/page:hidden"><RowCardList>{cohorts.map((cohort) => <RowCard key={cohort.id} title={<CohortName cohort={cohort} currentAcademicYear={academicYear} />} subtitle={<span>{cohort.members.toLocaleString("th-TH")}{messages.subtitle}{cohort.groupAdmins === 0 ? messages.copy10 : formatMessage(messages.subtitle2, { groupAdmins: `${cohort.groupAdmins.toLocaleString("th-TH")}` })}</span>} status={<CohortStateBadge status={cohort.status} />}><CohortActions cohort={cohort} onRename={onRename} onArchive={onArchive} onUnarchive={onUnarchive} compact /></RowCard>)}</RowCardList></div>
   </>;
 }
 
@@ -182,5 +186,5 @@ function CohortActions({ cohort, onRename, onArchive, onUnarchive, compact }: {
   onUnarchive: (cohort: CohortAdminRow) => void;
   compact: boolean;
 }) {
-  return <div className={compact ? "grid grid-cols-2 gap-2 [&_[data-slot=button]]:w-full" : "flex flex-wrap justify-end gap-2"}><Button size="sm" variant="outline" onClick={() => onRename(cohort)}><PencilIcon aria-hidden />เปลี่ยนชื่อ</Button>{cohort.status === "active" ? <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => onArchive(cohort)}><ArchiveIcon aria-hidden />ปิดใช้งาน</Button> : <Button size="sm" variant="outline" onClick={() => onUnarchive(cohort)}><RotateCcwIcon aria-hidden />เปิดใช้งาน</Button>}</div>;
+  return <div className={compact ? "grid grid-cols-2 gap-2 [&_[data-slot=button]]:w-full" : "flex flex-wrap justify-end gap-2"}><Button size="sm" variant="outline" onClick={() => onRename(cohort)}><PencilIcon aria-hidden />{messages.copy11}</Button>{cohort.status === "active" ? <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => onArchive(cohort)}><ArchiveIcon aria-hidden />{messages.close3}</Button> : <Button size="sm" variant="outline" onClick={() => onUnarchive(cohort)}><RotateCcwIcon aria-hidden />{messages.copy12}</Button>}</div>;
 }

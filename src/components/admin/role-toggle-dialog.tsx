@@ -1,5 +1,9 @@
 "use client";
 
+import { adminRoleToggleDialogMessages as messages } from "@/i18n/messages/th/admin/admin";
+import { formatMessage } from "@/i18n/format-message";
+
+
 import { useRef } from "react";
 import {
   AlertDialog,
@@ -31,24 +35,22 @@ export function RoleToggleDialog({
   return (
     <AlertDialog>
       <AlertDialogTrigger render={<Button size="sm" variant={isGroupAdmin ? "destructive" : "outline"} />}>
-        {isGroupAdmin ? "ถอดสิทธิ์แอดมินรุ่น" : "ตั้งเป็นแอดมินรุ่น"}
+        {isGroupAdmin ? messages.text : messages.text2}
       </AlertDialogTrigger>
       <AlertDialogContent initialFocus={cancelRef}>
         <AlertDialogHeader>
-          <AlertDialogTitle>{isGroupAdmin ? `ถอดสิทธิ์แอดมินรุ่นของ ${userName}?` : `ตั้ง ${userName} เป็นแอดมินรุ่น?`}</AlertDialogTitle>
+          <AlertDialogTitle>{isGroupAdmin ? formatMessage(messages.text3, { userName: `${userName}` }) : formatMessage(messages.text4, { userName: `${userName}` })}</AlertDialogTitle>
           <AlertDialogDescription>
             {isGroupAdmin
-              ? "ผู้ใช้จะไม่สามารถจัดการรายการเก็บเงินและการชำระเงินของรุ่นนี้ได้อีกต่อไป"
-              : "ผู้ใช้จะจัดการรายการเก็บเงินและการชำระเงินได้เฉพาะรุ่นของตนเอง"}
+              ? messages.text5
+              : messages.text6}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel ref={cancelRef}>ยกเลิก</AlertDialogCancel>
+          <AlertDialogCancel ref={cancelRef}>{messages.cancel}</AlertDialogCancel>
           <form action={`/api/admin/${cohortCode}/members/${userId}/group-admin`} method="POST">
             <input type="hidden" name="enabled" value={String(enabled)} />
-            <AlertDialogAction type="submit" variant={isGroupAdmin ? "destructive" : "default"}>
-              ยืนยัน
-            </AlertDialogAction>
+            <AlertDialogAction type="submit" variant={isGroupAdmin ? "destructive" : "default"}>{messages.confirm}</AlertDialogAction>
           </form>
         </AlertDialogFooter>
       </AlertDialogContent>

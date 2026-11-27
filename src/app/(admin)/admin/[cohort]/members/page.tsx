@@ -1,3 +1,6 @@
+import { adminAdminCohortMembersPageMessages as messages } from "@/i18n/messages/th/admin/app";
+import { formatMessage } from "@/i18n/format-message";
+
 import Link from "next/link";
 import { SearchIcon, UsersIcon, XIcon } from "lucide-react";
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
@@ -22,12 +25,12 @@ import { getSettings } from "@/lib/settings/get-settings";
 import { formatCohortLabel } from "@/lib/cohorts/label";
 
 const ERROR_MESSAGES: Record<string, string> = {
-  "invalid-role": "บทบาทไม่ถูกต้อง",
-  "not-active": "ผู้ใช้รายนี้ไม่ได้อยู่ในสถานะใช้งานอยู่",
-  "last-admin": "ไม่สามารถถอดสิทธิ์แอดมินคนสุดท้ายได้ ต้องมีแอดมินอย่างน้อย 1 คนเสมอ",
-  "invalid-student-record": "รหัสนักศึกษาที่เลือกไม่ถูกต้อง",
-  "already-has-student-record": "ผู้ใช้รายนี้เชื่อมรหัสนักศึกษาไว้แล้ว",
-  "student-record-unavailable": "รหัสนักศึกษานี้ถูกใช้ไปแล้วหรือถูกปิดใช้งาน กรุณาเลือกรหัสอื่น",
+  "invalid-role": messages.invalidRole,
+  "not-active": messages.notActive,
+  "last-admin": messages.lastAdmin,
+  "invalid-student-record": messages.invalidStudentRecord,
+  "already-has-student-record": messages.alreadyHasStudentRecord,
+  "student-record-unavailable": messages.studentRecordUnavailable,
 };
 
 type MemberRow = {
@@ -127,21 +130,21 @@ export default async function AdminMembersPage({
     <AdminPage>
       <AdminPageHeader
         scope={scope}
-        crumbs={admin.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
-        title="สมาชิก"
+        crumbs={admin.isSuperAdmin ? [{ href: "/admin", label: messages.label }] : undefined}
+        title={messages.members}
       />
 
-      {error && <Alert variant="destructive" role="alert"><AlertDescription>{ERROR_MESSAGES[error] ?? "เกิดข้อผิดพลาด กรุณาลองใหม่"}</AlertDescription></Alert>}
+      {error && <Alert variant="destructive" role="alert"><AlertDescription>{ERROR_MESSAGES[error] ?? messages.text}</AlertDescription></Alert>}
 
       {unlinkedUsers.length > 0 && (
         <Alert>
           <AlertDescription className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span>{unlinkedUsers.length.toLocaleString("th-TH")} คนยังไม่เชื่อมรหัสนักศึกษา จึงยังเก็บเงินไม่ได้</span>
-            {cohortSettings.includeAdminsInCollections && <span>แม้เปิดตั้งค่าให้รวมแอดมินแล้ว</span>}
+            <span>{unlinkedUsers.length.toLocaleString("th-TH")}{messages.copy}</span>
+            {cohortSettings.includeAdminsInCollections && <span>{messages.copy2}</span>}
             {admin.isSuperAdmin ? (
-              <Link href="#member-list" className="inline-flex min-h-11 items-center underline underline-offset-2">เชื่อมจากรายชื่อสมาชิก</Link>
+              <Link href="#member-list" className="inline-flex min-h-11 items-center underline underline-offset-2">{messages.copy3}</Link>
             ) : (
-              <span>ให้แอดมินระบบเชื่อมรหัสก่อน</span>
+              <span>{messages.copy4}</span>
             )}
           </AlertDescription>
         </Alert>
@@ -153,47 +156,45 @@ export default async function AdminMembersPage({
         role="search"
         className="sticky top-[calc(var(--admin-topbar-h)+0.5rem)] z-30 -mx-4 flex items-center gap-2 border-y border-border bg-background/95 px-4 py-2 backdrop-blur-sm sm:-mx-6 sm:px-6"
       >
-        <label htmlFor="member-search" className="sr-only">ค้นหาชื่อ รหัสนักศึกษา หรืออีเมล</label>
+        <label htmlFor="member-search" className="sr-only">{messages.search}</label>
         <Input
           key={searchQuery}
           id="member-search"
           name="q"
           type="search"
           defaultValue={searchQuery}
-          placeholder="พิมพ์ชื่อ รหัส หรืออีเมล"
+          placeholder={messages.placeholder}
           className="flex-1"
         />
-        <Button type="submit" size="icon" variant="outline" aria-label="ค้นหา">
+        <Button type="submit" size="icon" variant="outline" aria-label={messages.search2}>
           <SearchIcon aria-hidden />
         </Button>
         {searchQuery && (
           <Link
             href={`${cohortPath}/members`}
             className={buttonVariants({ variant: "outline", size: "icon" })}
-            aria-label="ล้างคำค้น"
+            aria-label={messages.ariaLabel}
           >
             <XIcon aria-hidden />
           </Link>
         )}
-        <p role="status" aria-live="polite" className="sr-only">
-          พบ {memberRows.length.toLocaleString("th-TH")} จาก {totalMemberCount.toLocaleString("th-TH")} คน
-        </p>
+        <p role="status" aria-live="polite" className="sr-only">{messages.copy5}{memberRows.length.toLocaleString("th-TH")}{messages.copy6}{totalMemberCount.toLocaleString("th-TH")}{messages.copy7}</p>
       </form>
 
       <DataPanel
         id="member-list"
-        title="สมาชิกที่ใช้งานอยู่"
+        title={messages.title}
         count={searchQuery ? undefined : memberRows.length}
         description={searchQuery
-          ? `ผลการค้นหา “${searchQuery}” · พบ ${memberRows.length.toLocaleString("th-TH")} จาก ${totalMemberCount.toLocaleString("th-TH")} คน`
-          : "ค่าบวกคือเครดิต ค่าลบคือยอดค้าง"}
+          ? formatMessage(messages.description, { searchQuery: `${searchQuery}`, length: `${memberRows.length.toLocaleString("th-TH")}`, totalMemberCount: `${totalMemberCount.toLocaleString("th-TH")}` })
+          : messages.description2}
       >
         {memberRows.length === 0 ? (
           <EmptyState
             icon={UsersIcon}
-            title={searchQuery ? "ไม่พบสมาชิกที่ตรงกับคำค้น" : "ยังไม่มีสมาชิกที่ใช้งานอยู่"}
-            description={searchQuery ? "ลองค้นชื่อ รหัส หรืออีเมลอีกครั้ง" : undefined}
-            action={searchQuery ? <Link href={`${cohortPath}/members`} className={buttonVariants({ variant: "outline" })}>ล้างคำค้น</Link> : undefined}
+            title={searchQuery ? messages.notFoundTitle : messages.title2}
+            description={searchQuery ? messages.description3 : undefined}
+            action={searchQuery ? <Link href={`${cohortPath}/members`} className={buttonVariants({ variant: "outline" })}>{messages.ariaLabel}</Link> : undefined}
           />
         ) : (
           <>
@@ -208,8 +209,8 @@ export default async function AdminMembersPage({
                   subtitle={(
                     <div className="flex flex-col gap-0.5">
                       {member.studentId
-                        ? <span className="font-mono text-body-sm text-foreground">รหัสนักศึกษา {member.studentId}</span>
-                        : <span><Badge variant="warning">ยังไม่เชื่อมรหัสนักศึกษา</Badge></span>}
+                        ? <span className="font-mono text-body-sm text-foreground">{messages.studentId}{member.studentId}</span>
+                        : <span><Badge variant="warning">{messages.subtitle}</Badge></span>}
                       <span>{member.email}</span>
                     </div>
                   )}
@@ -231,7 +232,7 @@ export default async function AdminMembersPage({
 function RoleBadge({ member }: { member: MemberRow }) {
   return (
     <Badge variant={member.isSuperAdmin || member.isGroupAdmin ? "default" : "outline"}>
-      {member.isSuperAdmin ? "แอดมินระบบ" : member.isGroupAdmin ? "แอดมินรุ่น" : "สมาชิก"}
+      {member.isSuperAdmin ? messages.text2 : member.isGroupAdmin ? messages.text3 : messages.members}
     </Badge>
   );
 }
@@ -254,7 +255,7 @@ function MemberActions({
       {!member.studentId && isSuperAdmin && (
         <LinkStudentRecordDialog userId={member.id} userName={member.name} userEmail={member.email} availableRecords={availableRecords} />
       )}
-      <Link href={`${cohortPath}/members/${member.id}`} className={cn(buttonVariants({ size: "sm", variant: "outline" }))}>ยอดคงเหลือ</Link>
+      <Link href={`${cohortPath}/members/${member.id}`} className={cn(buttonVariants({ size: "sm", variant: "outline" }))}>{messages.copy8}</Link>
       {isSuperAdmin && !member.isSuperAdmin && (
         <RoleToggleDialog userId={member.id} userName={member.name} isGroupAdmin={member.isGroupAdmin} cohortCode={cohortCode} />
       )}
@@ -279,11 +280,11 @@ function MembersTable({
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>สมาชิก</TableHead>
-          <TableHead>รหัสนักศึกษา</TableHead>
-          <TableHead>บทบาท</TableHead>
-          <TableHead className="text-right">ยอดคงเหลือ</TableHead>
-          <TableHead className="text-right">การดำเนินการ</TableHead>
+          <TableHead>{messages.members}</TableHead>
+          <TableHead>{messages.studentId2}</TableHead>
+          <TableHead>{messages.copy9}</TableHead>
+          <TableHead className="text-right">{messages.copy8}</TableHead>
+          <TableHead className="text-right">{messages.copy10}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -295,7 +296,7 @@ function MembersTable({
                 <span className="text-caption text-subtle-foreground">{member.email}</span>
               </div>
             </TableCell>
-            <TableCell>{member.studentId ?? <Badge variant="warning">ยังไม่เชื่อม — ไม่ถูกเรียกเก็บเงิน</Badge>}</TableCell>
+            <TableCell>{member.studentId ?? <Badge variant="warning">{messages.copy11}</Badge>}</TableCell>
             <TableCell><RoleBadge member={member} /></TableCell>
             <TableCell className={cn("text-right", member.balanceSatang < 0 && "text-destructive")}><MoneyAmount satang={member.balanceSatang} /></TableCell>
             <TableCell className="text-right">

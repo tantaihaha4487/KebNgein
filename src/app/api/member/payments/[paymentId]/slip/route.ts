@@ -1,3 +1,6 @@
+import { apiMemberPaymentsPaymentIdSlipRouteMessages as messages } from "@/i18n/messages/th/payments/api-member";
+import { formatMessage } from "@/i18n/format-message";
+
 import { readFormBody, UPLOAD_FORM_OVERHEAD_BYTES } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
@@ -31,26 +34,26 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
     }
     throw err;
   }
-  if (!user.groupId) return NextResponse.json({ error: "ไม่พบรายการที่ต้องชำระ" }, { status: 404 });
+  if (!user.groupId) return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
 
   const { paymentId } = await params;
   if (!mongoose.isValidObjectId(paymentId)) {
-    return NextResponse.json({ error: "ไม่พบรายการที่ต้องชำระ" }, { status: 404 });
+    return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
   }
 
   await dbConnect();
   const payment = await PaymentModel.findOne({ _id: paymentId, groupId: user.groupId, userId: user.id });
   if (!payment) {
-    return NextResponse.json({ error: "ไม่พบรายการที่ต้องชำระ" }, { status: 404 });
+    return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
   }
 
   const collection = await CollectionModel.findOne(
     { _id: payment.collectionId, groupId: payment.groupId },
     { title: 1, status: 1 }
   ).lean();
-  if (!collection) return NextResponse.json({ error: "ไม่พบรายการที่ต้องชำระ" }, { status: 404 });
+  if (!collection) return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
   if (collection.status === "cancelled") {
-    return NextResponse.json({ error: "รายการนี้ถูกยกเลิกแล้ว ไม่สามารถส่งหรือแทนที่สลิปได้" }, { status: 409 });
+    return NextResponse.json({ error: messages.error }, { status: 409 });
   }
   const lock = await acquireCollectionMutationLock({ collectionId: payment.collectionId, groupId: payment.groupId, mode: "payment" });
   if (!lock.ok) return NextResponse.json({ error: lock.error }, { status: lock.status });
@@ -58,11 +61,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   try {
 
   if (payment.balanceInitializationPending) {
-    return NextResponse.json({ error: "กำลังตั้งยอดเรียกเก็บเงิน กรุณารีเฟรชแล้วลองใหม่" }, { status: 409 });
+    return NextResponse.json({ error: messages.loadingError }, { status: 409 });
   }
 
   if (payment.status === "paid" || payment.status === "paid_by_credit") {
-    return NextResponse.json({ error: "รายการนี้ชำระเงินแล้ว" }, { status: 400 });
+    return NextResponse.json({ error: messages.error2 }, { status: 400 });
   }
 
   const bodyRead = await readFormBody(request, SLIP_MAX_SIZE_BYTES + UPLOAD_FORM_OVERHEAD_BYTES);
@@ -70,11 +73,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   const formData = bodyRead.value;
   const file = formData.get("file");
   if (!(file instanceof File)) {
-    return NextResponse.json({ error: "กรุณาแนบไฟล์สลิป" }, { status: 400 });
+    return NextResponse.json({ error: messages.pleaseError }, { status: 400 });
   }
   if (file.size > SLIP_MAX_SIZE_BYTES) {
     return NextResponse.json(
-      { error: `ไฟล์มีขนาดใหญ่เกิน ${SLIP_MAX_SIZE_MB} MB` },
+      { error: formatMessage(messages.error3, { SLIP_MAX_SIZE_MB: `${SLIP_MAX_SIZE_MB}` }) },
       { status: 413 }
     );
   }
@@ -82,7 +85,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   const paidAmountBahtRaw = formData.get("paidAmountBaht");
   const paidAmountBaht = typeof paidAmountBahtRaw === "string" ? Number.parseFloat(paidAmountBahtRaw) : NaN;
   if (!isValidPositiveAmountBaht(paidAmountBaht)) {
-    return NextResponse.json({ error: "กรุณากรอกยอดที่จ่ายให้ถูกต้อง" }, { status: 400 });
+    return NextResponse.json({ error: messages.pleaseError2 }, { status: 400 });
   }
 
   const noteRaw = formData.get("note");
@@ -138,7 +141,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
     } catch {
       // A cleanup failure leaves only an unreachable file; no payment was changed.
     }
-    return NextResponse.json({ error: "รายการนี้เพิ่งถูกยกเลิกหรืออัปเดต กรุณารีเฟรชหน้า" }, { status: 409 });
+    return NextResponse.json({ error: messages.error4 }, { status: 409 });
   }
 
   const updatedPayment = await PaymentModel.findOneAndUpdate(
@@ -177,8 +180,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
       {
         error:
           payment.status === "pending_review"
-            ? "รายการนี้เพิ่งถูกตรวจสอบแล้ว กรุณารีเฟรชหน้า"
-            : "รายการนี้เพิ่งถูกอัปเดต กรุณารีเฟรชหน้าแล้วลองใหม่",
+            ? messages.error5
+            : messages.error6,
       },
       { status: 409 }
     );

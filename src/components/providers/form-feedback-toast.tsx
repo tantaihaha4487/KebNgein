@@ -1,5 +1,8 @@
 "use client";
 
+import { providersFormFeedbackToastMessages as messages } from "@/i18n/messages/th/common/providers";
+
+
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -18,36 +21,36 @@ import { toast } from "sonner";
  */
 const ERROR_MESSAGES: Record<string, string> = {
   // Student records
-  "invalid-student-id": "รหัสนักศึกษาต้องเป็นตัวเลข 11 หลัก",
-  "missing-full-name": "กรุณาระบุชื่อ-นามสกุล",
-  "duplicate-student-id": "รหัสนักศึกษานี้มีอยู่ในระบบแล้ว",
+  "invalid-student-id": messages.invalidStudentId,
+  "missing-full-name": messages.missingFullName,
+  "duplicate-student-id": messages.duplicateStudentId,
   // Notifications
-  "not-retryable": "รายการนี้ลองส่งใหม่ไม่ได้ในสถานะปัจจุบัน",
+  "not-retryable": messages.notRetryable,
   // Billing cycles
-  "missing-name": "กรุณาระบุชื่อรอบ",
-  "missing-title-template": "กรุณาระบุหัวข้อรายการเก็บเงิน",
-  "invalid-amount": "จำนวนเงินไม่ถูกต้อง",
-  "invalid-interval": "ระยะเวลารอบต้องเป็นจำนวนเต็มตั้งแต่ 1 วันขึ้นไป",
-  "invalid-due-in-days": "จำนวนวันครบกำหนดต้องเป็นจำนวนเต็มตั้งแต่ 1 วันขึ้นไป",
-  "invalid-start-date": "วันที่เริ่มรอบไม่ถูกต้อง",
+  "missing-name": messages.missingName,
+  "missing-title-template": messages.missingTitleTemplate,
+  "invalid-amount": messages.invalidAmount,
+  "invalid-interval": messages.invalidInterval,
+  "invalid-due-in-days": messages.invalidDueInDays,
+  "invalid-start-date": messages.invalidStartDate,
   // Shared
-  "not-found": "ไม่พบข้อมูลที่ต้องการ",
-  forbidden: "คุณไม่มีสิทธิ์ดำเนินการนี้",
-  invalid: "ข้อมูลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง",
+  "not-found": messages.notFound,
+  forbidden: messages.forbidden,
+  invalid: messages.invalid,
 };
 
 const SUCCESS_MESSAGES: Record<string, string> = {
-  "student-id-linked": "เชื่อมรหัสนักศึกษาเรียบร้อย บัญชีพร้อมใช้งานแล้ว — ดูรายการที่ต้องชำระได้ที่หน้าแรก",
-  "admin-ready": "ตั้งค่าบัญชีผู้ดูแลเรียบร้อย — เริ่มจัดการรายการได้ที่หน้าแรก",
-  created: "เพิ่มข้อมูลเรียบร้อย",
-  updated: "บันทึกการแก้ไขเรียบร้อย",
-  deleted: "ลบข้อมูลเรียบร้อย",
-  approved: "อนุมัติเรียบร้อย",
-  rejected: "ปฏิเสธเรียบร้อย",
-  toggled: "เปลี่ยนสถานะเรียบร้อย",
-  imported: "นำเข้าข้อมูลเรียบร้อย",
-  queued: "เพิ่มเข้าคิวเรียบร้อย",
-  "1": "ดำเนินการเรียบร้อย",
+  "student-id-linked": messages.studentIdLinked,
+  "admin-ready": messages.adminReady,
+  created: messages.created,
+  updated: messages.updated,
+  deleted: messages.deleted,
+  approved: messages.approved,
+  rejected: messages.rejected,
+  toggled: messages.toggled,
+  imported: messages.imported,
+  queued: messages.queued,
+  "1": messages.text,
 };
 
 export function FormFeedbackToast() {
@@ -68,9 +71,9 @@ export function FormFeedbackToast() {
     lastHandled.current = key;
 
     if (error) {
-      toast.error(ERROR_MESSAGES[error] ?? "เกิดข้อผิดพลาด กรุณาลองใหม่");
+      toast.error(ERROR_MESSAGES[error] ?? messages.errorToast);
     } else if (ok) {
-      toast.success(SUCCESS_MESSAGES[ok] ?? "ดำเนินการเรียบร้อย");
+      toast.success(SUCCESS_MESSAGES[ok] ?? messages.text);
     }
 
     const next = new URLSearchParams(searchParams.toString());

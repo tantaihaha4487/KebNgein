@@ -1,3 +1,5 @@
+import { memberPaymentsPaymentIdPageMessages as messages } from "@/i18n/messages/th/payments/app";
+
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
@@ -67,9 +69,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
             href="/dashboard"
             className="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-md px-2 text-body-sm text-subtle-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring"
           >
-            <ArrowLeftIcon className="size-4" aria-hidden />
-            กลับหน้าหลัก
-          </Link>
+            <ArrowLeftIcon className="size-4" aria-hidden />{messages.copy}</Link>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="font-heading text-h2 text-foreground">{collection.title}</h1>
             {!cancelled && (
@@ -82,9 +82,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
       {cancelled && (
         <FadeIn delay={0.05}>
           <Alert role="status" className="border-destructive/30 bg-destructive/[0.06]">
-            <AlertDescription className="text-destructive-hover">
-              รายการนี้ถูกยกเลิก จ่ายหรือส่งสลิปไม่ได้แล้ว
-            </AlertDescription>
+            <AlertDescription className="text-destructive-hover">{messages.copy2}</AlertDescription>
           </Alert>
         </FadeIn>
       )}
@@ -92,7 +90,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
       {!cancelled && status === "pending_review" && (
         <FadeIn delay={0.05}>
           <Alert role="status" aria-live="polite">
-            <AlertDescription>แอดมินกำลังตรวจสลิป ไม่ต้องทำอะไรเพิ่ม</AlertDescription>
+            <AlertDescription>{messages.copy3}</AlertDescription>
           </Alert>
         </FadeIn>
       )}
@@ -105,7 +103,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
       <FadeIn delay={0.05}>
         <Card variant="elevated" className="gap-3">
           <CardHeader className="gap-1 px-4 py-4 sm:px-6">
-            <CardTitle>ยอดค้าง</CardTitle>
+            <CardTitle>{messages.copy4}</CardTitle>
             {collection.reason && <CardDescription>{collection.reason}</CardDescription>}
           </CardHeader>
           <CardContent className="flex flex-col gap-3 px-4 pb-4 sm:px-6 sm:pb-5">
@@ -115,7 +113,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
             />
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border pt-3 text-body-sm sm:grid-cols-4">
               <div className="flex min-w-0 flex-col gap-1">
-                <dt className="text-subtle-foreground">ยอดตั้งต้น</dt>
+                <dt className="text-subtle-foreground">{messages.copy5}</dt>
                 <dd className="font-medium text-foreground">
                   <MoneyAmount satang={payment.originalAmountSatang} />
                 </dd>
@@ -128,7 +126,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
               */}
               {creditAppliedSatang > 0 && (
                 <div className="flex min-w-0 flex-col gap-1">
-                  <dt className="text-subtle-foreground">ใช้เครดิต</dt>
+                  <dt className="text-subtle-foreground">{messages.copy6}</dt>
                   <dd className="font-medium text-success-foreground">
                     <MoneyAmount satang={-creditAppliedSatang} />
                   </dd>
@@ -136,14 +134,14 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
               )}
               {carriedDebtSatang > 0 && (
                 <div className="flex min-w-0 flex-col gap-1">
-                  <dt className="text-subtle-foreground">ยอดค้างยกมา</dt>
+                  <dt className="text-subtle-foreground">{messages.copy7}</dt>
                   <dd className="font-medium text-destructive">
                     <MoneyAmount satang={carriedDebtSatang} showPlus />
                   </dd>
                 </div>
               )}
               <div className="flex min-w-0 flex-col gap-1">
-                <dt className="text-subtle-foreground">ครบกำหนด</dt>
+                <dt className="text-subtle-foreground">{messages.copy8}</dt>
                 <dd className="font-medium text-foreground">{formatDateTime(collection.dueDate)}</dd>
               </div>
             </dl>
@@ -155,21 +153,21 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
         <FadeIn delay={0.08}>
           <Card>
             <CardHeader>
-              <CardTitle>สลิปที่ส่งล่าสุด</CardTitle>
+              <CardTitle>{messages.copy9}</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-3 text-body-sm">
               <dl className="grid gap-2 sm:grid-cols-2">
                 <div>
-                  <dt className="text-subtle-foreground">ยอดที่แจ้ง</dt>
+                  <dt className="text-subtle-foreground">{messages.copy10}</dt>
                   <dd className="font-medium"><MoneyAmount satang={activeSlip.submittedPaidAmountSatang} /></dd>
                 </div>
                 <div>
-                  <dt className="text-subtle-foreground">ส่งเมื่อ</dt>
+                  <dt className="text-subtle-foreground">{messages.submit}</dt>
                   <dd className="font-medium">{formatDateTime(activeSlip.createdAt)}</dd>
                 </div>
                 {activeSlip.memberNote && (
                   <div className="sm:col-span-2">
-                    <dt className="text-subtle-foreground">หมายเหตุที่ส่ง</dt>
+                    <dt className="text-subtle-foreground">{messages.copy11}</dt>
                     <dd className="break-words font-medium">{activeSlip.memberNote}</dd>
                   </div>
                 )}
@@ -179,9 +177,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex min-h-11 w-fit items-center rounded-md border border-border px-3 text-body-sm font-medium text-foreground outline-none hover:bg-secondary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring"
-              >
-                เปิดสลิปที่ส่ง
-              </a>
+              >{messages.copy12}</a>
             </CardContent>
           </Card>
         </FadeIn>
@@ -190,7 +186,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
       {status === "rejected" && payment.rejectionReason && (
         <FadeIn delay={0.1}>
           <Alert variant="destructive">
-            <AlertDescription>เหตุผลที่ถูกปฏิเสธ: {payment.rejectionReason}</AlertDescription>
+            <AlertDescription>{messages.copy13}{payment.rejectionReason}</AlertDescription>
           </Alert>
         </FadeIn>
       )}
@@ -203,11 +199,11 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
         <FadeIn delay={0.1}>
           <Card>
             <CardHeader>
-              <CardTitle>ใช้เครดิตคงเหลือ</CardTitle>
+              <CardTitle>{messages.copy14}</CardTitle>
               <CardDescription>
                 {creditApplication.fullyCovered
-                  ? "เครดิตของคุณครอบคลุมยอดนี้ทั้งหมด ใช้แล้วไม่ต้องโอนเงิน"
-                  : "ใช้เครดิตเพื่อลดยอดที่ต้องโอน แล้วโอนส่วนที่เหลือ"}
+                  ? messages.text
+                  : messages.text2}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -227,8 +223,8 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
           <FadeIn delay={0.1}>
             <Card className="h-full gap-3">
               <CardHeader className="px-4 py-4 sm:px-6">
-                <CardTitle>1 โอนเงิน</CardTitle>
-                <CardDescription>โอนตามยอดและตรวจชื่อผู้รับก่อนยืนยัน</CardDescription>
+                <CardTitle>{messages.copy15}</CardTitle>
+                <CardDescription>{messages.copy16}</CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-4 px-4 pb-4 sm:px-6 sm:pb-5">
                 <PromptPayActions
@@ -245,8 +241,8 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
             <FadeIn delay={0.15}>
               <Card id="slip-upload-step" className="h-full gap-3 scroll-mt-32">
                 <CardHeader className="px-4 py-4 sm:px-6">
-                  <CardTitle>2 แนบสลิปโอนเงิน</CardTitle>
-                  <CardDescription>กรอกยอดที่โอนจริง (ระบบช่วยอ่านจากสลิปให้)</CardDescription>
+                  <CardTitle>{messages.copy17}</CardTitle>
+                  <CardDescription>{messages.copy18}</CardDescription>
                 </CardHeader>
                 <CardContent className="px-4 pb-4 sm:px-6 sm:pb-5">
                   <SlipUploadForm
@@ -264,8 +260,8 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
         <FadeIn delay={0.15}>
           <Card id="slip-upload-step" className="scroll-mt-32">
             <CardHeader>
-              <CardTitle>2 แนบสลิปโอนเงิน</CardTitle>
-              <CardDescription>กรอกยอดที่โอนจริง (ระบบช่วยอ่านจากสลิปให้)</CardDescription>
+              <CardTitle>{messages.copy17}</CardTitle>
+              <CardDescription>{messages.copy18}</CardDescription>
             </CardHeader>
             <CardContent>
               <SlipUploadForm
@@ -280,12 +276,8 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
       {isReplacingPendingSlip && (
         <FadeIn delay={0.15}>
           <details className="rounded-md border border-border bg-card p-4 open:space-y-4">
-            <summary className="min-h-11 cursor-pointer rounded-sm py-2 text-body-sm font-medium text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring">
-              ส่งสลิปใหม่
-            </summary>
-            <p className="text-body-sm text-subtle-foreground">
-              สลิปเดิมจะถูกแทนที่
-            </p>
+            <summary className="min-h-11 cursor-pointer rounded-sm py-2 text-body-sm font-medium text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring">{messages.submit2}</summary>
+            <p className="text-body-sm text-subtle-foreground">{messages.copy19}</p>
             <SlipUploadForm
               paymentId={String(payment._id)}
               netAmountDueSatang={payment.netAmountDueSatang}
@@ -299,7 +291,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
         <FadeIn delay={0.2}>
           <Card>
             <CardHeader>
-              <CardTitle>ประวัติการส่งสลิป</CardTitle>
+              <CardTitle>{messages.copy20}</CardTitle>
             </CardHeader>
             <CardContent>
               <StaggerList className="gap-2">
@@ -316,12 +308,12 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
                         <span className="flex flex-wrap items-center gap-2">
                           {formatDateTime(slip.createdAt)}
                           {slip.supersededAt ? (
-                            <span className="rounded-full bg-secondary px-2 py-0.5 text-caption text-subtle-foreground">ถูกแทนที่</span>
+                            <span className="rounded-full bg-secondary px-2 py-0.5 text-caption text-subtle-foreground">{messages.copy21}</span>
                           ) : null}
                         </span>
                         {slip.memberNote &&
                           (status !== "pending_review" || String(slip._id) !== String(payment.activeSlipSubmissionId)) && (
-                          <span className="basis-full text-caption text-subtle-foreground">หมายเหตุ: {slip.memberNote}</span>
+                          <span className="basis-full text-caption text-subtle-foreground">{messages.copy22}{slip.memberNote}</span>
                         )}
                       </span>
                       <MoneyAmount satang={slip.submittedPaidAmountSatang} className="font-medium text-foreground" />

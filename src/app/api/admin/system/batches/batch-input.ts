@@ -1,3 +1,5 @@
+import { apiAdminSystemBatchesBatchInputMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+
 import type { BatchInput } from "@/lib/batches/create-batch";
 import { validateUrgentCollectionInput } from "@/lib/billing/validate-urgent-collection-input";
 
@@ -15,26 +17,26 @@ function isCalendarDate(value: unknown): value is string {
 /** Keeps batch collection fields on the same validation and satang path as urgent collections. */
 export function parseBatchInput(raw: Record<string, unknown>): BatchInputResult {
   if (typeof raw.title !== "string" || typeof raw.reason !== "string") {
-    return { valid: false, error: "กรุณาระบุหัวข้อรายการและเหตุผล" };
+    return { valid: false, error: messages.pleaseError };
   }
   if (typeof raw.amountBaht !== "string" && typeof raw.amountBaht !== "number") {
-    return { valid: false, error: "จำนวนเงินไม่ถูกต้อง" };
+    return { valid: false, error: messages.error };
   }
   if (!isCalendarDate(raw.dueDate)) {
-    return { valid: false, error: "วันครบกำหนดไม่ถูกต้อง" };
+    return { valid: false, error: messages.error2 };
   }
 
   let groupIds: string[] | undefined;
   if (raw.groupIds !== undefined) {
     if (!Array.isArray(raw.groupIds) || !raw.groupIds.every((id) => typeof id === "string")) {
-      return { valid: false, error: "รายชื่อรุ่นไม่ถูกต้อง" };
+      return { valid: false, error: messages.error3 };
     }
     groupIds = raw.groupIds as string[];
   }
 
   let batchId: string | undefined;
   if (raw.batchId !== undefined) {
-    if (typeof raw.batchId !== "string") return { valid: false, error: "รหัสรายการชุดไม่ถูกต้อง" };
+    if (typeof raw.batchId !== "string") return { valid: false, error: messages.error4 };
     batchId = raw.batchId;
   }
 

@@ -1,3 +1,5 @@
+import { navTopNavMessages as messages } from "@/i18n/messages/th/admin/nav";
+
 import Link from "next/link";
 import type { Session } from "next-auth";
 import { LogOutIcon } from "lucide-react";
@@ -27,16 +29,14 @@ export function TopNav({
 
   return (
     <header className="sticky top-0 z-40 flex flex-col border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
-      <a href="#main-content" className="sr-only z-50 rounded-md bg-primary px-4 py-3 text-body-sm text-primary-foreground focus:not-sr-only focus:absolute focus:left-4 focus:top-3">ไปยังเนื้อหา</a>
+      <a href="#main-content" className="sr-only z-50 rounded-md bg-primary px-4 py-3 text-body-sm text-primary-foreground focus:not-sr-only focus:absolute focus:left-4 focus:top-3">{messages.copy}</a>
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3">
         <div className="flex min-w-0 items-center gap-2">
           <Link
             href={homeHref}
             className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring"
           >
-            <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-md bg-primary font-heading text-base font-bold text-primary-foreground">
-              ฿
-            </span>
+            <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-md bg-primary font-heading text-base font-bold text-primary-foreground">{messages.copy2}</span>
             <span className="truncate font-heading text-h4 text-foreground">{title}</span>
           </Link>
         </div>
@@ -65,8 +65,8 @@ export function TopNav({
               className="size-11 px-0 sm:size-auto sm:px-3.5"
             >
               <LogOutIcon aria-hidden />
-              <span className="hidden sm:inline">ออกจากระบบ</span>
-              <span className="sr-only sm:hidden">ออกจากระบบ</span>
+              <span className="hidden sm:inline">{messages.signOut}</span>
+              <span className="sr-only sm:hidden">{messages.signOut}</span>
             </Button>
           </form>
         </div>

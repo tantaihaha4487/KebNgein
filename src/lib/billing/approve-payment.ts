@@ -1,3 +1,6 @@
+import { billingApprovePaymentMessages as messages } from "@/i18n/messages/th/payments/billing";
+import { formatMessage } from "@/i18n/format-message";
+
 import mongoose, { type Types } from "mongoose";
 import { CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { computeReviewBalanceDelta } from "@/lib/billing/apply-balance";
@@ -69,14 +72,14 @@ export async function approvePayment(input: ApprovePaymentInput): Promise<Approv
   const approvalConflict = (): ApprovePaymentResult => ({
     ok: false,
     status: 409,
-    error: "สลิปหรือสถานะรายการเปลี่ยนไปแล้ว กรุณารีเฟรชแล้วตรวจสอบสลิปปัจจุบัน",
+    error: messages.error,
     paymentId,
   });
   if (!mongoose.isValidObjectId(paymentId)) {
-    return { ok: false, status: 404, error: "ไม่พบรายการที่ต้องตรวจสอบ", paymentId };
+    return { ok: false, status: 404, error: messages.notFoundError, paymentId };
   }
   if (!Number.isSafeInteger(input.paidAmountSatang) || input.paidAmountSatang <= 0) {
-    return { ok: false, status: 400, error: "กรุณากรอกยอดที่จ่ายจริงให้ถูกต้อง", paymentId };
+    return { ok: false, status: 400, error: messages.pleaseError, paymentId };
   }
 
   await dbConnect();
@@ -85,12 +88,12 @@ export async function approvePayment(input: ApprovePaymentInput): Promise<Approv
   // admin request must not trigger recovery for another cohort by guessed id.
   const scopedPayment = await PaymentModel.findOne({ _id: paymentId, groupId: input.groupId }, { _id: 1 });
   if (!scopedPayment) {
-    return { ok: false, status: 404, error: "ไม่พบรายการที่ต้องตรวจสอบ", paymentId };
+    return { ok: false, status: 404, error: messages.notFoundError, paymentId };
   }
   await recoverPendingApproval(paymentId);
   const payment = await PaymentModel.findOne({ _id: paymentId, groupId: input.groupId });
   if (!payment) {
-    return { ok: false, status: 404, error: "ไม่พบรายการที่ต้องตรวจสอบ", paymentId };
+    return { ok: false, status: 404, error: messages.notFoundError, paymentId };
   }
   if (payment.status !== "pending_review") {
     // A concurrent approval can finish recovery (including clearing
@@ -102,7 +105,7 @@ export async function approvePayment(input: ApprovePaymentInput): Promise<Approv
         String(payment.activeSlipSubmissionId ?? "") === String(input.expectedSlipSubmissionId ?? "")) {
       return approvalConflict();
     }
-    return { ok: false, status: 400, error: "รายการนี้ไม่ได้อยู่ในสถานะรอตรวจสอบ", paymentId };
+    return { ok: false, status: 400, error: messages.error2, paymentId };
   }
 
   if (!input.expectedSlipSubmissionId || String(payment.activeSlipSubmissionId) !== String(input.expectedSlipSubmissionId)) {
@@ -117,7 +120,7 @@ export async function approvePayment(input: ApprovePaymentInput): Promise<Approv
   const qrTransaction = await readSlipQrTransaction(slip);
   if (input.requireExactAmount &&
       (!qrTransaction || compareSlipOcr(qrTransaction, slip.ocrExtractedReferenceId) === "mismatch")) {
-    return { ok: false, status: 409, error: "กรุณาตรวจเลขรายการของสลิปนี้ก่อนอนุมัติรายตัว", paymentId };
+    return { ok: false, status: 409, error: messages.pleaseError2, paymentId };
   }
 
   const manual = input.manualSlipReview;
@@ -129,7 +132,7 @@ export async function approvePayment(input: ApprovePaymentInput): Promise<Approv
     return {
       ok: false,
       status: 400,
-      error: "กรุณายืนยันว่าตรวจยอดเข้าแล้วและกรอกเลขรายการที่ตรวจสอบได้หรือระบุเหตุผล",
+      error: messages.pleaseError3,
       paymentId,
     };
   }
@@ -245,7 +248,7 @@ export async function recoverPendingApproval(paymentId: Types.ObjectId | string)
       userId: payment.userId, studentRecordId: payment.studentRecordId,
       sourceType: delta.sourceType, amountDeltaSatang: delta.amountDeltaSatang,
       collectionId: payment.collectionId, paymentId: payment._id,
-      reason: `ส่วนต่างจากการตรวจสอบสลิป: ${collection?.title ?? ""}`,
+      reason: formatMessage(messages.reason, { value: `${collection?.title ?? ""}` }),
       actorUserId: pending.actorUserId,
     });
   }

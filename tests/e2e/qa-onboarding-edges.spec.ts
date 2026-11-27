@@ -5,7 +5,7 @@ import { loginAs } from "./helpers/login";
 
 const authErrorMessages = {
   InvalidDomain: "กรุณาเข้าสู่ระบบด้วยบัญชี UBU (@ubu.ac.th)",
-  EmailNotVerified: "อีเมล Google ของคุณยังไม่ได้ยืนยัน กรุณายืนยันอีเมลกับ Google ก่อน",
+  EmailNotVerified: "อีเมล Google ของคุณยังไม่ได้ยืนยัน กรุณายืนยันอีเมลกับ Google แล้วลองเข้าสู่ระบบอีกครั้ง",
   AccessDenied: "ไม่สามารถเข้าสู่ระบบได้ กรุณาลองใหม่อีกครั้ง หรือติดต่อผู้ดูแลระบบ",
   ServerError: "ระบบเข้าสู่ระบบขัดข้องชั่วคราว กรุณาลองใหม่ภายหลัง",
   AccountEmailConflict: "อีเมลนี้ถูกใช้กับบัญชีอื่นในระบบแล้ว กรุณาติดต่อผู้ดูแลระบบ",

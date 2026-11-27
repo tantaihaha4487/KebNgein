@@ -1,5 +1,9 @@
 "use client";
 
+import { adminToggleStudentStatusDialogMessages as messages } from "@/i18n/messages/th/admin/admin";
+import { formatMessage } from "@/i18n/format-message";
+
+
 import { useRef } from "react";
 import {
   AlertDialog,
@@ -42,23 +46,21 @@ export function ToggleStudentStatusDialog({
         variant="outline"
         className={!isDisabled ? "border-destructive/40 text-destructive hover:border-destructive hover:bg-destructive/10 hover:text-destructive" : undefined}
       />}>
-        {isDisabled ? "เปิดใช้งาน" : "ปิดใช้งาน"}
+        {isDisabled ? messages.text : messages.close}
       </AlertDialogTrigger>}
       <AlertDialogContent initialFocus={cancelRef} finalFocus={finalFocus}>
         <AlertDialogHeader>
-          <AlertDialogTitle>{isDisabled ? `เปิดใช้งาน ${fullName}?` : `ปิดใช้งาน ${fullName}?`}</AlertDialogTitle>
+          <AlertDialogTitle>{isDisabled ? formatMessage(messages.text2, { fullName: `${fullName}` }) : formatMessage(messages.close2, { fullName: `${fullName}` })}</AlertDialogTitle>
           <AlertDialogDescription>
             {isDisabled
-              ? "นักศึกษาจะกลับมาเป็นข้อมูลที่ใช้งานได้ตามปกติ"
-              : "นักศึกษาจะถูกยกเว้นจากรายการเก็บเงินในอนาคต ประวัติการจ่ายเงินเดิมจะยังคงอยู่"}
+              ? messages.text3
+              : messages.text4}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel ref={cancelRef}>ยกเลิก</AlertDialogCancel>
+          <AlertDialogCancel ref={cancelRef}>{messages.cancel}</AlertDialogCancel>
           <form action={`/api/admin/system/students/${studentRecordId}/toggle-status`} method="POST">
-            <AlertDialogAction type="submit" variant={isDisabled ? "default" : "destructive"}>
-              ยืนยัน
-            </AlertDialogAction>
+            <AlertDialogAction type="submit" variant={isDisabled ? "default" : "destructive"}>{messages.confirm}</AlertDialogAction>
           </form>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -1,3 +1,5 @@
+import { httpSameOriginMessages as messages } from "@/i18n/messages/th/errors/http";
+
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 function hostOf(url: string | undefined): string | null {
@@ -40,7 +42,7 @@ export function rejectCrossSiteRequest(request: Request): Response | null {
   if (SAFE_METHODS.has(request.method.toUpperCase())) return null;
 
   const deny = () =>
-    Response.json({ error: "คำขอนี้ไม่ได้มาจากหน้าเว็บของระบบ" }, { status: 403 });
+    Response.json({ error: messages.error }, { status: 403 });
 
   const fetchSite = request.headers.get("sec-fetch-site");
   if (fetchSite !== null && fetchSite !== "same-origin") return deny();

@@ -1,3 +1,5 @@
+import { adminNavModelMessages as messages } from "@/i18n/messages/th/admin/admin-nav";
+
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowLeftIcon,
@@ -21,7 +23,7 @@ import type { NavItem } from "@/components/nav/nav-active";
 export type AdminNavItem = NavItem & { icon: LucideIcon };
 export type AdminNavGroup = { label: string | null; items: AdminNavItem[] };
 export type AdminNavModel = {
-  label: "เมนูรุ่น" | "เมนูระบบ";
+  label: (typeof messages)["cohortMenu" | "systemMenu"];
   groups: AdminNavGroup[];
   mobilePrimaryHref: string;
   flatItems: AdminNavItem[];
@@ -52,70 +54,70 @@ export function getAdminNav({
       ...(isSuperAdmin
         ? [{
             label: null,
-            items: [{ href: "/admin", label: "กลับไปทุกรุ่น", exact: true, badge: pendingUsers, badgeLabel: "คำขอรอตรวจสอบ", icon: ArrowLeftIcon }],
+            items: [{ href: "/admin", label: messages.backToCohorts, exact: true, badge: pendingUsers, badgeLabel: messages.pendingRequests, icon: ArrowLeftIcon }],
           }]
         : []),
-      { label: "ภาพรวม", items: [{ href: `/admin/${cohortCode}`, label: "แดชบอร์ด", icon: LayoutDashboardIcon }] },
+      { label: messages.overview, items: [{ href: `/admin/${cohortCode}`, label: messages.dashboard, icon: LayoutDashboardIcon }] },
       {
-        label: "การเงิน",
+        label: messages.cohortFinance,
         items: [
           {
             href: `/admin/${cohortCode}/payments?status=pending_review`,
             activePathPrefixes: [`/admin/${cohortCode}/payments`],
-            label: "ตรวจสอบสลิป",
+            label: messages.reviewSlips,
             badge: pendingSlipReviews,
-            badgeLabel: "สลิปรอตรวจสอบ",
+            badgeLabel: messages.pendingSlips,
             icon: ClipboardCheckIcon,
           },
-          { href: `/admin/${cohortCode}/collections`, label: "รายการเก็บเงิน", icon: BanknoteIcon },
-          { href: `/admin/${cohortCode}/balance`, label: "เงินกองกลาง", icon: WalletCardsIcon },
+          { href: `/admin/${cohortCode}/collections`, label: messages.collection, icon: BanknoteIcon },
+          { href: `/admin/${cohortCode}/balance`, label: messages.treasury, icon: WalletCardsIcon },
         ],
       },
       {
-        label: "สมาชิก",
+        label: messages.members,
         items: [
-          { href: `/admin/${cohortCode}/members`, label: "สมาชิก", icon: UsersIcon },
-          { href: `/admin/${cohortCode}/students`, label: "รายชื่อนักศึกษา", icon: GraduationCapIcon },
+          { href: `/admin/${cohortCode}/members`, label: messages.members, icon: UsersIcon },
+          { href: `/admin/${cohortCode}/students`, label: messages.studentRoster, icon: GraduationCapIcon },
         ],
       },
       {
-        label: "ดูแลรุ่น",
+        label: messages.cohortManagement,
         items: [
-          { href: `/admin/${cohortCode}/notifications`, label: "การแจ้งเตือน", icon: MailIcon },
-          { href: `/admin/${cohortCode}/settings`, label: "ตั้งค่ารุ่น", icon: SlidersHorizontalIcon },
+          { href: `/admin/${cohortCode}/notifications`, label: messages.notifications, icon: MailIcon },
+          { href: `/admin/${cohortCode}/settings`, label: messages.cohortSettings, icon: SlidersHorizontalIcon },
         ],
       },
     ];
     const flatItems = groups.flatMap((group) => group.items);
-    return { label: "เมนูรุ่น", groups, mobilePrimaryHref: `/admin/${cohortCode}/payments?status=pending_review`, flatItems };
+    return { label: messages.cohortMenu, groups, mobilePrimaryHref: `/admin/${cohortCode}/payments?status=pending_review`, flatItems };
   }
 
   if (!isSuperAdmin) {
-    return { label: "เมนูรุ่น", groups: [], mobilePrimaryHref: "/admin", flatItems: [] };
+    return { label: messages.cohortMenu, groups: [], mobilePrimaryHref: "/admin", flatItems: [] };
   }
 
   const groups: AdminNavGroup[] = [
-    { label: "ภาพรวม", items: [{ href: "/admin", label: "ภาพรวมทุกรุ่น", exact: true, icon: Layers3Icon }] },
+    { label: messages.overview, items: [{ href: "/admin", label: messages.allCohortsOverview, exact: true, icon: Layers3Icon }] },
     {
-      label: "งานรอดำเนินการ",
-      items: [{ href: "/admin/system/pending", label: "คำขอรอตรวจสอบ", badge: pendingUsers, badgeLabel: "คำขอรอตรวจสอบ", icon: UserCheckIcon }],
+      label: messages.pendingWork,
+      items: [{ href: "/admin/system/pending", label: messages.pendingRequests, badge: pendingUsers, badgeLabel: messages.pendingRequests, icon: UserCheckIcon }],
     },
     {
-      label: "โครงสร้างรุ่น",
+      label: messages.cohortStructure,
       items: [
-        { href: "/admin/system/cohorts", label: "จัดการรุ่น", icon: FolderKanbanIcon },
-        { href: "/admin/system/students", label: "นักศึกษาทั้งหมด", icon: GraduationCapIcon },
+        { href: "/admin/system/cohorts", label: messages.manageCohorts, icon: FolderKanbanIcon },
+        { href: "/admin/system/students", label: messages.allStudents, icon: GraduationCapIcon },
       ],
     },
-    { label: "การเงินข้ามรุ่น", items: [{ href: "/admin/system/batches", label: "เรียกเงินข้ามรุ่น", icon: SplitIcon }] },
+    { label: messages.crossCohortFinance, items: [{ href: "/admin/system/batches", label: messages.crossCohortCollections, icon: SplitIcon }] },
     {
-      label: "สิทธิ์และระบบ",
+      label: messages.accessAndSystem,
       items: [
-        { href: "/admin/system/admins", label: "แอดมิน", icon: ShieldCheckIcon },
-        { href: "/admin/system/settings", label: "ตั้งค่าระบบ", icon: Settings2Icon },
+        { href: "/admin/system/admins", label: messages.admin, icon: ShieldCheckIcon },
+        { href: "/admin/system/settings", label: messages.systemSettings, icon: Settings2Icon },
       ],
     },
   ];
   const flatItems = groups.flatMap((group) => group.items);
-  return { label: "เมนูระบบ", groups, mobilePrimaryHref: "/admin/system/pending", flatItems };
+  return { label: messages.systemMenu, groups, mobilePrimaryHref: "/admin/system/pending", flatItems };
 }

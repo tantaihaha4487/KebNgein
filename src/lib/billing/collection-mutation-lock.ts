@@ -1,3 +1,5 @@
+import { billingCollectionMutationLockMessages as messages } from "@/i18n/messages/th/payments/billing";
+
 import mongoose, { type Types } from "mongoose";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel } from "@/lib/db/models";
@@ -25,26 +27,26 @@ export async function acquireCollectionMutationLock(input: {
     { _id: input.collectionId, groupId: input.groupId },
     { status: 1, mutationLock: 1, pendingEdit: 1, pendingCancellation: 1 }
   ).lean();
-  if (!collection) return { ok: false, status: 404, error: "ไม่พบรายการเก็บเงิน" };
+  if (!collection) return { ok: false, status: 404, error: messages.notFoundError };
 
   const isResumingCancel = input.mode === "cancel" && collection.status === "cancelled" && collection.pendingCancellation;
   if (input.mode === "payment" && collection.status === "cancelled") {
-    return { ok: false, status: 409, error: "รายการนี้ถูกยกเลิกแล้ว ไม่สามารถทำรายการได้" };
+    return { ok: false, status: 409, error: messages.error };
   }
   if (input.mode === "payment" && collection.status !== "active" && collection.status !== "completed") {
-    return { ok: false, status: 409, error: "รายการนี้ไม่อยู่ในสถานะที่ทำรายการได้" };
+    return { ok: false, status: 409, error: messages.error2 };
   }
   if (input.mode === "edit" && collection.status !== "active") {
-    return { ok: false, status: 409, error: "แก้ไขได้เฉพาะรายการที่กำลังเก็บเงิน" };
+    return { ok: false, status: 409, error: messages.error3 };
   }
   if (input.mode === "cancel" && collection.status !== "active" && !isResumingCancel) {
-    return { ok: false, status: 409, error: "ยกเลิกได้เฉพาะรายการที่กำลังเก็บเงิน" };
+    return { ok: false, status: 409, error: messages.cancelError };
   }
   if (input.mode !== "edit" && collection.pendingEdit) {
-    return { ok: false, status: 409, error: "กำลังบันทึกการแก้ไขรายการ กรุณาลองใหม่" };
+    return { ok: false, status: 409, error: messages.loadingError };
   }
   if (input.mode !== "cancel" && collection.pendingCancellation) {
-    return { ok: false, status: 409, error: "กำลังดำเนินการยกเลิกรายการ กรุณาลองใหม่" };
+    return { ok: false, status: 409, error: messages.loadingError2 };
   }
 
   const now = new Date();
@@ -89,14 +91,14 @@ export async function acquireCollectionMutationLock(input: {
   if (locked) return { ok: true, token };
 
   const latest = await CollectionModel.findOne({ _id: input.collectionId, groupId: input.groupId }, { status: 1 }).lean();
-  if (!latest) return { ok: false, status: 404, error: "ไม่พบรายการเก็บเงิน" };
+  if (!latest) return { ok: false, status: 404, error: messages.notFoundError };
   if (latest.status === "cancelled" && input.mode === "payment") {
-    return { ok: false, status: 409, error: "รายการนี้ถูกยกเลิกแล้ว ไม่สามารถทำรายการได้" };
+    return { ok: false, status: 409, error: messages.error };
   }
   if (latest.status !== collection.status) {
-    return { ok: false, status: 409, error: "สถานะรายการเพิ่งเปลี่ยน กรุณารีเฟรชหน้า" };
+    return { ok: false, status: 409, error: messages.error4 };
   }
-  return { ok: false, status: 409, error: "รายการนี้กำลังถูกแก้ไขอยู่ กรุณาลองใหม่อีกครั้ง" };
+  return { ok: false, status: 409, error: messages.error5 };
 }
 
 export async function renewCollectionMutationLock(input: {

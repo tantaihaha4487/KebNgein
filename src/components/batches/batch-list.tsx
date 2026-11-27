@@ -1,3 +1,5 @@
+import { batchesBatchListMessages as messages } from "@/i18n/messages/th/admin/batches";
+
 import Link from "next/link";
 import { ArrowUpRightIcon, Layers3Icon, LockKeyholeIcon } from "lucide-react";
 import { CohortMonogram } from "@/components/admin-ui/cohort-monogram";
@@ -28,13 +30,13 @@ export type BatchListRow = {
 
 export function BatchList({ batches }: { batches: BatchListRow[]; currentAcademicYear: number }) {
   return (
-    <DataPanel title="ชุดรายการ" count={batches.length}>
+    <DataPanel title={messages.title} count={batches.length}>
       {batches.length === 0 ? (
         <div className="px-4 pb-5 sm:px-6">
           <EmptyState
             icon={Layers3Icon}
-            title="ยังไม่มีรายการข้ามรุ่น"
-            action={<Link href="/admin/system/batches/new" className={buttonVariants()}>สร้างรายการข้ามรุ่น</Link>}
+            title={messages.title2}
+            action={<Link href="/admin/system/batches/new" className={buttonVariants()}>{messages.action}</Link>}
           />
         </div>
       ) : (
@@ -43,10 +45,10 @@ export function BatchList({ batches }: { batches: BatchListRow[]; currentAcademi
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>รายการ</TableHead>
-                  <TableHead className="text-right">จำนวนเงินต่อคน</TableHead>
-                  <TableHead>ครบกำหนด</TableHead>
-                  <TableHead>รุ่นและรายการเก็บเงิน</TableHead>
+                  <TableHead>{messages.entry}</TableHead>
+                  <TableHead className="text-right">{messages.copy}</TableHead>
+                  <TableHead>{messages.copy2}</TableHead>
+                  <TableHead>{messages.copy3}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -55,7 +57,7 @@ export function BatchList({ batches }: { batches: BatchListRow[]; currentAcademi
                     <TableCell className="min-w-56 whitespace-normal">
                       <p className="font-medium">{batch.title}</p>
                       <p className="mt-1 text-caption text-subtle-foreground">{batch.createdBy} · {formatDateTime(batch.createdAt)}</p>
-                      <p className="mt-2 inline-flex items-center gap-1.5 text-caption text-subtle-foreground"><LockKeyholeIcon className="size-3.5" aria-hidden />แก้ไขหรือยกเลิกได้เฉพาะแอดมินระบบ</p>
+                      <p className="mt-2 inline-flex items-center gap-1.5 text-caption text-subtle-foreground"><LockKeyholeIcon className="size-3.5" aria-hidden />{messages.copy4}</p>
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right"><MoneyAmount satang={batch.amountPerMemberSatang} /></TableCell>
                     <TableCell className="whitespace-nowrap text-body-sm"><time dateTime={batch.dueDate.toISOString()}>{formatDate(batch.dueDate)}</time></TableCell>
@@ -76,9 +78,9 @@ export function BatchList({ batches }: { batches: BatchListRow[]; currentAcademi
                 amount={<MoneyAmount satang={batch.amountPerMemberSatang} />}
               >
                 <div className="flex flex-col gap-3">
-                  <p className="text-body-sm">ครบกำหนด <time className="font-medium" dateTime={batch.dueDate.toISOString()}>{formatDate(batch.dueDate)}</time></p>
+                  <p className="text-body-sm">{messages.copy5}<time className="font-medium" dateTime={batch.dueDate.toISOString()}>{formatDate(batch.dueDate)}</time></p>
                   <CohortLinks cohorts={batch.cohorts} />
-                  <p className="inline-flex items-center gap-1.5 text-caption text-subtle-foreground"><LockKeyholeIcon className="size-3.5" aria-hidden />แก้ไขหรือยกเลิกได้เฉพาะแอดมินระบบ</p>
+                  <p className="inline-flex items-center gap-1.5 text-caption text-subtle-foreground"><LockKeyholeIcon className="size-3.5" aria-hidden />{messages.copy4}</p>
                 </div>
               </RowCard>
             ))}
@@ -98,13 +100,12 @@ function CohortLinks({ cohorts }: { cohorts: BatchListRow["cohorts"] }) {
         className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-auto min-h-11 whitespace-normal py-2")}
       >
         <CohortMonogram code={cohort.cohortCode} status={cohort.status} size="sm" />
-        <span>รุ่น {cohort.cohortCode}{cohort.nickname ? ` · ${cohort.nickname}` : ""}</span>
+        <span>{messages.cohort}{cohort.cohortCode}{cohort.nickname ? ` · ${cohort.nickname}` : ""}</span>
         <ArrowUpRightIcon aria-hidden />
       </Link>
     ) : (
       <span key={cohort.groupId} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-caption text-subtle-foreground">
-        <CohortMonogram code={cohort.cohortCode} status={cohort.status} size="sm" />รุ่น {cohort.cohortCode} · ยังไม่มีรายการเก็บเงิน
-      </span>
+        <CohortMonogram code={cohort.cohortCode} status={cohort.status} size="sm" />{messages.cohort}{cohort.cohortCode}{messages.copy6}</span>
     ))}
   </div>;
 }

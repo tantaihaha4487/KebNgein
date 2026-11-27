@@ -1,3 +1,5 @@
+import { adminUiCohortNameMessages as messages } from "@/i18n/messages/th/admin/admin-ui";
+
 import { CohortMonogram } from "@/components/admin-ui/cohort-monogram";
 import { formatCohortLabel } from "@/lib/cohorts/label";
 import type { CohortView } from "@/lib/cohorts";
@@ -18,7 +20,7 @@ export function CohortName({
   className?: string;
 }) {
   const [primary, ...rest] = splitLabel(formatCohortLabel(cohort, currentAcademicYear));
-  const secondary = [...rest, cohort.status === "archived" ? "เก็บถาวร" : null].filter(Boolean).join(" · ");
+  const secondary = [...rest, cohort.status === "archived" ? messages.secondary : null].filter(Boolean).join(" · ");
 
   return (
     <span className={cn("flex min-w-0 items-center gap-3", className)}>

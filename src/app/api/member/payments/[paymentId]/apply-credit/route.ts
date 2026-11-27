@@ -1,3 +1,5 @@
+import { apiMemberPaymentsPaymentIdApplyCreditRouteMessages as messages } from "@/i18n/messages/th/payments/api-member";
+
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { AuthorizationError, requireActiveMember } from "@/lib/auth/session";
@@ -20,8 +22,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
     throw err;
   }
   const { paymentId } = await params;
-  if (!mongoose.isValidObjectId(paymentId)) return NextResponse.json({ error: "ไม่พบรายการที่ต้องชำระ" }, { status: 404 });
-  if (!user.groupId) return NextResponse.json({ error: "ไม่พบรายการที่ต้องชำระ" }, { status: 404 });
+  if (!mongoose.isValidObjectId(paymentId)) return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
+  if (!user.groupId) return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
   await dbConnect();
   const payment = await PaymentModel.findOne({ _id: paymentId, userId: user.id, groupId: user.groupId }, { collectionId: 1 }).lean();
   if (!payment) {
@@ -32,7 +34,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
   if (!lock.ok) return NextResponse.json({ error: lock.error }, { status: lock.status });
   try {
     if (!await renewCollectionMutationLock({ collectionId: payment.collectionId, groupId: user.groupId, token: lock.token })) {
-      return NextResponse.json({ error: "รายการนี้เพิ่งถูกยกเลิกหรืออัปเดต กรุณารีเฟรชหน้า" }, { status: 409 });
+      return NextResponse.json({ error: messages.error }, { status: 409 });
     }
     const result = await applyMemberCredit(user.id, paymentId);
     return result.ok

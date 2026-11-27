@@ -1,3 +1,6 @@
+import { cohortsManageMessages as messages } from "@/i18n/messages/th/common/cohorts";
+import { formatMessage } from "@/i18n/format-message";
+
 import mongoose, { Types } from "mongoose";
 import { dbConnect } from "@/lib/db/connect";
 import { BillingCycleModel, CohortGroupModel } from "@/lib/db/models";
@@ -7,13 +10,13 @@ import { CohortServiceError } from "@/lib/cohorts/service-error";
 import type { ServiceActor } from "@/lib/cohorts/service-types";
 
 function objectId(id: string, label: string): Types.ObjectId {
-  if (!Types.ObjectId.isValid(id)) throw new CohortServiceError(`ไม่พบ${label}`, 404);
+  if (!Types.ObjectId.isValid(id)) throw new CohortServiceError(formatMessage(messages.notFoundError, { label: `${label}` }), 404);
   return new Types.ObjectId(id);
 }
 
 function normalizeNickname(nickname: string | null | undefined): string | null {
   if (nickname == null) return null;
-  if (typeof nickname !== "string") throw new CohortServiceError("ชื่อรุ่นไม่ถูกต้อง");
+  if (typeof nickname !== "string") throw new CohortServiceError(messages.error);
   const trimmed = nickname.trim();
   return trimmed || null;
 }
@@ -23,7 +26,7 @@ export async function createCohort(
   actor: ServiceActor
 ) {
   if (!/^\d{2}$/.test(input.cohortCode)) {
-    throw new CohortServiceError("รหัสรุ่นต้องเป็นตัวเลข 2 หลัก");
+    throw new CohortServiceError(messages.error2);
   }
   await dbConnect();
   let cohort;
@@ -34,7 +37,7 @@ export async function createCohort(
       status: "active",
     });
   } catch (error) {
-    if (isDuplicateKeyError(error)) throw new CohortServiceError("มีรุ่นนี้อยู่ในระบบแล้ว", 409);
+    if (isDuplicateKeyError(error)) throw new CohortServiceError(messages.error3, 409);
     throw error;
   }
 
@@ -53,13 +56,13 @@ export async function createCohort(
 
 export async function renameCohort(groupId: string, nickname: string | null, actor: ServiceActor) {
   await dbConnect();
-  const id = objectId(groupId, "รุ่น");
+  const id = objectId(groupId, messages.cohort);
   const cohort = await CohortGroupModel.findOneAndUpdate(
     { _id: id },
     { $set: { nickname: normalizeNickname(nickname) } },
     { returnDocument: "after" }
   ).lean();
-  if (!cohort) throw new CohortServiceError("ไม่พบรุ่น", 404);
+  if (!cohort) throw new CohortServiceError(messages.notFoundError2, 404);
 
   await writeAuditLog({
     actorUserId: actor.id,
@@ -87,9 +90,9 @@ export async function previewArchiveCohort(groupId: string): Promise<{
   activeCycles: ArchiveCyclePreview[];
 }> {
   await dbConnect();
-  const id = objectId(groupId, "รุ่น");
+  const id = objectId(groupId, messages.cohort);
   const cohort = await CohortGroupModel.findById(id, { cohortCode: 1, nickname: 1 }).lean();
-  if (!cohort) throw new CohortServiceError("ไม่พบรุ่น", 404);
+  if (!cohort) throw new CohortServiceError(messages.notFoundError2, 404);
   const cycles = await BillingCycleModel.find({ groupId: id, active: true }, { name: 1, nextRunAt: 1 })
     .sort({ nextRunAt: 1, _id: 1 })
     .lean();
@@ -107,7 +110,7 @@ export async function previewArchiveCohort(groupId: string): Promise<{
 
 export async function archiveCohort(groupId: string, actor: ServiceActor) {
   await dbConnect();
-  const id = objectId(groupId, "รุ่น");
+  const id = objectId(groupId, messages.cohort);
   const now = new Date();
   const cohort = await CohortGroupModel.findOneAndUpdate(
     { _id: id, status: "active" },
@@ -116,8 +119,8 @@ export async function archiveCohort(groupId: string, actor: ServiceActor) {
   ).lean();
   if (!cohort) {
     const exists = await CohortGroupModel.exists({ _id: id });
-    if (!exists) throw new CohortServiceError("ไม่พบรุ่น", 404);
-    throw new CohortServiceError("รุ่นนี้ถูกปิดการใช้งานแล้ว", 409);
+    if (!exists) throw new CohortServiceError(messages.notFoundError2, 404);
+    throw new CohortServiceError(messages.error4, 409);
   }
 
   await BillingCycleModel.updateMany({ groupId: id, active: true }, { $set: { active: false } });
@@ -136,7 +139,7 @@ export async function archiveCohort(groupId: string, actor: ServiceActor) {
 
 export async function unarchiveCohort(groupId: string, actor: ServiceActor) {
   await dbConnect();
-  const id = objectId(groupId, "รุ่น");
+  const id = objectId(groupId, messages.cohort);
   const cohort = await CohortGroupModel.findOneAndUpdate(
     { _id: id, status: "archived" },
     { $set: { status: "active", archivedAt: null, archivedBy: null } },
@@ -144,8 +147,8 @@ export async function unarchiveCohort(groupId: string, actor: ServiceActor) {
   ).lean();
   if (!cohort) {
     const exists = await CohortGroupModel.exists({ _id: id });
-    if (!exists) throw new CohortServiceError("ไม่พบรุ่น", 404);
-    throw new CohortServiceError("รุ่นนี้เปิดใช้งานอยู่แล้ว", 409);
+    if (!exists) throw new CohortServiceError(messages.notFoundError2, 404);
+    throw new CohortServiceError(messages.error5, 409);
   }
 
   await writeAuditLog({

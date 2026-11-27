@@ -1,3 +1,5 @@
+import { adminAdminCohortSettingsPageMessages as messages } from "@/i18n/messages/th/admin/app";
+
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import { SettingsForm, type SettingsFormValues } from "@/components/admin/settings-form";
 import { getSettings } from "@/lib/settings/get-settings";
@@ -41,8 +43,8 @@ export default async function AdminSettingsPage({ params }: { params: Promise<{ 
     <AdminPage width="form">
       <AdminPageHeader
         scope={scope}
-        title="ตั้งค่ารุ่น"
-        description="บันทึกประวัติการเปลี่ยนแปลง"
+        title={messages.title}
+        description={messages.saveDescription}
       />
       <SettingsForm initial={initial} cohortCode={cohortCode} />
     </AdminPage>

@@ -1,5 +1,9 @@
 "use client";
 
+import { adminToggleBillingCycleDialogMessages as messages } from "@/i18n/messages/th/admin/admin";
+import { formatMessage } from "@/i18n/format-message";
+
+
 import { useRef } from "react";
 import {
   AlertDialog,
@@ -30,23 +34,21 @@ export function ToggleBillingCycleDialog({
   return (
     <AlertDialog>
       <AlertDialogTrigger render={<Button size="sm" variant="outline" />}>
-        {active ? "หยุดชั่วคราว" : "เปิดใช้งาน"}
+        {active ? messages.text : messages.text2}
       </AlertDialogTrigger>
       <AlertDialogContent initialFocus={cancelRef}>
         <AlertDialogHeader>
-          <AlertDialogTitle>{active ? `หยุดรอบ "${name}" ชั่วคราว?` : `เปิดใช้งานรอบ "${name}"?`}</AlertDialogTitle>
+          <AlertDialogTitle>{active ? formatMessage(messages.text3, { name: `${name}` }) : formatMessage(messages.text4, { name: `${name}` })}</AlertDialogTitle>
           <AlertDialogDescription>
             {active
-              ? "ระบบจะไม่สร้างรายการเก็บเงินใหม่จากรอบนี้จนกว่าจะเปิดใช้งานอีกครั้ง"
-              : "ระบบจะเริ่มสร้างรายการเก็บเงินตามรอบนี้อีกครั้งเมื่อถึงกำหนด"}
+              ? messages.text5
+              : messages.text6}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel ref={cancelRef}>ยกเลิก</AlertDialogCancel>
+          <AlertDialogCancel ref={cancelRef}>{messages.cancel}</AlertDialogCancel>
           <form action={`/api/admin/${cohortCode}/billing-cycles/${billingCycleId}/toggle-active`} method="POST">
-            <AlertDialogAction type="submit" variant={active ? "destructive" : "default"}>
-              ยืนยัน
-            </AlertDialogAction>
+            <AlertDialogAction type="submit" variant={active ? "destructive" : "default"}>{messages.confirm}</AlertDialogAction>
           </form>
         </AlertDialogFooter>
       </AlertDialogContent>

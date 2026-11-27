@@ -1,0 +1,106 @@
+export const chartsCollectionPaymentTimelineMessages = {
+  paid: "จ่ายแล้ว",
+  label: "จ่ายด้วยเครดิต",
+  pendingReview: "รอตรวจสอบ",
+  unpaid: "ยังไม่จ่าย",
+  rejected: "ถูกปฏิเสธ",
+  overdue: "เกินกำหนด",
+  formatTimelineTick: "เริ่มเก็บ",
+  formatTimelineTick2: "ตอนนี้",
+  label2: "ยอดชำระสะสม",
+  ariaLabel: "จำนวนตามสถานะการชำระ",
+  statusSummary: " ราย",
+  tableRows: "เป้าหมาย",
+  tableRows2: "ยอดเป้าหมาย",
+  tableRows3: "สถานะการชำระ",
+  copy: "การชำระเงินตามเวลา",
+  label3: "รายการยกเลิกแล้ว. ",
+  cancel: "ยกเลิกแล้ว · ",
+  entry: " รายการ",
+  label4: "ยอดชำระสะสม ",
+  label5: "ยังไม่มีรายการรับชำระ",
+  copy2: "เส้นประแสดงยอดเป้าหมาย ",
+  title: "ยังไม่มีรายการชำระตามวัน",
+  title2: "ยังไม่มีข้อมูลการชำระ",
+  caption: "ยอดชำระสะสมและจำนวนตามสถานะ",
+  entry2: "รายการ",
+  headers: "วันหรือสถานะ",
+  headers2: "จำนวน",
+} as const;
+
+export const chartsCollectionProgressBarsMessages = {
+  paid: "จ่ายแล้ว",
+  pendingReview: "รอตรวจสอบ",
+  unpaid: "ยังไม่จ่าย",
+  overdue: "เกินกำหนด",
+  copy: "ความคืบหน้าการเก็บเงิน",
+  title: "ยังไม่มีรายการเก็บเงิน",
+  label: "ความคืบหน้าการเก็บเงิน ",
+  label2: " รายการ แตะชื่อเพื่อดูรายละเอียด",
+  copy2: "ครบกำหนด ",
+  ariaLabel: "คำอธิบายสีสถานะ",
+  caption: "ความคืบหน้าการชำระเงินแต่ละรายการ",
+  entry: "รายการ",
+  headers: "ครบกำหนด",
+} as const;
+
+export const chartsCollectionRateDonutMessages = {
+  label: "ชำระแล้ว",
+  label2: "ยอดที่เหลือ",
+  copy: "อัตราการชำระ",
+  label3: "อัตราการชำระ {{percent}}%",
+  copy2: "เก็บได้",
+  title: "ยังไม่มีข้อมูลการชำระ",
+  entry: "รายการ",
+  headers: "อัตรา",
+} as const;
+
+export const chartsDemoFixturesMessages = {
+  title: "ค่ากิจกรรมประจำภาคเรียนที่ 1 ปีการศึกษา 2569",
+  title2: "ค่าอุปกรณ์รับน้องและกิจกรรมปฐมนิเทศ",
+  title3: "เงินบำรุงชมรม",
+  title4: "เสื้อรุ่น",
+} as const;
+
+export const chartsIncomeSourceDonutMessages = {
+  label: "ยอดยกมา",
+  label2: "เงินที่รับจากสมาชิก",
+  label3: "รายรับที่บันทึกเอง",
+  copy: "ยอดยกมาและรายรับใหม่",
+  copy2: "แยกยอดยกมา รายรับจากสมาชิก และรายรับที่บันทึกเอง",
+  label4: "ยอดยกมาและรายรับใหม่ รวมยอดในวงแหวน ",
+  label5: " และมียอดยกมาติดลบ ",
+  copy3: "ยอดในวงแหวน",
+  title: "ยังไม่มีรายรับให้แสดง",
+  description: "เมื่อมียอดรายรับ ระบบจะแสดงสัดส่วนที่มาที่นี่",
+  copy4: "ยอดยกมาติดลบ ",
+  copy5: " จึงไม่นับเป็นชิ้นในวงแหวน",
+  caption: "ยอดยกมาและรายรับใหม่ แยกตามที่มา",
+  headers: "ที่มา",
+  amount: "จำนวนเงิน",
+  rows: "รวมในวงแหวน",
+} as const;
+
+export const chartsMobileChartsDisclosureMessages = {
+  text: "ซ่อนกราฟและตารางข้อมูล",
+  text2: "แสดงกราฟและตารางข้อมูล",
+  ariaLabel: "กราฟและข้อมูลการเก็บเงิน",
+} as const;
+
+export const chartsTreasuryTrendChartMessages = {
+  label: "ยอดคงเหลือ",
+  label2: "รายรับใหม่",
+  label3: "รายจ่าย",
+  copy: "แนวโน้มเงินกองกลาง",
+  copy2: "ยอดคงเหลือรวมยอดยกมา พร้อมรายรับใหม่และรายจ่ายรายเดือน",
+  copy3: "รายรับใหม่-รายจ่าย",
+  title: "ยังไม่มีข้อมูลรายเดือน",
+  description: "เมื่อมียอดเงินกองกลาง ระบบจะแสดงแนวโน้มที่นี่",
+  label4: "ยอดคงเหลือ ",
+  label5: " เดือน ยอดล่าสุด ",
+  description2: "เมื่อมีรายรับหรือรายจ่าย ระบบจะแสดงรายการที่นี่",
+  label6: "รายรับใหม่และรายจ่าย ",
+  label7: " เดือน",
+  caption: "ยอดเงินกองกลางแยกตามเดือน (ยอดคงเหลือรวมยอดยกมา; รายรับใหม่)",
+  headers: "เดือน",
+} as const;

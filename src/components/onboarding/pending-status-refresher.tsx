@@ -1,5 +1,8 @@
 "use client";
 
+import { onboardingPendingStatusRefresherMessages as messages } from "@/i18n/messages/th/auth/onboarding";
+
+
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -17,7 +20,7 @@ export function PendingStatusRefresher() {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [checking, setChecking] = useState(false);
-  const recoveryMessage = "ตรวจสอบสถานะไม่สำเร็จ โปรดลองอีกครั้ง";
+  const recoveryMessage = messages.recoveryMessage;
 
   async function handleCheck() {
     setChecking(true);
@@ -41,7 +44,7 @@ export function PendingStatusRefresher() {
         startTransition(() => router.replace("/onboarding/rejected"));
         return;
       }
-      toast.info("สถานะยังคงรอตรวจสอบ ยังไม่มีการเปลี่ยนแปลง");
+      toast.info(messages.infoToast);
     } catch {
       toast.error(recoveryMessage);
     } finally {
@@ -56,7 +59,7 @@ export function PendingStatusRefresher() {
       onClick={handleCheck}
       disabled={status === "loading" || checking || isPending}
     >
-      {checking || isPending ? "กำลังตรวจสอบ..." : "ตรวจสอบสถานะอีกครั้ง"}
+      {checking || isPending ? messages.loading : messages.text}
     </Button>
   );
 }

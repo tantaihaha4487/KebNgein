@@ -1,3 +1,5 @@
+import { apiAdminCohortMembersUserIdGroupAdminRouteMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { AuthorizationError, requireSuperAdmin } from "@/lib/auth/session";
@@ -29,21 +31,21 @@ export async function POST(
 
   const { cohort: cohortCode, userId } = await params;
   if (!mongoose.isValidObjectId(userId)) {
-    return NextResponse.json({ error: "ไม่พบผู้ใช้ในรุ่นนี้" }, { status: 404 });
+    return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
   }
   const cohort = await getCohortByCode(cohortCode);
-  if (!cohort) return NextResponse.json({ error: "ไม่พบรุ่นนี้" }, { status: 404 });
+  if (!cohort) return NextResponse.json({ error: messages.notFoundError2 }, { status: 404 });
 
   const bodyRead = await readFormBody(request);
   if (!bodyRead.ok) return bodyRead.response;
   const enabledValue = String(bodyRead.value.get("enabled") ?? "");
   if (enabledValue !== "true" && enabledValue !== "false") {
-    return NextResponse.json({ error: "สถานะ Group admin ไม่ถูกต้อง" }, { status: 400 });
+    return NextResponse.json({ error: messages.error }, { status: 400 });
   }
 
   await dbConnect();
   const target = await UserModel.findOne({ _id: userId, groupId: cohort._id }, { _id: 1 }).lean();
-  if (!target) return NextResponse.json({ error: "ไม่พบผู้ใช้ในรุ่นนี้" }, { status: 404 });
+  if (!target) return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
 
   try {
     await setGroupAdmin(userId, enabledValue === "true", {

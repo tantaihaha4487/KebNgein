@@ -1,3 +1,5 @@
+import { treasuryTreasurySummaryCardsMessages as messages } from "@/i18n/messages/th/admin/treasury";
+
 import {
   ArrowDownLeftIcon,
   ArrowUpRightIcon,
@@ -22,7 +24,7 @@ export function TreasurySummaryCards({ summary }: { summary: TreasurySummary }) 
                 <LandmarkIcon className="size-5" aria-hidden />
               </span>
               <div className="flex min-w-0 flex-col gap-1">
-                <CardTitle>ยอดคงเหลือสุทธิ</CardTitle>
+                <CardTitle>{messages.copy}</CardTitle>
               </div>
             </div>
           </CardHeader>
@@ -38,7 +40,7 @@ export function TreasurySummaryCards({ summary }: { summary: TreasurySummary }) 
             </div>
             <dl className="border-t border-border pt-3">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-body-sm">
-                <dt className="text-subtle-foreground">ยอดยกมา</dt>
+                <dt className="text-subtle-foreground">{messages.copy2}</dt>
                 <dd><MoneyAmount satang={summary.openingBalanceSatang} className="text-body-sm font-medium" /></dd>
               </div>
             </dl>
@@ -47,15 +49,15 @@ export function TreasurySummaryCards({ summary }: { summary: TreasurySummary }) 
 
         <div className="grid gap-4 @4xl/page:grid-cols-1 sm:grid-cols-2">
           <SummaryCard
-            title="รายรับใหม่"
-            description="เงินจากสมาชิกและรายรับที่บันทึกเอง ไม่รวมยอดยกมา"
+            title={messages.title}
+            description={messages.description}
             amountSatang={incomeExcludingOpeningSatang}
             icon={ArrowUpRightIcon}
             tone="success"
           />
           <SummaryCard
-            title="รายจ่ายทั้งหมด"
-            description="รวมเฉพาะรายจ่ายที่นับรวมในยอดปัจจุบัน"
+            title={messages.title2}
+            description={messages.description2}
             amountSatang={summary.totalExpenseSatang}
             icon={ArrowDownLeftIcon}
             tone="destructive"

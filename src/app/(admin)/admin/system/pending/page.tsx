@@ -1,3 +1,5 @@
+import { adminAdminSystemPendingPageMessages as messages } from "@/i18n/messages/th/admin/app";
+
 import Link from "next/link";
 import { TriangleAlertIcon, UserCheckIcon } from "lucide-react";
 import { requireSuperAdminPage } from "@/lib/auth/page-session";
@@ -32,17 +34,17 @@ export default async function SystemPendingPage() {
     <AdminPage>
       <AdminPageHeader
         scope={{ kind: "system" }}
-        title="คิวผู้ใช้รอตรวจสอบ"
+        title={messages.title}
       />
       <DataPanel
-        title="รายการรออนุมัติ"
+        title={messages.title2}
         count={users.length}
-        description="ตรวจรหัสนักศึกษาและรุ่นก่อนอนุมัติ"
+        description={messages.description}
         elevated
       >
         {users.length === 0 ? (
           <div className="p-4 sm:p-6">
-            <EmptyState icon={UserCheckIcon} title="ไม่มีผู้ใช้รอตรวจสอบ" className="[&>span:first-child]:bg-success/[0.12] [&>span:first-child]:text-success-foreground" />
+            <EmptyState icon={UserCheckIcon} title={messages.emptyTitle} className="[&>span:first-child]:bg-success/[0.12] [&>span:first-child]:text-success-foreground" />
           </div>
         ) : (
           <>
@@ -50,11 +52,11 @@ export default async function SystemPendingPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>ผู้ใช้</TableHead>
-                    <TableHead>รหัสที่ส่งมา</TableHead>
-                    <TableHead>รุ่นที่คาดหมาย</TableHead>
-                    <TableHead>ส่งเมื่อ</TableHead>
-                    <TableHead className="text-right">ดำเนินการ</TableHead>
+                    <TableHead>{messages.copy}</TableHead>
+                    <TableHead>{messages.copy2}</TableHead>
+                    <TableHead>{messages.copy3}</TableHead>
+                    <TableHead>{messages.submit}</TableHead>
+                    <TableHead className="text-right">{messages.copy4}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -73,7 +75,7 @@ export default async function SystemPendingPage() {
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell className="font-mono text-body-sm">{submitted || "ยังไม่ได้ส่ง"}</TableCell>
+                        <TableCell className="font-mono text-body-sm">{submitted || messages.text}</TableCell>
                         <TableCell>{cohort ? <CohortBadge cohort={cohort} currentAcademicYear={settings.currentAcademicYear} /> : <MissingCohort code={code} />}</TableCell>
                         <TableCell className="whitespace-nowrap text-body-sm text-subtle-foreground">{formatDateTime(user.createdAt)}</TableCell>
                         <TableCell className="w-48">
@@ -102,9 +104,9 @@ export default async function SystemPendingPage() {
                     subtitle={(
                       <div className="flex flex-col gap-1.5">
                         <span>{user.email}</span>
-                        <span className="font-mono text-body-sm text-foreground">{submitted || "ยังไม่ได้ส่ง"}</span>
+                        <span className="font-mono text-body-sm text-foreground">{submitted || messages.text}</span>
                         <span className="inline-flex flex-wrap items-center gap-2">{cohort ? <CohortBadge cohort={cohort} currentAcademicYear={settings.currentAcademicYear} /> : <MissingCohort code={code} />}</span>
-                        <span>ส่งเมื่อ {formatDateTime(user.createdAt)}</span>
+                        <span>{messages.subtitle}{formatDateTime(user.createdAt)}</span>
                       </div>
                     )}
                   >
@@ -129,8 +131,8 @@ function MissingCohort({ code }: { code: string }) {
   if (!code) return <span className="text-subtle-foreground">—</span>;
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-      <Badge variant="warning"><TriangleAlertIcon aria-hidden />ยังไม่มีรุ่น {code}</Badge>
-      <Link href="/admin/system/cohorts" className="min-h-11 content-center text-body-sm font-medium text-accent underline underline-offset-2">สร้างรุ่น</Link>
+      <Badge variant="warning"><TriangleAlertIcon aria-hidden />{messages.copy5}{code}</Badge>
+      <Link href="/admin/system/cohorts" className="min-h-11 content-center text-body-sm font-medium text-accent underline underline-offset-2">{messages.create}</Link>
     </span>
   );
 }

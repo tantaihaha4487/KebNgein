@@ -1,3 +1,6 @@
+import { adminAdminCohortPaymentsPaymentIdPageMessages as messages } from "@/i18n/messages/th/payments/app";
+import { formatMessage } from "@/i18n/format-message";
+
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
@@ -77,16 +80,16 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
     <AdminPage>
       <AdminPageHeader
         scope={scope}
-        crumbs={user.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
+        crumbs={user.isSuperAdmin ? [{ href: "/admin", label: messages.label }] : undefined}
         title={collection.title}
-        description={`สมาชิก: ${member?.name ?? "-"} · ${member?.studentId ?? "-"}`}
+        description={formatMessage(messages.description, { value: `${member?.name ?? "-"}`, value2: `${member?.studentId ?? "-"}` })}
         meta={<PaymentStatusBadge status={payment.status as PaymentStatus} dueDate={collection.dueDate} collectionStatus={collection.status} />}
       />
 
       <div className="grid min-w-0 gap-6 @4xl/page:grid-cols-[minmax(0,1.1fr)_minmax(22rem,0.9fr)] @4xl/page:items-start">
         <DataPanel
-          title="สลิปที่ส่ง"
-          description={activeSlip ? "ส่งเมื่อ " + formatDateTime(activeSlip.createdAt) : undefined}
+          title={messages.title}
+          description={activeSlip ? messages.submitDescription + formatDateTime(activeSlip.createdAt) : undefined}
           className="min-w-0"
         >
           <div className="flex min-w-0 flex-col gap-3 px-4 pb-4 sm:px-6 sm:pb-6">
@@ -97,12 +100,12 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
                   target="_blank"
                   rel="noreferrer"
                   className="group flex min-h-44 min-w-0 items-center justify-center overflow-hidden rounded-md bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
-                  aria-label="เปิดไฟล์สลิปขนาดเต็มในแท็บใหม่"
+                  aria-label={messages.ariaLabel}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={"/api/slips/" + activeSlip._id + "/file"}
-                    alt="สลิปโอนเงิน"
+                    alt={messages.alt}
                     className="max-h-[65dvh] w-full rounded-md object-contain"
                   />
                 </a>
@@ -112,27 +115,23 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
                   rel="noreferrer"
                   className="inline-flex min-h-11 items-center gap-2 self-start rounded-md px-2 text-body-sm text-accent underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
                 >
-                  <ExternalLinkIcon className="size-4" aria-hidden />
-                  เปิดไฟล์ขนาดเต็ม
-                </a>
+                  <ExternalLinkIcon className="size-4" aria-hidden />{messages.copy}</a>
               </>
             ) : (
-              <EmptyState title="ยังไม่มีสลิป" description="สมาชิกยังไม่ได้ส่งสลิปสำหรับรายการนี้" />
+              <EmptyState title={messages.title2} description={messages.description2} />
             )}
           </div>
         </DataPanel>
 
         <DataPanel
-          title="ตรวจสอบยอดและตัดสินใจ"
+          title={messages.title3}
           elevated
           className="min-w-0"
         >
           <div className="flex min-w-0 flex-col gap-3 px-4 pb-4 sm:px-6 sm:pb-6">
             {collection.status === "cancelled" && (
               <Alert role="status" className="border-destructive/30 bg-destructive/[0.06]">
-                <AlertDescription className="text-destructive-hover">
-                  ยกเลิกแล้ว รายการนี้อนุมัติ ปฏิเสธ หรือส่งแจ้งเตือนซ้ำไม่ได้
-                </AlertDescription>
+                <AlertDescription className="text-destructive-hover">{messages.cancel}</AlertDescription>
               </Alert>
             )}
 
@@ -140,38 +139,36 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
               <Alert variant="destructive">
                 <AlertDescription className="flex items-start gap-2">
                   <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  <span>
-                    สงสัยว่าเป็นสลิปซ้ำ:
-                    {payment.duplicateWarning?.imageHash ? " รูปภาพตรงกับสลิปอื่น" : ""}
-                    {payment.duplicateWarning?.referenceId ? " เลขที่รายการตรงกับสลิปอื่น" : ""}
+                  <span>{messages.copy2}{payment.duplicateWarning?.imageHash ? messages.text : ""}
+                    {payment.duplicateWarning?.referenceId ? messages.text2 : ""}
                   </span>
                 </AlertDescription>
               </Alert>
             )}
 
-            <dl aria-label="ยอดตรวจสอบ" className="divide-y divide-border">
-              <MoneyLadderRow label="ยอดที่ต้องจ่าย" satang={payment.netAmountDueSatang} emphasis />
+            <dl aria-label={messages.ariaLabel2} className="divide-y divide-border">
+              <MoneyLadderRow label={messages.label2} satang={payment.netAmountDueSatang} emphasis />
               {payment.originalAmountSatang !== payment.netAmountDueSatang && (
-                <MoneyLadderRow label="ยอดตั้งต้น" satang={payment.originalAmountSatang} />
+                <MoneyLadderRow label={messages.label3} satang={payment.originalAmountSatang} />
               )}
               <MoneyLadderRow
-                label="ยอดที่สมาชิกแจ้งโอน"
+                label={messages.label4}
                 value={activeSlip ? <MoneyAmount satang={activeSlip.submittedPaidAmountSatang} /> : "—"}
               />
               <MoneyLadderRow
-                label={<span>ยอดที่ OCR อ่านได้ <span className="text-caption font-normal text-subtle-foreground">ข้อมูลช่วยตรวจ</span></span>}
+                label={<span>{messages.label5}<span className="text-caption font-normal text-subtle-foreground">{messages.label6}</span></span>}
                 value={activeSlip?.ocrExtractedAmountSatang != null ? <MoneyAmount satang={activeSlip.ocrExtractedAmountSatang} /> : "—"}
               />
               {status === "paid" && (
                 <MoneyLadderRow
-                  label="ยอดที่อนุมัติจริง"
+                  label={messages.label7}
                   value={payment.paidAmountSatang > 0 ? <MoneyAmount satang={payment.paidAmountSatang} /> : "—"}
                   emphasis
                 />
               )}
               {status !== "pending_review" && activeSlip && amountDifferenceSatang !== 0 && (
                 <MoneyLadderRow
-                  label={amountDifferenceSatang < 0 ? "ยอดที่สมาชิกแจ้งขาด" : "ยอดที่สมาชิกแจ้งเกิน"}
+                  label={amountDifferenceSatang < 0 ? messages.label8 : messages.label9}
                   value={<MoneyAmount satang={Math.abs(amountDifferenceSatang)} />}
                   tone="warning"
                 />
@@ -181,13 +178,11 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
             {activeSlip ? (
               <>
               <section aria-labelledby="slip-transaction-heading" className="min-w-0 border-t border-border pt-3">
-                <h3 id="slip-transaction-heading" className="font-heading text-body-sm font-semibold">เลขรายการโอน</h3>
+                <h3 id="slip-transaction-heading" className="font-heading text-body-sm font-semibold">{messages.copy3}</h3>
                 {transactionUsed && (
                   <Alert variant="destructive" className="mt-2">
                     <AlertDescription>
-                      {DUPLICATE_SLIP_TRANSACTION} หนึ่งรายการโอนใช้ชำระได้รายการเดียว
-                      ถ้าสมาชิกโอนรวมหลายรายการ ให้ปฏิเสธพร้อมแจ้งให้โอนแยกทีละรายการ
-                    </AlertDescription>
+                      {DUPLICATE_SLIP_TRANSACTION}{messages.copy4}</AlertDescription>
                   </Alert>
                 )}
                 {referenceUsedWithOtherBank && (
@@ -197,27 +192,27 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
                 )}
                 {status === "paid" && transactionReview?.source === "admin" ? (
                   <dl className="mt-2 grid gap-2 @2xl/page:grid-cols-2">
-                    <ReviewFact label="รหัสธนาคารต้นทาง" value={transactionReview.bankCode} />
-                    <ReviewFact label="เลขที่แอดมินยืนยัน" value={transactionReview.referenceId} />
+                    <ReviewFact label={messages.label10} value={transactionReview.bankCode} />
+                    <ReviewFact label={messages.label11} value={transactionReview.referenceId} />
                   </dl>
                 ) : qrTransaction ? (
                   <>
                     <dl className="mt-2 grid gap-2 @2xl/page:grid-cols-2">
-                      <ReviewFact label="รหัสธนาคารต้นทาง" value={qrTransaction.bankCode} />
-                      <ReviewFact label={ocrComparison === "match" ? "เลขจาก QR และ OCR ตรงกัน" : "เลขจาก QR"} value={qrTransaction.referenceId} />
-                      {ocrComparison === "mismatch" && <ReviewFact label="เลขจาก OCR" value={ocrReference} />}
+                      <ReviewFact label={messages.label10} value={qrTransaction.bankCode} />
+                      <ReviewFact label={ocrComparison === "match" ? messages.label12 : messages.label13} value={qrTransaction.referenceId} />
+                      {ocrComparison === "mismatch" && <ReviewFact label={messages.label14} value={ocrReference} />}
                     </dl>
-                    {ocrComparison === "mismatch" && <p className="mt-2 text-caption text-warning-foreground">QR กับ OCR อ่านได้คนละเลข กรุณาเทียบกับสลิปแล้วตรวจรายตัว</p>}
+                    {ocrComparison === "mismatch" && <p className="mt-2 text-caption text-warning-foreground">{messages.copy5}</p>}
                   </>
                 ) : (
                   <>
                     <p className="mt-1 text-caption text-subtle-foreground">
                       {transactionReview?.source === "without_reference"
-                        ? "อนุมัติโดยไม่มีเลขรายการ"
-                        : status === "paid" ? "ไม่มีเลขรายการสำหรับตรวจซ้ำย้อนหลัง" : "อ่าน QR บนสลิปไม่ได้"}
+                        ? messages.text3
+                        : status === "paid" ? messages.empty : messages.text4}
                     </p>
                     {transactionReview?.reason && <p className="mt-1 break-words text-body-sm">{transactionReview.reason}</p>}
-                    {ocrReference && <dl className="mt-2"><ReviewFact label="เลขจาก OCR" value={ocrReference} /></dl>}
+                    {ocrReference && <dl className="mt-2"><ReviewFact label={messages.label14} value={ocrReference} /></dl>}
                   </>
                 )}
               </section>
@@ -225,24 +220,24 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
                 <div className="flex items-start gap-2">
                   <InfoIcon className="mt-0.5 size-4 shrink-0 text-subtle-foreground" aria-hidden />
                   <div className="min-w-0">
-                    <h3 id="slip-facts-heading" className="font-heading text-body-sm font-semibold">ข้อมูลช่วยตรวจ (OCR)</h3>
-                    <p className="text-caption text-subtle-foreground">ใช้ประกอบการตรวจเท่านั้น</p>
+                    <h3 id="slip-facts-heading" className="font-heading text-body-sm font-semibold">{messages.copy6}</h3>
+                    <p className="text-caption text-subtle-foreground">{messages.copy7}</p>
                   </div>
                 </div>
                 <dl className="mt-2 grid min-w-0 grid-cols-1 gap-x-4 gap-y-2 @2xl/page:grid-cols-2">
-                  <ReviewFact label="ผู้รับโอน (OCR)" value={activeSlip.ocrExtractedReceiverText ?? "—"} className="@2xl/page:col-span-2" />
-                  <ReviewFact label="วันเวลาจากสลิป (OCR)" value={activeSlip.ocrExtractedDateTime ? formatDateTime(activeSlip.ocrExtractedDateTime) : "—"} />
-                  <ReviewFact label="หมายเหตุจากสมาชิก" value={activeSlip.memberNote || "—"} className="@2xl/page:col-span-2" />
+                  <ReviewFact label={messages.label15} value={activeSlip.ocrExtractedReceiverText ?? "—"} className="@2xl/page:col-span-2" />
+                  <ReviewFact label={messages.label16} value={activeSlip.ocrExtractedDateTime ? formatDateTime(activeSlip.ocrExtractedDateTime) : "—"} />
+                  <ReviewFact label={messages.label17} value={activeSlip.memberNote || "—"} className="@2xl/page:col-span-2" />
                 </dl>
               </section>
               </>
             ) : (
-              <EmptyState title="ไม่มีข้อมูลให้ตรวจ" />
+              <EmptyState title={messages.emptyTitle} />
             )}
 
             {collection.status !== "cancelled" && (
               <section aria-labelledby="payment-decision-heading" className="min-w-0 border-t border-border pt-3">
-                <h3 id="payment-decision-heading" className="sr-only">การตัดสินใจ</h3>
+                <h3 id="payment-decision-heading" className="sr-only">{messages.copy8}</h3>
                 {status === "pending_review" && activeSlip && (
                   <PaymentReviewActions
                     key={String(activeSlip._id)}
@@ -259,31 +254,28 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
                 )}
                 {status === "rejected" && payment.rejectionReason && (
                   <Alert variant="destructive">
-                    <AlertDescription>เหตุผลที่ปฏิเสธ: {payment.rejectionReason}</AlertDescription>
+                    <AlertDescription>{messages.copy9}{payment.rejectionReason}</AlertDescription>
                   </Alert>
                 )}
                 {(status === "paid" || status === "rejected") && (
-                  <p className="text-body-sm text-subtle-foreground">
-                    ตรวจสอบโดย {reviewer?.name ?? "-"} เมื่อ {payment.reviewedAt ? formatDateTime(payment.reviewedAt) : "-"}
-                    {payment.adminReviewNote ? " · หมายเหตุ: " + payment.adminReviewNote : ""}
+                  <p className="text-body-sm text-subtle-foreground">{messages.copy10}{reviewer?.name ?? "-"}{messages.copy11}{payment.reviewedAt ? formatDateTime(payment.reviewedAt) : "-"}
+                    {payment.adminReviewNote ? messages.text5 + payment.adminReviewNote : ""}
                   </p>
                 )}
                 {status !== "pending_review" && status !== "paid" && status !== "rejected" && (
-                  <p className="text-body-sm text-subtle-foreground">ยังไม่มีการตัดสินใจที่ต้องดำเนินการสำหรับรายการนี้</p>
+                  <p className="text-body-sm text-subtle-foreground">{messages.copy12}</p>
                 )}
                 {status === "pending_review" && !activeSlip && (
-                  <p className="text-body-sm text-subtle-foreground">ไม่พบสลิปล่าสุดที่ต้องตรวจสอบ</p>
+                  <p className="text-body-sm text-subtle-foreground">{messages.notFound}</p>
                 )}
               </section>
             )}
 
             {activeSlip && (
               <details className="border-t border-border pt-2">
-                <summary className="min-h-11 cursor-pointer py-2 text-body-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring">
-                  อ่านข้อความ OCR เพิ่มเติม
-                </summary>
+                <summary className="min-h-11 cursor-pointer py-2 text-body-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring">{messages.copy13}</summary>
                 <p className="break-words whitespace-pre-wrap pb-2 text-body-sm text-subtle-foreground">
-                  {activeSlip.ocrRawText ? activeSlip.ocrRawText.slice(0, 300) : "ไม่มีข้อความที่อ่านได้"}
+                  {activeSlip.ocrRawText ? activeSlip.ocrRawText.slice(0, 300) : messages.empty2}
                 </p>
               </details>
             )}
@@ -298,7 +290,7 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
       </div>
 
       {slipHistory.length > 0 && (
-        <DataPanel title="ประวัติการส่งสลิป" count={slipHistory.length}>
+        <DataPanel title={messages.title4} count={slipHistory.length}>
           <ul className="divide-y divide-border">
             {slipHistory.map((slip) => (
               <li key={String(slip._id)}>

@@ -1,3 +1,5 @@
+import { csvExportPaymentsMessages as messages } from "@/i18n/messages/th/common/csv";
+
 import { splitBalanceApplied } from "@/lib/billing/balance-breakdown";
 import { formatBaht } from "@/lib/validation/amount";
 import { formatDateTime } from "@/lib/format-date";
@@ -32,19 +34,19 @@ export type PaymentExportRow = {
 };
 
 const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
-  unpaid: "ยังไม่จ่าย",
-  pending_review: "รอตรวจสอบ",
-  paid: "จ่ายแล้ว",
-  paid_by_credit: "จ่ายด้วยเครดิต",
-  rejected: "ถูกปฏิเสธ",
-  overdue: "เกินกำหนด",
+  unpaid: messages.unpaid,
+  pending_review: messages.pendingReview,
+  paid: messages.paid,
+  paid_by_credit: messages.paidByCredit,
+  rejected: messages.rejected,
+  overdue: messages.overdue,
 };
 
 const COLLECTION_STATUS_LABELS: Record<CollectionStatus, string> = {
-  draft: "ร่าง",
-  active: "กำลังเก็บเงิน",
-  completed: "เสร็จสิ้น",
-  cancelled: "ยกเลิกแล้ว",
+  draft: messages.draft,
+  active: messages.active,
+  completed: messages.completed,
+  cancelled: messages.cancelled,
 };
 
 function money(satang: number | null): string {
@@ -64,42 +66,42 @@ export type ExportFieldDefinition = {
 
 /** Requirement §25: default-selected fields first, then optional fields — this array's order is the CSV column order. */
 export const EXPORT_FIELD_DEFINITIONS: ExportFieldDefinition[] = [
-  { key: "cohortCode", label: "รุ่น", defaultSelected: false, getValue: (r) => r.cohortCode ?? "" },
-  { key: "studentId", label: "รหัสนักศึกษา", defaultSelected: true, getValue: (r) => r.studentId },
-  { key: "googleProfileName", label: "ชื่อบัญชี Google", defaultSelected: true, getValue: (r) => r.googleProfileName },
-  { key: "studentRecordFullName", label: "ชื่อ-นามสกุล (ทะเบียน)", defaultSelected: true, getValue: (r) => r.studentRecordFullName },
-  { key: "email", label: "อีเมล", defaultSelected: true, getValue: (r) => r.email },
-  { key: "collectionTitle", label: "รายการเก็บเงิน", defaultSelected: true, getValue: (r) => r.collectionTitle },
-  { key: "collectionStatus", label: "สถานะรายการ", defaultSelected: true, getValue: (r) => r.collectionStatus ? COLLECTION_STATUS_LABELS[r.collectionStatus] : "" },
-  { key: "originalAmount", label: "ยอดตั้งต้น", defaultSelected: true, getValue: (r) => money(r.originalAmountSatang) },
+  { key: "cohortCode", label: messages.cohort, defaultSelected: false, getValue: (r) => r.cohortCode ?? "" },
+  { key: "studentId", label: messages.studentId, defaultSelected: true, getValue: (r) => r.studentId },
+  { key: "googleProfileName", label: messages.label, defaultSelected: true, getValue: (r) => r.googleProfileName },
+  { key: "studentRecordFullName", label: messages.label2, defaultSelected: true, getValue: (r) => r.studentRecordFullName },
+  { key: "email", label: messages.email, defaultSelected: true, getValue: (r) => r.email },
+  { key: "collectionTitle", label: messages.collection, defaultSelected: true, getValue: (r) => r.collectionTitle },
+  { key: "collectionStatus", label: messages.label3, defaultSelected: true, getValue: (r) => r.collectionStatus ? COLLECTION_STATUS_LABELS[r.collectionStatus] : "" },
+  { key: "originalAmount", label: messages.label4, defaultSelected: true, getValue: (r) => money(r.originalAmountSatang) },
   {
     key: "creditApplied",
-    label: "เครดิตที่นำมาหักลบ",
+    label: messages.label5,
     defaultSelected: true,
     getValue: (r) => money(splitBalanceApplied(r.balanceAppliedSatang).creditAppliedSatang),
   },
   {
     key: "carriedDebt",
-    label: "ยอดค้างชำระยกมา",
+    label: messages.label6,
     defaultSelected: true,
     getValue: (r) => money(splitBalanceApplied(r.balanceAppliedSatang).carriedDebtSatang),
   },
-  { key: "netAmountDue", label: "ยอดที่ต้องจ่าย", defaultSelected: true, getValue: (r) => money(r.netAmountDueSatang) },
-  { key: "paidAmount", label: "ยอดที่จ่ายจริง", defaultSelected: true, getValue: (r) => money(r.paidAmountSatang) },
-  { key: "resultingBalance", label: "ยอดคงเหลือหลังรายการ", defaultSelected: true, getValue: (r) => money(r.resultingBalanceSatang) },
-  { key: "status", label: "สถานะการจ่าย", defaultSelected: true, getValue: (r) => PAYMENT_STATUS_LABELS[r.status] },
-  { key: "dueDate", label: "ครบกำหนด", defaultSelected: true, getValue: (r) => date(r.dueDate) },
-  { key: "submittedAt", label: "เวลาที่ส่งสลิป", defaultSelected: true, getValue: (r) => date(r.submittedAt) },
-  { key: "reviewedAt", label: "เวลาที่ตรวจสอบ", defaultSelected: true, getValue: (r) => date(r.reviewedAt) },
-  { key: "reviewer", label: "ผู้ตรวจสอบ", defaultSelected: true, getValue: (r) => r.reviewerName ?? "" },
-  { key: "rejectionReason", label: "เหตุผลที่ปฏิเสธ", defaultSelected: true, getValue: (r) => r.rejectionReason ?? "" },
-  { key: "ocrAmount", label: "ยอดเงินที่ OCR อ่านได้", defaultSelected: false, getValue: (r) => money(r.ocrAmountSatang) },
-  { key: "ocrDateTime", label: "วันเวลาที่ OCR อ่านได้", defaultSelected: false, getValue: (r) => date(r.ocrDateTime) },
-  { key: "ocrReferenceId", label: "เลขที่รายการที่ OCR อ่านได้", defaultSelected: false, getValue: (r) => r.ocrReferenceId ?? "" },
-  { key: "duplicateWarning", label: "สงสัยว่าเป็นสลิปซ้ำ", defaultSelected: false, getValue: (r) => (r.duplicateWarning ? "ใช่" : "ไม่ใช่") },
-  { key: "memberNote", label: "หมายเหตุจากสมาชิก", defaultSelected: false, getValue: (r) => r.memberNote ?? "" },
-  { key: "adminReviewNote", label: "หมายเหตุจากแอดมิน", defaultSelected: false, getValue: (r) => r.adminReviewNote ?? "" },
-  { key: "notificationStatus", label: "สถานะการแจ้งเตือน", defaultSelected: false, getValue: (r) => r.notificationStatus ?? "" },
+  { key: "netAmountDue", label: messages.label7, defaultSelected: true, getValue: (r) => money(r.netAmountDueSatang) },
+  { key: "paidAmount", label: messages.label8, defaultSelected: true, getValue: (r) => money(r.paidAmountSatang) },
+  { key: "resultingBalance", label: messages.label9, defaultSelected: true, getValue: (r) => money(r.resultingBalanceSatang) },
+  { key: "status", label: messages.label10, defaultSelected: true, getValue: (r) => PAYMENT_STATUS_LABELS[r.status] },
+  { key: "dueDate", label: messages.label11, defaultSelected: true, getValue: (r) => date(r.dueDate) },
+  { key: "submittedAt", label: messages.label12, defaultSelected: true, getValue: (r) => date(r.submittedAt) },
+  { key: "reviewedAt", label: messages.label13, defaultSelected: true, getValue: (r) => date(r.reviewedAt) },
+  { key: "reviewer", label: messages.label14, defaultSelected: true, getValue: (r) => r.reviewerName ?? "" },
+  { key: "rejectionReason", label: messages.label15, defaultSelected: true, getValue: (r) => r.rejectionReason ?? "" },
+  { key: "ocrAmount", label: messages.label16, defaultSelected: false, getValue: (r) => money(r.ocrAmountSatang) },
+  { key: "ocrDateTime", label: messages.label17, defaultSelected: false, getValue: (r) => date(r.ocrDateTime) },
+  { key: "ocrReferenceId", label: messages.label18, defaultSelected: false, getValue: (r) => r.ocrReferenceId ?? "" },
+  { key: "duplicateWarning", label: messages.label19, defaultSelected: false, getValue: (r) => (r.duplicateWarning ? messages.yes : messages.no) },
+  { key: "memberNote", label: messages.label20, defaultSelected: false, getValue: (r) => r.memberNote ?? "" },
+  { key: "adminReviewNote", label: messages.label21, defaultSelected: false, getValue: (r) => r.adminReviewNote ?? "" },
+  { key: "notificationStatus", label: messages.label22, defaultSelected: false, getValue: (r) => r.notificationStatus ?? "" },
 ];
 
 export const DEFAULT_EXPORT_FIELD_KEYS = EXPORT_FIELD_DEFINITIONS.filter((f) => f.defaultSelected).map((f) => f.key);

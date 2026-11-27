@@ -1,5 +1,9 @@
 "use client";
 
+import { adminPromptpayQrPreviewMessages as messages } from "@/i18n/messages/th/admin/admin";
+import { formatMessage } from "@/i18n/format-message";
+
+
 import { useEffect, useState } from "react";
 import { QrCodeIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -65,12 +69,12 @@ export function PromptPayQrPreview({
       <div className="flex size-44 items-center justify-center rounded-md border border-border bg-white p-3 shadow-sm">
         {dataUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={dataUrl} alt={`ตัวอย่าง QR PromptPay สำหรับ ${promptPayId}`} className="size-full" />
+          <img src={dataUrl} alt={formatMessage(messages.alt, { promptPayId: `${promptPayId}` })} className="size-full" />
         ) : (
           <div className="flex flex-col items-center gap-2 px-2 text-center">
             <QrCodeIcon className="size-8 text-subtle-foreground/50" aria-hidden />
             <span className="text-caption text-subtle-foreground">
-              {failed ? "สร้าง QR จากเลขนี้ไม่ได้" : "กรอก PromptPay ID เพื่อดูตัวอย่าง"}
+              {failed ? messages.create : messages.text}
             </span>
           </div>
         )}
@@ -78,10 +82,8 @@ export function PromptPayQrPreview({
 
       {dataUrl && (
         <div className="flex flex-col items-start gap-1.5">
-          {unsaved && <Badge variant="warning">ยังไม่บันทึก</Badge>}
-          <p className="text-caption text-subtle-foreground">
-            สแกนเพื่อตรวจสอบว่าชื่อบัญชีปลายทางถูกต้อง (QR นี้ไม่ระบุจำนวนเงิน)
-          </p>
+          {unsaved && <Badge variant="warning">{messages.copy}</Badge>}
+          <p className="text-caption text-subtle-foreground">{messages.copy2}</p>
         </div>
       )}
     </div>

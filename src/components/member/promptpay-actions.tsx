@@ -1,5 +1,9 @@
 "use client";
 
+import { memberPromptpayActionsMessages as messages } from "@/i18n/messages/th/member/member";
+import { formatMessage } from "@/i18n/format-message";
+
+
 import { useState } from "react";
 import { toast } from "sonner";
 import { ArrowDownIcon, ClipboardIcon, DownloadIcon, QrCodeIcon } from "lucide-react";
@@ -27,11 +31,11 @@ export function PromptPayActions({
     setAnnouncement("");
     try {
       await navigator.clipboard.writeText(value);
-      const message = `คัดลอก${label}แล้ว`;
+      const message = formatMessage(messages.message, { label: `${label}` });
       setAnnouncement(message);
       toast.success(message);
     } catch {
-      const message = "คัดลอกไม่สำเร็จ กรุณาคัดลอกข้อมูลด้วยตนเอง";
+      const message = messages.message2;
       setAnnouncement(message);
       toast.error(message);
     }
@@ -47,7 +51,7 @@ export function PromptPayActions({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={qrDataUrl}
-                  alt="QR PromptPay สำหรับยอดค้าง"
+                  alt={messages.alt}
                   className="size-48 rounded-md border border-border bg-white p-3 shadow-sm sm:size-56"
                 />
               </div>
@@ -55,31 +59,27 @@ export function PromptPayActions({
               <Alert>
                 <AlertDescription>
                   {promptPayId
-                    ? "ไม่สามารถสร้าง QR ได้ในขณะนี้ กรุณาโอนเงินตามเลข PromptPay ด้านล่างแล้วแนบสลิป"
-                    : "ยังไม่ได้ตั้งค่า PromptPay กรุณาติดต่อแอดมิน"}
+                    ? messages.unable
+                    : messages.text}
                 </AlertDescription>
               </Alert>
             )}
-            <div role="group" aria-label="ข้อมูลการโอน" className="flex min-w-0 flex-col gap-3">
+            <div role="group" aria-label={messages.ariaLabel} className="flex min-w-0 flex-col gap-3">
               <p className="flex flex-wrap items-baseline gap-x-2 text-body-sm font-medium text-foreground">
-                <span>โอน</span>
+                <span>{messages.copy}</span>
                 <MoneyAmount satang={amountSatang} className="text-h2" />
               </p>
               {promptPayId && (
                 <>
                   {promptPayRecipientName?.trim() && (
                     <div className="flex flex-col gap-1 text-body-sm">
-                      <p className="text-foreground">
-                        ผู้รับเงิน: <span className="font-medium">{promptPayRecipientName.trim()}</span>
+                      <p className="text-foreground">{messages.copy2}<span className="font-medium">{promptPayRecipientName.trim()}</span>
                       </p>
-                      <p className="text-caption text-subtle-foreground">
-                        ตรวจสอบชื่อผู้รับเงินให้ตรงกับที่แสดงในแอปธนาคารก่อนยืนยันโอน
-                      </p>
+                      <p className="text-caption text-subtle-foreground">{messages.copy3}</p>
                     </div>
                   )}
                   <p className="flex flex-wrap items-center gap-1.5 text-body-sm text-subtle-foreground">
-                    <QrCodeIcon className="size-4" aria-hidden />
-                    PromptPay: <span className="font-money text-foreground">{promptPayId}</span>
+                    <QrCodeIcon className="size-4" aria-hidden />{messages.promptPayLabel}<span className="font-money text-foreground">{promptPayId}</span>
                   </p>
                   <div className="grid grid-cols-3 gap-2">
                     <Button
@@ -87,22 +87,22 @@ export function PromptPayActions({
                       variant="outline"
                       size="lg"
                       className="w-full min-w-0 gap-1.5 px-2 text-caption"
-                      onClick={() => copyValue(promptPayId, "เลข PromptPay")}
+                      onClick={() => copyValue(promptPayId, messages.onClick)}
                     >
                       <ClipboardIcon className="size-4 shrink-0" aria-hidden />
-                      <span>คัดลอกเลข</span>
-                      <span className="sr-only">PromptPay</span>
+                      <span>{messages.copy4}</span>
+                      <span className="sr-only">{messages.promptPay}</span>
                     </Button>
                     <Button
                       type="button"
                       variant="outline"
                       size="lg"
                       className="w-full min-w-0 gap-1.5 px-2 text-caption"
-                      onClick={() => copyValue(amount, "จำนวนเงิน")}
+                      onClick={() => copyValue(amount, messages.amount)}
                     >
                       <ClipboardIcon className="size-4 shrink-0" aria-hidden />
-                      <span>คัดลอกยอด</span>
-                      <span className="sr-only">จำนวนเงินโอน</span>
+                      <span>{messages.copy5}</span>
+                      <span className="sr-only">{messages.copy6}</span>
                     </Button>
                     {qrDataUrl && (
                       <a
@@ -111,8 +111,8 @@ export function PromptPayActions({
                         className={buttonVariants({ variant: "outline", size: "lg", className: "w-full min-w-0 gap-1.5 px-2 text-caption" })}
                       >
                         <DownloadIcon className="size-4 shrink-0" aria-hidden />
-                        <span>บันทึก QR</span>
-                        <span className="sr-only">PromptPay</span>
+                        <span>{messages.save}</span>
+                        <span className="sr-only">{messages.promptPay}</span>
                       </a>
                     )}
                   </div>
@@ -125,13 +125,10 @@ export function PromptPayActions({
             onClick={() => setTransferDetailsOpen(false)}
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-border px-4 text-body-sm font-medium text-foreground outline-none transition-colors hover:bg-secondary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring"
           >
-            <ArrowDownIcon className="size-4" aria-hidden />
-            โอนแล้ว ไปแนบสลิป
-          </a>
+            <ArrowDownIcon className="size-4" aria-hidden />{messages.copy7}</a>
         </>
       ) : (
-        <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => setTransferDetailsOpen(true)}>
-          แสดง{qrDataUrl ? " QR และวิธีโอน" : "ข้อมูลการโอน"}
+        <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => setTransferDetailsOpen(true)}>{messages.copy8}{qrDataUrl ? messages.text2 : messages.ariaLabel}
         </Button>
       )}
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">

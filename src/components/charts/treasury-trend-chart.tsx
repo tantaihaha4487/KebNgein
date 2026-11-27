@@ -1,5 +1,8 @@
 "use client";
 
+import { chartsTreasuryTrendChartMessages as messages } from "@/i18n/messages/th/admin/charts";
+
+
 import {
   Area,
   AreaChart,
@@ -23,9 +26,9 @@ import { ChartDataTable, ChartFigure } from "./chart-a11y";
 import { formatBahtTick, formatThaiMonth, useChartAnimation } from "./chart-utils";
 
 const chartConfig = {
-  balance: { label: "ยอดคงเหลือ", color: "var(--chart-1)" },
-  income: { label: "รายรับใหม่", color: "var(--success)" },
-  expense: { label: "รายจ่าย", color: "var(--destructive)" },
+  balance: { label: messages.label, color: "var(--chart-1)" },
+  income: { label: messages.label2, color: "var(--success)" },
+  expense: { label: messages.label3, color: "var(--destructive)" },
 };
 
 export function TreasuryTrendChart({ points, showDescription = true }: { points: TreasuryMonthPoint[]; showDescription?: boolean }) {
@@ -41,33 +44,29 @@ export function TreasuryTrendChart({ points, showDescription = true }: { points:
   return (
     <Card className="h-full min-w-0">
       <CardHeader>
-        <CardTitle>แนวโน้มเงินกองกลาง</CardTitle>
-        {showDescription && <CardDescription>ยอดคงเหลือรวมยอดยกมา พร้อมรายรับใหม่และรายจ่ายรายเดือน</CardDescription>}
+        <CardTitle>{messages.copy}</CardTitle>
+        {showDescription && <CardDescription>{messages.copy2}</CardDescription>}
       </CardHeader>
       <CardContent className="grid gap-4">
         <Tabs defaultValue="balance">
           <TabsList variant="line" className="h-auto w-full">
-            <TabsTrigger value="balance" className="min-h-11 text-caption sm:text-body-sm">
-              ยอดคงเหลือ
-            </TabsTrigger>
-            <TabsTrigger value="flows" className="min-h-11 text-caption sm:text-body-sm">
-              รายรับใหม่-รายจ่าย
-            </TabsTrigger>
+            <TabsTrigger value="balance" className="min-h-11 text-caption sm:text-body-sm">{messages.label}</TabsTrigger>
+            <TabsTrigger value="flows" className="min-h-11 text-caption sm:text-body-sm">{messages.copy3}</TabsTrigger>
           </TabsList>
           <TabsContent value="balance" className="mt-3">
             {points.length === 0 ? (
               <EmptyState
                 icon={TrendingUpIcon}
-                title="ยังไม่มีข้อมูลรายเดือน"
-                description={showDescription ? "เมื่อมียอดเงินกองกลาง ระบบจะแสดงแนวโน้มที่นี่" : undefined}
+                title={messages.title}
+                description={showDescription ? messages.description : undefined}
                 className="py-8"
               />
             ) : (
               <ChartFigure
                 label={
-                  "ยอดคงเหลือ " +
+                  messages.label4 +
                   points.length +
-                  " เดือน ยอดล่าสุด " +
+                  messages.label5 +
                   formatBahtWithUnit(lastPoint?.balanceSatang ?? 0)
                 }
               >
@@ -94,7 +93,7 @@ export function TreasuryTrendChart({ points, showDescription = true }: { points:
                         <ChartTooltipContent
                           formatter={(value) => (
                             <span className="flex items-center justify-between gap-4">
-                              <span className="text-muted-foreground">ยอดคงเหลือ</span>
+                              <span className="text-muted-foreground">{messages.label}</span>
                               <span className="font-money font-medium text-foreground">
                                 {formatBahtWithUnit(Number(value))}
                               </span>
@@ -125,12 +124,12 @@ export function TreasuryTrendChart({ points, showDescription = true }: { points:
             {points.length === 0 ? (
               <EmptyState
                 icon={BarChart3Icon}
-                title="ยังไม่มีข้อมูลรายเดือน"
-                description={showDescription ? "เมื่อมีรายรับหรือรายจ่าย ระบบจะแสดงรายการที่นี่" : undefined}
+                title={messages.title}
+                description={showDescription ? messages.description2 : undefined}
                 className="py-8"
               />
             ) : (
-              <ChartFigure label={"รายรับใหม่และรายจ่าย " + points.length + " เดือน"}>
+              <ChartFigure label={messages.label6 + points.length + messages.label7}>
                 <ChartContainer config={chartConfig} className="h-64 w-full aspect-auto">
                   <BarChart data={points} margin={{ left: 8, right: 12, top: 8, bottom: 0 }}>
                     <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -190,8 +189,8 @@ export function TreasuryTrendChart({ points, showDescription = true }: { points:
           </TabsContent>
         </Tabs>
         <ChartDataTable
-          caption="ยอดเงินกองกลางแยกตามเดือน (ยอดคงเหลือรวมยอดยกมา; รายรับใหม่)"
-          headers={["เดือน", "ยอดคงเหลือ", "รายรับใหม่", "รายจ่าย"]}
+          caption={messages.caption}
+          headers={[messages.headers, messages.label, messages.label2, messages.label3]}
           rows={tableRows}
         />
       </CardContent>

@@ -1,5 +1,8 @@
 "use client";
 
+import { chartsIncomeSourceDonutMessages as messages } from "@/i18n/messages/th/admin/charts";
+
+
 import { Pie, PieChart, Tooltip } from "recharts";
 import { CircleDollarSignIcon } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,15 +15,15 @@ import { ChartDataTable, ChartFigure } from "./chart-a11y";
 import { useChartAnimation } from "./chart-utils";
 
 const sourceConfig = {
-  opening: { label: "ยอดยกมา", color: "var(--chart-1)" },
-  collected: { label: "เงินที่รับจากสมาชิก", color: "var(--chart-2)" },
-  manual: { label: "รายรับที่บันทึกเอง", color: "var(--chart-3)" },
+  opening: { label: messages.label, color: "var(--chart-1)" },
+  collected: { label: messages.label2, color: "var(--chart-2)" },
+  manual: { label: messages.label3, color: "var(--chart-3)" },
 };
 
 const sources = [
-  { key: "opening", label: "ยอดยกมา", color: "var(--chart-1)" },
-  { key: "collected", label: "เงินที่รับจากสมาชิก", color: "var(--chart-2)" },
-  { key: "manual", label: "รายรับที่บันทึกเอง", color: "var(--chart-3)" },
+  { key: "opening", label: messages.label, color: "var(--chart-1)" },
+  { key: "collected", label: messages.label2, color: "var(--chart-2)" },
+  { key: "manual", label: messages.label3, color: "var(--chart-3)" },
 ] as const;
 
 export function IncomeSourceDonut({ breakdown, showDescription = true }: { breakdown: IncomeSourceBreakdown; showDescription?: boolean }) {
@@ -43,16 +46,16 @@ export function IncomeSourceDonut({ breakdown, showDescription = true }: { break
   return (
     <Card className="h-full min-w-0">
       <CardHeader>
-        <CardTitle>ยอดยกมาและรายรับใหม่</CardTitle>
-        {showDescription && <CardDescription>แยกยอดยกมา รายรับจากสมาชิก และรายรับที่บันทึกเอง</CardDescription>}
+        <CardTitle>{messages.copy}</CardTitle>
+        {showDescription && <CardDescription>{messages.copy2}</CardDescription>}
       </CardHeader>
       <CardContent className="@container grid gap-4">
         <ChartFigure
           label={
-            "ยอดยกมาและรายรับใหม่ รวมยอดในวงแหวน " +
+            messages.label4 +
             formatBahtWithUnit(plottedTotal) +
             (hasNegativeOpening
-              ? " และมียอดยกมาติดลบ " + formatBahtWithUnit(breakdown.openingBalanceSatang)
+              ? messages.label5 + formatBahtWithUnit(breakdown.openingBalanceSatang)
               : "")
           }
         >
@@ -94,7 +97,7 @@ export function IncomeSourceDonut({ breakdown, showDescription = true }: { break
                   </PieChart>
                 </ChartContainer>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-caption text-subtle-foreground">ยอดในวงแหวน</span>
+                  <span className="text-caption text-subtle-foreground">{messages.copy3}</span>
                   <MoneyAmount satang={plottedTotal} className="text-body-sm font-medium" />
                 </div>
               </div>
@@ -120,25 +123,23 @@ export function IncomeSourceDonut({ breakdown, showDescription = true }: { break
           ) : (
             <EmptyState
               icon={CircleDollarSignIcon}
-              title="ยังไม่มีรายรับให้แสดง"
-              description={showDescription ? "เมื่อมียอดรายรับ ระบบจะแสดงสัดส่วนที่มาที่นี่" : undefined}
+              title={messages.title}
+              description={showDescription ? messages.description : undefined}
               className="py-8"
             />
           )}
         </ChartFigure>
         {hasNegativeOpening && (
-          <p className="rounded-md bg-destructive/[0.08] px-3 py-2 text-body-sm text-destructive-hover">
-            ยอดยกมาติดลบ {formatBahtWithUnit(breakdown.openingBalanceSatang)} จึงไม่นับเป็นชิ้นในวงแหวน
-          </p>
+          <p className="rounded-md bg-destructive/[0.08] px-3 py-2 text-body-sm text-destructive-hover">{messages.copy4}{formatBahtWithUnit(breakdown.openingBalanceSatang)}{messages.copy5}</p>
         )}
         <ChartDataTable
-          caption="ยอดยกมาและรายรับใหม่ แยกตามที่มา"
-          headers={["ที่มา", "จำนวนเงิน"]}
+          caption={messages.caption}
+          headers={[messages.headers, messages.amount]}
           rows={[
-            ["ยอดยกมา", formatBahtWithUnit(breakdown.openingBalanceSatang)],
-            ["เงินที่รับจากสมาชิก", formatBahtWithUnit(breakdown.collectedSatang)],
-            ["รายรับที่บันทึกเอง", formatBahtWithUnit(breakdown.manualIncomeSatang)],
-            ["รวมในวงแหวน", formatBahtWithUnit(plottedTotal)],
+            [messages.label, formatBahtWithUnit(breakdown.openingBalanceSatang)],
+            [messages.label2, formatBahtWithUnit(breakdown.collectedSatang)],
+            [messages.label3, formatBahtWithUnit(breakdown.manualIncomeSatang)],
+            [messages.rows, formatBahtWithUnit(plottedTotal)],
           ]}
         />
       </CardContent>

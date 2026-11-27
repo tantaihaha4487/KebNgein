@@ -1,3 +1,5 @@
+import { adminAdminSystemCohortsPageMessages as messages } from "@/i18n/messages/th/admin/app";
+
 import { requireSuperAdminPage } from "@/lib/auth/page-session";
 import { CohortManager, type CohortAdminRow } from "@/components/system/cohort-manager";
 import { dbConnect } from "@/lib/db/connect";
@@ -21,7 +23,7 @@ export default async function SystemCohortsPage() {
     return { id: String(cohort._id), cohortCode: cohort.cohortCode, nickname: cohort.nickname ?? null, status: cohort.status, members, groupAdmins };
   }));
   return <AdminPage>
-    <AdminPageHeader scope={{ kind: "system" }} title="จัดการรุ่น" />
+    <AdminPageHeader scope={{ kind: "system" }} title={messages.title} />
     <CohortManager cohorts={rows} academicYear={settings.currentAcademicYear} />
   </AdminPage>;
 }

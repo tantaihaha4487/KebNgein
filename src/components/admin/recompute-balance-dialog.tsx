@@ -1,3 +1,5 @@
+import { adminRecomputeBalanceDialogMessages as messages } from "@/i18n/messages/th/admin/admin";
+
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,24 +24,19 @@ export function RecomputeBalanceDialog({
 }) {
   return (
     <AlertDialog>
-      <AlertDialogTrigger render={<Button size="sm" variant="outline" />}>
-        คำนวณยอดใหม่
-      </AlertDialogTrigger>
+      <AlertDialogTrigger render={<Button size="sm" variant="outline" />}>{messages.copy}</AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>คำนวณยอดของ {userName} ใหม่?</AlertDialogTitle>
-          <AlertDialogDescription>
-            ระบบจะรวมประวัติยอดคงเหลือทั้งหมด แล้วแทนที่ยอดแคชปัจจุบัน
-            ใช้เมื่อแดชบอร์ดแจ้งว่ายอดไม่ตรงกันเท่านั้น
-          </AlertDialogDescription>
+          <AlertDialogTitle>{messages.copy2}{userName}{messages.copy3}</AlertDialogTitle>
+          <AlertDialogDescription>{messages.copy4}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
+          <AlertDialogCancel>{messages.cancel}</AlertDialogCancel>
           <form
             action={`/api/admin/${cohortCode}/members/${userId}/recompute-balance`}
             method="POST"
           >
-            <AlertDialogAction type="submit">ยืนยันคำนวณใหม่</AlertDialogAction>
+            <AlertDialogAction type="submit">{messages.confirm}</AlertDialogAction>
           </form>
         </AlertDialogFooter>
       </AlertDialogContent>

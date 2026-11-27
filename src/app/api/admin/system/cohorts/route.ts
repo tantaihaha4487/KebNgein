@@ -1,3 +1,5 @@
+import { apiAdminSystemCohortsRouteMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+
 import { NextResponse } from "next/server";
 import { createCohort } from "@/lib/cohorts/manage";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
@@ -13,7 +15,7 @@ export async function POST(request: Request) {
   if (!bodyRead.ok) return bodyRead.response;
   const body = bodyRead.value as { cohortCode?: unknown; nickname?: unknown };
   if (typeof body.cohortCode !== "string" || (body.nickname !== undefined && body.nickname !== null && typeof body.nickname !== "string")) {
-    return NextResponse.json({ error: "ข้อมูลรุ่นไม่ถูกต้อง" }, { status: 400 });
+    return NextResponse.json({ error: messages.error }, { status: 400 });
   }
   try {
     const cohort = await createCohort({ cohortCode: body.cohortCode.trim(), nickname: body.nickname as string | null | undefined }, {

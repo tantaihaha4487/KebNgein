@@ -1,3 +1,5 @@
+import { adminAdminCohortCollectionsNewPageMessages as messages } from "@/i18n/messages/th/admin/app";
+
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import { RepeatIcon, ZapIcon } from "lucide-react";
 
@@ -46,8 +48,8 @@ export default async function NewCollectionPage({
     <AdminPage width="form">
       <AdminPageHeader
         scope={scope}
-        crumbs={user.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
-        title="สร้างรายการเก็บเงิน"
+        crumbs={user.isSuperAdmin ? [{ href: "/admin", label: messages.label }] : undefined}
+        title={messages.createTitle}
       />
 
       {cohort.status === "active" && (
@@ -62,16 +64,12 @@ export default async function NewCollectionPage({
                 value="urgent"
                 className="min-h-11 gap-2 rounded-none text-body data-active:bg-transparent data-active:text-foreground"
               >
-                <ZapIcon className="size-5" aria-hidden />
-                เรียกเงินด่วน
-              </TabsTrigger>
+                <ZapIcon className="size-5" aria-hidden />{messages.copy}</TabsTrigger>
               <TabsTrigger
                 value="recurring"
                 className="min-h-11 gap-2 rounded-none text-body data-active:bg-transparent data-active:text-foreground"
               >
-                <RepeatIcon className="size-5" aria-hidden />
-                รอบเก็บเงินประจำ
-              </TabsTrigger>
+                <RepeatIcon className="size-5" aria-hidden />{messages.pending}</TabsTrigger>
             </TabsList>
             <TabsContent value="urgent">
               <UrgentCollectionForm

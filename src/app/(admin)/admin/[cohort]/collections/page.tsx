@@ -1,3 +1,6 @@
+import { adminAdminCohortCollectionsPageMessages as messages } from "@/i18n/messages/th/admin/app";
+import { formatMessage } from "@/i18n/format-message";
+
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -24,8 +27,8 @@ import { CheckCircle2Icon, PauseCircleIcon, TriangleAlertIcon } from "lucide-rea
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 const TYPE_LABELS: Record<CollectionType, string> = {
-  recurring: "รอบประจำ",
-  urgent: "ด่วน",
+  recurring: messages.recurring,
+  urgent: messages.urgent,
 };
 
 /** Recurring cycles and the collections they generate stay together, with active collection work first. */
@@ -59,10 +62,10 @@ export default async function AdminCollectionsPage({
     <AdminPage>
       <AdminPageHeader
         scope={scope}
-        crumbs={user.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
-        title="รายการเก็บเงิน"
+        crumbs={user.isSuperAdmin ? [{ href: "/admin", label: messages.label }] : undefined}
+        title={messages.collection}
         actions={cohort.status === "active" ? (
-          <Link href={`${cohortPath}/collections/new`} className={cn(buttonVariants())}>สร้างรายการเก็บเงิน</Link>
+          <Link href={`${cohortPath}/collections/new`} className={cn(buttonVariants())}>{messages.actions}</Link>
         ) : undefined}
       />
 
@@ -71,41 +74,37 @@ export default async function AdminCollectionsPage({
           <Alert role="alert" className="border-warning/40 bg-warning/[0.08]">
             <TriangleAlertIcon className="text-warning-foreground" aria-hidden />
             <div className="flex min-w-0 flex-col gap-1">
-              <AlertTitle className="text-warning-foreground">สร้างรายการได้บางส่วน</AlertTitle>
-              <AlertDescription>
-                ตรวจสอบ {evaluated} รอบที่ครบกำหนด สร้างรายการเก็บเงินใหม่ {ran} รายการ
-                <span className="mt-1 block text-warning-foreground">ยังสร้างไม่ครบ {incomplete} รอบ ระบบจะทำต่อในการรันครั้งถัดไป</span>
+              <AlertTitle className="text-warning-foreground">{messages.create}</AlertTitle>
+              <AlertDescription>{messages.copy}{evaluated}{messages.pending}{ran}{messages.entry}<span className="mt-1 block text-warning-foreground">{messages.copy2}{incomplete}{messages.pending2}</span>
               </AlertDescription>
             </div>
           </Alert>
         ) : (
           <Alert role="status" className="border-success/30 bg-success/[0.08]">
             <CheckCircle2Icon className="text-success-foreground" aria-hidden />
-            <AlertDescription className="text-success-foreground">
-              ตรวจสอบ {evaluated} รอบที่ครบกำหนด สร้างรายการเก็บเงินใหม่ {ran} รายการ
-            </AlertDescription>
+            <AlertDescription className="text-success-foreground">{messages.copy}{evaluated}{messages.pending}{ran}{messages.entry}</AlertDescription>
           </Alert>
         )
       )}
 
       <DataPanel
-        title="รายการทั้งหมด"
+        title={messages.title}
         count={collections.length}
       >
         {collections.length === 0 ? (
-          <EmptyState icon={PauseCircleIcon} title="ยังไม่มีรายการเก็บเงิน" />
+          <EmptyState icon={PauseCircleIcon} title={messages.title2} />
         ) : (
           <>
             <div className="hidden @4xl/page:block">
-              <AdminDataTable label="ตารางรายการเก็บเงิน">
+              <AdminDataTable label={messages.label2}>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>หัวข้อ</TableHead>
-                    <TableHead>ประเภท</TableHead>
-                    <TableHead className="text-right">จำนวนเงิน/คน</TableHead>
-                    <TableHead className="text-right">สมาชิก</TableHead>
-                    <TableHead>ครบกำหนด</TableHead>
-                    <TableHead>สถานะ</TableHead>
+                    <TableHead>{messages.copy3}</TableHead>
+                    <TableHead>{messages.copy4}</TableHead>
+                    <TableHead className="text-right">{messages.copy5}</TableHead>
+                    <TableHead className="text-right">{messages.members}</TableHead>
+                    <TableHead>{messages.copy6}</TableHead>
+                    <TableHead>{messages.status}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -116,7 +115,7 @@ export default async function AdminCollectionsPage({
                           <Link href={`${cohortPath}/collections/${collection._id}`} className="font-medium text-foreground underline-offset-4 hover:underline">
                             {collection.title}
                           </Link>
-                          {collection.batchId && <Badge variant="outline">ข้ามรุ่น</Badge>}
+                          {collection.batchId && <Badge variant="outline">{messages.copy7}</Badge>}
                         </div>
                       </TableCell>
                       <TableCell>{TYPE_LABELS[collection.type as CollectionType]}</TableCell>
@@ -124,7 +123,7 @@ export default async function AdminCollectionsPage({
                       <TableCell className="text-right">
                         <span className="inline-flex items-baseline justify-end">
                           <span className="font-money">{collection.memberSnapshot.length.toLocaleString("th-TH")}</span>
-                          {" "}<span className="text-body-sm">คน</span>
+                          {" "}<span className="text-body-sm">{messages.copy8}</span>
                         </span>
                       </TableCell>
                       <TableCell>{formatDateTime(collection.dueDate)}</TableCell>
@@ -139,8 +138,8 @@ export default async function AdminCollectionsPage({
                 <RowCard
                   key={String(collection._id)}
                   href={`${cohortPath}/collections/${collection._id}`}
-                  title={<span className="inline-flex flex-wrap items-center gap-2">{collection.title}{collection.batchId && <Badge variant="outline">ข้ามรุ่น</Badge>}</span>}
-                  subtitle={`${TYPE_LABELS[collection.type as CollectionType]} · ครบกำหนด ${formatDateTime(collection.dueDate)} · ${collection.memberSnapshot.length} คน`}
+                  title={<span className="inline-flex flex-wrap items-center gap-2">{collection.title}{collection.batchId && <Badge variant="outline">{messages.copy7}</Badge>}</span>}
+                  subtitle={formatMessage(messages.subtitle, { value: `${TYPE_LABELS[collection.type as CollectionType]}`, dueDate: `${formatDateTime(collection.dueDate)}`, length: `${collection.memberSnapshot.length}` })}
                   status={<CollectionStatusBadge status={collection.status as CollectionStatus} />}
                   amount={<MoneyAmount satang={collection.amountPerMemberSatang} />}
                 />
@@ -152,30 +151,30 @@ export default async function AdminCollectionsPage({
 
       <DataPanel
         id="billing-cycles"
-        title="รอบเก็บเงินทั้งหมด"
+        title={messages.pendingTitle}
         count={cycles.length}
-        description="สร้างรายการให้เองเมื่อถึงรอบ"
+        description={messages.createDescription}
         actions={cohort.status === "active" ? (
           <form action={`/api/admin/${cohortCode}/billing-cycles/run-due`} method="POST">
-            <Button type="submit" variant="outline">รันรอบที่ครบกำหนดตอนนี้</Button>
+            <Button type="submit" variant="outline">{messages.actions2}</Button>
           </form>
         ) : undefined}
       >
         {cycles.length === 0 ? (
-          <EmptyState icon={PauseCircleIcon} title="ยังไม่มีรอบเก็บเงินประจำ" description="สร้างรอบได้จากหน้าสร้างรายการเก็บเงิน" />
+          <EmptyState icon={PauseCircleIcon} title={messages.title3} description={messages.createDescription2} />
         ) : (
           <>
             <div className="hidden @4xl/page:block">
-              <AdminDataTable label="ตารางรอบเก็บเงินประจำ">
+              <AdminDataTable label={messages.label3}>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>ชื่อรอบ</TableHead>
-                    <TableHead className="text-right">จำนวนเงิน/คน</TableHead>
-                    <TableHead className="text-right">ทุก (วัน)</TableHead>
-                    <TableHead>รอบถัดไป</TableHead>
-                    <TableHead>รันล่าสุด</TableHead>
-                    <TableHead>สถานะ</TableHead>
-                    <TableHead className="text-right">การดำเนินการ</TableHead>
+                    <TableHead>{messages.copy9}</TableHead>
+                    <TableHead className="text-right">{messages.copy5}</TableHead>
+                    <TableHead className="text-right">{messages.copy10}</TableHead>
+                    <TableHead>{messages.pending3}</TableHead>
+                    <TableHead>{messages.copy11}</TableHead>
+                    <TableHead>{messages.status}</TableHead>
+                    <TableHead className="text-right">{messages.copy12}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -192,7 +191,7 @@ export default async function AdminCollectionsPage({
                       <TableCell>
                         <Badge variant={cycle.active ? "default" : "secondary"}>
                           {cycle.active ? <CheckCircle2Icon aria-hidden /> : <PauseCircleIcon aria-hidden />}
-                          {cycle.active ? "ใช้งานอยู่" : "หยุดชั่วคราว"}
+                          {cycle.active ? messages.text : messages.text2}
                         </Badge>
                       </TableCell>
                       <TableCell>
@@ -227,11 +226,11 @@ export default async function AdminCollectionsPage({
                 <RowCard
                   key={String(cycle._id)}
                   title={cycle.name}
-                  subtitle={`${cycle.intervalDays} วัน · รอบถัดไป ${formatDateTime(cycle.nextRunAt)}${cycle.lastRunAt ? ` · รันล่าสุด ${formatDateTime(cycle.lastRunAt)}` : ""}`}
+                  subtitle={formatMessage(messages.subtitle3, { intervalDays: `${cycle.intervalDays}`, nextRunAt: `${formatDateTime(cycle.nextRunAt)}`, value3: `${cycle.lastRunAt ? formatMessage(messages.subtitle2, { lastRunAt: `${formatDateTime(cycle.lastRunAt)}` }) : ""}` })}
                   status={(
                     <Badge variant={cycle.active ? "default" : "secondary"}>
                       {cycle.active ? <CheckCircle2Icon aria-hidden /> : <PauseCircleIcon aria-hidden />}
-                      {cycle.active ? "ใช้งานอยู่" : "หยุดชั่วคราว"}
+                      {cycle.active ? messages.text : messages.text2}
                     </Badge>
                   )}
                   amount={<MoneyAmount satang={cycle.amountSatang} />}

@@ -1,3 +1,6 @@
+import { adminShellAdminShellMessages as messages } from "@/i18n/messages/th/admin/admin-shell";
+import { productMessages } from "@/i18n/messages/th/common/product";
+
 import Link from "next/link";
 import type { Session } from "next-auth";
 import { LogOutIcon } from "lucide-react";
@@ -28,7 +31,7 @@ export function AdminShell({
   pendingUsers: number;
   signOutAction: () => Promise<void>;
 }) {
-  const displayName = user.name ?? user.email ?? "ผู้ดูแลระบบ";
+  const displayName = user.name ?? user.email ?? messages.displayName;
 
   return (
     <div data-admin-shell className="flex min-h-dvh flex-col bg-background">
@@ -36,22 +39,18 @@ export function AdminShell({
         <a
           href="#main-content"
           className="sr-only z-50 rounded-md bg-primary px-4 py-3 text-body-sm text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-3"
-        >
-          ไปยังเนื้อหา
-        </a>
+        >{messages.copy}</a>
         <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-3 px-4 sm:px-6 lg:px-8">
           <Link
             href="/admin"
             className="flex min-h-11 shrink-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring"
           >
-            <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-md bg-primary font-heading text-base font-bold text-primary-foreground">
-              ฿
-            </span>
+            <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-md bg-primary font-heading text-base font-bold text-primary-foreground">{messages.copy2}</span>
             <span className="hidden leading-tight sm:block">
-              <span className="block font-heading text-h4 text-foreground">KebNgein</span>
-              <span className="block text-caption text-subtle-foreground">{isSuperAdmin ? "ผู้ดูแลระบบ" : "แอดมินรุ่น"}</span>
+              <span className="block font-heading text-h4 text-foreground">{productMessages.shortName}</span>
+              <span className="block text-caption text-subtle-foreground">{isSuperAdmin ? messages.displayName : messages.text}</span>
             </span>
-            <span className="sr-only sm:hidden">KebNgein</span>
+            <span className="sr-only sm:hidden">{productMessages.shortName}</span>
           </Link>
           <span aria-hidden="true" className="hidden h-6 w-px bg-border sm:block" />
           {isSuperAdmin ? (
@@ -77,8 +76,8 @@ export function AdminShell({
             <form action={signOutAction}>
               <Button type="submit" variant="ghost" size="sm" className="size-11 px-0 sm:size-auto sm:min-h-11 sm:px-3">
                 <LogOutIcon aria-hidden />
-                <span className="hidden sm:inline">ออกจากระบบ</span>
-                <span className="sr-only sm:hidden">ออกจากระบบ</span>
+                <span className="hidden sm:inline">{messages.signOut}</span>
+                <span className="sr-only sm:hidden">{messages.signOut}</span>
               </Button>
             </form>
           </div>

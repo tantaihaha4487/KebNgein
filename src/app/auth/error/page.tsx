@@ -1,3 +1,5 @@
+import { authErrorPageMessages as messages } from "@/i18n/messages/th/auth/app";
+
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,13 +13,13 @@ import { SAFE_ERROR_MESSAGES_TH } from "@/lib/constants";
 // server-side failure it wrapped), so it gets a generic message instead.
 const ERROR_MESSAGES: Record<string, string> = {
   InvalidDomain: SAFE_ERROR_MESSAGES_TH.invalidDomain,
-  EmailNotVerified: "อีเมล Google ของคุณยังไม่ได้ยืนยัน กรุณายืนยันอีเมลกับ Google ก่อน",
-  AccessDenied: "ไม่สามารถเข้าสู่ระบบได้ กรุณาลองใหม่อีกครั้ง หรือติดต่อผู้ดูแลระบบ",
-  ServerError: "ระบบเข้าสู่ระบบขัดข้องชั่วคราว กรุณาลองใหม่ภายหลัง",
-  AccountEmailConflict: "อีเมลนี้ถูกใช้กับบัญชีอื่นในระบบแล้ว กรุณาติดต่อผู้ดูแลระบบ",
-  Configuration: "ระบบเข้าสู่ระบบขัดข้องชั่วคราว กรุณาลองใหม่ภายหลัง",
-  Verification: "ลิงก์ยืนยันตัวตนหมดอายุหรือไม่ถูกต้อง กรุณาลองเข้าสู่ระบบใหม่",
-  Default: "เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
+  EmailNotVerified: messages.emailNotVerified,
+  AccessDenied: messages.accessDenied,
+  ServerError: messages.serverError,
+  AccountEmailConflict: messages.accountEmailConflict,
+  Configuration: messages.serverError,
+  Verification: messages.verification,
+  Default: messages.signIn,
 };
 
 export default async function AuthErrorPage({
@@ -40,13 +42,11 @@ export default async function AuthErrorPage({
             <AlertCircleIcon className="size-6" />
           </span>
 
-          <CardTitle as="h1">เข้าสู่ระบบไม่สำเร็จ</CardTitle>
+          <CardTitle as="h1">{messages.signIn2}</CardTitle>
           <CardDescription>{message}</CardDescription>
         </CardHeader>
         <CardContent>
-          <Link href="/" className={cn(buttonVariants(), "w-full")}>
-            กลับไปหน้าเข้าสู่ระบบ
-          </Link>
+          <Link href="/" className={cn(buttonVariants(), "w-full")}>{messages.copy}</Link>
         </CardContent>
       </Card>
       </FadeIn>

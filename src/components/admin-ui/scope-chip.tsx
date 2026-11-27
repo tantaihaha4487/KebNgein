@@ -1,3 +1,5 @@
+import { adminUiScopeChipMessages as messages } from "@/i18n/messages/th/admin/admin-ui";
+
 import { Layers3Icon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { CohortMonogram } from "@/components/admin-ui/cohort-monogram";
@@ -9,7 +11,7 @@ export function ScopeChip({ scope, className }: { scope: AdminScope; className?:
   return (
     <Badge
       variant="outline"
-      aria-label={scope.kind === "cohort" ? scope.label : "ทุกรุ่น"}
+      aria-label={scope.kind === "cohort" ? scope.label : messages.ariaLabel}
       className={cn("min-h-8 gap-2 rounded-md px-2.5 text-body-sm", className)}
     >
       {scope.kind === "system" ? (
@@ -20,7 +22,7 @@ export function ScopeChip({ scope, className }: { scope: AdminScope; className?:
         <CohortMonogram code={scope.cohortCode} status={scope.status} size="sm" />
       )}
       <span className="min-w-0 truncate">
-        {scope.kind === "system" ? "ทุกรุ่น" : cohortNameWithoutCode(scope.cohortCode, scope.label)}
+        {scope.kind === "system" ? messages.ariaLabel : cohortNameWithoutCode(scope.cohortCode, scope.label)}
       </span>
     </Badge>
   );

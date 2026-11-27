@@ -1,3 +1,5 @@
+import { adminLinkStudentRecordDialogMessages as messages } from "@/i18n/messages/th/admin/admin";
+
 import {
   Dialog,
   DialogContent,
@@ -48,13 +50,11 @@ export function LinkStudentRecordDialog({
 
   return (
     <Dialog>
-      <DialogTrigger render={<Button size="sm" variant="outline" />}>เชื่อมรหัสนักศึกษา</DialogTrigger>
+      <DialogTrigger render={<Button size="sm" variant="outline" />}>{messages.copy}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>เชื่อมรหัสนักศึกษาให้ {userName}</DialogTitle>
-          <DialogDescription>
-            สมาชิกที่ยังไม่เชื่อมรหัสจะไม่ถูกเก็บเงิน แม้เปิดตั้งค่าให้รวมแอดมินแล้ว เมื่อเชื่อมแล้วจะเข้ารายการเก็บเงินที่สร้างหลังจากนี้
-          </DialogDescription>
+          <DialogTitle>{messages.copy2}{userName}</DialogTitle>
+          <DialogDescription>{messages.copy3}</DialogDescription>
         </DialogHeader>
 
         {hasRecords ? (
@@ -64,7 +64,7 @@ export function LinkStudentRecordDialog({
             className="flex flex-col gap-4"
           >
             <div className="flex flex-col gap-2">
-              <Label htmlFor={`studentRecordId-${userId}`}>เลือกรหัสนักศึกษาที่ยังว่าง</Label>
+              <Label htmlFor={`studentRecordId-${userId}`}>{messages.select}</Label>
               <select
                 id={`studentRecordId-${userId}`}
                 name="studentRecordId"
@@ -74,21 +74,17 @@ export function LinkStudentRecordDialog({
                 {orderedRecords.map((record) => (
                   <option key={record.id} value={record.id}>
                     {record.studentId} — {record.fullName}
-                    {record.id === emailMatch?.id ? " (ตรงกับอีเมลในรายชื่อ)" : ""}
+                    {record.id === emailMatch?.id ? messages.text : ""}
                   </option>
                 ))}
               </select>
             </div>
             <DialogFooter>
-              <Button type="submit" className="w-full">
-                ยืนยันการเชื่อม
-              </Button>
+              <Button type="submit" className="w-full">{messages.confirm}</Button>
             </DialogFooter>
           </form>
         ) : (
-          <p className="text-sm text-muted-foreground">
-            ยังไม่มีรหัสนักศึกษาที่ว่างอยู่ กรุณาเพิ่มรายชื่อนักศึกษาที่หน้า &ldquo;รายชื่อนักศึกษา&rdquo; ก่อน
-          </p>
+          <p className="text-sm text-muted-foreground">{messages.copy4}</p>
         )}
       </DialogContent>
     </Dialog>

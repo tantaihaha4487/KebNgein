@@ -1,3 +1,5 @@
+import { validationStudentIdMessages as messages } from "@/i18n/messages/th/errors/validation";
+
 import { STUDENT_ID_LENGTH } from "@/lib/constants";
 
 /**
@@ -16,7 +18,7 @@ export function isValidStudentId(raw: string): boolean {
 export function validateStudentId(raw: string): { valid: true; value: string } | { valid: false; error: string } {
   const value = normalizeStudentId(raw);
   if (!isValidStudentId(value)) {
-    return { valid: false, error: "รหัสนักศึกษาต้องเป็นตัวเลข 11 หลัก" };
+    return { valid: false, error: messages.error };
   }
   return { valid: true, value };
 }

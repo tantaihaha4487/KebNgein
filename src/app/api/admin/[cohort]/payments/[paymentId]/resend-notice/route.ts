@@ -1,3 +1,5 @@
+import { apiAdminCohortPaymentsPaymentIdResendNoticeRouteMessages as messages } from "@/i18n/messages/th/payments/api-admin";
+
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { AuthorizationError } from "@/lib/auth/session";
@@ -29,32 +31,32 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
 
   const { paymentId } = await params;
   if (!mongoose.isValidObjectId(paymentId)) {
-    return NextResponse.json({ error: "ไม่พบรายการชำระเงิน" }, { status: 404 });
+    return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
   }
 
   await dbConnect();
   const payment = await PaymentModel.findOne({ _id: paymentId, groupId }).lean();
-  if (!payment) return NextResponse.json({ error: "ไม่พบรายการชำระเงิน" }, { status: 404 });
+  if (!payment) return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
 
   const [collection, member] = await Promise.all([
     CollectionModel.findOne({ _id: payment.collectionId, groupId }).lean(),
     UserModel.findOne({ _id: payment.userId, groupId }, { name: 1, email: 1 }).lean(),
   ]);
   if (collection?.status === "cancelled") {
-    return NextResponse.json({ error: "รายการนี้ถูกยกเลิกแล้ว ไม่สามารถส่งอีเมลแจ้งเตือนได้" }, { status: 409 });
+    return NextResponse.json({ error: messages.error }, { status: 409 });
   }
   if (!collection || !member) {
-    return NextResponse.json({ error: "ไม่พบข้อมูลสมาชิกหรือรายการเก็บเงิน" }, { status: 404 });
+    return NextResponse.json({ error: messages.notFoundError2 }, { status: 404 });
   }
   if (!member.email) {
-    return NextResponse.json({ error: "สมาชิกไม่มีอีเมลสำหรับรับแจ้งเตือน" }, { status: 400 });
+    return NextResponse.json({ error: messages.error2 }, { status: 400 });
   }
 
   const lock = await acquireCollectionMutationLock({ collectionId: collection._id, groupId, mode: "payment" });
   if (!lock.ok) return NextResponse.json({ error: lock.error }, { status: lock.status });
   try {
     if (!await renewCollectionMutationLock({ collectionId: collection._id, groupId, token: lock.token })) {
-      return NextResponse.json({ error: "รายการนี้เพิ่งถูกยกเลิกหรืออัปเดต กรุณารีเฟรชหน้า" }, { status: 409 });
+      return NextResponse.json({ error: messages.error3 }, { status: 409 });
     }
 
   const snapshotMember = collection.memberSnapshot.find(

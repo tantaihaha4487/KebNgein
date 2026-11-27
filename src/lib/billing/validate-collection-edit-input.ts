@@ -1,3 +1,5 @@
+import { billingValidateCollectionEditInputMessages as messages } from "@/i18n/messages/th/payments/billing";
+
 import { bahtToSatang, isValidPositiveAmountBaht } from "@/lib/validation/amount";
 
 export type CollectionEditInput = {
@@ -21,9 +23,9 @@ export function validateCollectionEditInput(raw: {
   const dueDateText = typeof raw.dueDate === "string" ? raw.dueDate : "";
   const dueDate = new Date(dueDateText);
 
-  if (!title || title.length > 200) return { valid: false, error: "กรุณาระบุชื่อรายการไม่เกิน 200 ตัวอักษร" };
-  if (!isValidPositiveAmountBaht(amountBaht)) return { valid: false, error: "จำนวนเงินไม่ถูกต้อง" };
-  if (!dueDateText || Number.isNaN(dueDate.getTime())) return { valid: false, error: "วันครบกำหนดไม่ถูกต้อง" };
+  if (!title || title.length > 200) return { valid: false, error: messages.pleaseError };
+  if (!isValidPositiveAmountBaht(amountBaht)) return { valid: false, error: messages.error };
+  if (!dueDateText || Number.isNaN(dueDate.getTime())) return { valid: false, error: messages.error2 };
   return {
     valid: true,
     value: {

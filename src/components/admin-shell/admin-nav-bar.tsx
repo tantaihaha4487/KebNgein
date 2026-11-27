@@ -1,5 +1,8 @@
 "use client";
 
+import { adminShellAdminNavBarMessages as messages } from "@/i18n/messages/th/admin/admin-shell";
+
+
 import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
 import { m } from "motion/react";
@@ -79,13 +82,13 @@ export function AdminNavBar({
     0,
   );
   const mobilePendingCount = inCohortScope ? selectedCohortPendingCount : menuPendingCount;
-  const mobilePendingLabel = inCohortScope ? "สลิปรอตรวจสอบ" : "รายการรอดำเนินการ";
+  const mobilePendingLabel = inCohortScope ? messages.mobilePendingLabel : messages.mobilePendingLabel2;
   const reviewItem = inCohortScope
-    ? model.flatItems.find((item) => item.badgeLabel === "สลิปรอตรวจสอบ")
+    ? model.flatItems.find((item) => item.badgeLabel === messages.mobilePendingLabel)
     : null;
   const mobileGroups = reviewItem
     ? [
-        { label: "งานรอตรวจสอบ", items: [reviewItem] },
+        { label: messages.label, items: [reviewItem] },
         ...model.groups
           .map((group) => ({ ...group, items: group.items.filter((item) => item.href !== reviewItem.href) }))
           .filter((group) => group.items.length > 0),
@@ -119,7 +122,7 @@ export function AdminNavBar({
                   {Boolean(item.badge && item.badge > 0) && (
                     <>
                       <Badge variant="warning" className="px-2 font-money tabular-nums">{item.badge!.toLocaleString("th-TH")}</Badge>
-                      <span className="sr-only">{item.badgeLabel ?? "รายการรอดำเนินการ"}</span>
+                      <span className="sr-only">{item.badgeLabel ?? messages.mobilePendingLabel2}</span>
                     </>
                   )}
                   {isActive && (
@@ -144,7 +147,7 @@ export function AdminNavBar({
           >
             <span className="flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap">
               <MenuIcon aria-hidden />
-              <span data-mobile-nav-label className="min-w-0 flex-1 whitespace-nowrap text-left leading-tight">{activeItem?.label ?? "เลือกหน้า"}</span>
+              <span data-mobile-nav-label className="min-w-0 flex-1 whitespace-nowrap text-left leading-tight">{activeItem?.label ?? messages.select}</span>
               {mobilePendingCount > 0 && (
                 <>
                   <Badge
@@ -177,7 +180,7 @@ export function AdminNavBar({
                         className={cn(
                           "h-auto min-h-11 gap-2 px-3 py-2 text-body-sm",
                           isActive && "bg-secondary font-medium",
-                          item.badgeLabel === "สลิปรอตรวจสอบ" && "border border-warning/30 bg-warning/[0.08]",
+                          item.badgeLabel === messages.mobilePendingLabel && "border border-warning/30 bg-warning/[0.08]",
                         )}
                       >
                         <Icon aria-hidden className="size-4 shrink-0 text-subtle-foreground" />
@@ -185,7 +188,7 @@ export function AdminNavBar({
                         {Boolean(item.badge && item.badge > 0) && (
                           <>
                             <Badge variant="warning">{item.badge!.toLocaleString("th-TH")}</Badge>
-                            <span className="sr-only">{item.badgeLabel ?? "รายการรอดำเนินการ"}</span>
+                            <span className="sr-only">{item.badgeLabel ?? messages.mobilePendingLabel2}</span>
                           </>
                         )}
                         {isActive && <CheckIcon aria-hidden />}

@@ -1,11 +1,13 @@
+import { onboardingOnboardingStepsMessages as messages } from "@/i18n/messages/th/auth/onboarding";
+
 import { CheckIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 const STEPS = [
-  { id: 1, label: "ยินยอม PDPA" },
-  { id: 2, label: "รหัสนักศึกษา" },
-  { id: 3, label: "รอตรวจสอบ" },
+  { id: 1, label: messages.label },
+  { id: 2, label: messages.studentId },
+  { id: 3, label: messages.pendingReview },
 ] as const;
 
 /**
@@ -18,7 +20,7 @@ const STEPS = [
  */
 export function OnboardingSteps({ current }: { current: 1 | 2 | 3 }) {
   return (
-    <ol className="grid w-full grid-cols-3" aria-label="ขั้นตอนการลงทะเบียน">
+    <ol className="grid w-full grid-cols-3" aria-label={messages.ariaLabel}>
       {STEPS.map((step, index) => {
         const isDone = step.id < current;
         const isCurrent = step.id === current;
@@ -57,7 +59,7 @@ export function OnboardingSteps({ current }: { current: 1 | 2 | 3 }) {
               )}
             >
               {step.label}
-              {isCurrent && <span className="sr-only"> (ขั้นตอนปัจจุบัน)</span>}
+              {isCurrent && <span className="sr-only">{messages.copy}</span>}
             </span>
           </li>
         );

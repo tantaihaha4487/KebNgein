@@ -1,5 +1,8 @@
 "use client";
 
+import { memberApplyCreditFormMessages as messages } from "@/i18n/messages/th/member/member";
+
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, m } from "motion/react";
@@ -34,7 +37,7 @@ export function ApplyCreditForm({
       const res = await fetch(`/api/member/payments/${paymentId}/apply-credit`, { method: "POST" });
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) {
-        toast.error(data.error ?? "ใช้เครดิตไม่สำเร็จ");
+        toast.error(data.error ?? messages.errorToast);
         setConfirming(false);
         return;
       }
@@ -42,14 +45,14 @@ export function ApplyCreditForm({
       // money resolves visibly instead of the page silently rearranging.
       setSucceeded(true);
       toast.success(
-        fullyCovered ? "ใช้เครดิตครบแล้ว ไม่ต้องโอนเพิ่ม" : "ใช้เครดิตเรียบร้อย"
+        fullyCovered ? messages.successToast : messages.successToast2
       );
       setTimeout(() => router.refresh(), 900);
     } catch {
       // A rejected fetch (offline, dropped connection) never reaches the branches above, so
       // without this the panel just sits there and the member cannot tell whether they spent
       // their credit. The request may in fact have landed, hence "ตรวจสอบยอดอีกครั้ง".
-      toast.error("เชื่อมต่อไม่สำเร็จ กรุณาตรวจสอบยอดอีกครั้งก่อนลองใหม่");
+      toast.error(messages.errorToast2);
       setConfirming(false);
     } finally {
       setSubmitting(false);
@@ -60,14 +63,14 @@ export function ApplyCreditForm({
     <div className="flex flex-col gap-4">
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-body-sm">
         <div className="flex flex-col gap-1">
-          <dt className="text-subtle-foreground">เครดิตคงเหลือ</dt>
+          <dt className="text-subtle-foreground">{messages.copy}</dt>
           <dd className="font-medium text-success-foreground">
             <MoneyAmount satang={balanceSatang} />
           </dd>
         </div>
         <div className="flex flex-col gap-1">
           <dt className="text-subtle-foreground">
-            {fullyCovered ? "หลังใช้เครดิต" : "ต้องโอนเพิ่ม"}
+            {fullyCovered ? messages.text : messages.required}
           </dt>
           <dd className="font-medium text-foreground">
             <MoneyAmount satang={Math.max(remainingSatang, 0)} />
@@ -85,31 +88,23 @@ export function ApplyCreditForm({
             transition={{ duration: DURATION.default, ease: EASE_OUT }}
             className="flex flex-col gap-3"
           >
-            <p className="text-body-sm text-foreground">
-              ยืนยันใช้เครดิต{" "}
-              <MoneyAmount satang={creditAppliedSatang} className="font-medium" />{" "}
-              กับรายการนี้?{" "}
+            <p className="text-body-sm text-foreground">{messages.confirm}{" "}
+              <MoneyAmount satang={creditAppliedSatang} className="font-medium" />{" "}{messages.copy2}{" "}
               {fullyCovered ? (
-                "ยอดนี้จ่ายครบแล้ว"
+                messages.text2
               ) : (
-                <>เหลือยอดที่ต้องโอนอีก <MoneyAmount satang={remainingSatang} /></>
-              )}{" "}
-              — ยกเลิกเองไม่ได้ ต้องติดต่อแอดมิน
-            </p>
+                <>{messages.copy3}<MoneyAmount satang={remainingSatang} /></>
+              )}{" "}{messages.copy4}</p>
             <div className="flex flex-wrap gap-2">
               <Button onClick={submit} disabled={submitting}>
                 {submitting ? (
                   <>
-                    <Loader2Icon className="animate-spin" aria-hidden />
-                    กำลังใช้เครดิต...
-                  </>
+                    <Loader2Icon className="animate-spin" aria-hidden />{messages.loading}</>
                 ) : (
-                  "ยืนยัน"
+                  messages.confirm2
                 )}
               </Button>
-              <Button variant="ghost" onClick={() => setConfirming(false)} disabled={submitting}>
-                ยกเลิก
-              </Button>
+              <Button variant="ghost" onClick={() => setConfirming(false)} disabled={submitting}>{messages.cancel}</Button>
             </div>
           </m.div>
         ) : (
@@ -128,13 +123,10 @@ export function ApplyCreditForm({
             >
               {succeeded ? (
                 <>
-                  <CheckCircle2Icon aria-hidden />
-                  ใช้เครดิตเรียบร้อย
-                </>
+                  <CheckCircle2Icon aria-hidden />{messages.successToast2}</>
               ) : (
                 <>
-                  <WalletIcon aria-hidden />
-                  ใช้เครดิต <MoneyAmount satang={creditAppliedSatang} />
+                  <WalletIcon aria-hidden />{messages.copy5}<MoneyAmount satang={creditAppliedSatang} />
                 </>
               )}
             </Button>

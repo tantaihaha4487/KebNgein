@@ -1,3 +1,5 @@
+import { apiAdminCohortPaymentsPaymentIdApproveRouteMessages as messages } from "@/i18n/messages/th/payments/api-admin";
+
 import { readJsonBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
@@ -52,24 +54,24 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
 
   const { paymentId } = await params;
   if (!mongoose.isValidObjectId(paymentId)) {
-    return NextResponse.json({ error: "ไม่พบรายการที่ต้องตรวจสอบ" }, { status: 404 });
+    return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
   }
 
   const bodyRead = await readJsonBody(request);
   if (!bodyRead.ok) return bodyRead.response;
   const parsed = approveBody.safeParse(bodyRead.value);
-  if (!parsed.success) return NextResponse.json({ error: "ข้อมูลการตรวจสลิปไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: messages.error }, { status: 400 });
   const body = parsed.data;
   await dbConnect();
   const payment = await PaymentModel.findOne({ _id: paymentId, groupId }, { collectionId: 1 }).lean();
   if (!payment) {
-    return NextResponse.json({ error: "ไม่พบรายการที่ต้องตรวจสอบ" }, { status: 404 });
+    return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
   }
   const lock = await acquireCollectionMutationLock({ collectionId: payment.collectionId, groupId, mode: "payment" });
   if (!lock.ok) return NextResponse.json({ error: lock.error }, { status: lock.status });
   try {
     if (!await renewCollectionMutationLock({ collectionId: payment.collectionId, groupId, token: lock.token })) {
-      return NextResponse.json({ error: "รายการนี้เพิ่งถูกยกเลิกหรืออัปเดต กรุณารีเฟรชหน้า" }, { status: 409 });
+      return NextResponse.json({ error: messages.error2 }, { status: 409 });
     }
     const result = await approvePayment({
       paymentId,

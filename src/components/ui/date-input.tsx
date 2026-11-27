@@ -1,5 +1,8 @@
 "use client";
 
+import { uiDateInputMessages as messages } from "@/i18n/messages/th/common/ui";
+
+
 import * as React from "react";
 import { TIMEZONE } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -8,20 +11,20 @@ type DateParts = { year: number; month: number; day: number };
 type DatePart = keyof DateParts;
 
 const EMPTY_DATE: DateParts = { year: 0, month: 0, day: 0 };
-const DATE_RANGE_ERROR = "วันที่ต้องอยู่ในช่วงที่กำหนด กรุณาเลือกวันใหม่";
+const DATE_RANGE_ERROR = messages.dATERANGEERROR;
 const THAI_MONTHS = [
-  "มกราคม",
-  "กุมภาพันธ์",
-  "มีนาคม",
-  "เมษายน",
-  "พฤษภาคม",
-  "มิถุนายน",
-  "กรกฎาคม",
-  "สิงหาคม",
-  "กันยายน",
-  "ตุลาคม",
-  "พฤศจิกายน",
-  "ธันวาคม",
+  messages.tHAIMONTHS,
+  messages.tHAIMONTHS2,
+  messages.tHAIMONTHS3,
+  messages.tHAIMONTHS4,
+  messages.tHAIMONTHS5,
+  messages.tHAIMONTHS6,
+  messages.tHAIMONTHS7,
+  messages.tHAIMONTHS8,
+  messages.tHAIMONTHS9,
+  messages.tHAIMONTHS10,
+  messages.tHAIMONTHS11,
+  messages.tHAIMONTHS12,
 ];
 const thaiDateFormatter = new Intl.DateTimeFormat("th-TH", {
   timeZone: TIMEZONE,
@@ -203,12 +206,12 @@ export function DateInput({
   }
 
   const computedAriaInvalid = Boolean(ariaInvalid) || Boolean(dateError);
-  const dayLabel = selectProps["aria-label"] ?? (id ? undefined : "วัน");
+  const dayLabel = selectProps["aria-label"] ?? (id ? undefined : messages.dayLabel);
 
   return (
     <>
       <fieldset data-date-input className="m-0 min-w-0 border-0 p-0">
-        <legend className="sr-only">วันที่</legend>
+        <legend className="sr-only">{messages.date}</legend>
         <div className="grid w-full grid-cols-[4.5rem_minmax(0,1fr)_5.5rem] gap-2">
           <select
             {...selectAttributes}
@@ -226,7 +229,7 @@ export function DateInput({
             className={selectClassName}
             onChange={(event) => updatePart("day", event.target.value)}
           >
-            <option value="">วัน</option>
+            <option value="">{messages.dayLabel}</option>
             {dayOptions.map((day) => (
               <option key={day} value={String(day).padStart(2, "0")}>{day}</option>
             ))}
@@ -239,14 +242,14 @@ export function DateInput({
             value={parts.month ? String(parts.month).padStart(2, "0") : ""}
             required={required}
             disabled={disabled}
-            aria-label="เดือน"
+            aria-label={messages.ariaLabel}
             aria-describedby={descriptionIds}
             aria-invalid={computedAriaInvalid || undefined}
             data-date-part="month"
             className={selectClassName}
             onChange={(event) => updatePart("month", event.target.value)}
           >
-            <option value="">เดือน</option>
+            <option value="">{messages.ariaLabel}</option>
             {months.map(({ value: month, label }) => (
               <option key={month} value={String(month).padStart(2, "0")}>{label}</option>
             ))}
@@ -259,14 +262,14 @@ export function DateInput({
             value={parts.year ? String(parts.year) : ""}
             required={required}
             disabled={disabled}
-            aria-label="ปี พ.ศ."
+            aria-label={messages.ariaLabel2}
             aria-describedby={descriptionIds}
             aria-invalid={computedAriaInvalid || undefined}
             data-date-part="year"
             className={selectClassName}
             onChange={(event) => updatePart("year", event.target.value)}
           >
-            <option value="">ปี พ.ศ.</option>
+            <option value="">{messages.ariaLabel2}</option>
             {years.map((year) => (
               <option key={year} value={String(year)}>{year + 543}</option>
             ))}

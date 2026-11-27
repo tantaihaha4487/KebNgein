@@ -1,3 +1,6 @@
+import { pageMessages as messages } from "@/i18n/messages/th/common/app";
+import { productMessages } from "@/i18n/messages/th/common/product";
+
 import { redirect } from "next/navigation";
 import { ACTIVE_HOME_REDIRECT } from "@/lib/auth/home-path";
 import { auth, signIn } from "@/auth";
@@ -21,24 +24,17 @@ export default async function LandingPage() {
     <main className="flex flex-1 flex-col items-center justify-center gap-8 px-4 py-12">
       <FadeIn>
         <div className="flex flex-col items-center gap-3 text-center">
-          <div className="flex size-16 items-center justify-center rounded-xl bg-primary-soft font-heading text-3xl font-bold text-primary-soft-foreground">
-            ฿
-          </div>
-          <h1 className="font-heading text-h1 text-foreground">KebNgein เก็บเงิน</h1>
-          <p className="max-w-sm text-body text-subtle-foreground">
-            ระบบเก็บเงินกลุ่มนักศึกษา จัดการรายการเก็บเงิน ติดตามการจ่าย และสลิปในที่เดียว
-          </p>
+          <div className="flex size-16 items-center justify-center rounded-xl bg-primary-soft font-heading text-3xl font-bold text-primary-soft-foreground">{messages.bahtSymbol}</div>
+          <h1 className="font-heading text-h1 text-foreground">{productMessages.name}</h1>
+          <p className="max-w-sm text-body text-subtle-foreground">{messages.intro}</p>
         </div>
       </FadeIn>
 
       <FadeIn delay={0.08}>
         <Card variant="elevated" className="w-full max-w-sm">
           <CardHeader className="text-center">
-            <CardTitle>เข้าสู่ระบบ</CardTitle>
-            <CardDescription>
-              สำหรับนักศึกษาและบุคลากรมหาวิทยาลัยอุบลราชธานีเท่านั้น
-              (อีเมล @ubu.ac.th)
-            </CardDescription>
+            <CardTitle>{messages.signIn}</CardTitle>
+            <CardDescription>{messages.audience}</CardDescription>
           </CardHeader>
           <CardContent>
             <form
@@ -47,9 +43,7 @@ export default async function LandingPage() {
                 await signIn("google", { redirectTo: "/onboarding" });
               }}
             >
-              <Button type="submit" className="w-full" size="lg">
-                เข้าสู่ระบบด้วย Google
-              </Button>
+              <Button type="submit" className="w-full" size="lg">{messages.signInWithGoogle}</Button>
             </form>
           </CardContent>
         </Card>

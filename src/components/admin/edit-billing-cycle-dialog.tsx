@@ -1,3 +1,5 @@
+import { adminEditBillingCycleDialogMessages as messages } from "@/i18n/messages/th/admin/admin";
+
 import {
   Dialog,
   DialogContent,
@@ -34,11 +36,11 @@ export function EditBillingCycleDialog({
 }) {
   return (
     <Dialog>
-      <DialogTrigger render={<Button size="sm" variant="outline" />}>แก้ไข</DialogTrigger>
+      <DialogTrigger render={<Button size="sm" variant="outline" />}>{messages.edit}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>แก้ไขรอบเก็บเงิน</DialogTitle>
-          <DialogDescription>การแก้ไขมีผลกับรอบถัดไปเท่านั้น ไม่กระทบรายการเก็บเงินที่สร้างไปแล้ว</DialogDescription>
+          <DialogTitle>{messages.copy}</DialogTitle>
+          <DialogDescription>{messages.copy2}</DialogDescription>
         </DialogHeader>
         <form
           action={`/api/admin/${cohortCode}/billing-cycles/${billingCycleId}`}
@@ -46,11 +48,11 @@ export function EditBillingCycleDialog({
           className="flex flex-col gap-4"
         >
           <div className="flex flex-col gap-2">
-            <Label htmlFor={`edit-cycle-name-${billingCycleId}`}>ชื่อรอบ</Label>
+            <Label htmlFor={`edit-cycle-name-${billingCycleId}`}>{messages.copy3}</Label>
             <Input id={`edit-cycle-name-${billingCycleId}`} name="name" defaultValue={name} required />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor={`edit-cycle-title-template-${billingCycleId}`}>หัวข้อรายการเก็บเงิน</Label>
+            <Label htmlFor={`edit-cycle-title-template-${billingCycleId}`}>{messages.copy4}</Label>
             <Input
               id={`edit-cycle-title-template-${billingCycleId}`}
               name="collectionTitleTemplate"
@@ -59,7 +61,7 @@ export function EditBillingCycleDialog({
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor={`edit-cycle-amount-${billingCycleId}`}>จำนวนเงินต่อคน (฿)</Label>
+            <Label htmlFor={`edit-cycle-amount-${billingCycleId}`}>{messages.copy5}</Label>
             <Input
               id={`edit-cycle-amount-${billingCycleId}`}
               name="amountBaht"
@@ -72,7 +74,7 @@ export function EditBillingCycleDialog({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-2">
-              <Label htmlFor={`edit-cycle-interval-${billingCycleId}`}>ทุก ๆ (วัน)</Label>
+              <Label htmlFor={`edit-cycle-interval-${billingCycleId}`}>{messages.copy6}</Label>
               <Input
                 id={`edit-cycle-interval-${billingCycleId}`}
                 name="intervalDays"
@@ -84,7 +86,7 @@ export function EditBillingCycleDialog({
               />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor={`edit-cycle-due-in-days-${billingCycleId}`}>ครบกำหนดใน (วัน)</Label>
+              <Label htmlFor={`edit-cycle-due-in-days-${billingCycleId}`}>{messages.copy7}</Label>
               <Input
                 id={`edit-cycle-due-in-days-${billingCycleId}`}
                 name="dueInDays"
@@ -97,7 +99,7 @@ export function EditBillingCycleDialog({
             </div>
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor={`edit-cycle-description-${billingCycleId}`}>คำอธิบาย/เหตุผล (ไม่บังคับ)</Label>
+            <Label htmlFor={`edit-cycle-description-${billingCycleId}`}>{messages.copy8}</Label>
             <Textarea
               id={`edit-cycle-description-${billingCycleId}`}
               name="description"
@@ -106,9 +108,7 @@ export function EditBillingCycleDialog({
             />
           </div>
           <DialogFooter>
-            <Button type="submit" className="w-full">
-              บันทึกการแก้ไข
-            </Button>
+            <Button type="submit" className="w-full">{messages.save}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

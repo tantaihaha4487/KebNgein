@@ -304,7 +304,7 @@ test.describe("QA remaining cohort-admin interactions", () => {
         { $set: { status: "cancelled" } },
       );
       await page.reload({ waitUntil: "commit" });
-      await expect(page.getByText("ยกเลิกแล้ว รายการนี้อนุมัติ ปฏิเสธ หรือส่งแจ้งเตือนซ้ำไม่ได้", { exact: true })).toBeVisible();
+      await expect(page.getByText("รายการนี้ยกเลิกแล้ว จึงอนุมัติ ปฏิเสธ หรือส่งแจ้งเตือนซ้ำไม่ได้", { exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "ส่งอีเมลแจ้งเตือนอีกครั้ง" })).toHaveCount(0);
 
       const blockedResponse = await context.request.post(

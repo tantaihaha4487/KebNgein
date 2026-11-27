@@ -1,5 +1,9 @@
 "use client";
 
+import { memberSlipUploadFormMessages as messages } from "@/i18n/messages/th/payments/member";
+import { formatMessage } from "@/i18n/format-message";
+
+
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, m } from "motion/react";
@@ -32,7 +36,7 @@ import { isCurrentSlipFileSelection, prepareSlipFileForUpload } from "@/componen
 
 const MAX_DIMENSION = 1600;
 const COMPRESSED_TARGET_MB = 1.5;
-const INVALID_AMOUNT_MESSAGE = "กรุณากรอกยอดที่จ่ายมากกว่า ฿0.00 และมีทศนิยมไม่เกิน 2 ตำแหน่ง";
+const INVALID_AMOUNT_MESSAGE = messages.iNVALIDAMOUNTMESSAGE;
 
 // tesseract.js is dynamically imported (browser-only, heavy wasm payload) — this type-only
 // alias lets us type the worker without a static import.
@@ -142,7 +146,7 @@ export function SlipUploadForm({
       // Keep the selected image visible so the member can see which file failed.
       // A persistent inline message explains why submit stays disabled after the toast fades.
       setFile(compressed);
-      const message = `ไฟล์ใหญ่เกิน ${SLIP_MAX_SIZE_MB} MB กรุณาเลือกรูปที่เล็กกว่านี้`;
+      const message = formatMessage(messages.message, { SLIP_MAX_SIZE_MB: `${SLIP_MAX_SIZE_MB}` });
       setFileSizeError(message);
       if (fileInputRef.current) fileInputRef.current.value = "";
       showErrorToast(message);
@@ -228,7 +232,7 @@ export function SlipUploadForm({
 
   async function submit() {
     if (!file) {
-      showErrorToast("กรุณาแนบไฟล์สลิป");
+      showErrorToast(messages.please);
       return;
     }
     if (fileSizeError) return;
@@ -269,8 +273,8 @@ export function SlipUploadForm({
         showErrorToast(
           data?.error ??
             (res.status === 413
-              ? `ไฟล์ใหญ่เกิน ${SLIP_MAX_SIZE_MB} MB กรุณาเลือกรูปที่เล็กกว่านี้`
-              : "ส่งสลิปไม่สำเร็จ")
+              ? formatMessage(messages.message, { SLIP_MAX_SIZE_MB: `${SLIP_MAX_SIZE_MB}` })
+              : messages.submit)
         );
         return;
       }
@@ -278,10 +282,10 @@ export function SlipUploadForm({
       // user most needs closure — an instant re-render reads as "did that work?".
       clearErrorToast();
       setSucceeded(true);
-      toast.success("ส่งสลิปเรียบร้อย รอแอดมินตรวจสอบ");
+      toast.success(messages.successToast);
       setTimeout(() => router.refresh(), 900);
     } catch {
-      showErrorToast("เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+      showErrorToast(messages.text);
     } finally {
       setSubmitting(false);
     }
@@ -304,9 +308,7 @@ export function SlipUploadForm({
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <Label htmlFor="slip-file">
-          ไฟล์สลิป (JPEG, PNG, WebP ไม่เกิน {SLIP_MAX_SIZE_MB} MB)
-        </Label>
+        <Label htmlFor="slip-file">{messages.copy}{SLIP_MAX_SIZE_MB}{messages.copy2}</Label>
 
         {/*
           A full drop zone rather than a bare file input: it's a far larger target on both
@@ -343,17 +345,11 @@ export function SlipUploadForm({
             className={cn("size-7", dragging ? "text-accent" : "text-subtle-foreground")}
             aria-hidden
           />
-          <p className="text-body-sm font-medium text-foreground">
-            ลากไฟล์มาวาง หรือแตะเพื่อเลือกไฟล์
-          </p>
-          <p id="slip-file-hint" className="text-caption text-subtle-foreground">
-            รองรับ JPEG, PNG, WebP ขนาดไม่เกิน {SLIP_MAX_SIZE_MB} MB
-          </p>
+          <p className="text-body-sm font-medium text-foreground">{messages.copy3}</p>
+          <p id="slip-file-hint" className="text-caption text-subtle-foreground">{messages.pending}{SLIP_MAX_SIZE_MB}{messages.megabytes}</p>
         </div>
       </div>
-      <p id="slip-one-transfer-hint" className="text-caption text-subtle-foreground">
-        หนึ่งสลิปใช้ชำระได้รายการเดียว ถ้าต้องจ่ายหลายรายการ ให้โอนแยกทีละรายการ
-      </p>
+      <p id="slip-one-transfer-hint" className="text-caption text-subtle-foreground">{messages.copy4}</p>
 
       <AnimatePresence mode="popLayout">
         {compressing && (
@@ -365,9 +361,7 @@ export function SlipUploadForm({
             transition={{ duration: DURATION.default, ease: EASE_OUT }}
             className="flex items-center gap-2 text-body-sm text-subtle-foreground"
           >
-            <Loader2Icon className="size-4 animate-spin" aria-hidden />
-            กำลังย่อขนาดรูป...
-          </m.p>
+            <Loader2Icon className="size-4 animate-spin" aria-hidden />{messages.loading}</m.p>
         )}
 
         {previewUrl && (
@@ -383,7 +377,7 @@ export function SlipUploadForm({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={previewUrl}
-                alt="ตัวอย่างสลิป"
+                alt={messages.alt}
                 className={cn(
                   "max-h-64 w-fit rounded-md border border-border object-contain",
                   // The shimmer sweep runs while OCR reads the image, so the wait is
@@ -400,7 +394,7 @@ export function SlipUploadForm({
                 className="absolute top-1.5 right-1.5 bg-card/90 shadow-sm hover:bg-card"
               >
                 <XIcon aria-hidden />
-                <span className="sr-only">ลบไฟล์ที่เลือก</span>
+                <span className="sr-only">{messages.delete}</span>
               </Button>
             </div>
           </m.div>
@@ -418,11 +412,7 @@ export function SlipUploadForm({
             transition={{ duration: DURATION.default, ease: EASE_OUT }}
             className="flex items-center gap-2 text-body-sm text-subtle-foreground"
           >
-            <ScanLineIcon className="size-4 animate-pulse" aria-hidden />
-            กำลังอ่านข้อมูลจากสลิป...
-            <Button type="button" size="xs" variant="outline" onClick={cancelOcr}>
-              ข้าม
-            </Button>
+            <ScanLineIcon className="size-4 animate-pulse" aria-hidden />{messages.loading2}<Button type="button" size="xs" variant="outline" onClick={cancelOcr}>{messages.copy5}</Button>
           </m.p>
         )}
 
@@ -438,9 +428,7 @@ export function SlipUploadForm({
               <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
                 <span>{ocrError}</span>
                 {file && (
-                  <Button type="button" size="xs" variant="outline" onClick={() => runOcr(file)}>
-                    ลองอ่านใหม่
-                  </Button>
+                  <Button type="button" size="xs" variant="outline" onClick={() => runOcr(file)}>{messages.copy6}</Button>
                 )}
               </AlertDescription>
             </Alert>
@@ -456,10 +444,8 @@ export function SlipUploadForm({
       )}
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="paid-amount">ยอดที่จ่ายจริง (฿)</Label>
-        <p id="paid-amount-review-hint" className="text-caption text-subtle-foreground">
-          ส่งสลิปแล้วรอแอดมินตรวจ เมื่ออนุมัติแล้ว ยอดขาดจะลดเครดิตหรือเพิ่มยอดค้าง ส่วนยอดเกินจะลดยอดค้างหรือเพิ่มเครดิต
-        </p>
+        <Label htmlFor="paid-amount">{messages.copy7}</Label>
+        <p id="paid-amount-review-hint" className="text-caption text-subtle-foreground">{messages.submit2}</p>
         <Input
           ref={amountInputRef}
           id="paid-amount"
@@ -498,15 +484,13 @@ export function SlipUploadForm({
             <Alert role="status" aria-live="polite" aria-atomic="true">
               <ImageIcon aria-hidden />
               <AlertDescription>
-                {amountError ? "ผลอ่านจากสลิป (ข้อมูลช่วยตรวจสอบ): " : "อ่านข้อมูลจากสลิปได้: "}
+                {amountError ? messages.text2 : messages.text3}
                 {ocrFields.amountSatang != null ? (
                   <MoneyAmount satang={ocrFields.amountSatang} />
                 ) : (
-                  "ไม่พบยอดเงิน"
+                  messages.notFound
                 )}
-                {ocrFields.referenceId ? ` · เลขที่รายการ ${ocrFields.referenceId}` : ""} —
-                กรุณาตรวจสอบยอดที่กรอกอีกครั้ง
-                {ocrAmountSuggestionSatang != null && (
+                {ocrFields.referenceId ? formatMessage(messages.text4, { referenceId: `${ocrFields.referenceId}` }) : ""}{messages.copy8}{ocrAmountSuggestionSatang != null && (
                   <Button
                     type="button"
                     size="xs"
@@ -517,17 +501,14 @@ export function SlipUploadForm({
                       setPaidAmountBaht(suggestedAmount);
                       clearErrorToast();
                     }}
-                  >
-                    ใช้ยอดนี้
-                  </Button>
+                  >{messages.copy9}</Button>
                 )}
               </AlertDescription>
             </Alert>
           </m.div>
         )}
         <div className="flex flex-col items-start gap-2">
-          <p id="paid-amount-hint" className="text-caption text-subtle-foreground">
-            ยอดค้างตามรายการ <MoneyAmount satang={netAmountDueSatang} />
+          <p id="paid-amount-hint" className="text-caption text-subtle-foreground">{messages.copy10}<MoneyAmount satang={netAmountDueSatang} />
           </p>
           <Button
             type="button"
@@ -542,8 +523,7 @@ export function SlipUploadForm({
               setPaidAmountBaht(String(satangToBaht(netAmountDueSatang)));
               clearErrorToast();
             }}
-          >
-            ใช้ยอดค้าง <MoneyAmount satang={netAmountDueSatang} />
+          >{messages.copy11}<MoneyAmount satang={netAmountDueSatang} />
           </Button>
         </div>
         <AnimatePresence>
@@ -558,9 +538,9 @@ export function SlipUploadForm({
               <TriangleAlertIcon className="mt-px size-3.5 shrink-0" aria-hidden />
               <span>
                 {mismatchSatang > 0 ? (
-                  <>จ่ายเกิน <MoneyAmount satang={mismatchSatang} /> — ส่วนต่างจะลดยอดค้างเดิมหรือเพิ่มเครดิต</>
+                  <>{messages.copy12}<MoneyAmount satang={mismatchSatang} />{messages.copy13}</>
                 ) : (
-                  <>จ่ายขาด <MoneyAmount satang={Math.abs(mismatchSatang)} /> — ส่วนต่างจะลดเครดิตหรือเพิ่มยอดค้าง</>
+                  <>{messages.copy14}<MoneyAmount satang={Math.abs(mismatchSatang)} />{messages.copy15}</>
                 )}
               </span>
             </m.p>
@@ -569,25 +549,21 @@ export function SlipUploadForm({
       </div>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="note">หมายเหตุ (ถ้ามี)</Label>
+        <Label htmlFor="note">{messages.copy16}</Label>
         <Textarea id="note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
       </div>
 
       <Button onClick={submit} size="lg" disabled={busy || !file || fileSizeError !== null || !amountIsValid}>
         {succeeded ? (
           <>
-            <CheckCircle2Icon aria-hidden />
-            ส่งสลิปเรียบร้อย
-          </>
+            <CheckCircle2Icon aria-hidden />{messages.submit3}</>
         ) : submitting ? (
           <>
-            <Loader2Icon className="animate-spin" aria-hidden />
-            กำลังส่ง...
-          </>
+            <Loader2Icon className="animate-spin" aria-hidden />{messages.loading3}</>
         ) : isReplacement ? (
-          "ส่งสลิปฉบับใหม่"
+          messages.submit4
         ) : (
-          "ส่งสลิป"
+          messages.submit5
         )}
       </Button>
     </div>

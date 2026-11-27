@@ -1,3 +1,5 @@
+import { apiAdminSystemSettingsRouteMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+
 import { NextResponse } from "next/server";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 import { readJsonBody } from "@/lib/http/request-body";
@@ -35,13 +37,13 @@ export async function PATCH(request: Request) {
   if (booleans.some((key) => body[key] !== undefined && typeof body[key] !== "boolean") ||
       (body.appDisplayName !== undefined && typeof body.appDisplayName !== "string") ||
       (body.supportContact !== undefined && typeof body.supportContact !== "string")) {
-    return NextResponse.json({ error: "ข้อมูลการตั้งค่าไม่ถูกต้อง" }, { status: 400 });
+    return NextResponse.json({ error: messages.error }, { status: 400 });
   }
   const updates: Record<string, unknown> = {};
   for (const key of booleans) if (typeof body[key] === "boolean") updates[key] = body[key];
   if (typeof body.appDisplayName === "string") {
     const name = body.appDisplayName.trim();
-    if (!name || name.length > 60) return NextResponse.json({ error: "ชื่อแอปต้องมี 1–60 ตัวอักษร" }, { status: 400 });
+    if (!name || name.length > 60) return NextResponse.json({ error: messages.error2 }, { status: 400 });
     updates.appDisplayName = name;
   }
   if (typeof body.supportContact === "string") {
@@ -49,7 +51,7 @@ export async function PATCH(request: Request) {
     if (contactError) return NextResponse.json({ error: contactError }, { status: 400 });
     updates.supportContact = body.supportContact.trim();
   }
-  if (Object.keys(updates).length === 0) return NextResponse.json({ error: "ไม่มีการตั้งค่าที่ต้องการบันทึก" }, { status: 400 });
+  if (Object.keys(updates).length === 0) return NextResponse.json({ error: messages.emptyError }, { status: 400 });
   await dbConnect();
   const before = await getSettings();
   const changedFields = Object.keys(updates).filter((key) => String(before[key as keyof typeof before] ?? "") !== String(updates[key]));

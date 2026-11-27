@@ -1,3 +1,5 @@
+import { onboardingOnboardingStudentIdPageMessages as messages } from "@/i18n/messages/th/auth/app";
+
 import { redirect } from "next/navigation";
 import { ACTIVE_HOME_REDIRECT } from "@/lib/auth/home-path";
 import { auth } from "@/auth";
@@ -28,18 +30,17 @@ export default async function StudentIdPage({
 
   return (
     <OnboardingPanel
-      accountLabel={session.user.email ?? session.user.name ?? "บัญชี Google"}
+      accountLabel={session.user.email ?? session.user.name ?? messages.accountLabel}
       currentStep={2}
     >
       <div className="flex flex-col gap-1.5">
-        <h1 className="font-heading text-h3 text-foreground">กรอกรหัสนักศึกษา</h1>
+        <h1 className="font-heading text-h3 text-foreground">{messages.copy}</h1>
       </div>
       <form action="/api/onboarding/student-id" method="POST" className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
-          <Label htmlFor="studentId">รหัสนักศึกษา</Label>
+          <Label htmlFor="studentId">{messages.studentId}</Label>
           <p id="student-id-hint" className="text-caption text-subtle-foreground">
-            {STUDENT_ID_LENGTH} หลัก เช่น 65123456789
-          </p>
+            {STUDENT_ID_LENGTH}{messages.copy2}</p>
           <Input
             id="studentId"
             name="studentId"
@@ -57,9 +58,7 @@ export default async function StudentIdPage({
             </p>
           )}
         </div>
-        <Button type="submit" className="w-full" size="lg">
-          ถัดไป
-        </Button>
+        <Button type="submit" className="w-full" size="lg">{messages.copy3}</Button>
       </form>
     </OnboardingPanel>
   );

@@ -1,3 +1,6 @@
+import { adminAdminCohortStudentsPageMessages as messages } from "@/i18n/messages/th/admin/app";
+import { formatMessage } from "@/i18n/format-message";
+
 import { SearchIcon, UsersIcon, XIcon } from "lucide-react";
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import Link from "next/link";
@@ -75,10 +78,10 @@ export default async function AdminStudentsPage({
     <AdminPage>
       <AdminPageHeader
         scope={scope}
-        crumbs={admin.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
-        title="นักศึกษา"
+        crumbs={admin.isSuperAdmin ? [{ href: "/admin", label: messages.label }] : undefined}
+        title={messages.title}
         actions={admin.isSuperAdmin ? (
-          <Link href={manageHref} className={cn(buttonVariants({ variant: "outline" }))}>จัดการรายชื่อนักศึกษาทั้งหมด</Link>
+          <Link href={manageHref} className={cn(buttonVariants({ variant: "outline" }))}>{messages.actions}</Link>
         ) : undefined}
       />
 
@@ -88,47 +91,45 @@ export default async function AdminStudentsPage({
         role="search"
         className="sticky top-[calc(var(--admin-topbar-h)+0.5rem)] z-30 -mx-4 flex items-center gap-2 border-y border-border bg-background/95 px-4 py-2 backdrop-blur-sm sm:-mx-6 sm:px-6"
       >
-        <label htmlFor="cohort-student-search" className="sr-only">ค้นหาชื่อ รหัสนักศึกษา หรืออีเมล</label>
+        <label htmlFor="cohort-student-search" className="sr-only">{messages.search}</label>
         <Input
           key={searchQuery}
           id="cohort-student-search"
           name="q"
           type="search"
           defaultValue={searchQuery}
-          placeholder="ค้นหาชื่อ รหัส หรืออีเมล"
+          placeholder={messages.searchPlaceholder}
           className="flex-1"
         />
-        <Button type="submit" size="icon" variant="outline" aria-label="ค้นหา">
+        <Button type="submit" size="icon" variant="outline" aria-label={messages.search2}>
           <SearchIcon aria-hidden />
         </Button>
         {searchQuery && (
           <Link
             href={`/admin/${cohort.cohortCode}/students`}
             className={buttonVariants({ variant: "outline", size: "icon" })}
-            aria-label="ล้างคำค้น"
+            aria-label={messages.ariaLabel}
           >
             <XIcon aria-hidden />
           </Link>
         )}
-        <p role="status" aria-live="polite" className="sr-only">
-          พบ {students.length.toLocaleString("th-TH")} จาก {totalStudentCount.toLocaleString("th-TH")} ระเบียน
-        </p>
+        <p role="status" aria-live="polite" className="sr-only">{messages.copy}{students.length.toLocaleString("th-TH")}{messages.copy2}{totalStudentCount.toLocaleString("th-TH")}{messages.copy3}</p>
       </form>
 
       <DataPanel
-        title="รายชื่อนักศึกษา"
+        title={messages.title2}
         count={searchQuery ? undefined : students.length}
         description={searchQuery
-          ? `ผลการค้นหา “${searchQuery}” · พบ ${students.length.toLocaleString("th-TH")} จาก ${totalStudentCount.toLocaleString("th-TH")} ระเบียน`
-          : "สมาชิกใช้รายการเก็บเงินได้เมื่อบัญชีใช้งานอยู่และเชื่อมรหัสนักศึกษา"}
-        footer="รายชื่อนี้เป็นข้อมูลอ่านอย่างเดียว"
+          ? formatMessage(messages.description, { searchQuery: `${searchQuery}`, length: `${students.length.toLocaleString("th-TH")}`, totalStudentCount: `${totalStudentCount.toLocaleString("th-TH")}` })
+          : messages.description2}
+        footer={messages.footer}
       >
         {students.length === 0 ? (
           <EmptyState
             icon={UsersIcon}
-            title={searchQuery ? "ไม่พบรายชื่อนักศึกษาที่ตรงกับคำค้น" : "ยังไม่มีรายชื่อนักศึกษา"}
-            description={searchQuery ? "ลองค้นชื่อ รหัส หรืออีเมลอีกครั้ง" : undefined}
-            action={searchQuery ? <Link href={`/admin/${cohort.cohortCode}/students`} className={buttonVariants({ variant: "outline" })}>ล้างคำค้น</Link> : undefined}
+            title={searchQuery ? messages.notFoundTitle : messages.title3}
+            description={searchQuery ? messages.description3 : undefined}
+            action={searchQuery ? <Link href={`/admin/${cohort.cohortCode}/students`} className={buttonVariants({ variant: "outline" })}>{messages.ariaLabel}</Link> : undefined}
           />
         ) : (
           <>
@@ -136,10 +137,10 @@ export default async function AdminStudentsPage({
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>รหัสนักศึกษา</TableHead>
-                    <TableHead>ชื่อ-นามสกุล</TableHead>
-                    <TableHead>สถานะ</TableHead>
-                    <TableHead>บัญชีที่เชื่อม</TableHead>
+                    <TableHead>{messages.studentId}</TableHead>
+                    <TableHead>{messages.fullName}</TableHead>
+                    <TableHead>{messages.status}</TableHead>
+                    <TableHead>{messages.copy4}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -183,16 +184,16 @@ export default async function AdminStudentsPage({
                     title={student.fullName}
                     subtitle={(
                       <div className="flex flex-col gap-0.5">
-                        <span className="font-mono text-body-sm text-foreground">รหัสนักศึกษา {student.studentId}</span>
-                        {student.nickname && <span>ชื่อเล่น {student.nickname}</span>}
+                        <span className="font-mono text-body-sm text-foreground">{messages.studentId2}{student.studentId}</span>
+                        {student.nickname && <span>{messages.nickname}{student.nickname}</span>}
                         {student.rosterEmail && <span>{student.rosterEmail}</span>}
                       </div>
                     )}
                     status={<StudentRecordStatusBadge status={student.status as StudentRecordStatus} />}
                   >
                     <div className="flex flex-col gap-1 text-body-sm">
-                      <span className="text-caption text-subtle-foreground">บัญชีที่เชื่อม</span>
-                      {linkedUser ? <><span>{linkedUser.name}</span><span className="text-caption text-subtle-foreground">{linkedUser.email}</span></> : <span className="text-subtle-foreground">ยังไม่มีบัญชีที่เชื่อม</span>}
+                      <span className="text-caption text-subtle-foreground">{messages.copy4}</span>
+                      {linkedUser ? <><span>{linkedUser.name}</span><span className="text-caption text-subtle-foreground">{linkedUser.email}</span></> : <span className="text-subtle-foreground">{messages.copy5}</span>}
                     </div>
                   </RowCard>
                 );

@@ -1,3 +1,6 @@
+import { apiAdminSystemStudentsImportRouteMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+import { formatMessage } from "@/i18n/format-message";
+
 import { readFormBody, UPLOAD_FORM_OVERHEAD_BYTES } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import { AuthorizationError, requireSuperAdmin } from "@/lib/auth/session";
@@ -34,11 +37,11 @@ export async function POST(request: Request) {
   const formData = bodyRead.value;
   const file = formData.get("file");
   if (!(file instanceof File)) {
-    return NextResponse.json({ errors: [{ row: 0, message: "กรุณาเลือกไฟล์ CSV" }] }, { status: 400 });
+    return NextResponse.json({ errors: [{ row: 0, message: messages.pleaseMessage }] }, { status: 400 });
   }
 
   if (file.size > CSV_IMPORT_MAX_BYTES) {
-    return NextResponse.json({ errors: [{ row: 0, message: "ไฟล์ CSV ต้องมีขนาดไม่เกิน 2 MB" }] }, { status: 413 });
+    return NextResponse.json({ errors: [{ row: 0, message: messages.message }] }, { status: 413 });
   }
   const csvText = await file.text();
   const parsed = validateCsvImport(csvText);
@@ -54,7 +57,7 @@ export async function POST(request: Request) {
   const cohortErrors = validateCsvCohortAssignments(parsed.rows, new Set(cohortByCode.keys())).map((error) => {
     const studentId = parsed.rows[error.row - 2]?.studentId ?? "";
     const cohortCode = deriveCohortCode(studentId);
-    return { ...error, message: `ยังไม่มีรุ่น ${cohortCode} — สร้างรุ่นก่อน` };
+    return { ...error, message: formatMessage(messages.message2, { cohortCode: `${cohortCode}` }) };
   });
   if (cohortErrors.length > 0) return NextResponse.json({ errors: cohortErrors }, { status: 400 });
   const existingRecords = await StudentRecordModel.find({ studentId: { $in: studentIds } })
@@ -66,7 +69,7 @@ export async function POST(request: Request) {
     const errors: CsvImportRowError[] = parsed.rows
       .map((row, index) => ({ row: index + 2, studentId: row.studentId }))
       .filter(({ studentId }) => existingIds.has(studentId))
-      .map(({ row, studentId }) => ({ row, message: `รหัสนักศึกษามีอยู่ในระบบแล้ว: ${studentId}` }));
+      .map(({ row, studentId }) => ({ row, message: formatMessage(messages.message3, { studentId: `${studentId}` }) }));
     return NextResponse.json({ errors }, { status: 400 });
   }
 

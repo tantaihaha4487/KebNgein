@@ -1,3 +1,5 @@
+import { adminAdminCohortMembersUserIdPageMessages as messages } from "@/i18n/messages/th/admin/app";
+
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
@@ -22,19 +24,19 @@ import { formatCohortLabel } from "@/lib/cohorts/label";
 import { formatBaht } from "@/lib/validation/amount";
 
 const ERROR_MESSAGES: Record<string, string> = {
-  "invalid-amount": "กรุณากรอกจำนวนเงินที่ไม่เป็นศูนย์",
-  "reason-required": "กรุณาระบุเหตุผล",
-  "not-active": "ผู้ใช้รายนี้ไม่ได้อยู่ในสถานะใช้งานอยู่",
-  "no-student-record": "ผู้ใช้นี้ยังไม่ได้เชื่อมรหัสนักศึกษา จึงไม่มียอดคงเหลือให้ปรับ",
-  "invalid-member": "ไม่พบสมาชิกที่ใช้งานอยู่",
+  "invalid-amount": messages.invalidAmount,
+  "reason-required": messages.reasonRequired,
+  "not-active": messages.notActive,
+  "no-student-record": messages.noStudentRecord,
+  "invalid-member": messages.invalidMember,
 };
 
 const SOURCE_TYPE_LABELS: Record<BalanceSourceType, string> = {
-  overpayment: "จ่ายเกิน",
-  underpayment: "จ่ายขาด",
-  credit_applied: "ใช้ยอดคงเหลือ",
-  collection_cancelled: "คืนยอดจากรายการที่ยกเลิก",
-  admin_adjustment: "แอดมินปรับยอด",
+  overpayment: messages.overpayment,
+  underpayment: messages.underpayment,
+  credit_applied: messages.creditApplied,
+  collection_cancelled: messages.collectionCancelled,
+  admin_adjustment: messages.adminAdjustment,
 };
 
 export default async function AdminMemberDetailPage({
@@ -72,25 +74,25 @@ export default async function AdminMemberDetailPage({
       <AdminPageHeader
         scope={scope}
         crumbs={[
-          ...(admin.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : []),
-          { href: `/admin/${cohortCode}/members`, label: "สมาชิก" },
+          ...(admin.isSuperAdmin ? [{ href: "/admin", label: messages.label }] : []),
+          { href: `/admin/${cohortCode}/members`, label: messages.members },
         ]}
         title={user.name}
         description={user.email}
       />
 
-      {error && <Alert variant="destructive" role="alert"><AlertDescription>{ERROR_MESSAGES[error] ?? "เกิดข้อผิดพลาด กรุณาลองใหม่"}</AlertDescription></Alert>}
-      {success === "balance-recomputed" && <Alert role="status"><AlertDescription>คำนวณยอดคงเหลือจากประวัติเรียบร้อยแล้ว</AlertDescription></Alert>}
+      {error && <Alert variant="destructive" role="alert"><AlertDescription>{ERROR_MESSAGES[error] ?? messages.text}</AlertDescription></Alert>}
+      {success === "balance-recomputed" && <Alert role="status"><AlertDescription>{messages.copy}</AlertDescription></Alert>}
 
       <Card variant="elevated" className="gap-4">
         <CardHeader className="gap-3">
           <CardTitle className="text-display">
             {user.balanceSatang < 0 ? (
-              <>ยอดค้างส่วนตัว <span className="font-money">{formatBaht(Math.abs(user.balanceSatang))}</span> <span className="text-h4">บาท</span></>
+              <>{messages.copy2}<span className="font-money">{formatBaht(Math.abs(user.balanceSatang))}</span> <span className="text-h4">{messages.baht}</span></>
             ) : user.balanceSatang > 0 ? (
-              <>เครดิตคงเหลือ <span className="font-money">{formatBaht(user.balanceSatang)}</span> <span className="text-h4">บาท</span></>
+              <>{messages.copy3}<span className="font-money">{formatBaht(user.balanceSatang)}</span> <span className="text-h4">{messages.baht}</span></>
             ) : (
-              <span className="text-h3">ไม่มีเครดิตหรือยอดค้าง</span>
+              <span className="text-h3">{messages.empty}</span>
             )}
           </CardTitle>
         </CardHeader>
@@ -102,21 +104,21 @@ export default async function AdminMemberDetailPage({
         </CardContent>
       </Card>
 
-      <DataPanel title="ประวัติยอดคงเหลือ" count={ledgerEntries.length} description="แสดงรายการล่าสุดไม่เกิน 100 รายการ">
+      <DataPanel title={messages.title} count={ledgerEntries.length} description={messages.description}>
         {ledgerEntries.length === 0 ? (
-          <EmptyState icon={HistoryIcon} title="ยังไม่มีประวัติยอดคงเหลือ" />
+          <EmptyState icon={HistoryIcon} title={messages.title2} />
         ) : (
           <>
             <div className="hidden @4xl/page:block">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>วันที่</TableHead>
-                    <TableHead>ประเภท</TableHead>
-                    <TableHead>รายการที่เกี่ยวข้อง</TableHead>
-                    <TableHead className="text-right">จำนวนที่เปลี่ยนแปลง</TableHead>
-                    <TableHead className="text-right">ยอดหลังรายการ</TableHead>
-                    <TableHead>เหตุผล</TableHead>
+                    <TableHead>{messages.date}</TableHead>
+                    <TableHead>{messages.copy4}</TableHead>
+                    <TableHead>{messages.copy5}</TableHead>
+                    <TableHead className="text-right">{messages.copy6}</TableHead>
+                    <TableHead className="text-right">{messages.copy7}</TableHead>
+                    <TableHead>{messages.reason}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -142,8 +144,8 @@ export default async function AdminMemberDetailPage({
                   amount={<MoneyAmount satang={entry.amountDeltaSatang} showPlus className={entry.amountDeltaSatang < 0 ? "text-destructive" : ""} />}
                 >
                   <dl className="grid grid-cols-2 gap-2 text-body-sm">
-                    <div><dt className="text-caption text-subtle-foreground">ยอดหลังรายการ</dt><dd><MoneyAmount satang={entry.balanceAfterSatang} /></dd></div>
-                    <div className="col-span-2"><dt className="text-caption text-subtle-foreground">เหตุผล</dt><dd>{entry.reason ?? "—"}</dd></div>
+                    <div><dt className="text-caption text-subtle-foreground">{messages.copy7}</dt><dd><MoneyAmount satang={entry.balanceAfterSatang} /></dd></div>
+                    <div className="col-span-2"><dt className="text-caption text-subtle-foreground">{messages.reason}</dt><dd>{entry.reason ?? "—"}</dd></div>
                   </dl>
                 </RowCard>
               ))}

@@ -1,3 +1,6 @@
+import { memberDashboardPageMessages as messages } from "@/i18n/messages/th/member/app";
+import { formatMessage } from "@/i18n/format-message";
+
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRightIcon, HistoryIcon, InboxIcon, LandmarkIcon, WalletIcon } from "lucide-react";
@@ -22,11 +25,11 @@ import { cn } from "@/lib/utils";
 import type { BalanceSourceType, CollectionStatus, PaymentStatus } from "@/lib/constants";
 
 const SOURCE_TYPE_LABELS: Record<BalanceSourceType, string> = {
-  overpayment: "จ่ายเกิน",
-  underpayment: "จ่ายขาด",
-  credit_applied: "ใช้เครดิต",
-  collection_cancelled: "คืนยอดจากรายการที่ยกเลิก",
-  admin_adjustment: "แอดมินปรับยอด",
+  overpayment: messages.overpayment,
+  underpayment: messages.underpayment,
+  credit_applied: messages.creditApplied,
+  collection_cancelled: messages.collectionCancelled,
+  admin_adjustment: messages.adminAdjustment,
 };
 
 export default async function MemberDashboardPage() {
@@ -112,8 +115,8 @@ export default async function MemberDashboardPage() {
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8">
       <FadeIn>
         <div className="flex flex-col items-start gap-3">
-          <h1 className="font-heading text-h2 text-foreground">ภาพรวม</h1>
-          <div role="region" aria-label="ข้อมูลรุ่นปัจจุบัน">
+          <h1 className="font-heading text-h2 text-foreground">{messages.copy}</h1>
+          <div role="region" aria-label={messages.ariaLabel}>
             <CohortBadge cohort={cohort} currentAcademicYear={settings.currentAcademicYear} />
           </div>
         </div>
@@ -127,20 +130,18 @@ export default async function MemberDashboardPage() {
                 <LandmarkIcon className="size-5" aria-hidden />
               </span>
               <CardTitle id="member-fund-heading" className="text-h4 sm:text-h3">
-                {formatMemberFundLabel()} <span className="whitespace-nowrap text-subtle-foreground">· รุ่น {cohort.cohortCode}</span>
+                {formatMemberFundLabel()} <span className="whitespace-nowrap text-subtle-foreground">{messages.copy2}{cohort.cohortCode}</span>
               </CardTitle>
             </div>
             <Link
               href="/balance"
               className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1 rounded-md bg-primary px-3 sm:w-auto text-caption font-medium text-primary-foreground outline-none transition-colors hover:bg-primary-hover focus-visible:ring-3 focus-visible:ring-ring sm:px-4 sm:text-body-sm"
-            >
-              ดูรายการกองกลาง
-              <ChevronRightIcon className="size-4" aria-hidden />
+            >{messages.view}<ChevronRightIcon className="size-4" aria-hidden />
             </Link>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 px-4 pb-4 sm:px-6 sm:pb-5">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t border-border pt-3">
-              <span className="text-caption font-medium text-subtle-foreground">ยอดคงเหลือสุทธิ</span>
+              <span className="text-caption font-medium text-subtle-foreground">{messages.copy3}</span>
               <MoneyAmount
                 satang={treasurySummary.centralBalanceSatang}
                 className={cn(
@@ -151,15 +152,15 @@ export default async function MemberDashboardPage() {
             </div>
             <dl className="grid grid-cols-3 gap-2 border-t border-border pt-3 sm:gap-4">
               <div className="flex min-w-0 flex-col gap-1">
-                <dt className="text-caption text-subtle-foreground">ยอดยกมา</dt>
+                <dt className="text-caption text-subtle-foreground">{messages.copy4}</dt>
                 <dd><MoneyAmount satang={treasurySummary.openingBalanceSatang} className="text-caption font-medium sm:text-body-sm" /></dd>
               </div>
               <div className="flex min-w-0 flex-col gap-1">
-                <dt className="text-caption text-subtle-foreground">รายรับใหม่</dt>
+                <dt className="text-caption text-subtle-foreground">{messages.copy5}</dt>
                 <dd><MoneyAmount satang={newIncomeSatang} className="text-caption font-medium sm:text-body-sm" /></dd>
               </div>
               <div className="flex min-w-0 flex-col gap-1">
-                <dt className="text-caption text-subtle-foreground">รายจ่าย</dt>
+                <dt className="text-caption text-subtle-foreground">{messages.copy6}</dt>
                 <dd><MoneyAmount satang={treasurySummary.totalExpenseSatang} className="text-caption font-medium sm:text-body-sm" /></dd>
               </div>
             </dl>
@@ -170,16 +171,16 @@ export default async function MemberDashboardPage() {
       <FadeIn delay={0.25}>
         <Card>
           <CardHeader>
-            <CardTitle>การเงินของฉัน</CardTitle>
+            <CardTitle>{messages.copy7}</CardTitle>
           </CardHeader>
           <CardContent className="divide-y divide-border">
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3 first:pt-0">
               <div className="flex min-w-0 flex-col gap-1">
-                <p className="text-body-sm font-medium text-foreground">ยอดต้องชำระจากรายการปัจจุบัน</p>
+                <p className="text-body-sm font-medium text-foreground">{messages.copy8}</p>
                 <p className="text-caption text-subtle-foreground">
                   {actionable.length > 0
-                    ? `จาก ${actionable.length} รายการ${overdueCount > 0 ? ` · เกินกำหนด ${overdueCount}` : ""}`
-                    : "ไม่มีรายการที่ต้องชำระในตอนนี้"}
+                    ? formatMessage(messages.text2, { length: `${actionable.length}`, value2: `${overdueCount > 0 ? formatMessage(messages.text, { overdueCount: `${overdueCount}` }) : ""}` })
+                    : messages.empty}
                 </p>
               </div>
               <MoneyAmount satang={totalOwedSatang} className="text-body-sm font-medium text-foreground sm:text-h4" />
@@ -187,10 +188,10 @@ export default async function MemberDashboardPage() {
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3">
               <p className="text-body-sm font-medium text-foreground">
                 {balanceSatang < 0
-                  ? "หนี้ส่วนตัวที่จะนำไปรวมในรายการถัดไป"
+                  ? messages.text3
                   : balanceSatang > 0
-                    ? "เครดิตส่วนตัวสำหรับลดรายการถัดไป"
-                    : "เครดิต/หนี้ส่วนตัวสำหรับรายการถัดไป"}
+                    ? messages.text4
+                    : messages.text5}
               </p>
               <MoneyAmount
                 satang={Math.abs(balanceSatang)}
@@ -207,12 +208,12 @@ export default async function MemberDashboardPage() {
       <FadeIn delay={0.3}>
         <Card>
           <CardHeader>
-            <CardTitle>รายการที่ต้องทำ</CardTitle>
+            <CardTitle>{messages.copy9}</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             {actionable.length > 0 && (
               <section className="flex flex-col gap-3" aria-labelledby="actionable-payments-heading">
-                <h3 id="actionable-payments-heading" className="font-heading text-h4 text-foreground">รายการที่ต้องชำระ</h3>
+                <h3 id="actionable-payments-heading" className="font-heading text-h4 text-foreground">{messages.copy10}</h3>
                 <StaggerList className="gap-2">
                   {actionable.map((row) => (
                     <StaggerItem key={row.id}><PaymentRow row={row} /></StaggerItem>
@@ -226,8 +227,8 @@ export default async function MemberDashboardPage() {
                 aria-labelledby="pending-review-heading"
               >
                 <div className="flex flex-col gap-1">
-                  <h3 id="pending-review-heading" className="font-heading text-h4 text-foreground">รอผลตรวจสอบ</h3>
-                  <p className="text-body-sm text-subtle-foreground">แอดมินกำลังตรวจสลิปของคุณ ไม่ต้องชำระซ้ำ</p>
+                  <h3 id="pending-review-heading" className="font-heading text-h4 text-foreground">{messages.pending}</h3>
+                  <p className="text-body-sm text-subtle-foreground">{messages.copy11}</p>
                 </div>
                 <StaggerList className="gap-2">
                   {pendingReview.map((row) => (
@@ -239,7 +240,7 @@ export default async function MemberDashboardPage() {
             {actionable.length === 0 && pendingReview.length === 0 && (
               <EmptyState
                 icon={InboxIcon}
-                title={rows.length === 0 ? "ยังไม่มีรายการเก็บเงิน" : "ไม่มีรายการที่ต้องทำ"}
+                title={rows.length === 0 ? messages.title : messages.emptyTitle}
                 className="py-4"
               />
             )}
@@ -250,13 +251,13 @@ export default async function MemberDashboardPage() {
       <FadeIn delay={0.35}>
         <Card>
           <CardHeader>
-            <CardTitle>ประวัติการจ่ายเงิน</CardTitle>
+            <CardTitle>{messages.copy12}</CardTitle>
           </CardHeader>
           <CardContent>
             {paidHistory.length === 0 ? (
               <EmptyState
                 icon={HistoryIcon}
-                title="ยังไม่มีรายการที่จ่ายแล้ว"
+                title={messages.title2}
                 className="py-6"
               />
             ) : (
@@ -271,8 +272,8 @@ export default async function MemberDashboardPage() {
                 {paidHistory.length > 3 && (
                   <details className="group flex flex-col gap-2">
                     <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-md border border-border bg-secondary/40 px-4 py-2 text-body-sm font-medium text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring">
-                      <span>ดูทั้งหมด</span>
-                      <span className="text-caption text-subtle-foreground">{paidHistory.length} รายการ</span>
+                      <span>{messages.view2}</span>
+                      <span className="text-caption text-subtle-foreground">{paidHistory.length}{messages.entry}</span>
                     </summary>
                     <StaggerList className="gap-2">
                       {paidHistory.slice(3).map((row) => (
@@ -292,15 +293,14 @@ export default async function MemberDashboardPage() {
       <FadeIn delay={0.4}>
         <details data-balance-history className="group overflow-hidden rounded-lg border border-border bg-card">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 outline-none focus-visible:ring-3 focus-visible:ring-ring">
-            <span className="text-body-sm font-medium text-foreground">ประวัติการปรับเครดิต/หนี้</span>
+            <span className="text-body-sm font-medium text-foreground">{messages.copy13}</span>
             <span className="flex items-center gap-2 text-caption text-subtle-foreground">
-              {balanceHistory.length} รายการ
-              <ChevronRightIcon className="size-4 transition-transform group-open:rotate-90" aria-hidden />
+              {balanceHistory.length}{messages.entry}<ChevronRightIcon className="size-4 transition-transform group-open:rotate-90" aria-hidden />
             </span>
           </summary>
           <div className="flex flex-col gap-3 border-t border-border px-4 py-4">
             {balanceHistory.length === 0 ? (
-              <EmptyState icon={WalletIcon} title="ยังไม่มีประวัติการปรับเครดิตหรือหนี้" className="py-4" />
+              <EmptyState icon={WalletIcon} title={messages.title3} className="py-4" />
             ) : renderBalanceHistory(balanceHistory)}
           </div>
         </details>
@@ -310,14 +310,13 @@ export default async function MemberDashboardPage() {
         <FadeIn delay={0.45}>
           <details data-cancelled-collections className="group overflow-hidden rounded-lg border border-border bg-card">
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 outline-none focus-visible:ring-3 focus-visible:ring-ring">
-              <span className="text-body-sm font-medium text-foreground">รายการที่ยกเลิกแล้ว</span>
+              <span className="text-body-sm font-medium text-foreground">{messages.copy14}</span>
               <span className="flex items-center gap-2 text-caption text-subtle-foreground">
-                {cancelledRows.length} รายการ
-                <ChevronRightIcon className="size-4 transition-transform group-open:rotate-90" aria-hidden />
+                {cancelledRows.length}{messages.entry}<ChevronRightIcon className="size-4 transition-transform group-open:rotate-90" aria-hidden />
               </span>
             </summary>
             <div className="flex flex-col gap-3 border-t border-border px-4 py-4">
-              <p className="text-body-sm text-subtle-foreground">รายการเหล่านี้ไม่รวมในยอดค้างหรือจำนวนรายการเกินกำหนด</p>
+              <p className="text-body-sm text-subtle-foreground">{messages.copy15}</p>
               <StaggerList className="gap-2">
                 {cancelledRows.map((row) => (
                   <StaggerItem key={row.id}><PaymentRow row={row} /></StaggerItem>
@@ -353,7 +352,7 @@ function PaymentRow({
         <span className="flex min-w-0 flex-col items-start gap-1 text-left">
           <span className="line-clamp-2 w-full min-w-0 whitespace-normal break-words text-body-sm font-medium text-foreground">{row.title}</span>
           <span className="text-caption text-subtle-foreground">
-            {row.collectionStatus === "cancelled" ? "รายการนี้ถูกยกเลิกแล้ว" : `ครบกำหนด ${formatDateTime(row.dueDate)}`}
+            {row.collectionStatus === "cancelled" ? messages.text6 : formatMessage(messages.text7, { dueDate: `${formatDateTime(row.dueDate)}` })}
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-3">
@@ -371,12 +370,12 @@ function PaymentRow({
                   : "border-border text-accent"
             )}>
               {row.collectionStatus === "cancelled"
-                ? "ดูรายการ"
+                ? messages.view3
               : row.status === "unpaid"
-                  ? "ชำระเงิน"
+                  ? messages.text8
                   : row.status === "rejected"
-                    ? "ส่งสลิปใหม่"
-                    : "ดูสถานะ"}
+                    ? messages.submit
+                    : messages.view4}
               <ChevronRightIcon className="size-3.5" aria-hidden />
             </span>
           </span>

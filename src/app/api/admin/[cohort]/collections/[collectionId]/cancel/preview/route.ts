@@ -1,3 +1,5 @@
+import { apiAdminCohortCollectionsCollectionIdCancelPreviewRouteMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { AuthorizationError } from "@/lib/auth/session";
@@ -24,12 +26,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ coho
   }
 
   const { collectionId } = await params;
-  if (!mongoose.isValidObjectId(collectionId)) return NextResponse.json({ error: "ไม่พบรายการเก็บเงิน" }, { status: 404 });
+  if (!mongoose.isValidObjectId(collectionId)) return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
   await dbConnect();
   const collection = await CollectionModel.findOne({ _id: collectionId, groupId }).lean();
-  if (!collection) return NextResponse.json({ error: "ไม่พบรายการเก็บเงิน" }, { status: 404 });
+  if (!collection) return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
   if (collectionMutationAccessStatus(collection, Boolean(admin.isSuperAdmin)) === 403) {
-    return NextResponse.json({ error: "รายการข้ามรุ่นนี้ยกเลิกได้เฉพาะ Super admin" }, { status: 403 });
+    return NextResponse.json({ error: messages.error }, { status: 403 });
   }
   try {
     return NextResponse.json(await getCancellationPreview({ collectionId, groupId }));

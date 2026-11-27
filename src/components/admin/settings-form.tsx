@@ -1,5 +1,8 @@
 "use client";
 
+import { adminSettingsFormMessages as messages } from "@/i18n/messages/th/admin/admin";
+
+
 import { useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ClockIcon, MailIcon, ZapIcon } from "lucide-react";
@@ -112,7 +115,7 @@ export function SettingsForm({
       });
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) {
-        toast.error(data.error ?? "บันทึกไม่สำเร็จ");
+        toast.error(data.error ?? messages.errorToast);
         return;
       }
       const saved = {
@@ -124,10 +127,10 @@ export function SettingsForm({
       setSavedValues(saved);
       setShowSavedFeedback(true);
       window.setTimeout(() => setShowSavedFeedback(false), 5000);
-      toast.success("บันทึกการตั้งค่าเรียบร้อย");
+      toast.success(messages.successToast);
       router.refresh();
     } catch {
-      toast.error("บันทึกไม่สำเร็จ กรุณาลองใหม่");
+      toast.error(messages.errorToast2);
     } finally {
       setSaving(false);
       setConfirmOpen(false);
@@ -136,7 +139,7 @@ export function SettingsForm({
 
   function handleSaveClick() {
     if (!canSave) {
-      toast.error("กรุณาแก้ไขข้อผิดพลาดก่อนบันทึก");
+      toast.error(messages.errorToast3);
       return;
     }
     if (promptPayChanged) {
@@ -148,34 +151,34 @@ export function SettingsForm({
 
   return (
     <div className="flex flex-col gap-4">
-      <nav aria-label="ส่วนการตั้งค่ารุ่น" className="flex flex-wrap gap-2 rounded-md border border-border bg-card p-3">
-        <a href="#settings-promptpay" className={buttonVariants({ variant: "outline", size: "sm", className: "min-h-11" })}>PromptPay</a>
-        <a href="#settings-email" className={buttonVariants({ variant: "outline", size: "sm", className: "min-h-11" })}>เทมเพลตอีเมล</a>
-        <a href="#settings-collections" className={buttonVariants({ variant: "outline", size: "sm", className: "min-h-11" })}>การเก็บเงิน</a>
-        <a href="#settings-treasury" className={buttonVariants({ variant: "outline", size: "sm", className: "min-h-11" })}>กองกลาง</a>
+      <nav aria-label={messages.ariaLabel} className="flex flex-wrap gap-2 rounded-md border border-border bg-card p-3">
+        <a href="#settings-promptpay" className={buttonVariants({ variant: "outline", size: "sm", className: "min-h-11" })}>{messages.promptPay}</a>
+        <a href="#settings-email" className={buttonVariants({ variant: "outline", size: "sm", className: "min-h-11" })}>{messages.copy}</a>
+        <a href="#settings-collections" className={buttonVariants({ variant: "outline", size: "sm", className: "min-h-11" })}>{messages.copy2}</a>
+        <a href="#settings-treasury" className={buttonVariants({ variant: "outline", size: "sm", className: "min-h-11" })}>{messages.copy3}</a>
       </nav>
 
-      <DataPanel id="settings-promptpay" className="scroll-mt-32 lg:scroll-mt-28" title="PromptPay" description="QR รับเงินใช้ค่านี้กับทุกรายการเก็บเงิน กดยืนยันก่อนบันทึกการเปลี่ยนแปลง">
+      <DataPanel id="settings-promptpay" className="scroll-mt-32 lg:scroll-mt-28" title={messages.promptPay} description={messages.description}>
         <div className="flex flex-col gap-4 p-4 sm:p-6">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="promptPayId">PromptPay ID</Label>
+            <Label htmlFor="promptPayId">{messages.promptPayId}</Label>
             <Input
               id="promptPayId"
               value={values.promptPayId}
               onChange={(e) => set("promptPayId", e.target.value)}
-              placeholder="เบอร์โทร 10 หลัก หรือเลขบัตรประชาชน 13 หลัก"
+              placeholder={messages.placeholder}
               aria-invalid={!promptPayResult.valid}
             />
             {!promptPayResult.valid ? (
               <p className="text-body-sm text-destructive">{promptPayResult.error}</p>
             ) : promptPayResult.value === "" ? (
-              <p className="text-body-sm text-subtle-foreground">ยังไม่ได้ตั้งค่า PromptPay ID — ระบบจะสร้าง QR รับเงินไม่ได้จนกว่าจะตั้งค่า</p>
+              <p className="text-body-sm text-subtle-foreground">{messages.copy4}</p>
             ) : (
-              <p className="text-body-sm text-subtle-foreground">ตัวอย่างที่ปิดบัง: {maskPromptPayId(promptPayResult.value)}</p>
+              <p className="text-body-sm text-subtle-foreground">{messages.copy5}{maskPromptPayId(promptPayResult.value)}</p>
             )}
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="promptPayRecipientName">ชื่อผู้รับเงิน (ไม่บังคับ)</Label>
+            <Label htmlFor="promptPayRecipientName">{messages.copy6}</Label>
             <Input
               id="promptPayRecipientName"
               value={values.promptPayRecipientName}
@@ -186,7 +189,7 @@ export function SettingsForm({
             />
             <p id="promptPayRecipientName-hint" className={recipientNameResult.valid ? "text-body-sm text-subtle-foreground" : "text-body-sm text-destructive"}>
               {recipientNameResult.valid
-                ? "ชื่อบัญชีที่ผู้โอนจะเห็นในแอปธนาคาร เพื่อให้สมาชิกตรวจสอบก่อนโอน"
+                ? messages.text
                 : recipientNameResult.error}
             </p>
           </div>
@@ -197,10 +200,10 @@ export function SettingsForm({
         </div>
       </DataPanel>
 
-      <DataPanel id="settings-email" className="scroll-mt-32 lg:scroll-mt-28" title="เทมเพลตอีเมล">
+      <DataPanel id="settings-email" className="scroll-mt-32 lg:scroll-mt-28" title={messages.copy}>
         <div className="flex flex-col gap-4 p-4 sm:p-6">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="emailTemplateSubject">หัวข้ออีเมล</Label>
+            <Label htmlFor="emailTemplateSubject">{messages.copy7}</Label>
             <Input
               id="emailTemplateSubject"
               value={values.emailTemplateSubject}
@@ -209,7 +212,7 @@ export function SettingsForm({
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="emailTemplateBody">เนื้อหาอีเมล</Label>
+            <Label htmlFor="emailTemplateBody">{messages.copy8}</Label>
             <Textarea
               id="emailTemplateBody"
               rows={10}
@@ -228,7 +231,7 @@ export function SettingsForm({
           )}
 
           <div className="flex flex-col gap-2">
-            <p className="text-body-sm font-medium">ตัวแปรที่ใช้ได้</p>
+            <p className="text-body-sm font-medium">{messages.copy9}</p>
             <div className="flex flex-wrap gap-1.5">
               {REQUIRED_PLACEHOLDERS.map((p) => (
                 <Badge key={p} variant="default">{`{${p}}`}</Badge>
@@ -238,29 +241,27 @@ export function SettingsForm({
               ))}
             </div>
             <p className="text-body-sm text-subtle-foreground">
-              {"{creditApplied}"} คือเครดิตที่หักจากยอดรอบนี้ และ {"{carriedDebt}"}{" "}
-              คือยอดค้างยกมาจากรอบก่อน ทั้งสองค่าเป็นจำนวนบวกและมีได้ครั้งละอย่างเดียว
-            </p>
+              {"{creditApplied}"}{messages.copy10}{"{carriedDebt}"}{" "}{messages.copy11}</p>
           </div>
 
           <div className="overflow-hidden rounded-xl border border-border bg-muted/30">
             <div className="flex items-center justify-between gap-3 border-b border-border bg-card px-4 py-3">
               <div className="flex min-w-0 items-center gap-2">
                 <MailIcon className="size-4 shrink-0 text-subtle-foreground" aria-hidden />
-                <p className="truncate text-body-sm font-medium">ตัวอย่างอีเมล</p>
+                <p className="truncate text-body-sm font-medium">{messages.copy12}</p>
               </div>
             </div>
             <div className="p-4 sm:p-6">
               <article className="mx-auto w-full max-w-2xl overflow-hidden rounded-lg border border-border border-t-4 border-t-primary bg-card">
                 <header className="border-b border-border px-5 py-4">
-                  <p className="text-body-sm font-semibold text-foreground">KebNgein <span className="font-normal text-subtle-foreground">· เก็บเงิน</span></p>
-                  <p className="mt-2 text-caption text-subtle-foreground">ถึง: สมชาย ใจดี</p>
-                  <p className="mt-4 text-caption text-subtle-foreground">หัวข้ออีเมล</p>
+                  <p className="text-body-sm font-semibold text-foreground">{messages.brand}<span className="font-normal text-subtle-foreground">{messages.copy13}</span></p>
+                  <p className="mt-2 text-caption text-subtle-foreground">{messages.copy14}</p>
+                  <p className="mt-4 text-caption text-subtle-foreground">{messages.copy7}</p>
                   <h3 className="mt-1 break-words font-heading text-h3 text-foreground">{preview.subject}</h3>
                 </header>
                 <div className="flex flex-col gap-4 p-5">
                   <div>
-                    <p className="text-caption font-medium text-subtle-foreground">รายการเก็บเงินใหม่</p>
+                    <p className="text-caption font-medium text-subtle-foreground">{messages.copy15}</p>
                     <p className="mt-1 font-heading text-body font-semibold text-foreground">{SAMPLE_PLACEHOLDER_VALUES.collectionTitle}</p>
                   </div>
                   <div className="flex flex-col gap-3 rounded-lg bg-muted/40 p-4 text-body-sm text-foreground">
@@ -268,25 +269,21 @@ export function SettingsForm({
                       <p key={index} className="whitespace-pre-wrap break-words">{paragraph}</p>
                     ))}
                   </div>
-                  <div className="rounded-md bg-primary-soft px-4 py-3 text-center text-body-sm font-semibold text-primary-soft-foreground">
-                    ดูรายการและอัปโหลดสลิป
-                  </div>
+                  <div className="rounded-md bg-primary-soft px-4 py-3 text-center text-body-sm font-semibold text-primary-soft-foreground">{messages.view}</div>
                 </div>
-                <footer className="border-t border-border px-5 py-3 text-center text-caption text-subtle-foreground">
-                  KebNgein · อีเมลแจ้งเตือนจากระบบ
-                </footer>
+                <footer className="border-t border-border px-5 py-3 text-center text-caption text-subtle-foreground">{messages.copy16}</footer>
               </article>
             </div>
           </div>
           <SettingToggle
-            label="แจ้งเตือนแอดมินเมื่อมีการส่งสลิป"
+            label={messages.label}
             checked={values.adminSlipEmailsEnabled}
             onChange={(v) => set("adminSlipEmailsEnabled", v)}
           />
         </div>
       </DataPanel>
 
-      <DataPanel id="settings-collections" className="scroll-mt-32 lg:scroll-mt-28" title="การเก็บเงิน" description="กำหนดวันครบกำหนดและการแจ้งเตือน">
+      <DataPanel id="settings-collections" className="scroll-mt-32 lg:scroll-mt-28" title={messages.copy2} description={messages.description2}>
         <div className="flex flex-col gap-4 p-4 sm:p-6">
           <CycleNoticeTimingSetting
             instant={values.sendCycleNoticesInstantly}
@@ -296,32 +293,32 @@ export function SettingsForm({
           />
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="defaultUrgentDueBehavior">วันครบกำหนดเริ่มต้นของรายการด่วน</Label>
+            <Label htmlFor="defaultUrgentDueBehavior">{messages.copy17}</Label>
             <select
               id="defaultUrgentDueBehavior"
               value={values.defaultUrgentDueBehavior}
               onChange={(event) => set("defaultUrgentDueBehavior", event.target.value as SettingsFormValues["defaultUrgentDueBehavior"])}
               className="h-11 w-full rounded-md border border-input bg-background px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring md:text-body-sm"
             >
-              <option value="today">วันนี้</option>
-              <option value="tomorrow">พรุ่งนี้</option>
+              <option value="today">{messages.copy18}</option>
+              <option value="tomorrow">{messages.copy19}</option>
             </select>
-            <p className="text-caption text-subtle-foreground">ใช้เป็นวันที่เริ่มต้นในแบบฟอร์ม ผู้สร้างยังเลือกวันอื่นได้ก่อนยืนยัน</p>
+            <p className="text-caption text-subtle-foreground">{messages.copy20}</p>
           </div>
 
           <SettingToggle
-            label="รวมแอดมินในรายการเก็บเงิน"
-            description="เก็บเงินแอดมินด้วย เฉพาะคนที่เชื่อมรหัสนักศึกษา"
+            label={messages.label2}
+            description={messages.description3}
             checked={values.includeAdminsInCollections}
             onChange={(v) => set("includeAdminsInCollections", v)}
           />
         </div>
       </DataPanel>
 
-      <DataPanel id="settings-treasury" className="scroll-mt-32 lg:scroll-mt-28" title="กองกลาง">
+      <DataPanel id="settings-treasury" className="scroll-mt-32 lg:scroll-mt-28" title={messages.copy3}>
         <div className="flex flex-col gap-4 p-4 sm:p-6">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="treasuryOpeningBalanceBaht">ยอดยกมา (฿)</Label>
+            <Label htmlFor="treasuryOpeningBalanceBaht">{messages.copy21}</Label>
             <Input
               id="treasuryOpeningBalanceBaht"
               type="number"
@@ -334,21 +331,21 @@ export function SettingsForm({
               aria-invalid={!openingBalanceValid}
             />
             {!openingBalanceValid && (
-              <p className="text-body-sm text-destructive">ยอดยกมาต้องเป็นตัวเลขตั้งแต่ 0 บาทขึ้นไป และมีทศนิยมไม่เกิน 2 ตำแหน่ง</p>
+              <p className="text-body-sm text-destructive">{messages.copy22}</p>
             )}
-            <p className="text-caption text-subtle-foreground">เงินคงเหลือจากก่อนเริ่มใช้ระบบกองกลาง</p>
+            <p className="text-caption text-subtle-foreground">{messages.copy23}</p>
           </div>
         </div>
       </DataPanel>
 
-      <StickyActionBar open={hasChanges || showSavedFeedback} anchor="bottom" label="การบันทึกการตั้งค่ารุ่น">
+      <StickyActionBar open={hasChanges || showSavedFeedback} anchor="bottom" label={messages.label3}>
         <span role="status" aria-live="polite" className="min-w-0 flex-1 px-1 text-body-sm text-foreground">
-          {hasChanges ? "มีการเปลี่ยนแปลงที่ยังไม่บันทึก" : "บันทึกการตั้งค่าแล้ว"}
+          {hasChanges ? messages.text2 : messages.save}
         </span>
         {hasChanges && (
           <>
-            <Button type="button" variant="ghost" onClick={() => setValues(savedValues)} disabled={saving}>คืนค่า</Button>
-            <Button type="button" onClick={handleSaveClick} disabled={saving || !canSave}>บันทึกการตั้งค่า</Button>
+            <Button type="button" variant="ghost" onClick={() => setValues(savedValues)} disabled={saving}>{messages.copy24}</Button>
+            <Button type="button" onClick={handleSaveClick} disabled={saving || !canSave}>{messages.save2}</Button>
           </>
         )}
       </StickyActionBar>
@@ -356,16 +353,13 @@ export function SettingsForm({
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>ยืนยันการเปลี่ยน PromptPay ID?</AlertDialogTitle>
-            <AlertDialogDescription>
-              QR รับเงินทั้งหมดจะเปลี่ยนไปใช้ PromptPay ID ใหม่ทันที: {promptPayResult.valid ? maskPromptPayId(promptPayResult.value) : ""}
+            <AlertDialogTitle>{messages.confirm}</AlertDialogTitle>
+            <AlertDialogDescription>{messages.copy25}{promptPayResult.valid ? maskPromptPayId(promptPayResult.value) : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void submit()} disabled={saving}>
-              ยืนยันบันทึก
-            </AlertDialogAction>
+            <AlertDialogCancel>{messages.cancel}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void submit()} disabled={saving}>{messages.confirm2}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -405,12 +399,8 @@ function CycleNoticeTimingSetting({
           {/* A <Label htmlFor> would name the wrong element: Base UI's Switch puts `id` on an
               aria-hidden proxy input, not on the role="switch" button. aria-labelledby names
               the button itself — the same reason SettingToggle uses plain spans. */}
-          <span id="cycle-send-timing-label" className="text-body-sm font-medium">
-            ส่งอีเมลรอบเก็บเงินอัตโนมัติทันที
-          </span>
-          <span id="cycle-send-timing-description" className="text-body-sm text-subtle-foreground">
-            มีผลกับรายการจากรอบเก็บเงินเท่านั้น รายการด่วนส่งทันทีเสมอ
-          </span>
+          <span id="cycle-send-timing-label" className="text-body-sm font-medium">{messages.submit}</span>
+          <span id="cycle-send-timing-description" className="text-body-sm text-subtle-foreground">{messages.copy26}</span>
         </div>
         <Switch
           aria-labelledby="cycle-send-timing-label"
@@ -422,12 +412,10 @@ function CycleNoticeTimingSetting({
 
       {instant ? (
         <p className="flex items-start gap-2 text-body-sm text-subtle-foreground">
-          <ZapIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-          อีเมลจะถูกส่งทันทีที่ระบบสร้างรายการ (ตรวจคิวทุก 5 นาที)
-        </p>
+          <ZapIcon className="mt-0.5 size-4 shrink-0" aria-hidden />{messages.copy27}</p>
       ) : (
         <div className="flex flex-col gap-2 border-t border-border pt-3">
-          <Label htmlFor="defaultCycleSendTime">เวลาส่ง (เวลาไทย)</Label>
+          <Label htmlFor="defaultCycleSendTime">{messages.copy28}</Label>
           <Input
             id="defaultCycleSendTime"
             type="time"
@@ -441,12 +429,9 @@ function CycleNoticeTimingSetting({
           />
           {validTime ? (
             <p className="flex items-start gap-2 text-body-sm text-subtle-foreground">
-              <ClockIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-              อีเมลจะรอส่งเวลา {time} น. ของวันที่ระบบสร้างรายการ ถ้าสร้างหลังเวลานั้นแล้ว จะส่งเวลา {time} น.
-              ของวันถัดไป
-            </p>
+              <ClockIcon className="mt-0.5 size-4 shrink-0" aria-hidden />{messages.copy29}{time}{messages.copy30}{time}{messages.copy31}</p>
           ) : (
-            <p className="text-body-sm text-destructive">กรุณาระบุเวลาในรูปแบบ HH:MM</p>
+            <p className="text-body-sm text-destructive">{messages.please}</p>
           )}
         </div>
       )}

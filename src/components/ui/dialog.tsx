@@ -1,5 +1,8 @@
 "use client"
 
+import { uiDialogMessages as messages } from "@/i18n/messages/th/common/ui";
+
+
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 
@@ -72,7 +75,7 @@ function DialogContent({
           >
             <XIcon
             />
-            <span className="sr-only">ปิด</span>
+            <span className="sr-only">{messages.close}</span>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Popup>
@@ -109,9 +112,7 @@ function DialogFooter({
     >
       {children}
       {showCloseButton && (
-        <DialogPrimitive.Close render={<Button variant="outline" />}>
-          Close
-        </DialogPrimitive.Close>
+        <DialogPrimitive.Close render={<Button variant="outline" />}>{messages.close2}</DialogPrimitive.Close>
       )}
     </div>
   )

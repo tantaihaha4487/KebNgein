@@ -1,3 +1,6 @@
+import { adminAdminCohortPaymentsPageMessages as messages } from "@/i18n/messages/th/payments/app";
+import { formatMessage } from "@/i18n/format-message";
+
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import mongoose from "mongoose";
 import { PaymentFilters } from "@/components/admin/payment-filters";
@@ -184,9 +187,9 @@ export default async function AdminPaymentsPage({
     <AdminPage>
       <AdminPageHeader
         scope={scope}
-        crumbs={user.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
-        title="ตรวจสอบสลิป"
-        description={`รอตรวจสอบ ${pendingReviewCount.toLocaleString("th-TH")} รายการ`}
+        crumbs={user.isSuperAdmin ? [{ href: "/admin", label: messages.label }] : undefined}
+        title={messages.title}
+        description={formatMessage(messages.pendingDescription, { pendingReviewCount: `${pendingReviewCount.toLocaleString("th-TH")}` })}
       />
 
       <div className="flex min-w-0 flex-col gap-4">
@@ -215,7 +218,7 @@ export default async function AdminPaymentsPage({
           currentPage={currentPage}
           pageSize={PAYMENTS_PAGE_SIZE}
           totalItems={totalRows}
-          itemLabel="รายการ"
+          itemLabel={messages.entry}
           query={{
             collectionId: collectionId || undefined,
             status: statusFilter || undefined,

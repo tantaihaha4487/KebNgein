@@ -1,3 +1,5 @@
+import { apiAdminCohortPaymentsPaymentIdRejectRouteMessages as messages } from "@/i18n/messages/th/payments/api-admin";
+
 import { readJsonBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
@@ -37,36 +39,36 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
 
   const { paymentId } = await params;
   if (!mongoose.isValidObjectId(paymentId)) {
-    return NextResponse.json({ error: "ไม่พบรายการที่ต้องตรวจสอบ" }, { status: 404 });
+    return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
   }
 
   await dbConnect();
   const payment = await PaymentModel.findOne({ _id: paymentId, groupId });
   if (!payment) {
-    return NextResponse.json({ error: "ไม่พบรายการที่ต้องตรวจสอบ" }, { status: 404 });
+    return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
   }
   const collectionState = await CollectionModel.findOne(
     { _id: payment.collectionId, groupId },
     { status: 1 }
   ).lean();
   if (collectionState?.status === "cancelled") {
-    return NextResponse.json({ error: "รายการนี้ถูกยกเลิกแล้ว ไม่สามารถตรวจสอบหรือเปลี่ยนสถานะได้" }, { status: 409 });
+    return NextResponse.json({ error: messages.error }, { status: 409 });
   }
   if (payment.status !== "pending_review") {
-    return NextResponse.json({ error: "รายการนี้ไม่ได้อยู่ในสถานะรอตรวจสอบ" }, { status: 400 });
+    return NextResponse.json({ error: messages.error2 }, { status: 400 });
   }
 
   const bodyRead = await readJsonBody(request);
   if (!bodyRead.ok) return bodyRead.response;
   const parsed = rejectBody.safeParse(bodyRead.value);
-  if (!parsed.success) return NextResponse.json({ error: "ข้อมูลการตรวจสลิปไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: messages.error3 }, { status: 400 });
   const { rejectionReason, slipSubmissionId } = parsed.data;
 
   const lock = await acquireCollectionMutationLock({ collectionId: payment.collectionId, groupId, mode: "payment" });
   if (!lock.ok) return NextResponse.json({ error: lock.error }, { status: lock.status });
   try {
     if (!await renewCollectionMutationLock({ collectionId: payment.collectionId, groupId, token: lock.token })) {
-      return NextResponse.json({ error: "รายการนี้เพิ่งถูกยกเลิกหรืออัปเดต กรุณารีเฟรชหน้า" }, { status: 409 });
+      return NextResponse.json({ error: messages.error4 }, { status: 409 });
     }
 
   // Same conditional transition as approve: whichever of the two lands first owns the outcome, so
@@ -88,7 +90,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
 
   if (!rejected) {
     return NextResponse.json(
-      { error: "รายการนี้เพิ่งถูกตรวจสอบไปแล้ว กรุณารีเฟรชหน้า" },
+      { error: messages.error5 },
       { status: 409 }
     );
   }

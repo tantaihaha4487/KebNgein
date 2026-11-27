@@ -1,5 +1,8 @@
 "use client";
 
+import { treasuryVoidTreasuryEntryDialogMessages as messages } from "@/i18n/messages/th/admin/treasury";
+
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -18,7 +21,7 @@ export function VoidTreasuryEntryDialog({ entryId, title, cohortCode }: { entryI
   async function submit(event: React.MouseEvent<HTMLButtonElement>) {
     event.preventDefault();
     if (!reason.trim()) {
-      toast.error("กรุณาระบุเหตุผลที่ยกเลิกรายการ");
+      toast.error(messages.errorToast);
       return;
     }
     setSubmitting(true);
@@ -30,15 +33,15 @@ export function VoidTreasuryEntryDialog({ entryId, title, cohortCode }: { entryI
       });
       const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
       if (!response.ok || !data?.ok) {
-        toast.error(data?.error ?? "ยกเลิกรายการไม่สำเร็จ");
+        toast.error(data?.error ?? messages.errorToast2);
         return;
       }
-      toast.success("ยกเลิกรายการเรียบร้อย");
+      toast.success(messages.successToast);
       setReason("");
       setOpen(false);
       router.refresh();
     } catch {
-      toast.error("เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+      toast.error(messages.errorToast3);
     } finally {
       setSubmitting(false);
     }
@@ -48,21 +51,21 @@ export function VoidTreasuryEntryDialog({ entryId, title, cohortCode }: { entryI
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger render={<Button variant="ghost" />}>
         <BanIcon aria-hidden />
-        <span>ยกเลิก</span>
+        <span>{messages.cancel}</span>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>ยกเลิกรายการนี้?</AlertDialogTitle>
-          <AlertDialogDescription>รายการ “{title}” จะไม่ถูกนับในยอดกองกลางอีก และประวัติจะยังแสดงอยู่</AlertDialogDescription>
+          <AlertDialogTitle>{messages.cancel2}</AlertDialogTitle>
+          <AlertDialogDescription>{messages.copy}{title}{messages.copy2}</AlertDialogDescription>
         </AlertDialogHeader>
         <div className="flex flex-col gap-2">
-          <Label htmlFor={`void-reason-${entryId}`}>เหตุผลที่ยกเลิก</Label>
+          <Label htmlFor={`void-reason-${entryId}`}>{messages.copy3}</Label>
           <Textarea id={`void-reason-${entryId}`} value={reason} onChange={(event) => setReason(event.target.value)} rows={3} required />
         </div>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={submitting}>ไม่ยกเลิก</AlertDialogCancel>
+          <AlertDialogCancel disabled={submitting}>{messages.copy4}</AlertDialogCancel>
           <AlertDialogAction onClick={submit} disabled={submitting} variant="destructive">
-            {submitting ? <><Loader2Icon className="animate-spin" aria-hidden />กำลังยกเลิก...</> : "ยืนยันยกเลิก"}
+            {submitting ? <><Loader2Icon className="animate-spin" aria-hidden />{messages.loading}</> : messages.confirm}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

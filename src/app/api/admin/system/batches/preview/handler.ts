@@ -1,3 +1,5 @@
+import { apiAdminSystemBatchesPreviewHandlerMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+
 import { NextResponse } from "next/server";
 import { AuthorizationError, requireSuperAdmin } from "@/lib/auth/session";
 import { previewBatch } from "@/lib/batches/create-batch";
@@ -51,29 +53,29 @@ export function createBatchPreviewPostHandler(
 
       const rows = await Promise.all(preview.cohorts.map(async (row) => {
         const cohort = cohortById.get(row.groupId);
-        if (!cohort) throw new CohortServiceError("ไม่พบรุ่นที่เลือก", 404);
+        if (!cohort) throw new CohortServiceError(messages.notFoundError, 404);
         const cohortSettings = await getCohortSettings(row.groupId);
         const emailPreview = renderEmailTemplate(
           cohortSettings.emailTemplateSubject,
           cohortSettings.emailTemplateBody,
           {
-            memberName: "(ชื่อสมาชิกแต่ละคน)",
+            memberName: messages.memberName,
             amount: amountLabel,
             originalAmount: amountLabel,
-            creditApplied: "(เครดิตคงเหลือของแต่ละคน)",
-            carriedDebt: "(ยอดค้างชำระของแต่ละคน)",
-            balanceApplied: "(ตามยอดคงเหลือของแต่ละคน)",
-            netAmountDue: "(ตามยอดคงเหลือของแต่ละคน)",
+            creditApplied: messages.creditApplied,
+            carriedDebt: messages.carriedDebt,
+            balanceApplied: messages.balanceApplied,
+            netAmountDue: messages.balanceApplied,
             collectionTitle: parsed.value.title,
             reason: parsed.value.reason,
             dueDate: formatDateTime(parsed.value.dueDate),
-            paymentUrl: "(ลิงก์เฉพาะของแต่ละคน)",
+            paymentUrl: messages.paymentUrl,
             promptPayId: cohortSettings.promptPayId
               ? maskPromptPayId(cohortSettings.promptPayId)
-              : "(ยังไม่ได้ตั้งค่า)",
+              : messages.promptPayId,
             appName: systemSettings.appDisplayName,
             cycleName: "",
-            studentId: "(รหัสนักศึกษา)",
+            studentId: messages.studentId,
           }
         );
 

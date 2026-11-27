@@ -1,5 +1,9 @@
 "use client";
 
+import { treasuryAddTreasuryEntryDialogMessages as messages } from "@/i18n/messages/th/admin/treasury";
+import { formatMessage } from "@/i18n/format-message";
+
+
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -36,7 +40,7 @@ export function AddTreasuryEntryDialog({ entryType, cohortCode }: { entryType: T
   const [dragging, setDragging] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const heading = entryType === "expense" ? "เพิ่มรายจ่าย" : "เพิ่มรายรับ";
+  const heading = entryType === "expense" ? messages.addHeading : messages.addHeading2;
   const accept = useMemo(() => RECEIPT_ACCEPTED_MIME_TYPES.join(","), []);
 
   function clearReceipt() {
@@ -47,7 +51,7 @@ export function AddTreasuryEntryDialog({ entryType, cohortCode }: { entryType: T
   function chooseReceipt(file: File | null) {
     if (!file) return;
     if (file.size > RECEIPT_MAX_SIZE_BYTES) {
-      toast.error(`ไฟล์ใหญ่เกิน ${SLIP_MAX_SIZE_MB} MB กรุณาเลือกรูปที่เล็กกว่านี้`);
+      toast.error(formatMessage(messages.errorToast, { SLIP_MAX_SIZE_MB: `${SLIP_MAX_SIZE_MB}` }));
       clearReceipt();
       return;
     }
@@ -65,7 +69,7 @@ export function AddTreasuryEntryDialog({ entryType, cohortCode }: { entryType: T
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!title.trim() || !amountBaht || !occurredOn) {
-      toast.error("กรุณากรอกข้อมูลที่จำเป็นให้ครบถ้วน");
+      toast.error(messages.errorToast2);
       return;
     }
 
@@ -85,18 +89,18 @@ export function AddTreasuryEntryDialog({ entryType, cohortCode }: { entryType: T
         toast.error(
           data?.error ??
             (response.status === 413
-              ? `ไฟล์ใหญ่เกิน ${SLIP_MAX_SIZE_MB} MB กรุณาเลือกรูปที่เล็กกว่านี้`
-              : "บันทึกรายการไม่สำเร็จ")
+              ? formatMessage(messages.errorToast, { SLIP_MAX_SIZE_MB: `${SLIP_MAX_SIZE_MB}` })
+              : messages.errorToast3)
         );
         return;
       }
 
-      toast.success(`บันทึก${entryType === "expense" ? "รายจ่าย" : "รายรับ"}เรียบร้อย`);
+      toast.success(formatMessage(messages.successToast3, { value: `${entryType === "expense" ? messages.successToast : messages.successToast2}` }));
       reset();
       setOpen(false);
       router.refresh();
     } catch {
-      toast.error("เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+      toast.error(messages.errorToast4);
     } finally {
       setSubmitting(false);
     }
@@ -111,29 +115,29 @@ export function AddTreasuryEntryDialog({ entryType, cohortCode }: { entryType: T
       <DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{heading}</DialogTitle>
-          <DialogDescription>บันทึกรายการลงกองกลาง รายการที่บันทึกแล้วจะยกเลิกได้แต่ลบไม่ได้</DialogDescription>
+          <DialogDescription>{messages.save}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor={`treasury-title-${entryType}`}>ชื่อรายการ</Label>
+            <Label htmlFor={`treasury-title-${entryType}`}>{messages.copy}</Label>
             <Input id={`treasury-title-${entryType}`} value={title} onChange={(event) => setTitle(event.target.value)} maxLength={200} required />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
-              <Label htmlFor={`treasury-amount-${entryType}`}>จำนวนเงิน (฿)</Label>
+              <Label htmlFor={`treasury-amount-${entryType}`}>{messages.copy2}</Label>
               <Input id={`treasury-amount-${entryType}`} type="number" min="0.01" step="0.01" inputMode="decimal" value={amountBaht} onChange={(event) => setAmountBaht(event.target.value)} className="font-money" required />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor={`treasury-date-${entryType}`}>วันที่รายการ</Label>
+              <Label htmlFor={`treasury-date-${entryType}`}>{messages.copy3}</Label>
               <DateInput id={`treasury-date-${entryType}`} value={occurredOn} max={todayInBangkok()} onChange={(event) => setOccurredOn(event.target.value)} required />
             </div>
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor={`treasury-note-${entryType}`}>หมายเหตุ (ถ้ามี)</Label>
+            <Label htmlFor={`treasury-note-${entryType}`}>{messages.copy4}</Label>
             <Textarea id={`treasury-note-${entryType}`} value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} rows={3} />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor={`treasury-receipt-${entryType}`}>ใบเสร็จ (ถ้ามี)</Label>
+            <Label htmlFor={`treasury-receipt-${entryType}`}>{messages.copy5}</Label>
             <div
               onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
               onDragLeave={() => setDragging(false)}
@@ -149,20 +153,20 @@ export function AddTreasuryEntryDialog({ entryType, cohortCode }: { entryType: T
                 className="absolute inset-0 size-full cursor-pointer border-0 bg-transparent opacity-0"
               />
               <UploadCloudIcon className="size-6 text-subtle-foreground" aria-hidden />
-              <span className="text-body-sm font-medium">ลากรูปมาวาง หรือแตะเพื่อเลือกไฟล์</span>
-              <span className="text-caption text-subtle-foreground">JPEG, PNG หรือ WebP ไม่เกิน {SLIP_MAX_SIZE_MB} MB</span>
+              <span className="text-body-sm font-medium">{messages.copy6}</span>
+              <span className="text-caption text-subtle-foreground">{messages.copy7}{SLIP_MAX_SIZE_MB}{messages.megabytes}</span>
             </div>
             {receipt && (
               <div className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2">
                 <span className="flex min-w-0 items-center gap-2 text-body-sm"><FileImageIcon className="size-4 shrink-0" aria-hidden /><span className="truncate">{receipt.name}</span></span>
-                <Button type="button" variant="ghost" size="icon-sm" onClick={clearReceipt}><XIcon aria-hidden /><span className="sr-only">ลบใบเสร็จ</span></Button>
+                <Button type="button" variant="ghost" size="icon-sm" onClick={clearReceipt}><XIcon aria-hidden /><span className="sr-only">{messages.delete}</span></Button>
               </div>
             )}
           </div>
           <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" />} disabled={submitting}>ยกเลิก</DialogClose>
+            <DialogClose render={<Button type="button" variant="outline" />} disabled={submitting}>{messages.cancel}</DialogClose>
             <Button type="submit" disabled={submitting}>
-              {submitting ? <><Loader2Icon className="animate-spin" aria-hidden />กำลังบันทึก...</> : heading}
+              {submitting ? <><Loader2Icon className="animate-spin" aria-hidden />{messages.saving}</> : heading}
             </Button>
           </DialogFooter>
         </form>

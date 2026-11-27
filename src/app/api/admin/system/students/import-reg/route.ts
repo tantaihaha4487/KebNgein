@@ -1,3 +1,5 @@
+import { apiAdminSystemStudentsImportRegRouteMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+
 import { NextResponse } from "next/server";
 import { AuthorizationError, requireSuperAdmin } from "@/lib/auth/session";
 import { readFormBody, UPLOAD_FORM_OVERHEAD_BYTES } from "@/lib/http/request-body";
@@ -32,14 +34,14 @@ export async function POST(request: Request) {
   const formData = bodyRead.value;
   const intent = formData.get("intent");
   if (intent !== "preview" && intent !== "import") {
-    return NextResponse.json({ errors: [{ row: 0, message: "คำขอไม่ถูกต้อง" }] }, { status: 400 });
+    return NextResponse.json({ errors: [{ row: 0, message: messages.message }] }, { status: 400 });
   }
   const file = formData.get("file");
   if (!(file instanceof File)) {
-    return NextResponse.json({ errors: [{ row: 0, message: "กรุณาเลือกไฟล์จาก REG" }] }, { status: 400 });
+    return NextResponse.json({ errors: [{ row: 0, message: messages.pleaseMessage }] }, { status: 400 });
   }
   if (file.size > REG_ROSTER_MAX_BYTES) {
-    return NextResponse.json({ errors: [{ row: 0, message: "ไฟล์ต้องมีขนาดไม่เกิน 5 MB" }] }, { status: 413 });
+    return NextResponse.json({ errors: [{ row: 0, message: messages.message2 }] }, { status: 413 });
   }
 
   const parsed = parseRegRoster(new Uint8Array(await file.arrayBuffer()));

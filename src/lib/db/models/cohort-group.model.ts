@@ -1,25 +1,11 @@
+import { dbModelsCohortGroupModelMessages as messages } from "@/i18n/messages/th/email/db";
+
 import { Schema, model, models, type InferSchemaType, type Model } from "mongoose";
 import { DEFAULT_CYCLE_SEND_TIME } from "@/lib/constants";
 
-export const DEFAULT_EMAIL_SUBJECT = "เก็บเงิน: {collectionTitle} จำนวน {netAmountDue} บาท";
+export const DEFAULT_EMAIL_SUBJECT = messages.defaultSubject;
 
-export const DEFAULT_EMAIL_BODY = `สวัสดี {memberName}
-
-มีรายการเก็บเงินใหม่: {collectionTitle}
-
-ยอดเรียกเก็บรอบนี้: {originalAmount} บาท
-ใช้เครดิต: {creditApplied} บาท
-ยอดค้างจากรอบก่อน: {carriedDebt} บาท
-ยอดที่ต้องจ่าย: {netAmountDue} บาท
-
-กำหนดจ่ายภายใน: {dueDate}
-เหตุผล: {reason}
-
-จ่ายผ่าน PromptPay: {promptPayId}
-เปิดหน้าจ่ายเงินและอัปโหลดสลิปได้ที่: {paymentUrl}
-
-จ่ายแล้วอย่าลืมอัปโหลดสลิปในระบบนะ
-ขอบคุณมาก`;
+export const DEFAULT_EMAIL_BODY = messages.defaultBody;
 
 /** Previously shipped defaults are upgraded only when the stored body matches exactly. */
 export const LEGACY_DEFAULT_EMAIL_BODIES: readonly string[] = [

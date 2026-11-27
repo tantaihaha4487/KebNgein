@@ -1,5 +1,8 @@
 "use client";
 
+import { adminAdminCohortErrorMessages as messages } from "@/i18n/messages/th/admin/app";
+
+
 import Link from "next/link";
 import { AlertTriangleIcon, RotateCcwIcon } from "lucide-react";
 import { AdminPage } from "@/components/admin-ui/admin-page";
@@ -19,14 +22,14 @@ export default function CohortError({
       <Alert variant="destructive">
         <AlertTriangleIcon aria-hidden />
         <div>
-          <AlertTitle>โหลดหน้ารุ่นไม่สำเร็จ</AlertTitle>
-          <AlertDescription>ลองโหลดข้อมูลรุ่นนี้อีกครั้ง หากยังพบปัญหา ให้แจ้งรหัสอ้างอิงกับผู้ดูแลระบบ</AlertDescription>
-          {error.digest && <p className="mt-2 font-mono text-caption">รหัสอ้างอิง: {error.digest}</p>}
+          <AlertTitle>{messages.copy}</AlertTitle>
+          <AlertDescription>{messages.copy2}</AlertDescription>
+          {error.digest && <p className="mt-2 font-mono text-caption">{messages.copy3}{error.digest}</p>}
         </div>
       </Alert>
       <div className="flex flex-col gap-3 sm:flex-row">
-        <Button onClick={reset}><RotateCcwIcon aria-hidden />ลองอีกครั้ง</Button>
-        <Link href="/admin" className={cn(buttonVariants({ variant: "outline" }))}>กลับภาพรวมทุกรุ่น</Link>
+        <Button onClick={reset}><RotateCcwIcon aria-hidden />{messages.copy4}</Button>
+        <Link href="/admin" className={cn(buttonVariants({ variant: "outline" }))}>{messages.copy5}</Link>
       </div>
     </AdminPage>
   );

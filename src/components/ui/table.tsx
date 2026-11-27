@@ -1,5 +1,8 @@
 "use client"
 
+import { uiTableMessages as messages } from "@/i18n/messages/th/common/ui";
+
+
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
@@ -10,7 +13,7 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
       data-slot="table-container"
       tabIndex={0}
       role="region"
-      aria-label="ตารางข้อมูล เลื่อนแนวนอนเพื่อดูเพิ่มเติม"
+      aria-label={messages.ariaLabel}
       className="relative w-full overflow-x-auto overscroll-x-contain rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     >
       <table

@@ -1,3 +1,5 @@
+import { uiStatusBadgeMessages as messages } from "@/i18n/messages/th/common/ui";
+
 import {
   AlertTriangleIcon,
   BanIcon,
@@ -59,41 +61,41 @@ type StatusSpec = {
 }
 
 const PAYMENT_STATUS: Record<PaymentStatus, StatusSpec> = {
-  unpaid: { label: "ยังไม่จ่าย", variant: "outline", icon: CircleDashedIcon },
-  pending_review: { label: "รอตรวจสอบ", variant: "warning", icon: ClockIcon },
-  paid: { label: "จ่ายแล้ว", variant: "success", icon: CheckCircle2Icon },
-  paid_by_credit: { label: "จ่ายด้วยเครดิต", variant: "success", icon: WalletIcon },
-  rejected: { label: "ถูกปฏิเสธ", variant: "destructive", icon: XCircleIcon },
-  overdue: { label: "เกินกำหนด", variant: "destructive", icon: AlertTriangleIcon },
+  unpaid: { label: messages.unpaid, variant: "outline", icon: CircleDashedIcon },
+  pending_review: { label: messages.pendingReview, variant: "warning", icon: ClockIcon },
+  paid: { label: messages.paid, variant: "success", icon: CheckCircle2Icon },
+  paid_by_credit: { label: messages.label, variant: "success", icon: WalletIcon },
+  rejected: { label: messages.rejected, variant: "destructive", icon: XCircleIcon },
+  overdue: { label: messages.overdue, variant: "destructive", icon: AlertTriangleIcon },
 }
 
 const COLLECTION_STATUS: Record<CollectionStatus, StatusSpec> = {
-  draft: { label: "ร่าง", variant: "outline", icon: FileTextIcon },
-  active: { label: "กำลังเก็บเงิน", variant: "info", icon: LoaderIcon },
-  completed: { label: "เสร็จสิ้น", variant: "success", icon: CheckCircle2Icon },
-  cancelled: { label: "ยกเลิกแล้ว", variant: "secondary", icon: BanIcon },
+  draft: { label: messages.label2, variant: "outline", icon: FileTextIcon },
+  active: { label: messages.loadingLabel, variant: "info", icon: LoaderIcon },
+  completed: { label: messages.label3, variant: "success", icon: CheckCircle2Icon },
+  cancelled: { label: messages.cancelLabel, variant: "secondary", icon: BanIcon },
 }
 
 const STUDENT_RECORD_STATUS: Record<StudentRecordStatus, StatusSpec> = {
-  available: { label: "พร้อมเชื่อมบัญชี", variant: "outline", icon: CircleDashedIcon },
-  linked: { label: "เชื่อมบัญชีแล้ว", variant: "success", icon: LinkIcon },
-  disabled: { label: "ปิดใช้งาน", variant: "secondary", icon: BanIcon },
+  available: { label: messages.label4, variant: "outline", icon: CircleDashedIcon },
+  linked: { label: messages.label5, variant: "success", icon: LinkIcon },
+  disabled: { label: messages.closeLabel, variant: "secondary", icon: BanIcon },
 }
 
 const USER_STATUS: Record<UserStatus, StatusSpec> = {
-  onboarding: { label: "กำลังลงทะเบียน", variant: "outline", icon: CircleDashedIcon },
-  pending: { label: "รออนุมัติ", variant: "warning", icon: ClockIcon },
-  active: { label: "ใช้งานอยู่", variant: "success", icon: UserCheckIcon },
-  rejected: { label: "ไม่ผ่านการตรวจสอบ", variant: "destructive", icon: XCircleIcon },
-  disabled: { label: "ปิดใช้งาน", variant: "secondary", icon: BanIcon },
+  onboarding: { label: messages.loadingLabel2, variant: "outline", icon: CircleDashedIcon },
+  pending: { label: messages.pendingLabel, variant: "warning", icon: ClockIcon },
+  active: { label: messages.label6, variant: "success", icon: UserCheckIcon },
+  rejected: { label: messages.label7, variant: "destructive", icon: XCircleIcon },
+  disabled: { label: messages.closeLabel, variant: "secondary", icon: BanIcon },
 }
 
 const NOTIFICATION_STATUS: Record<NotificationJobStatus, StatusSpec> = {
-  queued: { label: "รอคิว", variant: "outline", icon: ClockIcon },
-  processing: { label: "กำลังส่ง", variant: "info", icon: SendIcon },
-  sent: { label: "ส่งแล้ว", variant: "success", icon: MailCheckIcon },
-  failed: { label: "ล้มเหลว", variant: "destructive", icon: XCircleIcon },
-  cancelled: { label: "ยกเลิก", variant: "secondary", icon: BanIcon },
+  queued: { label: messages.pendingLabel2, variant: "outline", icon: ClockIcon },
+  processing: { label: messages.loadingLabel3, variant: "info", icon: SendIcon },
+  sent: { label: messages.submitLabel, variant: "success", icon: MailCheckIcon },
+  failed: { label: messages.label8, variant: "destructive", icon: XCircleIcon },
+  cancelled: { label: messages.cancel, variant: "secondary", icon: BanIcon },
 }
 
 function StatusChip({ spec, className }: { spec: StatusSpec; className?: string }) {
@@ -180,15 +182,15 @@ function TreasuryEntryBadge({
 }) {
   const badgeClassName = cn("w-28", className)
   if (status === "voided") {
-    return <StatusChip spec={{ label: "ยกเลิกแล้ว", variant: "secondary", icon: BanIcon }} className={badgeClassName} />
+    return <StatusChip spec={{ label: messages.cancelLabel, variant: "secondary", icon: BanIcon }} className={badgeClassName} />
   }
 
   return (
     <StatusChip
       spec={
         entryType === "income"
-          ? { label: "รายรับ", variant: "success", icon: TrendingUpIcon }
-          : { label: "รายจ่าย", variant: "destructive", icon: TrendingDownIcon }
+          ? { label: messages.label9, variant: "success", icon: TrendingUpIcon }
+          : { label: messages.label10, variant: "destructive", icon: TrendingDownIcon }
       }
       className={badgeClassName}
     />

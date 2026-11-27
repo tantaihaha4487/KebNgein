@@ -1,3 +1,5 @@
+import { onboardingOnboardingPendingPageMessages as messages } from "@/i18n/messages/th/auth/app";
+
 import { redirect } from "next/navigation";
 import { ACTIVE_HOME_REDIRECT } from "@/lib/auth/home-path";
 import { auth } from "@/auth";
@@ -17,7 +19,7 @@ export default async function OnboardingPendingPage() {
 
   return (
     <OnboardingPanel
-      accountLabel={session.user.email ?? session.user.name ?? "บัญชี Google"}
+      accountLabel={session.user.email ?? session.user.name ?? messages.accountLabel}
       currentStep={3}
     >
       <div className="flex flex-col items-center gap-3 text-center">
@@ -28,10 +30,8 @@ export default async function OnboardingPendingPage() {
           <HourglassIcon className="size-6" />
         </span>
         <div className="flex flex-col gap-1.5">
-          <h1 className="font-heading text-h3 text-foreground">รอแอดมินตรวจสอบ</h1>
-          <p className="text-body-sm text-subtle-foreground">
-            อนุมัติแล้วจะเข้าใช้ได้ทันที
-          </p>
+          <h1 className="font-heading text-h3 text-foreground">{messages.pending}</h1>
+          <p className="text-body-sm text-subtle-foreground">{messages.copy}</p>
         </div>
       </div>
       <SessionProvider session={session}>

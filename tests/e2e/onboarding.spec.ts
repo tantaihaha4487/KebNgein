@@ -97,7 +97,7 @@ test.describe("onboarding", () => {
         const refreshButton = page.getByRole("button", { name: "ตรวจสอบสถานะอีกครั้ง" });
         await expect(refreshButton).toBeEnabled();
         await expectCenteredOnboardingPanel(page);
-        await expect(page.getByText("อนุมัติแล้วจะเข้าใช้ได้ทันที", { exact: true })).toBeVisible();
+        await expect(page.getByText("เมื่อแอดมินอนุมัติ คุณจะเข้าใช้งานได้ทันที", { exact: true })).toBeVisible();
         let postCount = 0;
         await page.route("**/api/auth/session*", async (route) => {
           if (route.request().method() !== "POST") {
@@ -174,7 +174,7 @@ test.describe("onboarding", () => {
       await expect(refreshButton).toBeEnabled();
       await expect(page).toHaveURL(/\/onboarding\/pending$/);
       await expect(page.getByText("รอแอดมินตรวจสอบ", { exact: true })).toBeVisible();
-      await expect(page.getByText("สถานะยังคงรอตรวจสอบ ยังไม่มีการเปลี่ยนแปลง", { exact: true })).toBeVisible();
+      await expect(page.getByText("ยังรอแอดมินตรวจสอบอยู่", { exact: true })).toBeVisible();
     } finally {
       releaseSessionRequest?.();
       if (postRequestWasSeen) await sessionRequestHandled;

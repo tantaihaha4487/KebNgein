@@ -1,3 +1,5 @@
+import { apiAdminCohortCollectionsCollectionIdEditPreviewRouteMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { AuthorizationError } from "@/lib/auth/session";
@@ -26,12 +28,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
   }
 
   const { collectionId } = await params;
-  if (!mongoose.isValidObjectId(collectionId)) return NextResponse.json({ error: "ไม่พบรายการเก็บเงิน" }, { status: 404 });
+  if (!mongoose.isValidObjectId(collectionId)) return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
   await dbConnect();
   const collection = await CollectionModel.findOne({ _id: collectionId, groupId }).lean();
-  if (!collection) return NextResponse.json({ error: "ไม่พบรายการเก็บเงิน" }, { status: 404 });
+  if (!collection) return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
   if (collectionMutationAccessStatus(collection, Boolean(admin.isSuperAdmin)) === 403) {
-    return NextResponse.json({ error: "รายการข้ามรุ่นนี้แก้ไขได้เฉพาะ Super admin" }, { status: 403 });
+    return NextResponse.json({ error: messages.error }, { status: 403 });
   }
 
   const bodyRead = await readJsonBody(request);
@@ -39,7 +41,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
   const parsed = validateCollectionEditInput(bodyRead.value);
   if (!parsed.valid) return NextResponse.json({ error: parsed.error }, { status: 400 });
   if (collection.type === "urgent" && !parsed.value.reason) {
-    return NextResponse.json({ error: "รายการเร่งด่วนต้องระบุเหตุผล" }, { status: 400 });
+    return NextResponse.json({ error: messages.error2 }, { status: 400 });
   }
   try {
     return NextResponse.json(await getCollectionEditPreview({ collectionId, groupId, ...parsed.value }));

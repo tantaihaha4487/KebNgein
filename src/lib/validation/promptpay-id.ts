@@ -1,3 +1,5 @@
+import { validationPromptpayIdMessages as messages } from "@/i18n/messages/th/errors/validation";
+
 export type PromptPayIdType = "mobile" | "national_id";
 
 /** Strips everything but digits — accepts input typed with dashes/spaces. */
@@ -39,7 +41,7 @@ export function validatePromptPayId(
   if (!type) {
     return {
       valid: false,
-      error: "PromptPay ID ต้องเป็นเบอร์โทร 10 หลัก (ขึ้นต้นด้วย 0) หรือเลขบัตรประชาชน 13 หลัก",
+      error: messages.error,
     };
   }
   return { valid: true, value, type };

@@ -1,3 +1,5 @@
+import { adminAdminSystemBatchesNewPageMessages as messages } from "@/i18n/messages/th/admin/app";
+
 import Link from "next/link";
 import { BatchCreateForm } from "@/components/batches/batch-create-form";
 import { CohortName } from "@/components/admin-ui/cohort-name";
@@ -29,15 +31,15 @@ export default async function NewBatchPage() {
     <AdminPage>
       <AdminPageHeader
         scope={{ kind: "system" }}
-        crumbs={[{ href: "/admin/system/batches", label: "รายการข้ามรุ่น" }]}
-        title="สร้างรายการเก็บเงินข้ามรุ่น"
+        crumbs={[{ href: "/admin/system/batches", label: messages.label }]}
+        title={messages.createTitle}
       />
 
       {cohorts.length === 0 ? (
         <EmptyState
-          title="ยังไม่มีรุ่นที่เปิดใช้งาน"
-          description="เปิดรุ่นก่อนสร้างรายการข้ามรุ่น"
-          action={<Button nativeButton={false} render={<Link href="/admin/system/cohorts" />}>ไปจัดการรุ่น</Button>}
+          title={messages.title}
+          description={messages.description}
+          action={<Button nativeButton={false} render={<Link href="/admin/system/cohorts" />}>{messages.action}</Button>}
         />
       ) : (
         <BatchCreateForm

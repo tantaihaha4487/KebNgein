@@ -1,0 +1,156 @@
+export const apiAdminCohortBillingCyclesRouteMessages = {
+  error: "รุ่นนี้ปิดการใช้งานแล้ว ไม่สามารถสร้างรอบเก็บเงินใหม่ได้",
+} as const;
+
+export const apiAdminCohortBillingCyclesRunDueRouteMessages = {
+  error: "รุ่นนี้ปิดการใช้งานแล้ว ไม่สามารถรันรอบเก็บเงินได้",
+} as const;
+
+export const apiAdminCohortCollectionsCollectionIdCancelPreviewRouteMessages = {
+  notFoundError: "ไม่พบรายการเก็บเงิน",
+  error: "รายการข้ามรุ่นนี้ยกเลิกได้เฉพาะ Super admin",
+} as const;
+
+export const apiAdminCohortCollectionsCollectionIdCancelRouteMessages = {
+  notFoundError: "ไม่พบรายการเก็บเงิน",
+  error: "รายการข้ามรุ่นนี้ยกเลิกได้เฉพาะ Super admin",
+  pleaseError: "กรุณาระบุเหตุผลและยืนยันตัวอย่างการคืนยอด",
+  cancelError: "ยกเลิกรายการยังไม่เสร็จ กรุณาส่งคำขอเดิมซ้ำเพื่อดำเนินการต่อ",
+} as const;
+
+export const apiAdminCohortCollectionsCollectionIdEditPreviewRouteMessages = {
+  notFoundError: "ไม่พบรายการเก็บเงิน",
+  error: "รายการข้ามรุ่นนี้แก้ไขได้เฉพาะ Super admin",
+  error2: "รายการเร่งด่วนต้องระบุเหตุผล",
+} as const;
+
+export const apiAdminCohortCollectionsCollectionIdExportRouteMessages = {
+  queued: "รอคิว",
+  processing: "กำลังส่ง",
+  sent: "ส่งแล้ว",
+  failed: "ล้มเหลว",
+  cancel: "ยกเลิก",
+  notFoundError: "ไม่พบรายการเก็บเงิน",
+} as const;
+
+export const apiAdminCohortCollectionsCollectionIdRouteMessages = {
+  notFoundError: "ไม่พบรายการเก็บเงิน",
+  error: "รายการข้ามรุ่นนี้แก้ไขได้เฉพาะ Super admin",
+  pleaseError: "กรุณาตรวจสอบผลกระทบก่อนบันทึก",
+  error2: "รายการเร่งด่วนต้องระบุเหตุผล",
+} as const;
+
+export const apiAdminCohortCollectionsUrgentPreviewRouteMessages = {
+  error: "รุ่นนี้ปิดการใช้งานแล้ว ไม่สามารถสร้างรายการเรียกเงินใหม่ได้",
+  memberName: "(ชื่อสมาชิกแต่ละคน)",
+  creditApplied: "(เครดิตคงเหลือของแต่ละคน)",
+  carriedDebt: "(ยอดค้างชำระของแต่ละคน)",
+  balanceApplied: "(ตามยอดคงเหลือของแต่ละคน)",
+  paymentUrl: "(ลิงก์เฉพาะของแต่ละคน)",
+  promptPayId: "(ยังไม่ได้ตั้งค่า)",
+  studentId: "(รหัสนักศึกษา)",
+} as const;
+
+export const apiAdminCohortCollectionsUrgentRouteMessages = {
+  error: "รุ่นนี้ปิดการใช้งานแล้ว ไม่สามารถสร้างรายการเรียกเงินใหม่ได้",
+} as const;
+
+export const apiAdminCohortMembersUserIdGroupAdminRouteMessages = {
+  notFoundError: "ไม่พบผู้ใช้ในรุ่นนี้",
+  notFoundError2: "ไม่พบรุ่นนี้",
+  error: "สถานะ Group admin ไม่ถูกต้อง",
+} as const;
+
+export const apiAdminCohortSettingsRouteMessages = {
+  error: "การตั้งค่าระบบต้องจัดการที่หน้าตั้งค่าระบบ",
+  error2: "ข้อมูลการตั้งค่าไม่ถูกต้อง",
+  error3: "วันครบกำหนดเริ่มต้นไม่ถูกต้อง",
+  error4: "เวลาส่งรอบเก็บเงินไม่ถูกต้อง (HH:MM)",
+  error5: "ยอดยกมาต้องเป็นตัวเลขตั้งแต่ 0 บาทขึ้นไป และมีทศนิยมไม่เกิน 2 ตำแหน่ง",
+} as const;
+
+export const apiAdminCohortTreasuryEntriesEntryIdVoidRouteMessages = {
+  error: "รหัสรายการไม่ถูกต้อง",
+  pleaseError: "กรุณาระบุเหตุผลที่ยกเลิกรายการ",
+  error2: "รายการนี้ถูกยกเลิกไปแล้วหรือไม่พบรายการ",
+} as const;
+
+export const apiAdminCohortTreasuryEntriesRouteMessages = {
+  error: "ไฟล์ใบเสร็จไม่ถูกต้อง",
+  error2: "ไฟล์ใบเสร็จต้องมีขนาดไม่เกิน 4 MB",
+} as const;
+
+export const apiAdminSystemAcademicYearRouteMessages = {
+  error: "ปีการศึกษาต้องเป็นตัวเลข พ.ศ.",
+  error2: "คำสั่งไม่ถูกต้อง",
+} as const;
+
+export const apiAdminSystemAdminsGroupsRouteMessages = {
+  notFoundError: "ไม่พบรุ่น",
+  error: "ข้อมูลสิทธิ์ไม่ถูกต้อง",
+} as const;
+
+export const apiAdminSystemAdminsSuperRouteMessages = {
+  pleaseError: "กรุณาเลือกผู้ใช้",
+} as const;
+
+export const apiAdminSystemBatchesBatchInputMessages = {
+  pleaseError: "กรุณาระบุหัวข้อรายการและเหตุผล",
+  error: "จำนวนเงินไม่ถูกต้อง",
+  error2: "วันครบกำหนดไม่ถูกต้อง",
+  error3: "รายชื่อรุ่นไม่ถูกต้อง",
+  error4: "รหัสรายการชุดไม่ถูกต้อง",
+} as const;
+
+export const apiAdminSystemBatchesPostHandlerMessages = {
+  cohortCode: "ไม่ทราบรุ่น",
+} as const;
+
+export const apiAdminSystemBatchesPreviewHandlerMessages = {
+  notFoundError: "ไม่พบรุ่นที่เลือก",
+  memberName: "(ชื่อสมาชิกแต่ละคน)",
+  creditApplied: "(เครดิตคงเหลือของแต่ละคน)",
+  carriedDebt: "(ยอดค้างชำระของแต่ละคน)",
+  balanceApplied: "(ตามยอดคงเหลือของแต่ละคน)",
+  paymentUrl: "(ลิงก์เฉพาะของแต่ละคน)",
+  promptPayId: "(ยังไม่ได้ตั้งค่า)",
+  studentId: "(รหัสนักศึกษา)",
+} as const;
+
+export const apiAdminSystemBatchesRouteMessages = {
+  createdBy: "ไม่พบข้อมูลผู้สร้าง",
+  cohortCode: "ไม่ทราบรุ่น",
+} as const;
+
+export const apiAdminSystemCohortsGroupIdRouteMessages = {
+  error: "ชื่อรุ่นไม่ถูกต้อง",
+  note: "รอบเก็บเงินยังคงหยุดอยู่ ต้องเปิดแต่ละรอบด้วยตนเอง",
+  error2: "คำสั่งไม่ถูกต้อง",
+} as const;
+
+export const apiAdminSystemCohortsRouteMessages = {
+  error: "ข้อมูลรุ่นไม่ถูกต้อง",
+} as const;
+
+export const apiAdminSystemSettingsRouteMessages = {
+  error: "ข้อมูลการตั้งค่าไม่ถูกต้อง",
+  error2: "ชื่อแอปต้องมี 1–60 ตัวอักษร",
+  emptyError: "ไม่มีการตั้งค่าที่ต้องการบันทึก",
+} as const;
+
+export const apiAdminSystemStudentsStudentRecordIdMoveRouteMessages = {
+  pleaseError: "กรุณาเลือกรุ่นปลายทาง",
+} as const;
+
+export const apiAdminSystemStudentsImportRegRouteMessages = {
+  message: "คำขอไม่ถูกต้อง",
+  pleaseMessage: "กรุณาเลือกไฟล์จาก REG",
+  message2: "ไฟล์ต้องมีขนาดไม่เกิน 5 MB",
+} as const;
+
+export const apiAdminSystemStudentsImportRouteMessages = {
+  pleaseMessage: "กรุณาเลือกไฟล์ CSV",
+  message: "ไฟล์ CSV ต้องมีขนาดไม่เกิน 2 MB",
+  message2: "ยังไม่มีรุ่น {{cohortCode}} — สร้างรุ่นก่อน",
+  message3: "รหัสนักศึกษามีอยู่ในระบบแล้ว: {{studentId}}",
+} as const;

@@ -1,3 +1,5 @@
+import { billingValidateUrgentCollectionInputMessages as messages } from "@/i18n/messages/th/payments/billing";
+
 import { bahtToSatang, isValidPositiveAmountBaht } from "@/lib/validation/amount";
 
 export type UrgentCollectionInput = {
@@ -19,10 +21,10 @@ export function validateUrgentCollectionInput(raw: {
   const amountBaht = Number(raw.amountBaht);
   const dueDate = new Date(String(raw.dueDate ?? ""));
 
-  if (!title) return { valid: false, error: "กรุณาระบุหัวข้อรายการ" };
-  if (!reason) return { valid: false, error: "กรุณาระบุเหตุผล (จำเป็นสำหรับรายการเร่งด่วน)" };
-  if (!isValidPositiveAmountBaht(amountBaht)) return { valid: false, error: "จำนวนเงินไม่ถูกต้อง" };
-  if (Number.isNaN(dueDate.getTime())) return { valid: false, error: "วันครบกำหนดไม่ถูกต้อง" };
+  if (!title) return { valid: false, error: messages.pleaseError };
+  if (!reason) return { valid: false, error: messages.pleaseError2 };
+  if (!isValidPositiveAmountBaht(amountBaht)) return { valid: false, error: messages.error };
+  if (Number.isNaN(dueDate.getTime())) return { valid: false, error: messages.error2 };
 
   return { valid: true, value: { title, reason, amountSatang: bahtToSatang(amountBaht), dueDate } };
 }

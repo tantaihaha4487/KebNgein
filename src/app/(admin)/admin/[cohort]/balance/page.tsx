@@ -1,3 +1,5 @@
+import { adminAdminCohortBalancePageMessages as messages } from "@/i18n/messages/th/payments/app";
+
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import { AddTreasuryEntryDialog } from "@/components/treasury/add-treasury-entry-dialog";
 import { TreasuryEntryTable, type TreasuryEntryRow } from "@/components/treasury/treasury-entry-table";
@@ -45,8 +47,8 @@ export default async function AdminBalancePage({ params }: { params: Promise<{ c
     <AdminPage>
       <AdminPageHeader
         scope={scope}
-        crumbs={user.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
-        title="เงินกองกลาง"
+        crumbs={user.isSuperAdmin ? [{ href: "/admin", label: messages.label }] : undefined}
+        title={messages.title}
         actions={(
           <>
             <AddTreasuryEntryDialog entryType="income" cohortCode={cohortCode} />
@@ -68,9 +70,9 @@ export default async function AdminBalancePage({ params }: { params: Promise<{ c
 
       <FadeIn delay={0.1}>
         <DataPanel
-          title="รายการกองกลาง"
+          title={messages.title2}
           count={rows.length}
-          description="รายการที่ยกเลิกแล้วจะแสดงไว้เพื่อความโปร่งใส แต่ไม่รวมในยอดคงเหลือ"
+          description={messages.description}
         >
           <TreasuryEntryTable entries={rows} canManage cohortCode={cohortCode} />
         </DataPanel>

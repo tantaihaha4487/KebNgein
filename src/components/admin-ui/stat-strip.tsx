@@ -1,3 +1,5 @@
+import { adminUiStatStripMessages as messages } from "@/i18n/messages/th/admin/admin-ui";
+
 import { InfoIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +26,7 @@ const columnClasses = {
 export function StatStrip({
   items,
   elevated = false,
-  label = "สรุปตัวเลข",
+  label = messages.text,
   caption,
   columns = 4,
   className,

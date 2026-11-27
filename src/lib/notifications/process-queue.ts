@@ -1,3 +1,5 @@
+import { notificationsProcessQueueMessages as messages } from "@/i18n/messages/th/common/notifications";
+
 import { dbConnect } from "@/lib/db/connect";
 import {
   NotificationJobModel,
@@ -27,7 +29,7 @@ import { createDeadline, type Deadline } from "@/lib/runtime/deadline";
 
 const MAX_JOBS_PER_RUN = 25;
 const EXPIRED_LEASE_ERROR =
-  "งานค้างในสถานะกำลังส่งเกินกำหนด (lease หมดอายุ)";
+  messages.eXPIREDLEASEERROR;
 
 /**
  * Requirement §20.4: after a failed send, decide whether the job goes back to "queued" for

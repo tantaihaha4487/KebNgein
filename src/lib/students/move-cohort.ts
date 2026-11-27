@@ -1,3 +1,5 @@
+import { studentsMoveCohortMessages as messages } from "@/i18n/messages/th/common/students";
+
 import { Types } from "mongoose";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, CohortGroupModel, PaymentModel, StudentRecordModel, UserModel } from "@/lib/db/models";
@@ -30,16 +32,16 @@ export type MoveStudentPreview = {
 };
 
 async function getPreview(studentRecordId: string, targetGroupId: string): Promise<MoveStudentPreview> {
-  if (!Types.ObjectId.isValid(studentRecordId)) throw new CohortServiceError("ไม่พบระเบียนนักศึกษา", 404);
-  if (!Types.ObjectId.isValid(targetGroupId)) throw new CohortServiceError("ไม่พบรุ่นปลายทาง", 404);
+  if (!Types.ObjectId.isValid(studentRecordId)) throw new CohortServiceError(messages.notFoundError, 404);
+  if (!Types.ObjectId.isValid(targetGroupId)) throw new CohortServiceError(messages.notFoundError2, 404);
   await dbConnect();
 
   const [record, target] = await Promise.all([
     StudentRecordModel.findById(studentRecordId, { linkedUserId: 1, groupId: 1 }).lean(),
     CohortGroupModel.findOne({ _id: new Types.ObjectId(targetGroupId), status: "active" }, { _id: 1 }).lean(),
   ]);
-  if (!record) throw new CohortServiceError("ไม่พบระเบียนนักศึกษา", 404);
-  if (!target) throw new CohortServiceError("รุ่นปลายทางไม่มีอยู่หรือถูกปิดการใช้งานแล้ว", 409);
+  if (!record) throw new CohortServiceError(messages.notFoundError, 404);
+  if (!target) throw new CohortServiceError(messages.error, 409);
 
   const isDifferentGroup = String(record.groupId) !== String(target._id);
   const linkedUserId = record.linkedUserId ?? null;
@@ -49,7 +51,7 @@ async function getPreview(studentRecordId: string, targetGroupId: string): Promi
   if (linkedUserId) {
     const user = await UserModel.findById(linkedUserId, { balanceSatang: 1, studentRecordId: 1 }).lean();
     if (!user || String(user.studentRecordId) !== String(record._id)) {
-      throw new CohortServiceError("ข้อมูลการเชื่อมบัญชีกับระเบียนนักศึกษาไม่ถูกต้อง", 409);
+      throw new CohortServiceError(messages.error2, 409);
     }
     balanceSatang = user.balanceSatang ?? 0;
     const payments = await PaymentModel.find(
@@ -64,7 +66,7 @@ async function getPreview(studentRecordId: string, targetGroupId: string): Promi
       const titleById = new Map(collections.map((collection) => [String(collection._id), collection.title]));
       openPayments = payments.map((payment) => ({
         paymentId: String(payment._id),
-        collectionTitle: titleById.get(String(payment.collectionId)) ?? "รายการเก็บเงิน",
+        collectionTitle: titleById.get(String(payment.collectionId)) ?? messages.collection,
         status: payment.status as MovePaymentBlocker["status"],
       }));
     }
@@ -86,25 +88,25 @@ export async function moveStudentToCohort(
   actor: ServiceActor
 ) {
   await dbConnect();
-  if (!Types.ObjectId.isValid(studentRecordId)) throw new CohortServiceError("ไม่พบระเบียนนักศึกษา", 404);
-  if (!Types.ObjectId.isValid(targetGroupId)) throw new CohortServiceError("ไม่พบรุ่นปลายทาง", 404);
+  if (!Types.ObjectId.isValid(studentRecordId)) throw new CohortServiceError(messages.notFoundError, 404);
+  if (!Types.ObjectId.isValid(targetGroupId)) throw new CohortServiceError(messages.notFoundError2, 404);
   const record = await StudentRecordModel.findById(studentRecordId).lean();
-  if (!record) throw new CohortServiceError("ไม่พบระเบียนนักศึกษา", 404);
+  if (!record) throw new CohortServiceError(messages.notFoundError, 404);
   const target = await CohortGroupModel.findOne({ _id: new Types.ObjectId(targetGroupId), status: "active" }).lean();
-  if (!target) throw new CohortServiceError("รุ่นปลายทางไม่มีอยู่หรือถูกปิดการใช้งานแล้ว", 409);
+  if (!target) throw new CohortServiceError(messages.error, 409);
   if (String(record.groupId) === String(target._id)) {
-    throw new CohortServiceError("นักศึกษาสังกัดรุ่นนี้อยู่แล้ว", 409);
+    throw new CohortServiceError(messages.error3, 409);
   }
 
   const preview = await getPreview(studentRecordId, targetGroupId);
   if (!preview.allowed) {
     if (preview.blockers.balanceSatang !== 0) {
-      throw new CohortServiceError("ย้ายรุ่นได้เมื่อยอดเครดิต/หนี้ของสมาชิกเป็น 0 บาทเท่านั้น", 409);
+      throw new CohortServiceError(messages.error4, 409);
     }
     if (preview.blockers.openPayments.length > 0) {
-      throw new CohortServiceError("ย้ายรุ่นไม่ได้ขณะมีรายการเก็บเงินที่ยังไม่ชำระหรือรอตรวจสอบ", 409);
+      throw new CohortServiceError(messages.error5, 409);
     }
-    throw new CohortServiceError("ไม่สามารถย้ายไปยังรุ่นเดิมได้", 409);
+    throw new CohortServiceError(messages.unableError, 409);
   }
 
   const oldGroupId = record.groupId;
@@ -118,7 +120,7 @@ export async function moveStudentToCohort(
       { _id: linkedUserId, studentRecordId: record._id, groupId: oldGroupId },
       { isGroupAdmin: 1 }
     ).lean();
-    if (!userBefore) throw new CohortServiceError("ข้อมูลสมาชิกเปลี่ยนไประหว่างดำเนินการ กรุณาตรวจสอบใหม่", 409);
+    if (!userBefore) throw new CohortServiceError(messages.error6, 409);
     const movedUser = await UserModel.findOneAndUpdate(
       {
         _id: linkedUserId,
@@ -130,7 +132,7 @@ export async function moveStudentToCohort(
       { returnDocument: "after" }
     ).lean();
     if (!movedUser) {
-      throw new CohortServiceError("ยอดสมาชิกหรือรุ่นเปลี่ยนไประหว่างดำเนินการ กรุณาตรวจสอบใหม่", 409);
+      throw new CohortServiceError(messages.error7, 409);
     }
 
     // Recheck after the user compare-and-set: a collection snapshot that began
@@ -145,7 +147,7 @@ export async function moveStudentToCohort(
         { _id: movedUser._id, groupId: newGroupId, studentRecordId: record._id },
         { $set: { groupId: oldGroupId, isGroupAdmin: Boolean(userBefore.isGroupAdmin) } }
       );
-      throw new CohortServiceError("พบรายการเก็บเงินที่ยังเปิดอยู่ระหว่างย้ายรุ่น กรุณาลองใหม่", 409);
+      throw new CohortServiceError(messages.error8, 409);
     }
 
     const movedRecord = await StudentRecordModel.findOneAndUpdate(
@@ -162,7 +164,7 @@ export async function moveStudentToCohort(
         { _id: linkedUserId, groupId: newGroupId, studentRecordId: record._id, balanceSatang: 0 },
         { $set: { groupId: oldGroupId, isGroupAdmin: Boolean(userBefore.isGroupAdmin) } }
       );
-      throw new CohortServiceError("ระเบียนนักศึกษาเปลี่ยนไประหว่างดำเนินการ กรุณาลองใหม่", 409);
+      throw new CohortServiceError(messages.error9, 409);
     }
     await writeMoveAudit(record, oldGroupId, newGroupId, linkedUserId, actor);
     return movedRecord;
@@ -177,7 +179,7 @@ export async function moveStudentToCohort(
     { $set: { groupId: newGroupId, cohortOverrideGroupId: overrideGroupId } },
     { returnDocument: "after" }
   ).lean();
-  if (!movedRecord) throw new CohortServiceError("ระเบียนนักศึกษาเปลี่ยนระหว่างดำเนินการ กรุณาลองใหม่", 409);
+  if (!movedRecord) throw new CohortServiceError(messages.error10, 409);
 
   await writeMoveAudit(record, oldGroupId, newGroupId, linkedUserId, actor);
   return movedRecord;
