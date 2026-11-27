@@ -45,6 +45,12 @@ export function parseSlipTransactionQr(payload: string): SlipTransaction | null 
   return { bankCode, referenceId };
 }
 
+type QrCandidate = {
+  pixels: ArrayBuffer;
+  width: number;
+  height: number;
+};
+
 // jsQR is synchronous and scans the whole bitmap: about 1.2 s on a phone screenshot without
 // a QR. Run it in a short-lived worker so one upload does not stall every other request.
 // The worker source is a string so the bundler leaves it alone; jsqr is resolved at runtime
@@ -52,26 +58,47 @@ export function parseSlipTransactionQr(payload: string): SlipTransaction | null 
 const QR_WORKER_SOURCE = `
 const { parentPort, workerData } = require("node:worker_threads");
 const jsQR = require(require.resolve("jsqr", { paths: [workerData.cwd] }));
-const { pixels, width, height } = workerData;
-const result = jsQR(new Uint8ClampedArray(pixels), width, height);
-parentPort.postMessage(result ? result.data : null);
+const found = [];
+for (const candidate of workerData.candidates) {
+  const result = jsQR(new Uint8ClampedArray(candidate.pixels), candidate.width, candidate.height);
+  if (result && result.data) {
+    found.push(result.data);
+    // Stop early only when the decoded text looks like a Thai bank slip mini-QR;
+    // promotional URL QRs elsewhere on the slip must not short-circuit remaining crops.
+    if (/^00\\d{2}0006000001.*5102TH.*9104[0-9a-f]{4}$/i.test(result.data)) {
+      break;
+    }
+  }
+}
+parentPort.postMessage(found);
 `;
 const QR_WORKER_TIMEOUT_MS = 10_000;
+const SHARP_LIMIT_INPUT_PIXELS = 20_000_000;
 
 class QrScanUnavailableError extends Error {}
 
-// Resolves to the QR text, or null when the image has no QR. Rejects when the scan itself
+function toTransferableCandidate(data: Buffer, width: number, height: number): QrCandidate {
+  // Copy into a standalone ArrayBuffer so it can be transferred, not cloned.
+  const pixels = new ArrayBuffer(data.byteLength);
+  new Uint8Array(pixels).set(data);
+  return { pixels, width, height };
+}
+
+// Resolves to decoded QR strings (or empty when none found). Rejects when the scan itself
 // could not run (worker error or timeout), so callers can retry later instead of recording
 // the slip as unreadable.
-function scanQrInWorker(pixels: ArrayBuffer, width: number, height: number): Promise<string | null> {
+function scanQrCandidatesInWorker(candidates: QrCandidate[], timeoutMs: number): Promise<string[]> {
+  if (candidates.length === 0) return Promise.resolve([]);
+  if (timeoutMs <= 0) return Promise.reject(new QrScanUnavailableError("QR scan timed out"));
+
   return new Promise((resolve, reject) => {
     let settled = false;
     const worker = new Worker(QR_WORKER_SOURCE, {
       eval: true,
-      workerData: { pixels, width, height, cwd: process.cwd() },
-      transferList: [pixels],
+      workerData: { candidates, cwd: process.cwd() },
+      transferList: candidates.map((c) => c.pixels),
     });
-    const finish = (value: string | null | Error) => {
+    const finish = (value: string[] | Error) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
@@ -79,11 +106,61 @@ function scanQrInWorker(pixels: ArrayBuffer, width: number, height: number): Pro
       if (value instanceof Error) reject(value);
       else resolve(value);
     };
-    const timer = setTimeout(() => finish(new QrScanUnavailableError("QR scan timed out")), QR_WORKER_TIMEOUT_MS);
-    worker.once("message", (value: unknown) => finish(typeof value === "string" ? value : null));
+    const timer = setTimeout(() => finish(new QrScanUnavailableError("QR scan timed out")), timeoutMs);
+    worker.once("message", (value: unknown) => {
+      const payloads = Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+      finish(payloads);
+    });
     worker.once("error", () => finish(new QrScanUnavailableError("QR worker failed")));
     worker.once("exit", () => finish(new QrScanUnavailableError("QR worker exited early")));
   });
+}
+
+function findFirstValidSlipTransaction(payloads: string[]): SlipTransaction | null {
+  for (const payload of payloads) {
+    const parsed = parseSlipTransactionQr(payload);
+    if (parsed) return parsed;
+  }
+  return null;
+}
+
+const BOTTOM_CROP_REGIONS = [
+  { leftRatio: 0.5, topRatio: 0.62, widthRatio: 0.5, heightRatio: 0.38 },
+  { leftRatio: 0.0, topRatio: 0.62, widthRatio: 0.5, heightRatio: 0.38 },
+  { leftRatio: 0.2, topRatio: 0.62, widthRatio: 0.6, heightRatio: 0.38 },
+  { leftRatio: 0.0, topRatio: 0.5, widthRatio: 1.0, heightRatio: 0.5 },
+] as const;
+
+async function buildCornerCropCandidates(image: Buffer): Promise<QrCandidate[]> {
+  const meta = await sharp(image, { limitInputPixels: SHARP_LIMIT_INPUT_PIXELS }).metadata();
+  const rawW = meta.width ?? 0;
+  const rawH = meta.height ?? 0;
+  const needsSwap = (meta.orientation ?? 1) >= 5;
+  const w = needsSwap ? rawH : rawW;
+  const h = needsSwap ? rawW : rawH;
+  if (w < 200 || h < 200) return [];
+
+  const candidates: QrCandidate[] = [];
+  for (const region of BOTTOM_CROP_REGIONS) {
+    const left = Math.max(0, Math.floor(w * region.leftRatio));
+    const top = Math.max(0, Math.floor(h * region.topRatio));
+    const width = Math.min(Math.ceil(w * region.widthRatio), w - left);
+    const height = Math.min(Math.ceil(h * region.heightRatio), h - top);
+    if (width < 32 || height < 32) continue;
+
+    const { data, info } = await sharp(image, { limitInputPixels: SHARP_LIMIT_INPUT_PIXELS })
+      .autoOrient()
+      .extract({ left, top, width, height })
+      .resize({ width: 1000, height: 1000, fit: "inside", withoutEnlargement: false })
+      .normalise()
+      .toColourspace("srgb")
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+
+    candidates.push(toTransferableCandidate(data, info.width, info.height));
+  }
+  return candidates;
 }
 
 /**
@@ -91,19 +168,28 @@ function scanQrInWorker(pixels: ArrayBuffer, width: number, height: number): Pro
  * could not run this time; do not persist it, so a later read decodes the slip again.
  */
 export async function decodeSlipTransaction(image: Buffer): Promise<SlipTransaction | null | undefined> {
+  const deadline = Date.now() + QR_WORKER_TIMEOUT_MS;
   try {
-    const { data, info } = await sharp(image, { limitInputPixels: 20_000_000 })
+    const { data, info } = await sharp(image, { limitInputPixels: SHARP_LIMIT_INPUT_PIXELS })
       .autoOrient()
       .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
       .toColourspace("srgb")
       .ensureAlpha()
       .raw()
       .toBuffer({ resolveWithObject: true });
-    // Copy into a standalone ArrayBuffer so it can be transferred, not cloned.
-    const pixels = new ArrayBuffer(data.byteLength);
-    new Uint8Array(pixels).set(data);
-    const payload = await scanQrInWorker(pixels, info.width, info.height);
-    return payload ? parseSlipTransactionQr(payload) : null;
+    const fullPayloads = await scanQrCandidatesInWorker(
+      [toTransferableCandidate(data, info.width, info.height)],
+      deadline - Date.now(),
+    );
+    const fullMatch = findFirstValidSlipTransaction(fullPayloads);
+    if (fullMatch) return fullMatch;
+
+    // Fallback for tall/HiDPI phone screenshots where the mini-QR in the bottom corners
+    // becomes too small or noisy after full-image downscaling.
+    const cropCandidates = await buildCornerCropCandidates(image);
+    if (cropCandidates.length === 0) return null;
+    const cropPayloads = await scanQrCandidatesInWorker(cropCandidates, deadline - Date.now());
+    return findFirstValidSlipTransaction(cropPayloads);
   } catch (error) {
     return error instanceof QrScanUnavailableError ? undefined : null;
   }
