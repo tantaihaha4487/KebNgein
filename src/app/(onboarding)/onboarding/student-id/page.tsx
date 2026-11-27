@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ACTIVE_HOME_REDIRECT } from "@/lib/auth/home-path";
 import { auth } from "@/auth";
@@ -7,6 +8,10 @@ import { Label } from "@/components/ui/label";
 import { OnboardingPanel } from "@/components/onboarding/onboarding-panel";
 import { getOnboardingUserFields } from "@/lib/onboarding/get-onboarding-user";
 import { SAFE_ERROR_MESSAGES_TH, STUDENT_ID_LENGTH } from "@/lib/constants";
+
+export const metadata: Metadata = {
+  title: "กรอกรหัสนักศึกษา",
+};
 
 export default async function StudentIdPage({
   searchParams,

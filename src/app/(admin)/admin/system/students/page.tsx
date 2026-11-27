@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { CircleAlertIcon, CircleCheckIcon, UsersIcon } from "lucide-react";
 import { requireSuperAdminPage } from "@/lib/auth/page-session";
@@ -44,6 +45,10 @@ function firstPageValue(value?: string | string[]): number {
 }
 
 const STUDENTS_PAGE_SIZE = 20;
+
+export const metadata: Metadata = {
+  title: "นักศึกษาทุกรุ่น",
+};
 
 export default async function SystemStudentsPage({ searchParams }: {
   searchParams: Promise<{ cohort?: string | string[]; error?: string | string[]; page?: string | string[]; q?: string | string[] }>;

@@ -1,0 +1,16 @@
+# Crontab entries for self-hosted KebNgein (replaces vercel.json + runs change-aware MongoDB backup)
+# Install via: sudo crontab -e (or /etc/cron.d/kebngein)
+# Ensure CRON_SECRET is sourced from /etc/kebngein/cron.env (chmod 600).
+
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+CRON_TZ=Asia/Bangkok
+
+# 1. Daily recurring billing cycles & balance/completion recovery at 01:00 Asia/Bangkok
+0 1 * * * root source /etc/kebngein/cron.env && curl -fsS -H "Authorization: Bearer $CRON_SECRET" http://127.0.0.1:3000/api/cron/run-due-cycles >> /var/log/kebngein-cron.log 2>&1
+
+# 2. Email notification queue processor every 5 minutes
+*/5 * * * * root source /etc/kebngein/cron.env && curl -fsS -H "Authorization: Bearer $CRON_SECRET" http://127.0.0.1:3000/api/cron/process-notifications >> /var/log/kebngein-cron.log 2>&1
+
+# 3. Change-aware MongoDB Replica Set backup at midnight (00:00) and every 3 hours (03:00..21:00)
+0 0,3,6,9,12,15,18,21 * * * root /opt/kebngein/deploy/backup/backup-mongo.sh >> /var/log/kebngein-backup.log 2>&1

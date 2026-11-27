@@ -6,6 +6,7 @@ import { dbConnect } from "@/lib/db/connect";
 import { UserModel } from "@/lib/db/models";
 import { recomputeUserBalance } from "@/lib/balance/ledger";
 import { writeAuditLog } from "@/lib/audit/log";
+import { publicUrl } from "@/lib/http/public-url";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 /** Deliberate admin repair of the balance cache from its ledger source of truth. */
@@ -33,7 +34,7 @@ export async function POST(
 
   const { userId } = await params;
   const redirectWith = (key: "error" | "success", value: string) => {
-    const url = new URL(`/admin/${cohortCode}/members/${userId}`, request.url);
+    const url = publicUrl(`/admin/${cohortCode}/members/${userId}`, request);
     url.searchParams.set(key, value);
     return NextResponse.redirect(url, 303);
   };

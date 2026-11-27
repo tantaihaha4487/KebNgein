@@ -8,6 +8,7 @@ import { writeAuditLog } from "@/lib/audit/log";
 import { bahtToSatang, isValidPositiveAmountBaht } from "@/lib/validation/amount";
 import { DEFAULT_DUE_IN_DAYS } from "@/lib/constants";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { publicUrl } from "@/lib/http/public-url";
 
 type CohortGuard = typeof requireCohortAdminForRoute;
 
@@ -53,7 +54,7 @@ export function createBillingCyclePost(guard: CohortGuard = requireCohortAdminFo
   // /admin/{cohort}/collections/new's recurring tab, and dumping the admin on the list after a
   // validation error would throw away everything they typed with nowhere to retype it.
     const errorRedirect = (error: string) => {
-      const url = new URL(`/admin/${cohortCode}/collections/new`, request.url);
+      const url = publicUrl(`/admin/${cohortCode}/collections/new`, request);
       url.searchParams.set("type", "recurring");
       url.searchParams.set("error", error);
       return NextResponse.redirect(url, 303);
@@ -93,7 +94,7 @@ export function createBillingCyclePost(guard: CohortGuard = requireCohortAdminFo
       metadata: { name, amountSatang: cycle.amountSatang, intervalDays },
     });
 
-    return NextResponse.redirect(new URL(`/admin/${cohortCode}/collections`, request.url), 303);
+    return NextResponse.redirect(publicUrl(`/admin/${cohortCode}/collections`, request), 303);
   };
 }
 

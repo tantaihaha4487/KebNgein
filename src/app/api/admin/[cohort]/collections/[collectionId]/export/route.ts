@@ -24,6 +24,7 @@ import { getDisplayPaymentStatus } from "@/lib/billing/overdue";
 import type { NotificationJobStatus, PaymentStatus } from "@/lib/constants";
 import { getCohortById } from "@/lib/cohorts";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { enforceRateLimit } from "@/lib/http/rate-limit";
 
 const NOTIFICATION_STATUS_LABELS: Record<NotificationJobStatus, string> = {
   queued: "รอคิว",
@@ -52,6 +53,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ coho
     }
     throw err;
   }
+
+  const rateLimited = await enforceRateLimit("adminExportImport", admin.id);
+  if (rateLimited) return rateLimited;
 
   const { collectionId } = await params;
   if (!mongoose.isValidObjectId(collectionId)) {

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Types } from "mongoose";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -64,6 +65,10 @@ type TreasuryByGroup = {
     entryType: string;
   };
   total: number;
+};
+
+export const metadata: Metadata = {
+  title: "ภาพรวมทุกรุ่น",
 };
 
 export default async function AdminOverviewPage() {

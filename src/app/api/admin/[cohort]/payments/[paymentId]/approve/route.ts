@@ -10,6 +10,7 @@ import { acquireCollectionMutationLock, releaseCollectionMutationLock, renewColl
 import { isValidPositiveAmountBaht, bahtToSatang } from "@/lib/validation/amount";
 import { approvePayment } from "@/lib/billing/approve-payment";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { enforceRateLimit } from "@/lib/http/rate-limit";
 
 const approveBody = z.object({
   slipSubmissionId: z.string().regex(/^[a-f\d]{24}$/i),
@@ -39,6 +40,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
     }
     throw err;
   }
+
+  const rateLimited = await enforceRateLimit("adminMutation", admin.id);
+  if (rateLimited) return rateLimited;
 
   const { paymentId } = await params;
   if (!mongoose.isValidObjectId(paymentId)) {

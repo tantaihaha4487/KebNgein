@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,6 +21,10 @@ const ERROR_MESSAGES: Record<string, string> = {
   Default: "เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
 };
 
+export const metadata: Metadata = {
+  title: "เข้าสู่ระบบไม่สำเร็จ",
+};
+
 export default async function AuthErrorPage({
   searchParams,
 }: {
@@ -29,7 +34,7 @@ export default async function AuthErrorPage({
   const message = (error && ERROR_MESSAGES[error]) || ERROR_MESSAGES.Default;
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-12">
+    <main id="main-content" tabIndex={-1} className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-12 outline-none">
       <FadeIn className="w-full max-w-sm">
       <Card variant="elevated" className="w-full">
         <CardHeader className="items-center text-center">

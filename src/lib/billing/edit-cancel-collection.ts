@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import mongoose, { type Types } from "mongoose";
 import { dbConnect } from "@/lib/db/connect";
-import { CollectionModel, PaymentModel } from "@/lib/db/models";
+import { CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { paymentRevisionFilter } from "@/lib/db/payment-revision";
 import { syncCollectionCompletion } from "@/lib/billing/collection-completion";
 import { splitBalanceApplied } from "@/lib/billing/balance-breakdown";
@@ -520,6 +520,13 @@ async function processCancellationPayments(input: {
         $inc: { mutationRevision: 1 },
       }
     );
+
+    if (current.status === "pending_review" || current.status === "rejected") {
+      await SlipSubmissionModel.updateMany(
+        { paymentId: current._id, groupId: input.groupId, isActiveForDedup: true },
+        { $set: { isActiveForDedup: false } }
+      );
+    }
   }
 }
 

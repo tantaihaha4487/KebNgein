@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { AuthorizationError, requireSuperAdmin } from "@/lib/auth/session";
 import { readFormBody, UPLOAD_FORM_OVERHEAD_BYTES } from "@/lib/http/request-body";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { enforceRateLimit } from "@/lib/http/rate-limit";
 import { commitRegRosterImport, planRegRosterImport } from "@/lib/students/reg-roster-import";
 import { parseRegRoster, REG_ROSTER_MAX_BYTES } from "@/lib/validation/reg-roster";
 
@@ -23,6 +24,9 @@ export async function POST(request: Request) {
     }
     throw err;
   }
+
+  const rateLimited = await enforceRateLimit("adminExportImport", admin.id);
+  if (rateLimited) return rateLimited;
 
   const bodyRead = await readFormBody(request, REG_ROSTER_MAX_BYTES + UPLOAD_FORM_OVERHEAD_BYTES);
   if (!bodyRead.ok) {

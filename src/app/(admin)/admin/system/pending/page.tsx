@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { TriangleAlertIcon, UserCheckIcon } from "lucide-react";
 import { requireSuperAdminPage } from "@/lib/auth/page-session";
@@ -17,6 +18,10 @@ import { CohortGroupModel, UserModel } from "@/lib/db/models";
 import { getSettings } from "@/lib/settings/get-settings";
 import { deriveCohortCode } from "@/lib/cohorts";
 import { formatDateTime } from "@/lib/format-date";
+
+export const metadata: Metadata = {
+  title: "คิวผู้ใช้รอตรวจสอบ",
+};
 
 export default async function SystemPendingPage() {
   await requireSuperAdminPage();

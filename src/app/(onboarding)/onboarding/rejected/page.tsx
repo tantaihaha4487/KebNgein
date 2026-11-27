@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ACTIVE_HOME_REDIRECT } from "@/lib/auth/home-path";
 import { auth } from "@/auth";
@@ -8,6 +9,10 @@ import { OnboardingPanel } from "@/components/onboarding/onboarding-panel";
 import { AlertCircleIcon } from "lucide-react";
 import { getOnboardingUserFields } from "@/lib/onboarding/get-onboarding-user";
 import { SAFE_ERROR_MESSAGES_TH, STUDENT_ID_LENGTH } from "@/lib/constants";
+
+export const metadata: Metadata = {
+  title: "คำขอไม่ผ่าน",
+};
 
 export default async function OnboardingRejectedPage({
   searchParams,

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
@@ -21,6 +22,10 @@ import { formatCohortLabel } from "@/lib/cohorts/label";
 import { formatDateTime } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import type { PaymentStatus } from "@/lib/constants";
+
+export const metadata: Metadata = {
+  title: "ตรวจสอบการชำระเงิน",
+};
 
 export default async function AdminPaymentDetailPage({ params }: { params: Promise<{ cohort: string; paymentId: string }> }) {
   const { cohort: cohortCode, paymentId } = await params;
@@ -179,6 +184,26 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
                   <ReviewFact label="ผู้รับโอน (OCR)" value={activeSlip.ocrExtractedReceiverText ?? "—"} className="@2xl/page:col-span-2" />
                   <ReviewFact label="วันเวลาจากสลิป (OCR)" value={activeSlip.ocrExtractedDateTime ? formatDateTime(activeSlip.ocrExtractedDateTime) : "—"} />
                   <ReviewFact label="เลขอ้างอิง (OCR)" value={activeSlip.ocrExtractedReferenceId ?? "—"} />
+                  <ReviewFact
+                    label="BOT Mini-QR (จากรูปสลิป)"
+                    value={activeSlip.qrTransRef ? `ธนาคาร ${activeSlip.qrSendingBank ?? "-"} · ${activeSlip.qrTransRef}` : "—"}
+                    className="@2xl/page:col-span-2"
+                  />
+                  {activeSlip.apiVerification?.provider && activeSlip.apiVerification.provider !== "none" && (
+                    <ReviewFact
+                      label={`ผลตรวจ Slip API (${activeSlip.apiVerification.provider})`}
+                      value={
+                        activeSlip.apiVerification.status === "verified"
+                          ? `ผ่าน (${activeSlip.apiVerification.verifiedAmountSatang != null ? `฿${(activeSlip.apiVerification.verifiedAmountSatang / 100).toFixed(2)}` : "-"} · บัญชีผู้รับ: ${activeSlip.apiVerification.receiverMatched ?? "unknown"})`
+                          : activeSlip.apiVerification.status === "mismatch"
+                            ? `พบความไม่ตรง (${activeSlip.apiVerification.mismatchReasons?.join(", ") || "mismatch"})`
+                            : activeSlip.apiVerification.status === "error"
+                              ? `ตรวจไม่สำเร็จ (${activeSlip.apiVerification.errorMessage ?? "error"})`
+                              : activeSlip.apiVerification.status ?? "—"
+                      }
+                      className="@2xl/page:col-span-2"
+                    />
+                  )}
                   <ReviewFact label="หมายเหตุจากสมาชิก" value={activeSlip.memberNote || "—"} className="@2xl/page:col-span-2" />
                 </dl>
               </section>
@@ -206,7 +231,7 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
                 )}
                 {(status === "paid" || status === "rejected") && (
                   <p className="text-body-sm text-subtle-foreground">
-                    ตรวจสอบโดย {reviewer?.name ?? "-"} เมื่อ {payment.reviewedAt ? formatDateTime(payment.reviewedAt) : "-"}
+                    ตรวจสอบโดย {String(payment.reviewedBy) === "000000000000000000000000" ? "ระบบตรวจสลิปอัตโนมัติ" : (reviewer?.name ?? "-")} เมื่อ {payment.reviewedAt ? formatDateTime(payment.reviewedAt) : "-"}
                     {payment.adminReviewNote ? " · หมายเหตุ: " + payment.adminReviewNote : ""}
                   </p>
                 )}

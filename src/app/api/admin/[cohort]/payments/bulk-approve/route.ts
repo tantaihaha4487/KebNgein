@@ -8,6 +8,7 @@ import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { approvePayment } from "@/lib/billing/approve-payment";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { enforceRateLimit } from "@/lib/http/rate-limit";
 import { acquireCollectionMutationLock, releaseCollectionMutationLock, renewCollectionMutationLock } from "@/lib/billing/collection-mutation-lock";
 
 const objectId = z.string().regex(/^[a-f\d]{24}$/i);
@@ -33,6 +34,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
     }
     throw err;
   }
+
+  const rateLimited = await enforceRateLimit("adminMutation", admin.id);
+  if (rateLimited) return rateLimited;
 
   const bodyRead = await readJsonBody(request);
   if (!bodyRead.ok) return bodyRead.response;

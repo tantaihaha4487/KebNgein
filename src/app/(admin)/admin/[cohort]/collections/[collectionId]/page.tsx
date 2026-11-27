@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
@@ -24,6 +25,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ReceiptTextIcon, SplitIcon } from "lucide-react";
 import { getSettings } from "@/lib/settings/get-settings";
 import { formatCohortLabel } from "@/lib/cohorts/label";
+
+export const metadata: Metadata = {
+  title: "รายละเอียดรายการเก็บเงิน",
+};
 
 export default async function AdminCollectionDetailPage({
   params,

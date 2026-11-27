@@ -5,11 +5,12 @@ import { z } from "zod";
 import { AuthorizationError } from "@/lib/auth/session";
 import { requireCohortAdminForRoute } from "@/lib/auth/cohort-route";
 import { dbConnect } from "@/lib/db/connect";
-import { CollectionModel, PaymentModel, UserModel } from "@/lib/db/models";
+import { CollectionModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
 import { syncCollectionCompletion } from "@/lib/billing/collection-completion";
 import { writeAuditLog } from "@/lib/audit/log";
 import { enqueuePaymentRejectedNotice } from "@/lib/notifications/enqueue";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { enforceRateLimit } from "@/lib/http/rate-limit";
 import { acquireCollectionMutationLock, releaseCollectionMutationLock, renewCollectionMutationLock } from "@/lib/billing/collection-mutation-lock";
 
 const rejectBody = z.object({
@@ -34,6 +35,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
     }
     throw err;
   }
+
+  const rateLimited = await enforceRateLimit("adminMutation", admin.id);
+  if (rateLimited) return rateLimited;
 
   const { paymentId } = await params;
   if (!mongoose.isValidObjectId(paymentId)) {
@@ -92,6 +96,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
       { status: 409 }
     );
   }
+
+  // Release BOT Mini-QR dedup lock so the member can resubmit this transfer slip
+  // with corrected amount/collection if needed.
+  await SlipSubmissionModel.updateOne(
+    { _id: slipSubmissionId, paymentId: payment._id, groupId },
+    { $set: { isActiveForDedup: false } }
+  );
 
   // Reopens the collection if this rejection undid the last settled payment.
   await syncCollectionCompletion(rejected.collectionId, { userId: admin.id, email: admin.email ?? "" });

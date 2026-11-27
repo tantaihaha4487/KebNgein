@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import mongoose from "mongoose";
 import { loginAs } from "./helpers/login";
+import { createBotMiniQrSlipBuffer } from "./helpers/slip-fixture";
 import {
   connectE2eDb,
   createRandomTestCohort,
@@ -135,7 +136,11 @@ test.describe("QA: member pending slip replacement", () => {
 
       const fileInput = replacementDetails.locator("input[type='file']");
       await expect(fileInput).toHaveCount(1);
-      await fileInput.setInputFiles(SLIP_FIXTURE);
+      await fileInput.setInputFiles({
+        name: "replacement-slip.png",
+        mimeType: "image/png",
+        buffer: await createBotMiniQrSlipBuffer(),
+      });
       await expect(replacementDetails.getByRole("img", { name: "ตัวอย่างสลิป" })).toBeVisible({ timeout: 20_000 });
 
       const amountInput = replacementDetails.getByLabel("ยอดที่จ่ายจริง (฿)");

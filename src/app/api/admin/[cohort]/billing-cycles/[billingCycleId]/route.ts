@@ -8,6 +8,7 @@ import { BillingCycleModel } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
 import { bahtToSatang, isValidPositiveAmountBaht } from "@/lib/validation/amount";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { publicUrl } from "@/lib/http/public-url";
 
 /**
  * Requirement §13.5: admins edit future cycle settings only — startDate,
@@ -36,7 +37,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
 
   const { billingCycleId } = await params;
   const errorRedirect = (error: string) => {
-    const url = new URL(`/admin/${cohortCode}/collections`, request.url);
+    const url = publicUrl(`/admin/${cohortCode}/collections`, request);
     url.searchParams.set("error", error);
     return NextResponse.redirect(url, 303);
   };
@@ -93,5 +94,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
     });
   }
 
-  return NextResponse.redirect(new URL(`/admin/${cohortCode}/collections`, request.url), 303);
+  return NextResponse.redirect(publicUrl(`/admin/${cohortCode}/collections`, request), 303);
 }

@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { AuthorizationError, requireActiveMember } from "@/lib/auth/session";
 import { applyMemberCredit } from "@/lib/billing/apply-member-credit";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { enforceRateLimit } from "@/lib/http/rate-limit";
 import { dbConnect } from "@/lib/db/connect";
 import { PaymentModel } from "@/lib/db/models";
 import { acquireCollectionMutationLock, releaseCollectionMutationLock, renewCollectionMutationLock } from "@/lib/billing/collection-mutation-lock";
@@ -19,6 +20,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ pay
     if (err instanceof AuthorizationError) return NextResponse.json({ error: err.message }, { status: err.status });
     throw err;
   }
+  const rateLimited = await enforceRateLimit("memberMutation", user.id);
+  if (rateLimited) return rateLimited;
   const { paymentId } = await params;
   if (!mongoose.isValidObjectId(paymentId)) return NextResponse.json({ error: "ไม่พบรายการที่ต้องชำระ" }, { status: 404 });
   if (!user.groupId) return NextResponse.json({ error: "ไม่พบรายการที่ต้องชำระ" }, { status: 404 });

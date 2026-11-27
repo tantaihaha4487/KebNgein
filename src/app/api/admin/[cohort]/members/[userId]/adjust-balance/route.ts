@@ -9,6 +9,7 @@ import { writeLedgerEntry } from "@/lib/balance/ledger";
 import { writeAuditLog } from "@/lib/audit/log";
 import { notifyCreditAvailable } from "@/lib/notifications/notify-credit-available";
 import { bahtToSatang, isValidAmountBaht } from "@/lib/validation/amount";
+import { publicUrl } from "@/lib/http/public-url";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 /** Requirement §18.4: admin manually adjusts a member's balance, with a required reason. */
@@ -33,7 +34,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
 
   const { userId } = await params;
   const errorRedirect = (error: string) => {
-    const url = new URL(`/admin/${cohortCode}/members/${userId}`, request.url);
+    const url = publicUrl(`/admin/${cohortCode}/members/${userId}`, request);
     url.searchParams.set("error", error);
     return NextResponse.redirect(url, 303);
   };
@@ -87,5 +88,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
     await notifyCreditAvailable(targetUser._id);
   }
 
-  return NextResponse.redirect(new URL(`/admin/${cohortCode}/members/${userId}`, request.url), 303);
+  return NextResponse.redirect(publicUrl(`/admin/${cohortCode}/members/${userId}`, request), 303);
 }

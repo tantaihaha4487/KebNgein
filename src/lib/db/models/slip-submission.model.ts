@@ -1,5 +1,29 @@
 import { Schema, model, models, type InferSchemaType, type Model } from "mongoose";
 
+const apiVerificationSchema = new Schema(
+  {
+    provider: { type: String, default: null },
+    status: {
+      type: String,
+      enum: ["verified", "mismatch", "not_found", "skipped", "error", null],
+      default: null,
+    },
+    verifiedAmountSatang: { type: Number, default: null },
+    verifiedAt: { type: Date, default: null },
+    transTimestamp: { type: Date, default: null },
+    receiverMatched: {
+      type: String,
+      enum: ["matched", "mismatch", "unknown", null],
+      default: null,
+    },
+    amountMatched: { type: Boolean, default: null },
+    mismatchReasons: { type: [String], default: [] },
+    providerRef: { type: String, default: null },
+    errorMessage: { type: String, default: null },
+  },
+  { _id: false }
+);
+
 const slipSubmissionSchema = new Schema(
   {
     groupId: { type: Schema.Types.ObjectId, ref: "CohortGroup", required: true, index: true },
@@ -16,6 +40,11 @@ const slipSubmissionSchema = new Schema(
     ocrExtractedDateTime: { type: Date, default: null },
     ocrExtractedReferenceId: { type: String, default: null },
     ocrExtractedReceiverText: { type: String, default: null },
+    qrSendingBank: { type: String, default: null },
+    qrTransRef: { type: String, default: null },
+    qrRawPayload: { type: String, default: null },
+    isActiveForDedup: { type: Boolean, default: true },
+    apiVerification: { type: apiVerificationSchema, default: null },
     supersededAt: { type: Date, default: null },
     supersededBy: { type: Schema.Types.ObjectId, ref: "SlipSubmission", default: null },
     adminCorrectedFields: {
@@ -25,6 +54,18 @@ const slipSubmissionSchema = new Schema(
     },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
+);
+
+slipSubmissionSchema.index(
+  { qrSendingBank: 1, qrTransRef: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      isActiveForDedup: true,
+      qrSendingBank: { $type: "string" },
+      qrTransRef: { $type: "string" },
+    },
+  }
 );
 
 export type SlipSubmissionDoc = InferSchemaType<typeof slipSubmissionSchema>;

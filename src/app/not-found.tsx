@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 export default function NotFound() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-12">
+    <main id="main-content" tabIndex={-1} className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-12 outline-none">
       <Card variant="elevated" className="w-full max-w-sm">
         <CardHeader className="items-center text-center">
           <span

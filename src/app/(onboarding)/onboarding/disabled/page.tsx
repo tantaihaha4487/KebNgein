@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ACTIVE_HOME_REDIRECT } from "@/lib/auth/home-path";
 import { auth } from "@/auth";
@@ -6,6 +7,10 @@ import { BanIcon } from "lucide-react";
 import { SupportContactAction } from "@/components/onboarding/support-contact-action";
 import { getSettings } from "@/lib/settings/get-settings";
 import { parseSupportContact } from "@/lib/settings/support-contact";
+
+export const metadata: Metadata = {
+  title: "บัญชีถูกปิดใช้งาน",
+};
 
 export default async function OnboardingDisabledPage() {
   const session = await auth();

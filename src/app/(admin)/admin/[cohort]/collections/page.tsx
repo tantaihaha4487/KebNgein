@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +27,10 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 const TYPE_LABELS: Record<CollectionType, string> = {
   recurring: "รอบประจำ",
   urgent: "ด่วน",
+};
+
+export const metadata: Metadata = {
+  title: "รายการเก็บเงิน",
 };
 
 /** Recurring cycles and the collections they generate stay together, with active collection work first. */

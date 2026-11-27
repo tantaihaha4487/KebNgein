@@ -5,6 +5,7 @@ import {
   ClipboardCheckIcon,
   FolderKanbanIcon,
   GraduationCapIcon,
+  KeyRoundIcon,
   Layers3Icon,
   LayoutDashboardIcon,
   MailIcon,
@@ -112,6 +113,7 @@ export function getAdminNav({
       label: "สิทธิ์และระบบ",
       items: [
         { href: "/admin/system/admins", label: "แอดมิน", icon: ShieldCheckIcon },
+        { href: "/admin/system/slip-api", label: "API ตรวจสลิป", icon: KeyRoundIcon },
         { href: "/admin/system/settings", label: "ตั้งค่าระบบ", icon: Settings2Icon },
       ],
     },

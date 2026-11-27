@@ -44,11 +44,48 @@ const manrope = Manrope({
 
 export const metadata: Metadata = {
   title: {
-    default: "KebNgein เก็บเงิน",
+    default: "KebNgein เก็บเงิน — ระบบเก็บเงินกลุ่มนักศึกษา",
     template: "%s | KebNgein",
   },
   description:
-    "แอปเก็บเงินสำหรับกลุ่มนักศึกษา จัดการเรียกเงิน ติดตามการจ่าย และหลักฐานสลิปในที่เดียว",
+    "ระบบจัดการการเก็บเงินกลุ่มนักศึกษา ติดตามรายการเรียกเก็บ ตรวจสอบการชำระ และอัปโหลดหลักฐานสลิปในที่เดียว",
+  robots: {
+    index: false,
+    follow: false,
+    nocache: true,
+    noarchive: true,
+    nosnippet: true,
+    noimageindex: true,
+    googleBot: {
+      index: false,
+      follow: false,
+      noarchive: true,
+      nosnippet: true,
+      noimageindex: true,
+      "max-snippet": 0,
+      "max-image-preview": "none",
+      "max-video-preview": 0,
+    },
+  },
+  openGraph: {
+    type: "website",
+    locale: "th_TH",
+    siteName: "KebNgein",
+    title: "KebNgein เก็บเงิน",
+    description:
+      "ระบบจัดการการเก็บเงินกลุ่มนักศึกษา ติดตามรายการเรียกเก็บ และอัปโหลดหลักฐานการโอนในที่เดียว",
+  },
+  twitter: {
+    card: "summary",
+    title: "KebNgein เก็บเงิน",
+    description:
+      "ระบบจัดการการเก็บเงินกลุ่มนักศึกษา ติดตามรายการเรียกเก็บ และอัปโหลดหลักฐานการโอนในที่เดียว",
+  },
+  formatDetection: {
+    email: false,
+    address: false,
+    telephone: false,
+  },
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,

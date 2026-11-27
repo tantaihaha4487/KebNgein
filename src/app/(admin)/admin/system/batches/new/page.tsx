@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { BatchCreateForm } from "@/components/batches/batch-create-form";
 import { CohortName } from "@/components/admin-ui/cohort-name";
@@ -20,6 +21,10 @@ function todayInBangkok(): string {
   const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
   return `${values.year}-${values.month}-${values.day}`;
 }
+
+export const metadata: Metadata = {
+  title: "สร้างรายการเก็บเงินข้ามรุ่น",
+};
 
 export default async function NewBatchPage() {
   await requireSuperAdminPage();

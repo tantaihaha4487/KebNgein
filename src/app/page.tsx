@@ -1,9 +1,16 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ACTIVE_HOME_REDIRECT } from "@/lib/auth/home-path";
 import { auth, signIn } from "@/auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FadeIn } from "@/components/motion/fade-in";
+
+export const metadata: Metadata = {
+  title: "เข้าสู่ระบบ",
+  description:
+    "เข้าสู่ระบบ KebNgein เพื่อจัดการรายการเก็บเงิน ตรวจสอบยอดค้างชำระ และอัปโหลดหลักฐานการโอนสำหรับกลุ่มนักศึกษา",
+};
 
 export default async function LandingPage() {
   const session = await auth();
@@ -18,7 +25,7 @@ export default async function LandingPage() {
   }
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-8 px-4 py-12">
+    <main id="main-content" tabIndex={-1} className="flex flex-1 flex-col items-center justify-center gap-8 px-4 py-12 outline-none">
       <FadeIn>
         <div className="flex flex-col items-center gap-3 text-center">
           <div className="flex size-16 items-center justify-center rounded-xl bg-primary-soft font-heading text-3xl font-bold text-primary-soft-foreground">

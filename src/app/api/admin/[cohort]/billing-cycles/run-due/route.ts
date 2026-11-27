@@ -5,6 +5,7 @@ import { runDueCycles } from "@/lib/billing/run-due-cycles";
 import { reconcileCollectionStatuses } from "@/lib/billing/collection-completion";
 import { writeAuditLog } from "@/lib/audit/log";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { publicUrl } from "@/lib/http/public-url";
 
 type CohortGuard = typeof requireCohortAdminForRoute;
 
@@ -56,7 +57,7 @@ export function createRunDueCyclesPost(guard: CohortGuard = requireCohortAdminFo
       },
     });
 
-    const url = new URL(`/admin/${cohortCode}/collections`, request.url);
+    const url = publicUrl(`/admin/${cohortCode}/collections`, request);
     url.searchParams.set("ran", String(result.collectionsCreated));
     url.searchParams.set("evaluated", String(result.cyclesEvaluated));
     url.searchParams.set("incomplete", String(incomplete));

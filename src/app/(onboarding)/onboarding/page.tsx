@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ACTIVE_HOME_REDIRECT } from "@/lib/auth/home-path";
 import { auth } from "@/auth";
@@ -5,6 +6,10 @@ import { getOnboardingUserFields } from "@/lib/onboarding/get-onboarding-user";
 import { OnboardingPanel } from "@/components/onboarding/onboarding-panel";
 import { PDPA_CONSENT_TEXT_TH } from "@/lib/constants";
 import { PdpaConsentForm } from "@/components/onboarding/pdpa-consent-form";
+
+export const metadata: Metadata = {
+  title: "ยินยอมนโยบายความเป็นส่วนตัว",
+};
 
 export default async function PdpaConsentPage() {
   const session = await auth();

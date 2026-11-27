@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import { RepeatIcon, ZapIcon } from "lucide-react";
 
@@ -19,6 +20,10 @@ import { formatCohortLabel } from "@/lib/cohorts/label";
  * `?type=recurring` deep-links the second tab, which is how the billing-cycle API redirects
  * back here on a validation error without dropping the admin on the urgent form.
  */
+export const metadata: Metadata = {
+  title: "สร้างรายการเก็บเงิน",
+};
+
 export default async function NewCollectionPage({
   params,
   searchParams,

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ACTIVE_HOME_REDIRECT } from "@/lib/auth/home-path";
 import { auth } from "@/auth";
@@ -5,6 +6,10 @@ import { PendingStatusRefresher } from "@/components/onboarding/pending-status-r
 import { OnboardingPanel } from "@/components/onboarding/onboarding-panel";
 import { SessionProvider } from "@/components/providers/session-provider";
 import { HourglassIcon } from "lucide-react";
+
+export const metadata: Metadata = {
+  title: "รอแอดมินตรวจสอบ",
+};
 
 export default async function OnboardingPendingPage() {
   const session = await auth();

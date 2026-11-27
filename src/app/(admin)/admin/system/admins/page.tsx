@@ -1,9 +1,14 @@
+import type { Metadata } from "next";
 import { requireSuperAdminPage } from "@/lib/auth/page-session";
 import { AdminsManager, type AdminCohort, type SuperAdminRow } from "@/components/system/admins-manager";
 import { listSuperAdmins } from "@/lib/admin-roles";
 import { listCohorts } from "@/lib/cohorts";
 import { AdminPage } from "@/components/admin-ui/admin-page";
 import { AdminPageHeader } from "@/components/admin-ui/page-header";
+
+export const metadata: Metadata = {
+  title: "จัดการผู้ดูแล",
+};
 
 export default async function SystemAdminsPage() {
   const currentUser = await requireSuperAdminPage();

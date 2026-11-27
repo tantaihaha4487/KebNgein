@@ -1,0 +1,85 @@
+# KebNgein reverse proxy behind Cloudflare Tunnel (`cloudflared` -> `127.0.0.1:8080` -> Next.js `127.0.0.1:3000`).
+# Bind only to 127.0.0.1 so external clients cannot spoof CF-Connecting-IP directly against Nginx.
+
+limit_req_zone $http_cf_connecting_ip zone=kebngein_general:10m rate=300r/m;
+limit_req_zone $http_cf_connecting_ip zone=kebngein_sensitive:10m rate=60r/m;
+limit_req_zone $http_cf_connecting_ip zone=kebngein_upload:10m rate=15r/m;
+limit_req_status 429;
+
+# Block search engines, AI crawlers, and scrapers while preserving social link previews (LINE/Discord/etc.).
+map $http_user_agent $is_blocked_crawler {
+    default 0;
+    ~*(line/|line-poker|discordbot|facebookexternalhit|facebot|slackbot|telegrambot|whatsapp|twitterbot) 0;
+    ~*(googlebot|google-extended|googleother|adsbot-google|mediapartners-google|apis-google|google-inspectiontool|storebot-google|bingbot|msnbot|adidxbot|bingpreview|duckduckbot|baiduspider|yandex|slurp|sogou|exabot|seznambot|applebot|petalbot|qwantify|mojeekbot|gptbot|oai-searchbot|chatgpt-user|claudebot|claude-web|claude-user|anthropic-ai|perplexitybot|perplexity-user|ccbot|bytespider|amazonbot|meta-externalagent|meta-externalfetcher|facebookbot|diffbot|cohere-ai|youbot|ai2bot|omgili|timpibot|webzio-extended|img2dataset|deepseekbot|mistralai-user|duckassistbot|ahrefsbot|semrushbot|mj12bot|dotbot|rogerbot|blexbot|dataforseobot|serpstatbot|screaming\ frog|ia_archiver|archive\.org_bot|scrapy|httrack|nutch|heritrix|megaindex) 1;
+}
+
+server {
+    listen 127.0.0.1:8080;
+    server_name _;
+    server_tokens off;
+
+    add_header X-Robots-Tag "noindex, nofollow, noarchive, nosnippet, noimageindex, noydir" always;
+
+    # Match SLIP_MAX_SIZE_MB (4 MB) + multipart form overhead
+    client_max_body_size 6m;
+
+    # Reject direct requests missing CF-Connecting-IP when strictly fronted by Cloudflare Tunnel
+    # (comment out only if testing locally without cloudflared).
+    if ($http_cf_connecting_ip = "") {
+        return 403;
+    }
+
+    set $block_crawler $is_blocked_crawler;
+    if ($uri = /robots.txt) {
+        set $block_crawler 0;
+    }
+    if ($block_crawler = 1) {
+        return 403;
+    }
+
+    # Block common scanner/crawler probes and hidden dot-files (except /.well-known/).
+    location ~* ^/(\.(?!well-known/)|sitemap.*\.xml$|llms(-full)?\.txt$|wp-login\.php$|xmlrpc\.php$) {
+        return 404;
+    }
+
+    # Block external probing/trigger attempts when local Linux cron calls 127.0.0.1:3000 directly.
+    location ^~ /api/cron/ {
+        return 404;
+    }
+
+    # Do not rate-limit Next.js immutable static chunks loaded concurrently per page.
+    location ^~ /_next/static/ {
+        proxy_pass http://127.0.0.1:3000;
+        include /etc/nginx/snippets/kebngein-proxy-headers.conf;
+    }
+
+    location ~ ^/api/member/payments/[^/]+/slip$ {
+        limit_req zone=kebngein_upload burst=10 nodelay;
+        proxy_pass http://127.0.0.1:3000;
+        include /etc/nginx/snippets/kebngein-proxy-headers.conf;
+    }
+
+    location ~ ^/api/(auth|slips|treasury)/ {
+        limit_req zone=kebngein_sensitive burst=20 nodelay;
+        proxy_pass http://127.0.0.1:3000;
+        include /etc/nginx/snippets/kebngein-proxy-headers.conf;
+    }
+
+    location / {
+        limit_req zone=kebngein_general burst=100 nodelay;
+        proxy_pass http://127.0.0.1:3000;
+        include /etc/nginx/snippets/kebngein-proxy-headers.conf;
+    }
+}
+
+# Create `/etc/nginx/snippets/kebngein-proxy-headers.conf` with:
+# proxy_http_version 1.1;
+# proxy_hide_header X-Powered-By;
+# proxy_redirect http://0.0.0.0:3000/ https://$http_host/;
+# proxy_redirect http://127.0.0.1:3000/ https://$http_host/;
+# proxy_set_header Host $http_host;
+# proxy_set_header X-Forwarded-Host $http_host;
+# proxy_set_header X-Forwarded-Proto https;
+# proxy_set_header X-Forwarded-For $http_cf_connecting_ip;
+# proxy_set_header X-Real-IP $http_cf_connecting_ip;
+# proxy_read_timeout 30s;

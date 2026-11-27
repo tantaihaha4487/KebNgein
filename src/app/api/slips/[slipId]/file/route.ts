@@ -5,6 +5,8 @@ import { dbConnect } from "@/lib/db/connect";
 import { PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { downloadSlipFile } from "@/lib/storage/gridfs";
 import { canAccessSlipForCohort } from "@/lib/auth/cohort-access";
+import { enforceRateLimit } from "@/lib/http/rate-limit";
+import { writeAuditLog } from "@/lib/audit/log";
 
 /**
  * Slip-privacy boundary (AGENTS.md): only the payment's owner or an admin may fetch the raw
@@ -21,6 +23,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ sli
     }
     throw err;
   }
+
+  const rateLimited = await enforceRateLimit("fileDownload", user.id);
+  if (rateLimited) return rateLimited;
 
   const { slipId } = await params;
   if (!mongoose.isValidObjectId(slipId)) {
@@ -47,9 +52,27 @@ export async function GET(_request: Request, { params }: { params: Promise<{ sli
     return NextResponse.json({ error: "ไม่พบไฟล์สลิป" }, { status: 404 });
   }
 
+  if (String(payment.userId) !== user.id) {
+    await writeAuditLog({
+      actorUserId: user.id,
+      actorEmail: user.email ?? "",
+      groupId: slip.groupId,
+      category: "payment",
+      action: "slip_file_accessed",
+      entityType: "SlipSubmission",
+      entityId: slip._id,
+      metadata: { paymentId: String(payment._id) },
+    });
+  }
+
   return new NextResponse(new Uint8Array(file.buffer), {
     headers: {
       "Content-Type": file.contentType,
+      "Content-Disposition": "inline",
+      "X-Robots-Tag": "noindex, nofollow, noarchive, nosnippet, noimageindex, noydir",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "Cross-Origin-Resource-Policy": "same-origin",
       "Cache-Control": "private, max-age=0, no-store",
     },
   });

@@ -7,6 +7,7 @@ import { linkStudentRecord } from "@/lib/onboarding/link-student-record";
 import { CohortGroupModel } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { publicUrl } from "@/lib/http/public-url";
 
 /**
  * Requirement §8.1: an active user with no linked Student Record — most often a
@@ -36,7 +37,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   const studentRecordId = String(formData.get("studentRecordId") ?? "");
 
   const errorRedirect = (error: string) => {
-    const url = new URL("/admin/system/students", request.url);
+    const url = publicUrl("/admin/system/students", request);
     // Named explicitly: with a non-empty approval queue the page defaults to the pending
     // tab, which is not where this action was taken.
     url.searchParams.set("tab", "members");
@@ -70,5 +71,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     await unstable_update({});
   }
 
-  return NextResponse.redirect(new URL(cohort ? `/admin/${cohort.cohortCode}/members` : "/admin", request.url), 303);
+  return NextResponse.redirect(publicUrl(cohort ? `/admin/${cohort.cohortCode}/members` : "/admin", request), 303);
 }

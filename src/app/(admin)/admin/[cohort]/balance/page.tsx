@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import { AddTreasuryEntryDialog } from "@/components/treasury/add-treasury-entry-dialog";
 import { TreasuryEntryTable, type TreasuryEntryRow } from "@/components/treasury/treasury-entry-table";
@@ -13,6 +14,10 @@ import { AdminPageHeader } from "@/components/admin-ui/page-header";
 import { DataPanel } from "@/components/admin-ui/data-panel";
 import { getSettings } from "@/lib/settings/get-settings";
 import { formatCohortLabel } from "@/lib/cohorts/label";
+
+export const metadata: Metadata = {
+  title: "เงินกองกลางรุ่น",
+};
 
 export default async function AdminBalancePage({ params }: { params: Promise<{ cohort: string }> }) {
   const { cohort: cohortCode } = await params;

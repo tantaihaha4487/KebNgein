@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import mongoose from "mongoose";
 import { PaymentFilters } from "@/components/admin/payment-filters";
@@ -44,6 +45,10 @@ function firstPageValue(value?: string | string[]): number {
 }
 
 /** Requirement §17.2/§17.3: pending slip reviews first, with filters for collection/status/member/duplicate/mismatch/overdue. */
+export const metadata: Metadata = {
+  title: "ตรวจสลิปและการชำระเงิน",
+};
+
 export default async function AdminPaymentsPage({
   params,
   searchParams,

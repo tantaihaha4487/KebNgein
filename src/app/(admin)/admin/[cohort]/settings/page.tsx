@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import { SettingsForm, type SettingsFormValues } from "@/components/admin/settings-form";
 import { getSettings } from "@/lib/settings/get-settings";
@@ -7,6 +8,10 @@ import { satangToBaht } from "@/lib/validation/amount";
 import { AdminPage } from "@/components/admin-ui/admin-page";
 import { AdminPageHeader } from "@/components/admin-ui/page-header";
 import { formatCohortLabel } from "@/lib/cohorts/label";
+
+export const metadata: Metadata = {
+  title: "ตั้งค่ารุ่น",
+};
 
 export default async function AdminSettingsPage({ params }: { params: Promise<{ cohort: string }> }) {
   const { cohort: cohortCode } = await params;

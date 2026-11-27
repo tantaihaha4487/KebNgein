@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import Link from "next/link";
 import { MailIcon } from "lucide-react";
@@ -37,6 +38,10 @@ const STATUS_FILTERS: { value: string; label: string }[] = [
   { value: "failed", label: "ล้มเหลว" },
   { value: "cancelled", label: "ยกเลิก" },
 ];
+
+export const metadata: Metadata = {
+  title: "คิวแจ้งเตือนอีเมล",
+};
 
 export default async function AdminNotificationsPage({
   params,

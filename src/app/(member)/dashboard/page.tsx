@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRightIcon, HistoryIcon, InboxIcon, LandmarkIcon, WalletIcon } from "lucide-react";
@@ -27,6 +28,10 @@ const SOURCE_TYPE_LABELS: Record<BalanceSourceType, string> = {
   credit_applied: "ใช้เครดิต",
   collection_cancelled: "คืนยอดจากรายการที่ยกเลิก",
   admin_adjustment: "แอดมินปรับยอด",
+};
+
+export const metadata: Metadata = {
+  title: "ภาพรวม",
 };
 
 export default async function MemberDashboardPage() {

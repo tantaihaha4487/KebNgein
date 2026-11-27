@@ -7,6 +7,7 @@ import { writeAuditLog } from "@/lib/audit/log";
 import { CSV_IMPORT_MAX_BYTES, validateCsvCohortAssignments, validateCsvImport, type CsvImportRowError } from "@/lib/validation/csv-import";
 import { deriveCohortCode } from "@/lib/cohorts";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { enforceRateLimit } from "@/lib/http/rate-limit";
 
 /**
  * Requirement §11.3: CSV import is all-or-nothing — every row (including
@@ -25,6 +26,9 @@ export async function POST(request: Request) {
     }
     throw err;
   }
+
+  const rateLimited = await enforceRateLimit("adminExportImport", admin.id);
+  if (rateLimited) return rateLimited;
 
   const bodyRead = await readFormBody(request, CSV_IMPORT_MAX_BYTES + UPLOAD_FORM_OVERHEAD_BYTES);
   if (!bodyRead.ok) {

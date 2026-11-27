@@ -6,6 +6,7 @@ import mongoose from "mongoose";
 import { loginAs } from "./helpers/login";
 import { visibleRecord } from "./helpers/ui";
 import { connectE2eDb, createRandomTestCohort, randomTestCohortCode, randomTestStudentId, registerTestCohortReservationCleanup } from "./helpers/db";
+import { createBotMiniQrSlipBuffer } from "./helpers/slip-fixture";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteMockUser } from "./helpers/billing";
 import { CohortGroupModel, CollectionModel, MemberBalanceLedgerModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
@@ -742,7 +743,7 @@ test.describe("payment workflow improvements", () => {
 
     try {
       await loginAs(context, { email: memberEmail, name: "E2E Replace Member", status: "active" });
-      const buffer = fs.readFileSync(SLIP_FIXTURE);
+      const buffer = await createBotMiniQrSlipBuffer();
       const postReplacement = () =>
         context.request.post(`/api/member/payments/${payment._id}/slip`, {
           multipart: {

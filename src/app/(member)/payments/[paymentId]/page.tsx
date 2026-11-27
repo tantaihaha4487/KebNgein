@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
@@ -20,6 +21,10 @@ import { getCohortSettings } from "@/lib/cohorts";
 import { generatePromptPayQrDataUrl } from "@/lib/qr/promptpay";
 import { formatDateTime } from "@/lib/format-date";
 import type { PaymentStatus } from "@/lib/constants";
+
+export const metadata: Metadata = {
+  title: "รายละเอียดการชำระเงิน",
+};
 
 export default async function PaymentDetailPage({ params }: { params: Promise<{ paymentId: string }> }) {
   const { paymentId } = await params;

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ACTIVE_HOME_REDIRECT } from "@/lib/auth/home-path";
 import { auth } from "@/auth";
@@ -7,6 +8,10 @@ import { SupportContactAction } from "@/components/onboarding/support-contact-ac
 import { getSettings } from "@/lib/settings/get-settings";
 import { parseSupportContact } from "@/lib/settings/support-contact";
 import { getCohortClosedPageDecision } from "@/components/onboarding/cohort-closed-guard";
+
+export const metadata: Metadata = {
+  title: "รุ่นนี้ปิดการใช้งานแล้ว",
+};
 
 export default async function CohortClosedPage() {
   const session = await auth();

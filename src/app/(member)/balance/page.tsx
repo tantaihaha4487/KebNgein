@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { requireActiveMemberPage } from "@/lib/auth/page-session";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -11,6 +12,10 @@ import { listTreasuryEntries } from "@/lib/treasury/entries";
 import { getTreasurySummary } from "@/lib/treasury/summary";
 import { getTreasuryMonthlySeries } from "@/lib/reports/finance-charts";
 import { formatMemberFundLabel } from "@/components/member/fund-label";
+
+export const metadata: Metadata = {
+  title: "เงินกองกลาง",
+};
 
 export default async function MemberBalancePage() {
   const user = await requireActiveMemberPage();

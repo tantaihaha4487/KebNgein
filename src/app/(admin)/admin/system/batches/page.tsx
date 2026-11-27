@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { BatchList, type BatchListRow } from "@/components/batches/batch-list";
@@ -7,6 +8,10 @@ import { CohortGroupModel, CollectionBatchModel, CollectionModel, UserModel } fr
 import { getSettings } from "@/lib/settings/get-settings";
 import { AdminPage } from "@/components/admin-ui/admin-page";
 import { AdminPageHeader } from "@/components/admin-ui/page-header";
+
+export const metadata: Metadata = {
+  title: "รายการเก็บเงินข้ามรุ่น",
+};
 
 export default async function BatchesPage() {
   await requireSuperAdminPage();

@@ -4,6 +4,7 @@ import { dbConnect } from "@/lib/db/connect";
 import { MemberBalanceLedgerModel, UserModel } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
 import { recomputeUserBalance } from "@/lib/balance/ledger";
+import { notifySecurityAdmins } from "@/lib/security/admin-alert";
 
 export type BalanceDrift = {
   userId: Types.ObjectId;
@@ -76,6 +77,21 @@ export async function detectAndAuditBalanceDrift(): Promise<{
         deltaSatang: drift.deltaSatang,
       },
     });
+  }
+  if (drifted.length > 0) {
+    try {
+      await notifySecurityAdmins({
+        alertKey: "balance-drift",
+        subject: `ตรวจพบความคลาดเคลื่อนยอดเครดิต (${drifted.length} บัญชี)`,
+        summary: `ระบบตรวจพบ cached balance ไม่ตรงกับ MemberBalanceLedger จำนวน ${drifted.length} บัญชี และได้บันทึกไว้ใน AuditLog แล้ว`,
+        details: drifted
+          .slice(0, 10)
+          .map((d) => `${d.email}: cached=${d.cachedSatang} satang, ledger=${d.ledgerTotalSatang} satang`)
+          .join("\n"),
+      });
+    } catch {
+      // Alerting must never prevent cron diagnostics from returning.
+    }
   }
   return { mismatches: drifted.length };
 }

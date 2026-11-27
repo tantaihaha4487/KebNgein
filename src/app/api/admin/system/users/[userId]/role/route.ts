@@ -7,6 +7,7 @@ import { CohortGroupModel, UserModel } from "@/lib/db/models";
 import { USER_ROLES, type UserRole } from "@/lib/constants";
 import { writeAuditLog } from "@/lib/audit/log";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { publicUrl } from "@/lib/http/public-url";
 
 function isUserRole(value: string): value is UserRole {
   return (USER_ROLES as readonly string[]).includes(value);
@@ -34,7 +35,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   const desiredRole = String(formData.get("role") ?? "");
 
   const errorRedirect = (error: string) => {
-    const url = new URL("/admin/system/admins", request.url);
+    const url = publicUrl("/admin/system/admins", request);
     // Keep the destination in the admins area even when onboarding requests are waiting.
     url.searchParams.set("tab", "members");
     url.searchParams.set("error", error);
@@ -53,7 +54,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   const memberPage = cohort ? `/admin/${cohort.cohortCode}/members` : "/admin";
   const desiredGroupAdmin = desiredRole === "admin";
   if (targetUser.isGroupAdmin === desiredGroupAdmin) {
-    return NextResponse.redirect(new URL(memberPage, request.url), 303);
+    return NextResponse.redirect(publicUrl(memberPage, request), 303);
   }
   const updated = await UserModel.findOneAndUpdate(
     { _id: targetUser._id, status: "active", groupId: targetUser.groupId, isGroupAdmin: targetUser.isGroupAdmin },
@@ -77,5 +78,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     await unstable_update({});
   }
 
-  return NextResponse.redirect(new URL(memberPage, request.url), 303);
+  return NextResponse.redirect(publicUrl(memberPage, request), 303);
 }

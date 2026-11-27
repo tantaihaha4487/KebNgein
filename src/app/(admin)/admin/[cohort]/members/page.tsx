@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { SearchIcon, UsersIcon, XIcon } from "lucide-react";
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
@@ -47,6 +48,10 @@ function escapeRegExp(value: string): string {
 function firstSearchValue(value?: string | string[]): string {
   return (Array.isArray(value) ? value[0] : value)?.trim().slice(0, 100) ?? "";
 }
+
+export const metadata: Metadata = {
+  title: "สมาชิกรุ่น",
+};
 
 export default async function AdminMembersPage({
   params,

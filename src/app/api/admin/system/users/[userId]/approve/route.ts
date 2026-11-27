@@ -7,6 +7,7 @@ import { deriveCohortCode } from "@/lib/cohorts";
 import { validateStudentId } from "@/lib/validation/student-id";
 import { writeAuditLog } from "@/lib/audit/log";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { publicUrl } from "@/lib/http/public-url";
 
 function isDuplicateKeyError(err: unknown): boolean {
   return typeof err === "object" && err !== null && "code" in err && err.code === 11000;
@@ -35,7 +36,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   const fullName = String(formData.get("fullName") ?? "").trim();
 
   const errorRedirect = (error: string) => {
-    const url = new URL("/admin/system/pending", request.url);
+    const url = publicUrl("/admin/system/pending", request);
     // The tab is named explicitly because the page's default tab depends on whether the
     // queue is empty — approving the last request would otherwise bounce the admin to the
     // member list mid-review.
@@ -153,5 +154,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     metadata: { userId: String(targetUser._id), viaApproval: true },
   });
 
-  return NextResponse.redirect(new URL("/admin/system/pending", request.url), 303);
+  return NextResponse.redirect(publicUrl("/admin/system/pending", request), 303);
 }

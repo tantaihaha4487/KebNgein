@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import type { Types } from "mongoose";
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import Link from "next/link";
@@ -31,6 +32,10 @@ import { formatCohortLabel } from "@/lib/cohorts/label";
 import { getSettings } from "@/lib/settings/get-settings";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { TriangleAlertIcon } from "lucide-react";
+
+export const metadata: Metadata = {
+  title: "ภาพรวมรุ่น",
+};
 
 export default async function AdminDashboardPage({
   params,

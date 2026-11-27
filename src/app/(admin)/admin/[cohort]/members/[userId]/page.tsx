@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
@@ -35,6 +36,10 @@ const SOURCE_TYPE_LABELS: Record<BalanceSourceType, string> = {
   credit_applied: "ใช้ยอดคงเหลือ",
   collection_cancelled: "คืนยอดจากรายการที่ยกเลิก",
   admin_adjustment: "แอดมินปรับยอด",
+};
+
+export const metadata: Metadata = {
+  title: "ข้อมูลสมาชิกและยอดคงเหลือ",
 };
 
 export default async function AdminMemberDetailPage({

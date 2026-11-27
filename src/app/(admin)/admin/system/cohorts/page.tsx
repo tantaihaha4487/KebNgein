@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { requireSuperAdminPage } from "@/lib/auth/page-session";
 import { CohortManager, type CohortAdminRow } from "@/components/system/cohort-manager";
 import { dbConnect } from "@/lib/db/connect";
@@ -5,6 +6,10 @@ import { CohortGroupModel, UserModel } from "@/lib/db/models";
 import { getSettings } from "@/lib/settings/get-settings";
 import { AdminPage } from "@/components/admin-ui/admin-page";
 import { AdminPageHeader } from "@/components/admin-ui/page-header";
+
+export const metadata: Metadata = {
+  title: "จัดการรุ่น",
+};
 
 export default async function SystemCohortsPage() {
   await requireSuperAdminPage();
