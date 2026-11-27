@@ -36,9 +36,13 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (.env.example is intentionally NOT ignored — it has no real secrets)
+# env files (.env.example and .env.docker.example are intentionally NOT ignored — no real secrets)
 .env*
 !.env.example
+!.env.docker.example
+/deploy/docker/rclone/
+/backups/
+/data/
 
 # vercel
 .vercel
