@@ -17,6 +17,20 @@ export const emailTheme = {
   accent: "#047857",
 } as const;
 
+/** Preview-approved email treatments; leave the base web-token mapping unchanged. */
+export const emailUxTheme = {
+  paper: "#f7f6f2",
+  action: "#162b4d",
+  dueBorder: "#d3dff8",
+  dueDivider: "#c6d5f3",
+  creditBackground: "#f0fdf4",
+  creditForeground: "#166534",
+  creditBorder: "#bbdfcd",
+  slipBackground: "#fef3c7",
+  slipForeground: "#92400e",
+  slipBorder: "#fde68a",
+} as const;
+
 const thaiFallback = "'Noto Sans Thai',Tahoma,'Leelawadee UI','Thonburi',Arial,sans-serif";
 
 export const emailFonts = {

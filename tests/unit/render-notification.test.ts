@@ -1,7 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { emailFontFaces, emailTheme } from "@/lib/email/visual-theme";
+import { emailFontFaces, emailTheme, emailUxTheme } from "@/lib/email/visual-theme";
 import {
   escapeHtml,
   renderAdminSlipSubmittedEmail,
@@ -142,7 +142,7 @@ describe("branded HTML safety", () => {
     assert.ok(!result.html.includes('<script>'));
     assert.ok(result.html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
     assert.ok(result.html.includes('A &amp; B'));
-    assert.ok(result.html.includes('ยอดค้างยกมา'));
+    assert.ok(result.html.includes('ยอดยกมา'));
     assert.ok(result.html.includes('100.00 บาท'));
     assert.ok(result.html.includes('600.00'));
     assert.ok(result.html.includes('href="https://example.com/payments/1?a=1&amp;b=&quot;x&quot;"'));
@@ -179,7 +179,7 @@ describe("email design system", () => {
     assert.equal(emailFontFaces(undefined), "");
   });
 
-  test("all five outgoing variants share the wallet mark, Thai fallback and identical CTA treatment", () => {
+  test("all five outgoing variants share the wallet mark, Thai fallback and safe CTA links", () => {
     const data = {
       memberName: "แทนทัย",
       collectionTitle: "ค่ากิจกรรม",
@@ -200,10 +200,11 @@ describe("email design system", () => {
       renderCreditAvailableEmail({ ...data, balanceSatang: 5000, openPayments: [data] }),
       renderAdminSlipSubmittedEmail({ ...data, submittedPaidAmountSatang: 50000, reviewUrl: data.paymentUrl }),
     ];
-    for (const result of examples) {
+    for (const [index, result] of examples.entries()) {
       assert.match(result.html, /bgcolor="#1e3a8a"[^>]*>฿<\/td>/);
       assert.match(result.html, /'Noto Sans Thai',Tahoma,'Leelawadee UI','Thonburi'/);
-      assert.match(result.html, /bgcolor="#1e3a8a"[^>]*mso-padding-alt:12px 16px/);
+      const action = index < 4 ? emailUxTheme.action : emailTheme.primary;
+      assert.match(result.html, new RegExp(`bgcolor="${action}"[^>]*mso-padding-alt:12px 16px`));
       assert.match(result.html, /max-width:600px;table-layout:fixed/);
       assert.equal(result.html.match(/href="https:\/\/example\.test\/payments\/123\?q=A&amp;B=2"/g)?.length, 2);
       assert.doesNotMatch(result.html, /<img src=x/);

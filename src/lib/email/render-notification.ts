@@ -12,7 +12,7 @@ import type {
   CreditAvailableTemplateData,
 } from "@/lib/notifications/enqueue";
 
-import { escapeHtml, textToHtml, detailRows, amountPanel, emailLayout } from "@/lib/email/html-layout";
+import { escapeHtml, textToHtml, detailRows, amountPanel, slipReasonPanel, emailLayout } from "@/lib/email/html-layout";
 import { emailSpacing as space, emailTheme as theme, emailType as type } from "@/lib/email/visual-theme";
 export { escapeHtml } from "@/lib/email/html-layout";
 
@@ -66,17 +66,16 @@ export function renderCollectionNoticeEmail(
   const qrBlock = qrPng
     ? `<div style="text-align:center;margin:${space.lg}px 0"><img src="cid:${PROMPTPAY_QR_CID}" alt="${escapeHtml(messages.paymentQrAlt)}" width="240" height="240" style="display:block;width:240px;max-width:100%;height:auto;margin:0 auto" /></div>`
     : "";
-  const htmlBody = `<p style="margin:0">${escapeHtml(messages.newCollectionIntro)}</p>${amountPanel(messages.htmlBody, values.netAmountDue)}${detailRows([
+  const htmlBody = `<p style="margin:0">${escapeHtml(messages.newCollectionIntro)}</p>${amountPanel(messages.htmlBody, values.netAmountDue, { kind: "due", due: formatMessage(messages.dueDateLabel, { dueDate: values.dueDate }) })}${detailRows([
     [messages.htmlBody2, formatMessage(messages.htmlBody3, { originalAmount: values.originalAmount }), "money"],
-    [messages.htmlBody4, formatMessage(messages.htmlBody5, { creditApplied: values.creditApplied }), "money"],
+    [messages.htmlBody4, formatMessage(messages.htmlBody5, { creditApplied: breakdown.creditAppliedSatang > 0 ? `−${values.creditApplied}` : values.creditApplied }), "credit"],
     [messages.htmlBody6, formatMessage(messages.htmlBody7, { carriedDebt: values.carriedDebt }), "money"],
-    [messages.htmlBody8, values.dueDate],
   ])}<p style="margin:${space.lg}px 0 ${space.sm}px;font-weight:600">${escapeHtml(messages.adminDetails)}</p><div style="${type.small};color:${theme.mutedForeground}">${textToHtml(rendered.body)}</div>${qrBlock}<p style="${type.small};margin:${space.lg}px 0 0">${escapeHtml(messages.payViaPromptPay)} <strong>${escapeHtml(settings.promptPayId)}</strong><br>${escapeHtml(messages.transferReminder)}</p>`;
 
   return {
     subject: rendered.subject,
     text: rendered.body,
-    html: emailLayout({ appName: settings.appDisplayName, preheader: formatMessage(messages.preheader, { collectionTitle: `${data.collectionTitle}`, netAmountDue: `${values.netAmountDue}`, dueDate: `${values.dueDate}` }), eyebrow: messages.eyebrow, title: data.collectionTitle, bodyHtml: htmlBody, actionUrl: data.paymentUrl, actionLabel: messages.actionLabel }),
+    html: emailLayout({ appName: settings.appDisplayName, treatment: "member", preheader: formatMessage(messages.preheader, { collectionTitle: `${data.collectionTitle}`, netAmountDue: `${values.netAmountDue}`, dueDate: `${values.dueDate}` }), eyebrow: messages.eyebrow, title: data.collectionTitle, bodyHtml: htmlBody, actionUrl: data.paymentUrl, actionLabel: messages.actionLabel }),
     attachments: qrPng
       ? [{ filename: "promptpay-qr.png", content: qrPng, content_type: "image/png", content_id: PROMPTPAY_QR_CID }]
       : undefined,
@@ -93,7 +92,7 @@ export function renderPaymentRejectedEmail(data: PaymentRejectedTemplateData): R
   return {
     subject: formatMessage(messages.subject, { collectionTitle: `${data.collectionTitle}` }),
     text,
-    html: emailLayout({ preheader: formatMessage(messages.preheader2, { collectionTitle: `${data.collectionTitle}` }), eyebrow: messages.eyebrow2, title: messages.title, bodyHtml: `<p style="margin:0 0 ${space.lg}px">${escapeHtml(formatMessage(messages.greeting, { memberName: data.memberName }))}</p>${detailRows([[messages.entry, data.collectionTitle], [messages.bodyHtml, data.rejectionReason]])}<p style="margin:${space.lg}px 0 0">${escapeHtml(messages.rejectedSlipNextStep)}</p>`, actionUrl: data.paymentUrl, actionLabel: messages.actionLabel2 }),
+    html: emailLayout({ preheader: formatMessage(messages.preheader2, { collectionTitle: `${data.collectionTitle}` }), treatment: "slip", title: messages.title, bodyHtml: `<p style="margin:0 0 20px;${type.small};color:${theme.mutedForeground}">${escapeHtml(formatMessage(messages.slipItem, { collectionTitle: data.collectionTitle }))}</p><p style="margin:0">${escapeHtml(formatMessage(messages.greeting, { memberName: data.memberName }))}</p>${slipReasonPanel(messages.slipReason, data.rejectionReason)}`, actionUrl: data.paymentUrl, actionLabel: messages.actionLabel2 }),
   };
 }
 
@@ -113,7 +112,7 @@ export function renderCreditAvailableEmail(data: CreditAvailableTemplateData): R
   return {
     subject: formatMessage(messages.subject2, { balanceSatang: `${formatBaht(data.balanceSatang)}` }),
     text,
-    html: emailLayout({ preheader: formatMessage(messages.preheader3, { balanceSatang: `${formatBaht(data.balanceSatang)}` }), eyebrow: messages.eyebrow3, title: messages.title2, bodyHtml: `<p style="margin:0">${escapeHtml(formatMessage(messages.greeting, { memberName: data.memberName }))}</p>${amountPanel(messages.bodyHtml2, formatBaht(data.balanceSatang))}<p style="margin:0 0 ${space.sm}px;font-weight:600">${escapeHtml(messages.openPaymentsHeading)}</p>${detailRows(data.openPayments.map((p) => [p.collectionTitle, formatMessage(messages.bodyHtml3, { netAmountDueSatang: formatBaht(p.netAmountDueSatang) }), "money"]))}<p style="margin:${space.lg}px 0 0">${escapeHtml(messages.applyCreditNextStep)}</p>`, actionUrl: data.paymentUrl, actionLabel: messages.actionLabel3 }),
+    html: emailLayout({ preheader: formatMessage(messages.preheader3, { balanceSatang: `${formatBaht(data.balanceSatang)}` }), treatment: "member", title: messages.title2, bodyHtml: `<p style="margin:0">${escapeHtml(formatMessage(messages.greeting, { memberName: data.memberName }))}</p>${amountPanel(messages.bodyHtml2, formatBaht(data.balanceSatang), { kind: "credit" })}<p style="margin:0 0 ${space.sm}px;font-weight:600">${escapeHtml(messages.openPaymentsHeading)}</p>${detailRows(data.openPayments.map((p) => [p.collectionTitle, formatMessage(messages.bodyHtml3, { netAmountDueSatang: formatBaht(p.netAmountDueSatang) }), "money"]), { shaded: true })}<p style="margin:${space.lg}px 0 0">${escapeHtml(messages.applyCreditNextStep)}</p>`, actionUrl: data.paymentUrl, actionLabel: messages.actionLabel3 }),
   };
 }
 
