@@ -149,7 +149,7 @@ toggle, audit §6 component states first — several were tuned for light only.
 ### Font stacks
 
 Loaded via `next/font/local` in `src/app/layout.tsx` from the bundled WOFF2 files in
-`src/app/fonts/`, exposed as
+`public/fonts/`, exposed as
 `--font-sans` / `--font-heading` / `--font-mono`, plus `--font-money-manrope`.
 
 | Class | Stack | Use |
@@ -195,6 +195,19 @@ above and below the baseline; a 1.0 line-height clips them.
 
 `h1`–`h6` get `font-heading` automatically from the base layer, but the *size* is never
 automatic — always pass a scale class.
+
+### System email
+
+Every notification uses the shared layout in `src/lib/email/html-layout.ts`. The email
+theme mirrors the light web tokens as inline CSS (protected by an automated parity test);
+it uses the same navy baht mark as the site, as text rather than a remote image.
+For clients that accept web fonts, the same bundled faces are served from the
+configured HTTPS `APP_URL` under `/fonts/`. Other clients use Noto Sans Thai if
+available, then platform Thai-capable faces such as Tahoma, Leelawadee UI and Thonburi.
+The mark, contents and actions remain usable when remote content is disabled.
+The PromptPay QR still travels as its existing separate inline attachment.
+Preview on a phone and desktop with `bun run email:preview`; by default it writes
+synthetic HTML files locally and sends nothing.
 
 ### Thai typography rules
 

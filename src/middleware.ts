@@ -12,6 +12,6 @@ export function middleware(request: Parameters<typeof auth>[0]) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icon.png|apple-icon.png|icons/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icon.png|apple-icon.png|icons/|fonts/).*)",
   ],
 };

@@ -1,9 +1,12 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { emailFontFaces, emailTheme } from "@/lib/email/visual-theme";
 import {
   escapeHtml,
   renderAdminSlipSubmittedEmail,
   renderCollectionNoticeEmail,
+  renderCreditAvailableEmail,
   renderManualResendEmail,
   PROMPTPAY_QR_CID,
   renderPaymentRejectedEmail,
@@ -62,7 +65,7 @@ describe("renderCollectionNoticeEmail", () => {
 
   test("omits the QR block and attachment when no PNG is provided", () => {
     const result = renderCollectionNoticeEmail(template, data, settings, null);
-    assert.ok(!result.html.includes("<img"));
+    assert.ok(!result.html.includes(`cid:${PROMPTPAY_QR_CID}`));
     assert.equal(result.attachments, undefined);
   });
 });
@@ -150,5 +153,64 @@ describe("branded HTML safety", () => {
     const result = renderPaymentRejectedEmail({ memberName: "สมาชิก", collectionTitle: "รายการ", rejectionReason: "ลองใหม่", paymentUrl: 'javascript:alert(1)' });
     assert.ok(!result.html.includes('href="javascript:'));
     assert.ok(result.html.includes('ลองใหม่'));
+  });
+});
+
+describe("email design system", () => {
+  test("maps email colors to the live light-mode web design tokens", () => {
+    const css = readFileSync("src/app/globals.css", "utf8");
+    const root = css.match(/:root\s*\{([^}]+)\}/)?.[1] ?? "";
+    for (const [key, color] of Object.entries(emailTheme)) {
+      const token = key.replace(/[A-Z]/g, (capital) => `-${capital.toLowerCase()}`);
+      assert.equal(root.match(new RegExp(`--${token}:\\s*(#[0-9a-f]{6});`, "i"))?.[1].toLowerCase(), color, key);
+    }
+  });
+
+  test("uses the same first-party fonts with static asset paths, or falls back safely", () => {
+    const faces = emailFontFaces("https://kebngein.example/path?ignored=1");
+    for (const file of ["dm-sans", "plus-jakarta-sans", "manrope", "noto-sans-thai"]) {
+      assert.ok(faces.includes(`https://kebngein.example/fonts/${file}.woff2`));
+      assert.equal(readFileSync(`public/fonts/${file}.woff2`).subarray(0, 4).toString(), "wOF2");
+    }
+    assert.equal(emailFontFaces("http://kebngein.example"), "");
+    assert.equal(emailFontFaces("https://credentials@kebngein.example"), "");
+    assert.equal(emailFontFaces("data:text/css,ignored"), "");
+    assert.equal(emailFontFaces("not-a-url"), "");
+    assert.equal(emailFontFaces(undefined), "");
+  });
+
+  test("all five outgoing variants share the wallet mark, Thai fallback and identical CTA treatment", () => {
+    const data = {
+      memberName: "แทนทัย",
+      collectionTitle: "ค่ากิจกรรม",
+      reason: "ตัวอย่าง",
+      dueDate: "2026-01-12T00:00:00.000Z",
+      originalAmountSatang: 50000,
+      balanceAppliedSatang: 0,
+      netAmountDueSatang: 50000,
+      studentId: "65000000001",
+      paymentUrl: "https://example.test/payments/123?q=A&B=2",
+    };
+    const template = { subject: "เก็บเงิน: {collectionTitle}", body: "สวัสดี {memberName}" };
+    const settings = { promptPayId: "0000", appDisplayName: "Custom & Co" };
+    const examples = [
+      renderCollectionNoticeEmail(template, data, settings, null),
+      renderManualResendEmail(template, data, settings, null),
+      renderPaymentRejectedEmail({ ...data, rejectionReason: 'ส่งใหม่ <img src=x onerror="alert(1)">' }),
+      renderCreditAvailableEmail({ ...data, balanceSatang: 5000, openPayments: [data] }),
+      renderAdminSlipSubmittedEmail({ ...data, submittedPaidAmountSatang: 50000, reviewUrl: data.paymentUrl }),
+    ];
+    for (const result of examples) {
+      assert.match(result.html, /bgcolor="#1e3a8a"[^>]*>฿<\/td>/);
+      assert.match(result.html, /'Noto Sans Thai',Tahoma,'Leelawadee UI','Thonburi'/);
+      assert.match(result.html, /bgcolor="#1e3a8a"[^>]*mso-padding-alt:12px 16px/);
+      assert.match(result.html, /max-width:600px;table-layout:fixed/);
+      assert.equal(result.html.match(/href="https:\/\/example\.test\/payments\/123\?q=A&amp;B=2"/g)?.length, 2);
+      assert.doesNotMatch(result.html, /<img src=x/);
+    }
+    assert.match(examples[0].html, /Custom &amp; Co/);
+    assert.deepEqual(examples[0], examples[1]);
+    assert.match(examples[3].text, /50\.00 บาท/);
+    assert.match(examples[3].html, /font-family:'Manrope'/);
   });
 });
