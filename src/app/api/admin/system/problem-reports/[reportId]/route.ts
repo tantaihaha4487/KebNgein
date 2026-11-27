@@ -14,6 +14,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ re
   const result = await updateSystemReport(admin, (await params).reportId, input.data);
   if (result === "missing") return Response.json({ error: messages.notFound }, { status: 404 });
   if (result === "conflict") return Response.json({ error: messages.workChanged }, { status: 409 });
+  if (result === "reply_limit") return Response.json({ error: messages.replyLimit }, { status: 422 });
+  if (result === "audit_pending") return Response.json({ error: messages.auditPending }, { status: 503 });
   if (result === "noop") return Response.json({ error: messages.missingChange }, { status: 400 });
   return Response.json({ ok: true });
 }

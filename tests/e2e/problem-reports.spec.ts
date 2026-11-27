@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect, test, type BrowserContext } from "@playwright/test";
 import { AuditLogModel, CollectionModel, PaymentModel, StudentRecordModel, UserModel } from "@/lib/db/models";
 import { ProblemReportModel } from "@/lib/db/models/problem-report.model";
-import { adminReportsPath, memberReportsPath, reportReference } from "@/lib/problem-reports/contract";
+import { adminReportsPath, memberReportsPath, REPORT_REPLY_LIMIT, reportReference } from "@/lib/problem-reports/contract";
 import { notFoundMessages } from "@/i18n/messages/th/common/app";
 import { problemReportMessages as m } from "@/i18n/messages/th/common/problem-reports";
 import { connectE2eDb, createRandomTestCohort, randomTestStudentId, registerTestCohortReservationCleanup } from "./helpers/db";
@@ -167,6 +167,23 @@ test("member support shortcut, ownership, super-admin triage and live counts", a
     });
     const audit = await AuditLogModel.findOne({ actorUserId: adminId, entityId: firstId, action: "problem_report_updated" }).lean();
     expect(audit?.metadata).not.toHaveProperty("reply");
+    await ProblemReportModel.updateOne({ _id: firstId }, {
+      $set: { replies: Array.from({ length: REPORT_REPLY_LIMIT }, () => ({
+        actorUserId: adminId, text: "Existing fixture reply", createdAt: new Date(),
+      })) },
+    });
+    await adminPage.goto(`${adminReportsPath}/${firstId}`);
+    await expect(adminPage.getByLabel(m.reply)).toBeDisabled();
+    await expect(adminPage.getByText(m.replyLimit, { exact: true }).filter({ visible: true })).toBeVisible();
+    const full = await superContext.request.patch(`${adminApi}/${firstId}`, {
+      data: { status: "in_progress", revision: 2, reply: "Over limit" },
+    });
+    expect(full.status()).toBe(422);
+    expect((await full.json()).error).toBe(m.replyLimit);
+    await adminPage.getByLabel(m.status, { exact: true }).selectOption("in_progress");
+    await adminPage.getByRole("button", { name: m.save }).click();
+    await expect(adminPage.locator('[data-slot="badge"]').filter({ hasText: m.statuses.in_progress })).toBeVisible();
+
   } finally {
     const ids = [firstId, secondId].filter(Boolean);
     await Promise.allSettled(contexts.map((ctx) => ctx.close()));

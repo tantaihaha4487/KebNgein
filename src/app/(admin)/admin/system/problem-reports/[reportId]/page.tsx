@@ -8,7 +8,7 @@ import { ModerateReportForm } from "@/components/problem-reports/report-forms";
 import { requireSuperAdminPage } from "@/lib/auth/page-session";
 import { CohortGroupModel, UserModel } from "@/lib/db/models";
 import { problemReportMessages as messages } from "@/i18n/messages/th/common/problem-reports";
-import { adminReportsPath } from "@/lib/problem-reports/contract";
+import { adminReportsPath, REPORT_REPLY_LIMIT } from "@/lib/problem-reports/contract";
 import { getReportPayment, getSystemReport } from "@/lib/problem-reports/service";
 
 export default async function SystemReportDetailPage({ params }: { params: Promise<{ reportId: string }> }) {
@@ -35,7 +35,7 @@ export default async function SystemReportDetailPage({ params }: { params: Promi
         cohort={cohort?.cohortCode}
       />
       <Card>
-        <CardContent className="pt-6"><ModerateReportForm id={reportId} status={report.status} revision={report.revision} /></CardContent>
+        <CardContent className="pt-6"><ModerateReportForm id={reportId} status={report.status} revision={report.revision} replyLimitReached={report.replies.length >= REPORT_REPLY_LIMIT} /></CardContent>
       </Card>
     </AdminPage>
   );

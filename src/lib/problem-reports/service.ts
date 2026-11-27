@@ -5,9 +5,9 @@ import type { z } from "zod";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel } from "@/lib/db/models";
 import { ProblemReportModel } from "@/lib/db/models/problem-report.model";
-import { writeAuditLog } from "@/lib/audit/log";
+import { flushProblemReportAudit } from "./audit-outbox";
 import {
-  REPORT_OPEN_STATUSES, REPORTS_PER_PAGE,
+  REPORT_OPEN_STATUSES, REPORT_REPLY_LIMIT, REPORTS_PER_PAGE,
   type ReportFilter, type ReportStatus, type ReportCounts,
 } from "./contract";
 import { reportId, type createReportInput, type updateReportInput } from "./input";
@@ -121,26 +121,54 @@ export async function updateSystemReport(
 ) {
   if (!reportId.safeParse(id).success) return "missing";
   await dbConnect();
-  const current = await ProblemReportModel.findById(id, { status: 1, groupId: 1, revision: 1 }).lean();
+  const current = await ProblemReportModel.findById(id, { status: 1, groupId: 1, revision: 1 })
+    .select("+pendingAudit").lean();
   if (!current) return "missing";
   if (current.revision !== input.revision) return "conflict";
   if (current.status === input.status && !input.reply) return "noop";
+  const replySlot = `replies.${REPORT_REPLY_LIMIT - 1}`;
+  if (input.reply && await ProblemReportModel.exists({ _id: id, revision: input.revision, [replySlot]: { $exists: true } })) {
+    return "reply_limit";
+  }
 
+  // The report and its audit intent become durable in the same document write.
+  // Keep at most one pending intent per report; never overwrite undelivered history.
+  if (current.pendingAudit) {
+    const delivered = await flushProblemReportAudit(id, current.groupId, current.pendingAudit);
+    if (!delivered) return "audit_pending";
+  }
+  const occurredAt = new Date();
+  const pendingAudit = {
+    operationId: new Types.ObjectId(),
+    actorUserId: new Types.ObjectId(actor.id),
+    actorEmail: actor.email ?? "",
+    previousStatus: current.status,
+    status: input.status,
+    sentReply: Boolean(input.reply),
+    occurredAt,
+    nextAttemptAt: occurredAt,
+  };
   const result = await ProblemReportModel.updateOne(
-    { _id: id, revision: input.revision, ...(input.reply ? { "replies.99": { $exists: false } } : {}) },
+    { _id: id, revision: input.revision, pendingAudit: { $exists: false },
+      ...(input.reply ? { [replySlot]: { $exists: false } } : {}) },
     {
-      $set: { status: input.status },
+      $set: { status: input.status, pendingAudit },
       $inc: { revision: 1 },
-      ...(input.reply ? { $push: { replies: { actorUserId: actor.id, text: input.reply, createdAt: new Date() } } } : {}),
+      ...(input.reply ? { $push: { replies: { actorUserId: actor.id, text: input.reply, createdAt: occurredAt } } } : {}),
     },
     { runValidators: true },
   );
-  if (!result.modifiedCount) return "conflict";
-  await writeAuditLog({
-    actorUserId: actor.id, actorEmail: actor.email ?? "",
-    category: "admin", action: "problem_report_updated", entityType: "problem_report", entityId: id,
-    groupId: current.groupId,
-    metadata: { previousStatus: current.status, status: input.status, sentReply: Boolean(input.reply) },
-  });
+  if (!result.modifiedCount) {
+    const latest = await ProblemReportModel.findById(id, { revision: 1 }).select("+pendingAudit").lean();
+    if (!latest) return "missing";
+    if (latest.revision !== input.revision) return "conflict";
+    if (latest.pendingAudit) return "audit_pending";
+    if (input.reply && await ProblemReportModel.exists({ _id: id, revision: input.revision, [replySlot]: { $exists: true } })) {
+      return "reply_limit";
+    }
+    return "conflict";
+  }
+  // A delivery failure must not turn a committed moderation action into a failed save.
+  await flushProblemReportAudit(id, current.groupId, pendingAudit);
   return "updated";
 }

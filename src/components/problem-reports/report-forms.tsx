@@ -74,7 +74,7 @@ export function NewReportForm({
   );
 }
 
-export function ModerateReportForm({ id, status, revision }: { id: string; status: ReportStatus; revision: number }) {
+export function ModerateReportForm({ id, status, revision, replyLimitReached }: { id: string; status: ReportStatus; revision: number; replyLimitReached: boolean }) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -92,7 +92,7 @@ export function ModerateReportForm({ id, status, revision }: { id: string; statu
       const response = await fetch(`/api/admin/system/problem-reports/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: values.get("status"), reply: values.get("reply"), revision }),
+        body: JSON.stringify({ status: values.get("status"), reply: values.get("reply") ?? undefined, revision }),
       });
       if (!response.ok) {
         const result: Result = await response.json();
@@ -123,7 +123,8 @@ export function ModerateReportForm({ id, status, revision }: { id: string; statu
       </div>
       <div className={labelClass}>
         <label htmlFor="support-report-reply">{messages.reply}</label>
-        <textarea className={fieldClass} id="support-report-reply" name="reply" rows={4} maxLength={1000} />
+        <textarea className={fieldClass} id="support-report-reply" name="reply" rows={4} maxLength={1000} disabled={replyLimitReached} aria-describedby={replyLimitReached ? "reply-limit" : undefined} />
+        {replyLimitReached && <p id="reply-limit" className="font-normal text-subtle-foreground">{messages.replyLimit}</p>}
       </div>
       {error && <p role="alert" className="text-body-sm text-destructive">{error}</p>}
       {saved && <p role="status" className="text-body-sm text-success-foreground">{messages.saved}</p>}

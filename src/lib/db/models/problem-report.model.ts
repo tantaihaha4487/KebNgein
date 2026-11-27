@@ -7,6 +7,17 @@ const replySchema = new Schema({
   createdAt: { type: Date, required: true },
 }, { _id: false });
 
+const pendingAuditSchema = new Schema({
+  operationId: { type: Schema.Types.ObjectId, required: true },
+  actorUserId: { type: Schema.Types.ObjectId, required: true },
+  actorEmail: { type: String, default: "" },
+  previousStatus: { type: String, enum: REPORT_STATUSES, required: true },
+  status: { type: String, enum: REPORT_STATUSES, required: true },
+  sentReply: { type: Boolean, required: true },
+  occurredAt: { type: Date, required: true },
+  nextAttemptAt: { type: Date, required: true },
+}, { _id: false });
+
 const problemReportSchema = new Schema({
   userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
   groupId: { type: Schema.Types.ObjectId, ref: "CohortGroup", required: true },
@@ -16,11 +27,17 @@ const problemReportSchema = new Schema({
   status: { type: String, enum: REPORT_STATUSES, default: "new", required: true },
   revision: { type: Number, default: 0, required: true },
   replies: { type: [replySchema], default: [] },
+  pendingAudit: { type: pendingAuditSchema, default: undefined, select: false },
 }, { timestamps: true });
 
 problemReportSchema.index({ userId: 1, createdAt: -1, _id: -1 });
 problemReportSchema.index({ status: 1, createdAt: -1, _id: -1 });
 problemReportSchema.index({ createdAt: -1, _id: -1 });
+
+problemReportSchema.index(
+  { "pendingAudit.nextAttemptAt": 1, _id: 1 },
+  { partialFilterExpression: { "pendingAudit.nextAttemptAt": { $exists: true } } },
+);
 
 export type ProblemReportDoc = InferSchemaType<typeof problemReportSchema>;
 export const ProblemReportModel: Model<ProblemReportDoc> =
