@@ -51,6 +51,10 @@ export async function GET(
     return new NextResponse(new Uint8Array(file.buffer), {
       headers: {
         "Content-Type": entry.receiptMimeType ?? file.contentType,
+        "Content-Disposition": "inline",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+        "X-Content-Type-Options": "nosniff",
+        "X-Robots-Tag": "noindex, nofollow, noarchive",
         "Cache-Control": "private, max-age=0, no-store",
       },
     });
