@@ -1,3 +1,5 @@
+import { apiAdminSystemCohortsGroupIdRouteMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+
 import { NextResponse } from "next/server";
 import { archiveCohort, previewArchiveCohort, renameCohort, unarchiveCohort } from "@/lib/cohorts/manage";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
@@ -15,7 +17,7 @@ export async function PATCH(request: Request, { params }: Context) {
   if (!bodyRead.ok) return bodyRead.response;
   const body = bodyRead.value as { nickname?: unknown };
   if (body.nickname !== null && typeof body.nickname !== "string") {
-    return NextResponse.json({ error: "ชื่อรุ่นไม่ถูกต้อง" }, { status: 400 });
+    return NextResponse.json({ error: messages.error }, { status: 400 });
   }
   const { groupId } = await params;
   try {
@@ -45,9 +47,9 @@ export async function POST(request: Request, { params }: Context) {
     }
     if (action === "unarchive") {
       await unarchiveCohort(groupId, { id: admin.id, email: admin.email ?? "" });
-      return NextResponse.json({ ok: true, note: "รอบเก็บเงินยังคงหยุดอยู่ ต้องเปิดแต่ละรอบด้วยตนเอง" });
+      return NextResponse.json({ ok: true, note: messages.note });
     }
-    return NextResponse.json({ error: "คำสั่งไม่ถูกต้อง" }, { status: 400 });
+    return NextResponse.json({ error: messages.error2 }, { status: 400 });
   } catch (error) {
     const handled = systemServiceError(error);
     if (handled) return handled;

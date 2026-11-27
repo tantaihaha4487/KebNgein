@@ -1,3 +1,5 @@
+import { billingCreateCollectionMessages as messages } from "@/i18n/messages/th/payments/billing";
+
 import type { HydratedDocument, Types } from "mongoose";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, PaymentModel, UserModel } from "@/lib/db/models";
@@ -31,7 +33,7 @@ async function resolveNoticeSendTime(groupId: string, type: CollectionType): Pro
 
 export class NoEligibleMembersError extends Error {
   constructor() {
-    super("ไม่มีสมาชิกที่เข้าเงื่อนไขสำหรับการเก็บเงินนี้");
+    super(messages.empty);
     this.name = "NoEligibleMembersError";
   }
 }
@@ -66,7 +68,7 @@ export type EnsurePaymentsResult = {
 
 export class IncompleteCollectionError extends Error {
   constructor() {
-    super("การสร้างรายการเก็บเงินยังไม่ครบทุกสมาชิก");
+    super(messages.text);
     this.name = "IncompleteCollectionError";
   }
 }

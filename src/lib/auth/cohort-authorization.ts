@@ -1,3 +1,5 @@
+import { authCohortAuthorizationMessages as messages } from "@/i18n/messages/th/auth/auth";
+
 import type { Session } from "next-auth";
 import type { CohortView } from "@/lib/cohorts";
 import { AuthorizationError } from "@/lib/auth/authorization-error";
@@ -11,6 +13,6 @@ export function assertCohortAdminAccess(
     user.status !== "active" || !cohort ||
     (!user.isSuperAdmin && !(user.isGroupAdmin && user.groupId === String(cohort._id)))
   ) {
-    throw new AuthorizationError("ไม่พบรายการ", 404);
+    throw new AuthorizationError(messages.notFoundError, 404);
   }
 }

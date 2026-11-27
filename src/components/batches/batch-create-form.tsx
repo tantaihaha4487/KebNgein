@@ -1,5 +1,9 @@
 "use client";
 
+import { batchesBatchCreateFormMessages as messages } from "@/i18n/messages/th/admin/batches";
+import { formatMessage } from "@/i18n/format-message";
+
+
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -98,7 +102,7 @@ export function BatchCreateForm({
   async function handlePreview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (selectedGroupIds.length === 0) {
-      toast.error("เลือกรุ่นอย่างน้อย 1 รุ่น");
+      toast.error(messages.errorToast);
       return;
     }
 
@@ -111,7 +115,7 @@ export function BatchCreateForm({
       });
       const data = await response.json().catch(() => null) as (BatchPreview & ApiError) | null;
       if (!response.ok || !data || !Array.isArray(data.cohorts)) {
-        toast.error(data?.error ?? "ตรวจสอบข้อมูลไม่สำเร็จ");
+        toast.error(data?.error ?? messages.errorToast2);
         return;
       }
       setPreview(data);
@@ -119,7 +123,7 @@ export function BatchCreateForm({
       setPartialError(null);
       setStep("confirm");
     } catch {
-      toast.error("เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+      toast.error(messages.errorToast3);
     } finally {
       setLoadingPreview(false);
     }
@@ -148,9 +152,9 @@ export function BatchCreateForm({
       if (!response.ok || !data?.ok) {
         if (data?.batchId) {
           setRetryBatchId(data.batchId);
-          setPartialError(data.error ?? "สร้างได้บางรุ่น");
+          setPartialError(data.error ?? messages.create);
         } else {
-          toast.error(data?.error ?? "สร้างรายการข้ามรุ่นไม่สำเร็จ");
+          toast.error(data?.error ?? messages.errorToast4);
         }
         return;
       }
@@ -158,14 +162,14 @@ export function BatchCreateForm({
       setPartialError(null);
       setStep("result");
     } catch {
-      toast.error("เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+      toast.error(messages.errorToast3);
     } finally {
       setCreating(false);
     }
   }
 
   const stepRail = <StepRail
-    steps={[{ id: "details", label: "ตั้งรายการ" }, { id: "confirm", label: "ตรวจสอบก่อนยืนยัน" }, { id: "result", label: "ผลลัพธ์" }]}
+    steps={[{ id: "details", label: messages.label }, { id: "confirm", label: messages.label2 }, { id: "result", label: messages.label3 }]}
     current={step}
     completed={step === "details" ? [] : step === "confirm" ? ["details"] : ["details", "confirm"]}
   />;
@@ -176,37 +180,37 @@ export function BatchCreateForm({
         {stepRail}
         <header className="flex items-start gap-3 rounded-md border border-success/20 bg-success/[0.08] p-4">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-success/[0.12] text-success-foreground"><CheckCheckIcon className="size-5" aria-hidden /></span>
-          <div className="min-w-0"><h2 className="font-heading text-h3 text-foreground"><span ref={stepHeadingRef} tabIndex={-1} className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring">สร้างรายการข้ามรุ่นเรียบร้อยแล้ว</span></h2></div>
+          <div className="min-w-0"><h2 className="font-heading text-h3 text-foreground"><span ref={stepHeadingRef} tabIndex={-1} className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring">{messages.create2}</span></h2></div>
         </header>
 
-        <DataPanel title="ผลการสร้างรายการ">
+        <DataPanel title={messages.title}>
           <div className="hidden @2xl/page:block">
             <Table>
-              <TableHeader><TableRow><TableHead>รุ่น</TableHead><TableHead className="text-right">สมาชิก</TableHead><TableHead className="text-right">ยอดรวมตั้งต้น</TableHead><TableHead>รายการเก็บเงิน</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>{messages.cohort}</TableHead><TableHead className="text-right">{messages.members}</TableHead><TableHead className="text-right">{messages.copy}</TableHead><TableHead>{messages.collection}</TableHead></TableRow></TableHeader>
               <TableBody>{result.cohorts.map((row) => {
                 const cohort = cohortById.get(row.groupId);
                 return <TableRow key={row.groupId}>
                   <TableCell><CohortDisplay cohort={cohort} code={row.cohortCode} /></TableCell>
-                  <TableCell className="text-right">{row.memberCount.toLocaleString("th-TH")} คน</TableCell>
+                  <TableCell className="text-right">{row.memberCount.toLocaleString("th-TH")}{messages.copy2}</TableCell>
                   <TableCell className="text-right"><MoneyAmount satang={row.expectedTotalSatang} /></TableCell>
-                  <TableCell><div className="flex flex-wrap items-center gap-3"><Button nativeButton={false} variant="outline" size="sm" render={<Link href={`/admin/${cohort?.cohortCode ?? row.cohortCode}/collections/${row.collectionId}`} />}>เปิดรายการเก็บเงิน</Button><span className="text-caption text-subtle-foreground">{row.createdNow ? "สร้างใหม่" : "ใช้รายการที่สร้างไว้ก่อนแล้ว"}</span></div></TableCell>
+                  <TableCell><div className="flex flex-wrap items-center gap-3"><Button nativeButton={false} variant="outline" size="sm" render={<Link href={`/admin/${cohort?.cohortCode ?? row.cohortCode}/collections/${row.collectionId}`} />}>{messages.copy3}</Button><span className="text-caption text-subtle-foreground">{row.createdNow ? messages.create3 : messages.text}</span></div></TableCell>
                 </TableRow>;
               })}</TableBody>
-              <TableFooter><TableRow><TableCell colSpan={2}>ยอดรวมตั้งต้นของชุดนี้ (รวมทุกรุ่นที่เลือก)</TableCell><TableCell className="text-right"><MoneyAmount satang={result.grandTotalSatang} className="text-h3" /></TableCell><TableCell /></TableRow></TableFooter>
+              <TableFooter><TableRow><TableCell colSpan={2}>{messages.copy4}</TableCell><TableCell className="text-right"><MoneyAmount satang={result.grandTotalSatang} className="text-h3" /></TableCell><TableCell /></TableRow></TableFooter>
             </Table>
           </div>
           <RowCardList className="@2xl/page:hidden">{result.cohorts.map((row) => {
             const cohort = cohortById.get(row.groupId);
-            return <RowCard key={row.groupId} title={<CohortDisplay cohort={cohort} code={row.cohortCode} />} subtitle={`${row.memberCount.toLocaleString("th-TH")} คน · ${row.createdNow ? "สร้างใหม่" : "ใช้รายการที่สร้างไว้ก่อนแล้ว"}`} amount={<MoneyAmount satang={row.expectedTotalSatang} />}>
-              <Button className="w-full" nativeButton={false} variant="outline" render={<Link href={`/admin/${cohort?.cohortCode ?? row.cohortCode}/collections/${row.collectionId}`} />}>เปิดรายการเก็บเงิน</Button>
+            return <RowCard key={row.groupId} title={<CohortDisplay cohort={cohort} code={row.cohortCode} />} subtitle={formatMessage(messages.subtitle, { memberCount: `${row.memberCount.toLocaleString("th-TH")}`, value2: `${row.createdNow ? messages.create3 : messages.text}` })} amount={<MoneyAmount satang={row.expectedTotalSatang} />}>
+              <Button className="w-full" nativeButton={false} variant="outline" render={<Link href={`/admin/${cohort?.cohortCode ?? row.cohortCode}/collections/${row.collectionId}`} />}>{messages.copy3}</Button>
             </RowCard>;
           })}</RowCardList>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-secondary/60 px-4 py-4 sm:px-6 @2xl/page:hidden"><span className="text-body-sm font-medium">ยอดรวมตั้งต้นของชุดนี้ (รวมทุกรุ่นที่เลือก)</span><MoneyAmount satang={result.grandTotalSatang} className="text-h3" /></div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-secondary/60 px-4 py-4 sm:px-6 @2xl/page:hidden"><span className="text-body-sm font-medium">{messages.copy4}</span><MoneyAmount satang={result.grandTotalSatang} className="text-h3" /></div>
         </DataPanel>
 
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:flex-wrap">
-          <Button className="w-full sm:w-auto" nativeButton={false} variant="outline" render={<Link href="/admin/system/batches" />}>ดูรายการข้ามรุ่นทั้งหมด</Button>
-          <Button className="w-full sm:w-auto" nativeButton={false} render={<Link href="/admin/system/batches/new" />}>สร้างรายการข้ามรุ่นอีกชุด</Button>
+          <Button className="w-full sm:w-auto" nativeButton={false} variant="outline" render={<Link href="/admin/system/batches" />}>{messages.view}</Button>
+          <Button className="w-full sm:w-auto" nativeButton={false} render={<Link href="/admin/system/batches/new" />}>{messages.create4}</Button>
         </div>
       </div>
     );
@@ -217,41 +221,41 @@ export function BatchCreateForm({
     return (
       <div className="flex flex-col gap-6">
         {stepRail}
-        <DataPanel title={<span ref={stepHeadingRef} tabIndex={-1} className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring">ตรวจสอบก่อนยืนยัน</span>} elevated>
+        <DataPanel title={<span ref={stepHeadingRef} tabIndex={-1} className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring">{messages.label2}</span>} elevated>
           <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] border-t border-border px-4 sm:px-6">
-            <SummaryItem label="หัวข้อรายการ">{title}</SummaryItem>
-            <SummaryItem label="จำนวนเงินต่อคน"><MoneyAmount satang={preview.amountPerMemberSatang} /></SummaryItem>
-            <SummaryItem label="วันครบกำหนด">{formatAdminDateInputValue(dueDate) || "—"}</SummaryItem>
-            <SummaryItem label="เหตุผล">{reason}</SummaryItem>
+            <SummaryItem label={messages.label4}>{title}</SummaryItem>
+            <SummaryItem label={messages.label5}><MoneyAmount satang={preview.amountPerMemberSatang} /></SummaryItem>
+            <SummaryItem label={messages.label6}>{formatAdminDateInputValue(dueDate) || "—"}</SummaryItem>
+            <SummaryItem label={messages.reason}>{reason}</SummaryItem>
           </dl>
 
           <div className="hidden @2xl/page:block">
             <Table>
-              <TableHeader><TableRow><TableHead>รุ่น</TableHead><TableHead className="text-right">สมาชิก</TableHead><TableHead className="text-right">ยอดรวมตั้งต้นก่อนปรับเครดิต/ยอดค้าง</TableHead></TableRow></TableHeader>
-              <TableBody>{preview.cohorts.map((row) => <TableRow key={row.groupId}><TableCell><CohortDisplay cohort={cohortById.get(row.groupId)} code={row.cohortCode} /></TableCell><TableCell className="text-right">{row.memberCount.toLocaleString("th-TH")} คน</TableCell><TableCell className="text-right"><MoneyAmount satang={row.expectedTotalSatang} /></TableCell></TableRow>)}</TableBody>
-              <TableFooter><TableRow><TableCell colSpan={2}>ยอดรวมตั้งต้นของชุดนี้ (รวมทุกรุ่นที่เลือก)</TableCell><TableCell className="text-right"><MoneyAmount satang={preview.grandTotalSatang} className="text-h3" /></TableCell></TableRow></TableFooter>
+              <TableHeader><TableRow><TableHead>{messages.cohort}</TableHead><TableHead className="text-right">{messages.members}</TableHead><TableHead className="text-right">{messages.copy5}</TableHead></TableRow></TableHeader>
+              <TableBody>{preview.cohorts.map((row) => <TableRow key={row.groupId}><TableCell><CohortDisplay cohort={cohortById.get(row.groupId)} code={row.cohortCode} /></TableCell><TableCell className="text-right">{row.memberCount.toLocaleString("th-TH")}{messages.copy2}</TableCell><TableCell className="text-right"><MoneyAmount satang={row.expectedTotalSatang} /></TableCell></TableRow>)}</TableBody>
+              <TableFooter><TableRow><TableCell colSpan={2}>{messages.copy4}</TableCell><TableCell className="text-right"><MoneyAmount satang={preview.grandTotalSatang} className="text-h3" /></TableCell></TableRow></TableFooter>
             </Table>
           </div>
-          <RowCardList className="@2xl/page:hidden">{preview.cohorts.map((row) => <RowCard key={row.groupId} title={<CohortDisplay cohort={cohortById.get(row.groupId)} code={row.cohortCode} />} subtitle={`สมาชิก ${row.memberCount.toLocaleString("th-TH")} คน · ยอดรวมตั้งต้นต่อรุ่น`} amount={<MoneyAmount satang={row.expectedTotalSatang} />} />)}</RowCardList>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-secondary/60 px-4 py-4 sm:px-6 @2xl/page:hidden"><span className="text-body-sm font-medium">ยอดรวมตั้งต้นของชุดนี้ (รวมทุกรุ่นที่เลือก)</span><MoneyAmount satang={preview.grandTotalSatang} className="text-h3" /></div>
+          <RowCardList className="@2xl/page:hidden">{preview.cohorts.map((row) => <RowCard key={row.groupId} title={<CohortDisplay cohort={cohortById.get(row.groupId)} code={row.cohortCode} />} subtitle={formatMessage(messages.subtitle2, { memberCount: `${row.memberCount.toLocaleString("th-TH")}` })} amount={<MoneyAmount satang={row.expectedTotalSatang} />} />)}</RowCardList>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-secondary/60 px-4 py-4 sm:px-6 @2xl/page:hidden"><span className="text-body-sm font-medium">{messages.copy4}</span><MoneyAmount satang={preview.grandTotalSatang} className="text-h3" /></div>
 
-          {(hasEmptyCohort && !retryBatchId) && <Alert variant="destructive" className="mx-4 my-4 sm:mx-6"><InfoIcon aria-hidden /><AlertDescription>ทุกรุ่นที่เลือกต้องมีสมาชิกที่เข้าเงื่อนไขอย่างน้อย 1 คน กรุณากลับไปเลือกรุ่นใหม่</AlertDescription></Alert>}
-          {partialError && <Alert variant="destructive" className="mx-4 my-4 sm:mx-6"><InfoIcon aria-hidden /><AlertDescription>{partialError} กด “ลองอีกครั้ง” ไม่ต้องแก้ข้อมูล</AlertDescription></Alert>}
+          {(hasEmptyCohort && !retryBatchId) && <Alert variant="destructive" className="mx-4 my-4 sm:mx-6"><InfoIcon aria-hidden /><AlertDescription>{messages.copy6}</AlertDescription></Alert>}
+          {partialError && <Alert variant="destructive" className="mx-4 my-4 sm:mx-6"><InfoIcon aria-hidden /><AlertDescription>{partialError}{messages.copy7}</AlertDescription></Alert>}
 
           <section className="flex flex-col gap-4 border-t border-border px-4 py-5 sm:px-6" aria-labelledby="batch-email-preview-title">
-            <div><h3 id="batch-email-preview-title" className="font-heading text-h4 text-foreground">ตัวอย่างอีเมลแยกตามรุ่น</h3><p className="text-body-sm text-subtle-foreground">แต่ละรุ่นใช้เทมเพลตและ PromptPay ของตัวเอง</p></div>
+            <div><h3 id="batch-email-preview-title" className="font-heading text-h4 text-foreground">{messages.copy8}</h3><p className="text-body-sm text-subtle-foreground">{messages.copy9}</p></div>
             <Tabs defaultValue={preview.cohorts[0]?.groupId ?? ""}>
               <TabsList variant="line" className="h-11 w-full overflow-x-auto">
                 {preview.cohorts.map((row) => <TabsTrigger key={row.groupId} value={row.groupId} className="min-h-11 min-w-max px-4"><CohortDisplay cohort={cohortById.get(row.groupId)} code={row.cohortCode} /></TabsTrigger>)}
               </TabsList>
-              {preview.cohorts.map((row) => <TabsContent key={row.groupId} value={row.groupId} className="pt-3"><div tabIndex={0} aria-label={`เนื้อหาตัวอย่างอีเมล รุ่น ${row.cohortCode}`} className="flex max-h-[24rem] flex-col gap-2 overflow-y-auto rounded-md border bg-muted/30 p-4"><p className="break-words font-semibold">{row.emailPreview.subject}</p><p className="whitespace-pre-wrap break-words text-body-sm text-subtle-foreground">{row.emailPreview.body}</p></div></TabsContent>)}
+              {preview.cohorts.map((row) => <TabsContent key={row.groupId} value={row.groupId} className="pt-3"><div tabIndex={0} aria-label={formatMessage(messages.ariaLabel, { cohortCode: `${row.cohortCode}` })} className="flex max-h-[24rem] flex-col gap-2 overflow-y-auto rounded-md border bg-muted/30 p-4"><p className="break-words font-semibold">{row.emailPreview.subject}</p><p className="whitespace-pre-wrap break-words text-body-sm text-subtle-foreground">{row.emailPreview.body}</p></div></TabsContent>)}
             </Tabs>
           </section>
 
-          <div className="border-t border-border px-4 py-4 sm:px-6"><Alert><InfoIcon aria-hidden /><AlertDescription>สร้างรายการด่วน 1 รายการต่อรุ่น แล้วส่งอีเมลแจ้งสมาชิกที่ต้องจ่ายผ่านคิวแจ้งเตือน</AlertDescription></Alert></div>
+          <div className="border-t border-border px-4 py-4 sm:px-6"><Alert><InfoIcon aria-hidden /><AlertDescription>{messages.create5}</AlertDescription></Alert></div>
           <div className="flex flex-col-reverse gap-3 border-t border-border px-4 py-4 sm:flex-row sm:justify-between sm:px-6">
-            <Button type="button" variant="outline" className="w-full sm:w-auto" disabled={creating || Boolean(retryBatchId)} onClick={() => { setPreview(null); setStep("details"); }}><ArrowLeftIcon aria-hidden />กลับไปแก้ข้อมูล</Button>
-            <Button type="button" className="w-full sm:w-auto" disabled={creating || (hasEmptyCohort && !retryBatchId)} onClick={() => void handleConfirm()}>{creating && <LoaderCircleIcon className="animate-spin" aria-hidden />}{retryBatchId ? "ลองอีกครั้ง" : "ยืนยันสร้างรายการข้ามรุ่น"}</Button>
+            <Button type="button" variant="outline" className="w-full sm:w-auto" disabled={creating || Boolean(retryBatchId)} onClick={() => { setPreview(null); setStep("details"); }}><ArrowLeftIcon aria-hidden />{messages.copy10}</Button>
+            <Button type="button" className="w-full sm:w-auto" disabled={creating || (hasEmptyCohort && !retryBatchId)} onClick={() => void handleConfirm()}>{creating && <LoaderCircleIcon className="animate-spin" aria-hidden />}{retryBatchId ? messages.text2 : messages.confirm}</Button>
           </div>
         </DataPanel>
       </div>
@@ -262,14 +266,14 @@ export function BatchCreateForm({
     <div className="flex flex-col gap-6">
       {stepRail}
       <form onSubmit={handlePreview} className="grid min-w-0 gap-6 @4xl/page:grid-cols-[minmax(0,1fr)_20rem]">
-        <DataPanel title={<span ref={stepHeadingRef} tabIndex={-1} className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring">รายละเอียดรายการ</span>}>
+        <DataPanel title={<span ref={stepHeadingRef} tabIndex={-1} className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring">{messages.title2}</span>}>
           <div className="flex flex-col gap-4 border-t border-border px-4 py-4 sm:px-6">
-            <div className="flex flex-col gap-2"><Label htmlFor="batch-title">หัวข้อรายการ</Label><Input id="batch-title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={200} required /></div>
-            <div className="flex flex-col gap-2"><Label htmlFor="batch-reason">เหตุผล</Label><Textarea id="batch-reason" rows={3} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={1000} required /></div>
+            <div className="flex flex-col gap-2"><Label htmlFor="batch-title">{messages.label4}</Label><Input id="batch-title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={200} required /></div>
+            <div className="flex flex-col gap-2"><Label htmlFor="batch-reason">{messages.reason}</Label><Textarea id="batch-reason" rows={3} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={1000} required /></div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-2"><Label htmlFor="batch-amount">จำนวนเงินต่อคน (฿)</Label><Input id="batch-amount" type="number" inputMode="decimal" min="0.01" step="0.01" value={amountBaht} onChange={(event) => setAmountBaht(event.target.value)} className="font-money" required /><p className="text-caption text-subtle-foreground">ระบบคำนวณและบันทึกยอดเป็นสตางค์</p></div>
+              <div className="flex flex-col gap-2"><Label htmlFor="batch-amount">{messages.copy11}</Label><Input id="batch-amount" type="number" inputMode="decimal" min="0.01" step="0.01" value={amountBaht} onChange={(event) => setAmountBaht(event.target.value)} className="font-money" required /><p className="text-caption text-subtle-foreground">{messages.copy12}</p></div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="batch-due-date">วันครบกำหนด</Label>
+                <Label htmlFor="batch-due-date">{messages.label6}</Label>
                 <DateInput
                   id="batch-due-date"
                   value={dueDate}
@@ -280,10 +284,10 @@ export function BatchCreateForm({
             </div>
 
             <fieldset className="flex flex-col gap-3 border-t border-border pt-4">
-              <legend className="font-medium">เลือกรุ่นที่ต้องการเก็บเงิน</legend>
+              <legend className="font-medium">{messages.select}</legend>
               <div className="flex flex-wrap items-center justify-end gap-2">
-                <Button type="button" size="sm" variant="outline" onClick={() => setSelectedGroupIds(cohorts.map((cohort) => cohort.groupId))}>เลือกทุกรุ่น</Button>
-                <Button type="button" size="sm" variant="ghost" onClick={() => setSelectedGroupIds([])}>ล้างการเลือก</Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => setSelectedGroupIds(cohorts.map((cohort) => cohort.groupId))}>{messages.select2}</Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setSelectedGroupIds([])}>{messages.copy13}</Button>
               </div>
               <div className="grid gap-2 @2xl/page:grid-cols-2 @4xl/page:grid-cols-3">
                 {cohorts.map((cohort) => {
@@ -295,23 +299,23 @@ export function BatchCreateForm({
                   </label>;
                 })}
               </div>
-              <p className="text-caption text-subtle-foreground">ยังไม่เลือกรุ่นไว้ล่วงหน้า เลือกเฉพาะรุ่นที่ต้องการ หรือใช้ปุ่ม “เลือกทุกรุ่น” รุ่นที่เก็บถาวรจะไม่แสดงในรายการ</p>
+              <p className="text-caption text-subtle-foreground">{messages.copy14}</p>
             </fieldset>
 
             <div className="flex flex-col-reverse gap-3 border-t border-border pt-4 sm:flex-row sm:justify-between">
-              <Button nativeButton={false} type="button" variant="outline" className="w-full sm:w-auto" render={<Link href="/admin/system/batches" />}>กลับรายการข้ามรุ่น</Button>
-              <Button type="submit" className="w-full sm:w-auto" disabled={loadingPreview || selectedGroupIds.length === 0}>{loadingPreview && <LoaderCircleIcon className="animate-spin" aria-hidden />}ตรวจสอบและไปขั้นยืนยัน</Button>
+              <Button nativeButton={false} type="button" variant="outline" className="w-full sm:w-auto" render={<Link href="/admin/system/batches" />}>{messages.copy15}</Button>
+              <Button type="submit" className="w-full sm:w-auto" disabled={loadingPreview || selectedGroupIds.length === 0}>{loadingPreview && <LoaderCircleIcon className="animate-spin" aria-hidden />}{messages.copy16}</Button>
             </div>
           </div>
         </DataPanel>
 
         <aside className="min-w-0 @4xl/page:sticky @4xl/page:top-4 @4xl/page:self-start">
-          <DataPanel title="สรุปเบื้องต้น">
+          <DataPanel title={messages.title3}>
             <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-              <SummaryItem label="รุ่นที่เลือก">{selectedGroupIds.length.toLocaleString("th-TH")} รุ่น</SummaryItem>
-              <SummaryItem label="จำนวนเงินต่อคน">{summaryAmountSatang === null ? "—" : <MoneyAmount satang={summaryAmountSatang} />}</SummaryItem>
+              <SummaryItem label={messages.label7}>{selectedGroupIds.length.toLocaleString("th-TH")}{messages.cohort2}</SummaryItem>
+              <SummaryItem label={messages.label5}>{summaryAmountSatang === null ? "—" : <MoneyAmount satang={summaryAmountSatang} />}</SummaryItem>
             </dl>
-            {selectedGroupIds.length === 0 && <p className="border-t border-border px-4 py-3 text-caption text-subtle-foreground sm:px-6">เลือกรุ่นอย่างน้อย 1 รุ่นเพื่อไปขั้นตรวจสอบ</p>}
+            {selectedGroupIds.length === 0 && <p className="border-t border-border px-4 py-3 text-caption text-subtle-foreground sm:px-6">{messages.select3}</p>}
           </DataPanel>
         </aside>
       </form>
@@ -327,5 +331,5 @@ function SummaryItem({ label, children }: { label: string; children: ReactNode }
 }
 
 function CohortDisplay({ cohort, code }: { cohort: CohortOption | undefined; code: string }) {
-  return <span className="inline-flex min-w-0 items-center gap-2"><CohortMonogram code={code} size="sm" /><span className="min-w-0">{cohort?.badge ?? `รุ่น ${code}`}</span></span>;
+  return <span className="inline-flex min-w-0 items-center gap-2"><CohortMonogram code={code} size="sm" /><span className="min-w-0">{cohort?.badge ?? formatMessage(messages.text3, { code: `${code}` })}</span></span>;
 }

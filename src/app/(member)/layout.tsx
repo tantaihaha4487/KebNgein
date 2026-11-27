@@ -1,3 +1,6 @@
+import { memberLayoutMessages as messages } from "@/i18n/messages/th/member/app";
+import { productMessages } from "@/i18n/messages/th/common/product";
+
 import { redirect } from "next/navigation";
 import { requireActiveMemberPage } from "@/lib/auth/page-session";
 import { Suspense } from "react";
@@ -13,9 +16,9 @@ export default async function MemberLayout({ children }: { children: React.React
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
-      <TopNav title="KebNgein" user={user} navLabel="เมนูสมาชิก" navMobileLayout="links" navItems={[
-        { href: "/balance", label: "เงินกองกลาง" },
-        { href: "/dashboard", label: "รายการของฉัน", activePathPrefixes: ["/payments"] },
+      <TopNav title={productMessages.shortName} user={user} navLabel={messages.navLabel} navMobileLayout="links" navItems={[
+        { href: "/balance", label: messages.label },
+        { href: "/dashboard", label: messages.label2, activePathPrefixes: ["/payments"] },
       ]} />
       <PageTransition className="scroll-mt-32">{children}</PageTransition>
       {/* useSearchParams needs a Suspense boundary to keep the layout statically shaped. */}

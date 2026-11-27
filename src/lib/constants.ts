@@ -1,5 +1,8 @@
-export const APP_NAME = "KebNgein";
-export const APP_NAME_TH = "เก็บเงิน";
+import { constantsMessages as messages } from "@/i18n/messages/th/common/lib";
+import { productMessages } from "@/i18n/messages/th/common/product";
+
+export const APP_NAME = productMessages.shortName;
+export const APP_NAME_TH = productMessages.thaiName;
 export const TIMEZONE = "Asia/Bangkok";
 export const UBU_EMAIL_DOMAIN = "ubu.ac.th";
 
@@ -110,15 +113,11 @@ export type AuditLogCategory = (typeof AUDIT_LOG_CATEGORIES)[number];
 
 export const PDPA_CONSENT_VERSION = "1.0";
 
-export const PDPA_CONSENT_TEXT_TH = `ระบบ KebNgein จำเป็นต้องเก็บข้อมูลบัญชี Google, อีเมล, ชื่อ, รหัสนักศึกษา, ข้อมูลรายการเก็บเงิน, สถานะการชำระเงิน และหลักฐานสลิป เพื่อใช้สำหรับจัดการการเก็บเงินภายในกลุ่มนักศึกษาเท่านั้น
-
-ข้อมูลนี้จะถูกใช้โดยผู้ดูแลระบบเพื่อยืนยันตัวตน ติดตามสถานะการชำระเงิน ตรวจสอบหลักฐาน และจัดทำรายงานที่เกี่ยวข้อง
-
-การกดยินยอมหมายถึงคุณรับทราบและยินยอมให้ระบบจัดเก็บและใช้ข้อมูลดังกล่าวตามวัตถุประสงค์นี้`;
+export const PDPA_CONSENT_TEXT_TH = messages.pDPACONSENTTEXTTH;
 
 export const SAFE_ERROR_MESSAGES_TH = {
-  invalidDomain: "กรุณาเข้าสู่ระบบด้วยบัญชี UBU (@ubu.ac.th)",
-  pendingApproval: "บัญชีของคุณกำลังรอแอดมินตรวจสอบ",
-  invalidStudentId: "รหัสนักศึกษาต้องเป็นตัวเลข 11 หลัก",
-  ocrFailed: "อ่านข้อมูลจากสลิปไม่สำเร็จ แต่ยังส่งสลิปได้ กรุณากรอกยอดที่จ่ายเอง",
+  invalidDomain: messages.invalidDomain,
+  pendingApproval: messages.pendingApproval,
+  invalidStudentId: messages.invalidStudentId,
+  ocrFailed: messages.ocrFailed,
 } as const;

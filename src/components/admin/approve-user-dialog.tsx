@@ -1,5 +1,8 @@
 "use client";
 
+import { adminApproveUserDialogMessages as messages } from "@/i18n/messages/th/admin/admin";
+
+
 import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
@@ -44,23 +47,21 @@ export function ApproveUserDialog({
     } catch {
       submissionStarted.current = false;
       setSubmitting(false);
-      toast.error("เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่");
+      toast.error(messages.errorToast);
     }
   }
 
   return (
     <Dialog>
-      <DialogTrigger render={<Button size="sm" className={triggerClassName} />}>อนุมัติ</DialogTrigger>
+      <DialogTrigger render={<Button size="sm" className={triggerClassName} />}>{messages.approve}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>อนุมัติ {userName}</DialogTitle>
-          <DialogDescription>
-            ยืนยัน/แก้ไขรหัสนักศึกษาและชื่อ ระบบจะสร้างหรือเชื่อมข้อมูลนักศึกษาให้อัตโนมัติ
-          </DialogDescription>
+          <DialogTitle>{messages.approve2}{userName}</DialogTitle>
+          <DialogDescription>{messages.confirm}</DialogDescription>
         </DialogHeader>
         <form action={`/api/admin/system/users/${userId}/approve`} method="POST" onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor={`studentId-${userId}`}>รหัสนักศึกษา</Label>
+            <Label htmlFor={`studentId-${userId}`}>{messages.studentId}</Label>
             <Input
               id={`studentId-${userId}`}
               name="studentId"
@@ -71,12 +72,12 @@ export function ApproveUserDialog({
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor={`fullName-${userId}`}>ชื่อ-นามสกุล (สำหรับข้อมูลนักศึกษา)</Label>
+            <Label htmlFor={`fullName-${userId}`}>{messages.copy}</Label>
             <Input id={`fullName-${userId}`} name="fullName" defaultValue={userName} />
           </div>
           <DialogFooter>
             <Button type="submit" className="w-full" disabled={submitting}>
-              {submitting ? "กำลังอนุมัติ…" : "ยืนยันอนุมัติ"}
+              {submitting ? messages.loading : messages.confirm2}
             </Button>
           </DialogFooter>
         </form>

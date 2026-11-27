@@ -1,3 +1,5 @@
+import { chartsDemoFixturesMessages as messages } from "@/i18n/messages/th/admin/charts";
+
 import type {
   CollectionChartData,
   CollectionProgressRow,
@@ -39,7 +41,7 @@ export const collectionRateDonutFixture = {
 export const collectionProgressBarsFixture: CollectionProgressRow[] = [
   {
     id: "collection-annual-fee",
-    title: "ค่ากิจกรรมประจำภาคเรียนที่ 1 ปีการศึกษา 2569",
+    title: messages.title,
     dueDate: "2026-10-31",
     paidSatang: 14_250_000,
     pendingReviewSatang: 1_100_000,
@@ -48,7 +50,7 @@ export const collectionProgressBarsFixture: CollectionProgressRow[] = [
   },
   {
     id: "collection-orientation",
-    title: "ค่าอุปกรณ์รับน้องและกิจกรรมปฐมนิเทศ",
+    title: messages.title2,
     dueDate: "2026-10-15",
     paidSatang: 5_760_000,
     pendingReviewSatang: 680_000,
@@ -57,7 +59,7 @@ export const collectionProgressBarsFixture: CollectionProgressRow[] = [
   },
   {
     id: "collection-club",
-    title: "เงินบำรุงชมรม",
+    title: messages.title3,
     dueDate: "2026-11-05",
     paidSatang: 2_100_000,
     pendingReviewSatang: 250_000,
@@ -66,7 +68,7 @@ export const collectionProgressBarsFixture: CollectionProgressRow[] = [
   },
   {
     id: "collection-shirt",
-    title: "เสื้อรุ่น",
+    title: messages.title4,
     dueDate: "2026-10-20",
     paidSatang: 7_850_000,
     pendingReviewSatang: 0,

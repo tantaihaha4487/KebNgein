@@ -1,5 +1,9 @@
 "use client";
 
+import { systemStudentRowActionsMessages as messages } from "@/i18n/messages/th/admin/system";
+import { formatMessage } from "@/i18n/format-message";
+
+
 import { useRef, useState } from "react";
 import { ChevronDownIcon, EllipsisIcon } from "lucide-react";
 import { EditStudentDialog } from "@/components/admin/edit-student-dialog";
@@ -39,16 +43,16 @@ export function StudentRowActions({
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button ref={manageButtonRef} variant="outline" className="min-h-11 w-full justify-between" aria-label={`จัดการ ${fullName}`} />}>
-          <span className="flex items-center gap-2"><EllipsisIcon aria-hidden />จัดการ</span>
+        <DropdownMenuTrigger render={<Button ref={manageButtonRef} variant="outline" className="min-h-11 w-full justify-between" aria-label={formatMessage(messages.ariaLabel, { fullName: `${fullName}` })} />}>
+          <span className="flex items-center gap-2"><EllipsisIcon aria-hidden />{messages.copy}</span>
           <ChevronDownIcon aria-hidden className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-44">
-          <DropdownMenuItem className="min-h-11" onClick={() => setEditOpen(true)}>แก้ไข</DropdownMenuItem>
+          <DropdownMenuItem className="min-h-11" onClick={() => setEditOpen(true)}>{messages.edit}</DropdownMenuItem>
           <DropdownMenuItem className="min-h-11" onClick={() => setStatusOpen(true)}>
-            {status === "disabled" ? "เปิดใช้งาน" : "ปิดใช้งาน"}
+            {status === "disabled" ? messages.text : messages.close}
           </DropdownMenuItem>
-          <DropdownMenuItem className="min-h-11" disabled={!canMove} onClick={() => setMoveOpen(true)}>ย้ายรุ่น</DropdownMenuItem>
+          <DropdownMenuItem className="min-h-11" disabled={!canMove} onClick={() => setMoveOpen(true)}>{messages.copy2}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 

@@ -141,11 +141,11 @@ test.describe("QA: remaining onboarding and member disclosures", () => {
 
       await page.keyboard.press("Enter");
       await expect(disclosure).toHaveAttribute("open", "");
-      await expect(disclosure.getByText("สลิปเดิมจะถูกแทนที่", { exact: true })).toBeVisible();
+      await expect(disclosure.getByText("สลิปใหม่จะแทนที่สลิปเดิม", { exact: true })).toBeVisible();
 
       await page.keyboard.press("Enter");
       await expect(disclosure).not.toHaveAttribute("open", "");
-      await expect(disclosure.getByText("สลิปเดิมจะถูกแทนที่", { exact: true })).toBeHidden();
+      await expect(disclosure.getByText("สลิปใหม่จะแทนที่สลิปเดิม", { exact: true })).toBeHidden();
     } finally {
       await connectE2eDb();
       if (paymentId) await PaymentModel.deleteOne({ _id: paymentId });

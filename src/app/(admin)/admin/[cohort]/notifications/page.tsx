@@ -1,3 +1,5 @@
+import { adminAdminCohortNotificationsPageMessages as messages } from "@/i18n/messages/th/admin/app";
+
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import Link from "next/link";
 import { MailIcon } from "lucide-react";
@@ -18,24 +20,24 @@ import { getSettings } from "@/lib/settings/get-settings";
 import { formatCohortLabel } from "@/lib/cohorts/label";
 
 const ERROR_MESSAGES: Record<string, string> = {
-  "not-found": "ไม่พบรายการแจ้งเตือน",
-  "not-retryable": "รายการนี้ลองส่งใหม่ไม่ได้ในสถานะปัจจุบัน",
+  "not-found": messages.notFound,
+  "not-retryable": messages.notRetryable,
 };
 
 const TYPE_LABELS: Record<NotificationJobType, string> = {
-  collection_notice: "แจ้งรายการเก็บเงิน",
-  payment_rejected: "แจ้งปฏิเสธสลิป",
-  admin_slip_submitted: "แจ้งแอดมิน (สลิปใหม่)",
-  credit_available: "แจ้งเครดิต",
-  manual_resend: "ส่งซ้ำโดยแอดมิน",
+  collection_notice: messages.collectionNotice,
+  payment_rejected: messages.paymentRejected,
+  admin_slip_submitted: messages.adminSlipSubmitted,
+  credit_available: messages.creditAvailable,
+  manual_resend: messages.manualResend,
 };
 
 const STATUS_FILTERS: { value: string; label: string }[] = [
-  { value: "", label: "ทั้งหมด" },
-  { value: "queued", label: "รอคิว" },
-  { value: "sent", label: "ส่งแล้ว" },
-  { value: "failed", label: "ล้มเหลว" },
-  { value: "cancelled", label: "ยกเลิก" },
+  { value: "", label: messages.label },
+  { value: "queued", label: messages.pendingLabel },
+  { value: "sent", label: messages.submitLabel },
+  { value: "failed", label: messages.label2 },
+  { value: "cancelled", label: messages.cancel },
 ];
 
 export default async function AdminNotificationsPage({
@@ -87,7 +89,7 @@ export default async function AdminNotificationsPage({
     status: cohort.status,
   };
   const filterToolbar = (
-    <nav aria-label="ตัวกรองสถานะการแจ้งเตือน" className="flex flex-wrap gap-2">
+    <nav aria-label={messages.ariaLabel} className="flex flex-wrap gap-2">
       {STATUS_FILTERS.map((filterOption) => (
         <Link
           key={filterOption.value}
@@ -108,46 +110,44 @@ export default async function AdminNotificationsPage({
     <AdminPage>
       <AdminPageHeader
         scope={scope}
-        crumbs={user.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
-        title="บันทึกการแจ้งเตือน"
+        crumbs={user.isSuperAdmin ? [{ href: "/admin", label: messages.label3 }] : undefined}
+        title={messages.saveTitle}
         actions={(
           <form action={`/api/admin/${cohortCode}/notifications/process`} method="POST">
-            <Button type="submit" variant="outline">ประมวลผลคิวตอนนี้</Button>
+            <Button type="submit" variant="outline">{messages.actions}</Button>
           </form>
         )}
       />
 
-      {error && <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-body-sm text-destructive">{ERROR_MESSAGES[error] ?? "เกิดข้อผิดพลาด กรุณาลองใหม่"}</div>}
+      {error && <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-body-sm text-destructive">{ERROR_MESSAGES[error] ?? messages.text}</div>}
       {processed !== undefined && (
-        <div role="status" className="rounded-md border border-primary/30 bg-primary/10 px-4 py-3 text-body-sm">
-          ประมวลผล {claimed} รายการ — ส่งสำเร็จ {sent} รายการ, ล้มเหลว {failed} รายการ, ยกเลิก {cancelled} รายการ
-          {sendingDisabled && <p className="mt-1 text-destructive">ปิดส่งอีเมลอยู่ จึงยังไม่มีอีเมลออก — เปิดได้ที่ตั้งค่า</p>}
-          {budgetExhausted && <p className="mt-1 text-warning-foreground">ยังมีงานค้าง รอบถัดไปจะทำต่อ</p>}
+        <div role="status" className="rounded-md border border-primary/30 bg-primary/10 px-4 py-3 text-body-sm">{messages.copy}{claimed}{messages.copy2}{sent}{messages.copy3}{failed}{messages.copy4}{cancelled}{messages.entry}{sendingDisabled && <p className="mt-1 text-destructive">{messages.close}</p>}
+          {budgetExhausted && <p className="mt-1 text-warning-foreground">{messages.copy5}</p>}
         </div>
       )}
 
       <DataPanel
-        title="รายการแจ้งเตือน"
+        title={messages.title}
         count={jobs.length}
-        description="ส่งไม่สำเร็จครบ 3 ครั้งแล้วจึงกดลองใหม่ได้"
+        description={messages.submitDescription}
         toolbar={filterToolbar}
       >
         {jobs.length === 0 ? (
-          <EmptyState icon={MailIcon} title="ไม่พบรายการแจ้งเตือน" />
+          <EmptyState icon={MailIcon} title={messages.notFound} />
         ) : (
           <>
             <div className="hidden @4xl/page:block">
               <Table className="table-fixed">
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[16%] whitespace-normal">ผู้รับ</TableHead>
-                    <TableHead className="w-[12%] whitespace-normal">ประเภท</TableHead>
-                    <TableHead className="w-[15%] whitespace-normal">รายการที่เกี่ยวข้อง</TableHead>
-                    <TableHead className="w-[10%] whitespace-normal">สถานะ</TableHead>
-                    <TableHead className="w-[7%] whitespace-normal text-right">ครั้งที่ส่ง</TableHead>
-                    <TableHead className="w-[15%] whitespace-normal">ข้อผิดพลาดล่าสุด</TableHead>
-                    <TableHead className="w-[11%] whitespace-normal">วันที่สร้าง</TableHead>
-                    <TableHead className="w-[14%] whitespace-normal text-right">การดำเนินการ</TableHead>
+                    <TableHead className="w-[16%] whitespace-normal">{messages.copy6}</TableHead>
+                    <TableHead className="w-[12%] whitespace-normal">{messages.copy7}</TableHead>
+                    <TableHead className="w-[15%] whitespace-normal">{messages.copy8}</TableHead>
+                    <TableHead className="w-[10%] whitespace-normal">{messages.status}</TableHead>
+                    <TableHead className="w-[7%] whitespace-normal text-right">{messages.copy9}</TableHead>
+                    <TableHead className="w-[15%] whitespace-normal">{messages.copy10}</TableHead>
+                    <TableHead className="w-[11%] whitespace-normal">{messages.copy11}</TableHead>
+                    <TableHead className="w-[14%] whitespace-normal text-right">{messages.copy12}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -177,7 +177,7 @@ export default async function AdminNotificationsPage({
                   status={<NotificationStatusBadge status={job.status as NotificationJobStatus} />}
                 >
                   <div className="flex flex-col gap-2 text-body-sm">
-                    <span className="text-caption text-subtle-foreground">ครั้งที่ส่ง {job.attempts}/{job.maxAttempts}</span>
+                    <span className="text-caption text-subtle-foreground">{messages.copy13}{job.attempts}/{job.maxAttempts}</span>
                     {job.lastError && <p className="break-words text-caption text-destructive">{job.lastError}</p>}
                     <RetryAction job={job} cohortCode={cohortCode} />
                   </div>
@@ -218,7 +218,7 @@ function RetryAction({ job, cohortCode }: { job: { _id: unknown; status: string;
   if (!retryable) return null;
   return (
     <form action={`/api/admin/${cohortCode}/notifications/${job._id}/retry`} method="POST">
-      <Button type="submit" size="sm" variant="outline">ลองส่งใหม่</Button>
+      <Button type="submit" size="sm" variant="outline">{messages.copy14}</Button>
     </form>
   );
 }

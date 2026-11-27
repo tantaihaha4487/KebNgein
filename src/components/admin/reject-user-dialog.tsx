@@ -1,5 +1,8 @@
 "use client";
 
+import { adminRejectUserDialogMessages as messages } from "@/i18n/messages/th/admin/admin";
+
+
 import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
@@ -35,27 +38,27 @@ export function RejectUserDialog({ userId, userName, triggerClassName }: { userI
     } catch {
       submissionStarted.current = false;
       setSubmitting(false);
-      toast.error("เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่");
+      toast.error(messages.errorToast);
     }
   }
 
   return (
     <Dialog>
-      <DialogTrigger render={<Button size="sm" variant="destructive" className={triggerClassName} />}>ปฏิเสธคำขอ…</DialogTrigger>
+      <DialogTrigger render={<Button size="sm" variant="destructive" className={triggerClassName} />}>{messages.copy}</DialogTrigger>
       <DialogContent initialFocus={reasonRef} showCloseButton={false}>
         <DialogHeader>
-          <DialogTitle>ปฏิเสธ {userName}</DialogTitle>
-          <DialogDescription>กรอกเหตุผลก่อนยืนยัน ผู้ใช้จะเห็นข้อความนี้และส่งรหัสนักศึกษาใหม่ได้</DialogDescription>
+          <DialogTitle>{messages.reject}{userName}</DialogTitle>
+          <DialogDescription>{messages.copy2}</DialogDescription>
         </DialogHeader>
         <form action={`/api/admin/system/users/${userId}/reject`} method="POST" onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor={`reason-${userId}`}>เหตุผล</Label>
-            <Textarea ref={reasonRef} id={`reason-${userId}`} name="reason" required placeholder="เช่น รหัสนักศึกษาไม่ตรงกับข้อมูล" />
+            <Label htmlFor={`reason-${userId}`}>{messages.reason}</Label>
+            <Textarea ref={reasonRef} id={`reason-${userId}`} name="reason" required placeholder={messages.placeholder} />
           </div>
           <DialogFooter className="flex-col">
-            <DialogClose render={<Button type="button" variant="outline" />}>ยกเลิก</DialogClose>
+            <DialogClose render={<Button type="button" variant="outline" />}>{messages.cancel}</DialogClose>
             <Button type="submit" variant="destructive" className="w-full sm:w-auto" disabled={submitting}>
-              {submitting ? "กำลังปฏิเสธ…" : "ยืนยันปฏิเสธ"}
+              {submitting ? messages.loading : messages.confirm}
             </Button>
           </DialogFooter>
         </form>

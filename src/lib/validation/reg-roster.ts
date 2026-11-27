@@ -1,3 +1,6 @@
+import { validationRegRosterMessages as messages } from "@/i18n/messages/th/errors/validation";
+import { formatMessage } from "@/i18n/format-message";
+
 import { isValidStudentId, normalizeStudentId } from "@/lib/validation/student-id";
 
 /**
@@ -241,12 +244,12 @@ function readField(texts: string[], label: string): string | null {
 
 export function parseRegRoster(bytes: Uint8Array): RegRosterResult {
   if (bytes.byteLength > REG_ROSTER_MAX_BYTES) {
-    return { ok: false, errors: [{ row: 0, message: "ไฟล์ต้องมีขนาดไม่เกิน 5 MB" }] };
+    return { ok: false, errors: [{ row: 0, message: messages.message }] };
   }
   if (!isRtf(bytes)) {
     return {
       ok: false,
-      errors: [{ row: 0, message: "ไม่ใช่ไฟล์รายชื่อจาก REG — ใช้ไฟล์ .doc ที่กดไอคอน Word ในหน้ารายชื่อนักศึกษา" }],
+      errors: [{ row: 0, message: messages.message2 }],
     };
   }
 
@@ -256,7 +259,7 @@ export function parseRegRoster(bytes: Uint8Array): RegRosterResult {
     (cells) => cells.includes("รหัสประจำตัว") && cells.includes("ชื่อ") && cells.includes("สถานภาพ")
   );
   if (headerIndex === -1) {
-    return { ok: false, errors: [{ row: 0, message: "ไม่พบตารางรายชื่อ (รหัสประจำตัว, ชื่อ, สถานภาพ) ในไฟล์" }] };
+    return { ok: false, errors: [{ row: 0, message: messages.notFoundMessage }] };
   }
   const header = rows[headerIndex];
   const idColumn = findColumn(header, "รหัสประจำตัว");
@@ -279,7 +282,7 @@ export function parseRegRoster(bytes: Uint8Array): RegRosterResult {
     .filter((cells) => cells.length === header.length && !cells.every((cell, i) => cell === header[i]))
     .filter((cells) => cells.some((cell) => cell !== ""));
   if (dataRows.length > REG_ROSTER_MAX_ROWS) {
-    return { ok: false, errors: [{ row: 0, message: "นำเข้าได้ไม่เกิน 10,000 รายการต่อครั้ง" }] };
+    return { ok: false, errors: [{ row: 0, message: messages.importMessage }] };
   }
 
   dataRows.forEach((cells, index) => {
@@ -288,16 +291,16 @@ export function parseRegRoster(bytes: Uint8Array): RegRosterResult {
     const fullName = cells[nameColumn] ?? "";
     const statusCode = cells[statusColumn] ?? "";
     if (!isValidStudentId(studentId)) {
-      errors.push({ row: rowNumber, message: `รหัสนักศึกษาไม่ถูกต้อง: "${cells[idColumn] ?? ""}"` });
+      errors.push({ row: rowNumber, message: formatMessage(messages.message3, { value: `${cells[idColumn] ?? ""}` }) });
       return;
     }
     if (!fullName) {
-      errors.push({ row: rowNumber, message: `ไม่มีชื่อของรหัส ${studentId}` });
+      errors.push({ row: rowNumber, message: formatMessage(messages.emptyMessage, { studentId: `${studentId}` }) });
       return;
     }
     const firstSeen = seen.get(studentId);
     if (firstSeen !== undefined) {
-      errors.push({ row: rowNumber, message: `รหัสนักศึกษาซ้ำกับแถวที่ ${firstSeen}: ${studentId}` });
+      errors.push({ row: rowNumber, message: formatMessage(messages.message4, { firstSeen: `${firstSeen}`, studentId: `${studentId}` }) });
       return;
     }
     seen.set(studentId, rowNumber);
@@ -313,7 +316,7 @@ export function parseRegRoster(bytes: Uint8Array): RegRosterResult {
 
   if (errors.length > 0) return { ok: false, errors };
   if (parsed.length === 0) {
-    return { ok: false, errors: [{ row: 0, message: "ไม่พบรายชื่อนักศึกษาในไฟล์" }] };
+    return { ok: false, errors: [{ row: 0, message: messages.notFoundMessage2 }] };
   }
   return { ok: true, program, entryYear, rows: parsed };
 }

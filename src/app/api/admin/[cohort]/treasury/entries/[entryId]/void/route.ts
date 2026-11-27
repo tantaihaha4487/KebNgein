@@ -1,3 +1,5 @@
+import { apiAdminCohortTreasuryEntriesEntryIdVoidRouteMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+
 import { readJsonBody } from "@/lib/http/request-body";
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
@@ -29,7 +31,7 @@ export async function POST(
 
   const { entryId } = await params;
   if (!mongoose.isValidObjectId(entryId)) {
-    return NextResponse.json({ error: "รหัสรายการไม่ถูกต้อง" }, { status: 400 });
+    return NextResponse.json({ error: messages.error }, { status: 400 });
   }
 
   const bodyRead = await readJsonBody(request);
@@ -38,12 +40,12 @@ export async function POST(
 
   const voidReason = typeof body.voidReason === "string" ? body.voidReason.trim() : "";
   if (!voidReason) {
-    return NextResponse.json({ error: "กรุณาระบุเหตุผลที่ยกเลิกรายการ" }, { status: 400 });
+    return NextResponse.json({ error: messages.pleaseError }, { status: 400 });
   }
 
   const entry = await voidTreasuryEntry(groupId, entryId, { id: admin.id }, voidReason);
   if (!entry) {
-    return NextResponse.json({ error: "รายการนี้ถูกยกเลิกไปแล้วหรือไม่พบรายการ" }, { status: 409 });
+    return NextResponse.json({ error: messages.error2 }, { status: 409 });
   }
 
   await writeAuditLog({

@@ -1,3 +1,5 @@
+import { validationTreasuryEntryMessages as messages } from "@/i18n/messages/th/errors/validation";
+
 import { TIMEZONE, TREASURY_ENTRY_TYPES, type TreasuryEntryType } from "@/lib/constants";
 import { bahtToSatang, isValidPositiveAmountBaht } from "@/lib/validation/amount";
 
@@ -67,26 +69,26 @@ function parseOccurredOn(input: unknown): { date: Date; calendarDate: string } |
 
 export function validateTreasuryEntryInput(input: TreasuryEntryInput): TreasuryEntryValidationResult {
   if (!TREASURY_ENTRY_TYPES.includes(input.entryType as TreasuryEntryType)) {
-    return { valid: false, error: "ประเภทรายการไม่ถูกต้อง" };
+    return { valid: false, error: messages.error };
   }
 
   const title = typeof input.title === "string" ? input.title.trim() : "";
-  if (!title) return { valid: false, error: "กรุณาระบุชื่อรายการ" };
-  if (title.length > 200) return { valid: false, error: "ชื่อรายการต้องไม่เกิน 200 ตัวอักษร" };
+  if (!title) return { valid: false, error: messages.pleaseError };
+  if (title.length > 200) return { valid: false, error: messages.error2 };
 
   const amountBaht = Number(input.amountBaht);
   if (!isValidPositiveAmountBaht(amountBaht)) {
-    return { valid: false, error: "จำนวนเงินต้องเป็นตัวเลขมากกว่า 0 และมีทศนิยมไม่เกิน 2 ตำแหน่ง" };
+    return { valid: false, error: messages.error3 };
   }
 
   const parsedDate = parseOccurredOn(input.occurredOn);
-  if (!parsedDate) return { valid: false, error: "วันที่รายการไม่ถูกต้อง" };
+  if (!parsedDate) return { valid: false, error: messages.error4 };
   if (parsedDate.calendarDate > todayInBangkok()) {
-    return { valid: false, error: "วันที่รายการต้องไม่เกินวันนี้" };
+    return { valid: false, error: messages.error5 };
   }
 
   const note = input.note == null ? "" : String(input.note);
-  if (note.length > 1000) return { valid: false, error: "หมายเหตุต้องไม่เกิน 1,000 ตัวอักษร" };
+  if (note.length > 1000) return { valid: false, error: messages.error6 };
 
   return {
     valid: true,

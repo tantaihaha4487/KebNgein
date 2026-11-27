@@ -1,5 +1,9 @@
 "use client";
 
+import { adminPaymentReviewActionsMessages as messages } from "@/i18n/messages/th/payments/admin";
+import { formatMessage } from "@/i18n/format-message";
+
+
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -47,15 +51,15 @@ import { CheckIcon, Loader2Icon, XIcon } from "lucide-react";
 
 function approvalAmountError(validity?: ValidityState): string {
   if (validity?.rangeOverflow) {
-    return `ยอดที่จ่ายจริงต้องไม่เกิน ${formatBaht(MAX_AMOUNT_SATANG)} บาท`;
+    return formatMessage(messages.text, { MAX_AMOUNT_SATANG: `${formatBaht(MAX_AMOUNT_SATANG)}` });
   }
   if (validity?.stepMismatch) {
-    return "ยอดที่จ่ายจริงต้องมีทศนิยมไม่เกิน 2 ตำแหน่ง";
+    return messages.text2;
   }
   if (validity?.badInput) {
-    return "กรุณากรอกยอดที่จ่ายจริงเป็นตัวเลข";
+    return messages.please;
   }
-  return "กรุณากรอกยอดที่จ่ายจริงให้มากกว่า 0 บาท";
+  return messages.please2;
 }
 
 export function PaymentReviewActions({
@@ -154,7 +158,7 @@ export function PaymentReviewActions({
       });
       const data = (await res.json()) as { ok?: boolean; error?: string; code?: string };
       if (!res.ok || !data.ok) {
-        const message = data.error ?? "อนุมัติไม่สำเร็จ กรุณาตรวจสอบสถานะล่าสุด";
+        const message = data.error ?? messages.message;
         if (data.code === REFERENCE_USED_WITH_OTHER_BANK_CODE) {
           // Keep the dialog open so the admin can compare and explicitly confirm.
           setServerFlaggedReference(true);
@@ -170,11 +174,11 @@ export function PaymentReviewActions({
         router.refresh();
         return;
       }
-      toast.success("อนุมัติการชำระเงินแล้ว");
+      toast.success(messages.successToast);
       setApproveOpen(false);
       router.refresh();
     } catch {
-      toast.error("อนุมัติไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+      toast.error(messages.errorToast);
       router.refresh();
     } finally {
       setSubmitting(false);
@@ -183,7 +187,7 @@ export function PaymentReviewActions({
 
   async function reject() {
     if (rejectionReason.trim() === "") {
-      toast.error("กรุณาระบุเหตุผลที่ปฏิเสธ");
+      toast.error(messages.errorToast2);
       return;
     }
     setSubmitting(true);
@@ -195,14 +199,14 @@ export function PaymentReviewActions({
       });
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) {
-        toast.error(data.error ?? "ปฏิเสธไม่สำเร็จ");
+        toast.error(data.error ?? messages.errorToast3);
         router.refresh();
         return;
       }
-      toast.success("ปฏิเสธรายการแล้ว");
+      toast.success(messages.successToast2);
       router.refresh();
     } catch {
-      toast.error("ปฏิเสธรายการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+      toast.error(messages.errorToast4);
       router.refresh();
     } finally {
       setSubmitting(false);
@@ -213,7 +217,7 @@ export function PaymentReviewActions({
     <div className="flex min-w-0 flex-col gap-3">
       <div aria-live="polite" className="rounded-md border border-border bg-muted/30 p-3">
         <div className="flex items-center justify-between gap-4">
-          <span className="text-body-sm font-medium">ยอดที่จะอนุมัติ</span>
+          <span className="text-body-sm font-medium">{messages.copy}</span>
           {amountToApproveSatang != null ? <MoneyAmount satang={amountToApproveSatang} /> : <span>—</span>}
         </div>
         <p className="mt-1 text-caption text-subtle-foreground">
@@ -223,16 +227,15 @@ export function PaymentReviewActions({
 
       <div className="flex flex-wrap gap-2">
       <Dialog open={approveOpen} onOpenChange={setApproveOpen}>
-        <DialogTrigger disabled={transactionUsed} render={<Button size="sm" />}>อนุมัติ</DialogTrigger>
+        <DialogTrigger disabled={transactionUsed} render={<Button size="sm" />}>{messages.approve}</DialogTrigger>
         <DialogContent initialFocus={amountRef}>
           <DialogHeader>
-            <DialogTitle>อนุมัติการชำระเงิน</DialogTitle>
-            <DialogDescription>
-              ยอดที่ต้องจ่าย <MoneyAmount satang={netAmountDueSatang} />
+            <DialogTitle>{messages.copy2}</DialogTitle>
+            <DialogDescription>{messages.copy3}<MoneyAmount satang={netAmountDueSatang} />
             </DialogDescription>
             <div id="approve-amount-outcome" aria-live="polite" className="rounded-md border border-border bg-muted/30 p-3 text-body-sm">
               <div className="flex items-center justify-between gap-4">
-                <span className="font-medium">ยอดที่จะบันทึก</span>
+                <span className="font-medium">{messages.copy4}</span>
                 {amountToApproveSatang != null ? <MoneyAmount satang={amountToApproveSatang} /> : <span>—</span>}
               </div>
               <p className="mt-1 text-caption text-subtle-foreground">
@@ -243,7 +246,7 @@ export function PaymentReviewActions({
           <form onSubmit={approve}>
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="approve-amount">ยอดที่จ่ายจริง (฿)</Label>
+                <Label htmlFor="approve-amount">{messages.copy5}</Label>
                 <Input
                   ref={amountRef}
                   id="approve-amount"
@@ -269,47 +272,41 @@ export function PaymentReviewActions({
                 {approvalError && <p id="approve-amount-error" role="alert" className="text-body-sm text-destructive">{approvalError}</p>}
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="approve-note">หมายเหตุ (ถ้ามี)</Label>
+                <Label htmlFor="approve-note">{messages.copy6}</Label>
                 <Textarea id="approve-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
               </div>
               {needsManualSlipReview && (
                 <fieldset className="flex min-w-0 flex-col gap-3 rounded-md border border-border p-3">
-                  <legend className="px-1 text-body-sm font-medium">ตรวจเลขรายการด้วยตนเอง</legend>
-                  <p className="text-caption text-subtle-foreground">เทียบกับรายการเงินเข้าในแอปธนาคารก่อนยืนยัน</p>
+                  <legend className="px-1 text-body-sm font-medium">{messages.copy7}</legend>
+                  <p className="text-caption text-subtle-foreground">{messages.copy8}</p>
                   <label className="flex min-h-11 cursor-pointer items-center gap-3 text-body-sm">
-                    <Checkbox aria-label="ระบุเลขรายการที่ตรวจสอบได้" checked={hasManualReference} onCheckedChange={setHasManualReference} />
-                    ระบุเลขรายการที่ตรวจสอบได้
-                  </label>
+                    <Checkbox aria-label={messages.ariaLabel} checked={hasManualReference} onCheckedChange={setHasManualReference} />{messages.ariaLabel}</label>
                   {hasManualReference ? (
                     <div className="flex flex-col gap-3">
                       <div className="flex flex-col gap-1.5">
-                        <Label htmlFor="approve-bank-code">รหัสธนาคารต้นทาง</Label>
-                        <Input id="approve-bank-code" inputMode="numeric" pattern="[0-9]{3}" maxLength={3} placeholder="เช่น 004 สำหรับกสิกรไทย" value={bankCode} onChange={(event) => { setBankCode(event.target.value); resetDistinctReference(); }} required />
+                        <Label htmlFor="approve-bank-code">{messages.copy9}</Label>
+                        <Input id="approve-bank-code" inputMode="numeric" pattern="[0-9]{3}" maxLength={3} placeholder={messages.placeholder} value={bankCode} onChange={(event) => { setBankCode(event.target.value); resetDistinctReference(); }} required />
                       </div>
                       <div className="flex flex-col gap-1.5">
-                        <Label htmlFor="approve-reference">เลขรายการโอน</Label>
+                        <Label htmlFor="approve-reference">{messages.copy10}</Label>
                         <Input id="approve-reference" autoCapitalize="off" spellCheck={false} maxLength={SLIP_TRANSACTION_REFERENCE_MAX} value={referenceId} onChange={(event) => { setReferenceId(event.target.value); resetDistinctReference(); }} required />
                       </div>
                     </div>
                   ) : (
                     <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="approve-no-reference-reason">เหตุผลที่อนุมัติโดยไม่มีเลขรายการ</Label>
+                      <Label htmlFor="approve-no-reference-reason">{messages.copy11}</Label>
                       <Textarea id="approve-no-reference-reason" value={manualReason} onChange={(event) => setManualReason(event.target.value)} maxLength={1000} rows={2} required />
                     </div>
                   )}
                   <label className="flex min-h-11 cursor-pointer items-center gap-3 text-body-sm">
-                    <Checkbox aria-label="ตรวจสอบยอดเงินเข้าแล้ว" checked={confirmedBankDeposit} onCheckedChange={setConfirmedBankDeposit} />
-                    ตรวจสอบยอดเงินเข้าแล้ว
-                  </label>
+                    <Checkbox aria-label={messages.ariaLabel2} checked={confirmedBankDeposit} onCheckedChange={setConfirmedBankDeposit} />{messages.ariaLabel2}</label>
                 </fieldset>
               )}
               {needsDistinctConfirm && (
                 <div ref={distinctReferenceRef} className="flex flex-col gap-1 rounded-md border border-warning/40 p-3">
                   <p role="alert" className="text-body-sm text-warning-foreground">{REFERENCE_USED_WITH_OTHER_BANK}</p>
                   <label className="flex min-h-11 cursor-pointer items-center gap-3 text-body-sm">
-                    <Checkbox aria-label="ตรวจแล้วว่าเป็นคนละรายการโอน" checked={confirmDistinctReference} onCheckedChange={setConfirmDistinctReference} />
-                    ตรวจแล้วว่าเป็นคนละรายการโอน
-                  </label>
+                    <Checkbox aria-label={messages.ariaLabel3} checked={confirmDistinctReference} onCheckedChange={setConfirmDistinctReference} />{messages.ariaLabel3}</label>
                 </div>
               )}
             </div>
@@ -318,14 +315,10 @@ export function PaymentReviewActions({
                 (needsDistinctConfirm && !confirmDistinctReference)} className="w-full">
                 {submitting ? (
                   <>
-                    <Loader2Icon className="animate-spin" aria-hidden />
-                    กำลังบันทึก...
-                  </>
+                    <Loader2Icon className="animate-spin" aria-hidden />{messages.saving}</>
                 ) : (
                   <>
-                    <CheckIcon aria-hidden />
-                    ยืนยันอนุมัติ
-                  </>
+                    <CheckIcon aria-hidden />{messages.confirm}</>
                 )}
               </Button>
             </DialogFooter>
@@ -334,36 +327,32 @@ export function PaymentReviewActions({
       </Dialog>
 
       <AlertDialog>
-        <AlertDialogTrigger render={<Button size="sm" variant="destructive" />}>ปฏิเสธ</AlertDialogTrigger>
+        <AlertDialogTrigger render={<Button size="sm" variant="destructive" />}>{messages.reject}</AlertDialogTrigger>
         <AlertDialogContent initialFocus={rejectionReasonRef}>
           <AlertDialogHeader>
-            <AlertDialogTitle>ปฏิเสธสลิปนี้</AlertDialogTitle>
-            <AlertDialogDescription>สมาชิกจะเห็นเหตุผลนี้และสามารถส่งสลิปใหม่ได้</AlertDialogDescription>
+            <AlertDialogTitle>{messages.copy12}</AlertDialogTitle>
+            <AlertDialogDescription>{messages.copy13}</AlertDialogDescription>
           </AlertDialogHeader>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="reject-reason">เหตุผล</Label>
+            <Label htmlFor="reject-reason">{messages.reason}</Label>
             <Textarea
               ref={rejectionReasonRef}
               id="reject-reason"
               value={rejectionReason}
               onChange={(e) => setRejectionReason(e.target.value)}
-              placeholder="เช่น ยอดโอนไม่ตรง หรือสลิปไม่ชัดเจน"
+              placeholder={messages.placeholder2}
               rows={3}
             />
           </div>
           <AlertDialogFooter>
-            <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
+            <AlertDialogCancel>{messages.cancel}</AlertDialogCancel>
             <AlertDialogAction onClick={reject} disabled={submitting || rejectionReason.trim() === ""}>
               {submitting ? (
                 <>
-                  <Loader2Icon className="animate-spin" aria-hidden />
-                  กำลังบันทึก...
-                </>
+                  <Loader2Icon className="animate-spin" aria-hidden />{messages.saving}</>
               ) : (
                 <>
-                  <XIcon aria-hidden />
-                  ยืนยันปฏิเสธ
-                </>
+                  <XIcon aria-hidden />{messages.confirm2}</>
               )}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -375,21 +364,19 @@ export function PaymentReviewActions({
 }
 
 function ApprovalOutcomeMessage({ amountSatang, dueSatang }: { amountSatang: number | null; dueSatang: number }) {
-  if (amountSatang == null) return <>กรอกยอดที่จ่ายจริงเพื่อดูผลที่จะบันทึก</>;
+  if (amountSatang == null) return <>{messages.copy14}</>;
   const differenceSatang = amountSatang - dueSatang;
   if (differenceSatang < 0) {
     return (
-      <>
-        ยอดนี้ต่ำกว่ายอดที่ต้องจ่าย <MoneyAmount satang={Math.abs(differenceSatang)} /> — หากยืนยัน จะเพิ่มยอดค้างส่วนตัว <MoneyAmount satang={Math.abs(differenceSatang)} />
+      <>{messages.copy15}<MoneyAmount satang={Math.abs(differenceSatang)} />{messages.copy16}<MoneyAmount satang={Math.abs(differenceSatang)} />
       </>
     );
   }
   if (differenceSatang > 0) {
     return (
-      <>
-        ยอดนี้สูงกว่ายอดที่ต้องจ่าย <MoneyAmount satang={differenceSatang} /> — หากยืนยัน จะเพิ่มเครดิตคงเหลือ <MoneyAmount satang={differenceSatang} />
+      <>{messages.copy17}<MoneyAmount satang={differenceSatang} />{messages.copy18}<MoneyAmount satang={differenceSatang} />
       </>
     );
   }
-  return <>ยอดตรงกับยอดที่ต้องจ่าย — เครดิตและยอดค้างไม่เปลี่ยน</>;
+  return <>{messages.copy19}</>;
 }

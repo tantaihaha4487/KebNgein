@@ -1,3 +1,6 @@
+import { validationSlipUploadMessages as messages } from "@/i18n/messages/th/errors/validation";
+import { formatMessage } from "@/i18n/format-message";
+
 import { createHash } from "node:crypto";
 import { fileTypeFromBuffer } from "file-type";
 import {
@@ -26,19 +29,19 @@ export async function validateImageUpload(
   }
 ): Promise<SlipFileValidationResult> {
   if (buffer.byteLength === 0) {
-    return { valid: false, error: "ไฟล์ว่างเปล่า" };
+    return { valid: false, error: messages.error };
   }
   if (buffer.byteLength > options.maxBytes) {
     return {
       valid: false,
-      error: `ไฟล์มีขนาดใหญ่เกิน ${options.maxMb} MB`,
+      error: formatMessage(messages.error2, { maxMb: `${options.maxMb}` }),
     };
   }
 
   const detected = await fileTypeFromBuffer(buffer);
   const mimeType = detected?.mime;
   if (!mimeType || !options.acceptedMimeTypes.includes(mimeType)) {
-    return { valid: false, error: "รองรับเฉพาะไฟล์รูปภาพ JPEG, PNG, หรือ WebP เท่านั้น" };
+    return { valid: false, error: messages.pendingError };
   }
 
   const fileHash = createHash("sha256").update(buffer).digest("hex");

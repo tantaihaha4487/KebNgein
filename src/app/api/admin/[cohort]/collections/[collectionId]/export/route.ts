@@ -1,3 +1,5 @@
+import { apiAdminCohortCollectionsCollectionIdExportRouteMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { AuthorizationError } from "@/lib/auth/session";
@@ -26,11 +28,11 @@ import { getCohortById } from "@/lib/cohorts";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
 const NOTIFICATION_STATUS_LABELS: Record<NotificationJobStatus, string> = {
-  queued: "รอคิว",
-  processing: "กำลังส่ง",
-  sent: "ส่งแล้ว",
-  failed: "ล้มเหลว",
-  cancelled: "ยกเลิก",
+  queued: messages.queued,
+  processing: messages.processing,
+  sent: messages.sent,
+  failed: messages.failed,
+  cancelled: messages.cancel,
 };
 
 const KNOWN_FIELD_KEYS = new Set(EXPORT_FIELD_DEFINITIONS.map((f) => f.key));
@@ -55,7 +57,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ coho
 
   const { collectionId } = await params;
   if (!mongoose.isValidObjectId(collectionId)) {
-    return NextResponse.json({ error: "ไม่พบรายการเก็บเงิน" }, { status: 404 });
+    return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
   }
 
   const url = new URL(request.url);
@@ -67,7 +69,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ coho
   await dbConnect();
   const collection = await CollectionModel.findOne({ _id: collectionId, groupId }).lean();
   if (!collection) {
-    return NextResponse.json({ error: "ไม่พบรายการเก็บเงิน" }, { status: 404 });
+    return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
   }
 
   const payments = await PaymentModel.find({ collectionId, groupId }).lean();

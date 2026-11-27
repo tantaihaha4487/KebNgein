@@ -1,3 +1,6 @@
+import { validationCsvImportMessages as messages } from "@/i18n/messages/th/errors/validation";
+import { formatMessage } from "@/i18n/format-message";
+
 import { isValidStudentId, normalizeStudentId } from "@/lib/validation/student-id";
 import { deriveCohortCode } from "@/lib/cohorts";
 
@@ -62,7 +65,7 @@ function parseCsvLine(line: string): string[] {
  */
 export function validateCsvImport(csvText: string): CsvImportResult {
   if (csvText.length > CSV_IMPORT_MAX_BYTES || new TextEncoder().encode(csvText).byteLength > CSV_IMPORT_MAX_BYTES) {
-    return { ok: false, errors: [{ row: 0, message: "ไฟล์ CSV ต้องมีขนาดไม่เกิน 2 MB" }] };
+    return { ok: false, errors: [{ row: 0, message: messages.message }] };
   }
   const lines: string[] = [];
   let start = 0;
@@ -73,12 +76,12 @@ export function validateCsvImport(csvText: string): CsvImportResult {
     start = i + 1;
     if (line.trim() !== "") lines.push(line);
     if (lines.length > CSV_IMPORT_MAX_ROWS + 1) {
-      return { ok: false, errors: [{ row: 0, message: "นำเข้า CSV ได้ไม่เกิน 10,000 รายการต่อครั้ง" }] };
+      return { ok: false, errors: [{ row: 0, message: messages.importMessage }] };
     }
   }
 
   if (lines.length === 0) {
-    return { ok: false, errors: [{ row: 0, message: "ไฟล์ CSV ว่างเปล่า" }] };
+    return { ok: false, errors: [{ row: 0, message: messages.message2 }] };
   }
 
   const header = parseCsvLine(lines[0]).map((h) => h.trim());
@@ -86,7 +89,7 @@ export function validateCsvImport(csvText: string): CsvImportResult {
   if (missingColumns.length > 0) {
     return {
       ok: false,
-      errors: [{ row: 0, message: `ไม่พบคอลัมน์ที่จำเป็น: ${missingColumns.join(", ")}` }],
+      errors: [{ row: 0, message: formatMessage(messages.notFoundMessage, { missingColumns: `${missingColumns.join(", ")}` }) }],
     };
   }
 
@@ -94,7 +97,7 @@ export function validateCsvImport(csvText: string): CsvImportResult {
   if (unknownColumns.length > 0) {
     return {
       ok: false,
-      errors: [{ row: 0, message: `ไม่รู้จักคอลัมน์: ${unknownColumns.join(", ")}` }],
+      errors: [{ row: 0, message: formatMessage(messages.message3, { unknownColumns: `${unknownColumns.join(", ")}` }) }],
     };
   }
 
@@ -107,7 +110,7 @@ export function validateCsvImport(csvText: string): CsvImportResult {
     const rowNumber = index + 2; // +1 for header row, +1 for 1-indexing
     const fields = parseCsvLine(line);
     if (fields.length !== header.length) {
-      errors.push({ row: rowNumber, message: `จำนวนคอลัมน์ไม่ตรงกับหัวตาราง (พบ ${fields.length} คอลัมน์)` });
+      errors.push({ row: rowNumber, message: formatMessage(messages.message4, { length: `${fields.length}` }) });
       return;
     }
 
@@ -122,17 +125,17 @@ export function validateCsvImport(csvText: string): CsvImportResult {
     const email = (record.email ?? "").trim();
 
     if (!isValidStudentId(studentId)) {
-      errors.push({ row: rowNumber, message: `รหัสนักศึกษาไม่ถูกต้อง: "${record.studentId ?? ""}"` });
+      errors.push({ row: rowNumber, message: formatMessage(messages.message5, { value: `${record.studentId ?? ""}` }) });
       return;
     }
     if (!fullName) {
-      errors.push({ row: rowNumber, message: "ต้องระบุชื่อ-นามสกุล" });
+      errors.push({ row: rowNumber, message: messages.requiredMessage });
       return;
     }
 
     const firstSeenRow = seenStudentIds.get(studentId);
     if (firstSeenRow !== undefined) {
-      errors.push({ row: rowNumber, message: `รหัสนักศึกษาซ้ำกับแถวที่ ${firstSeenRow}: ${studentId}` });
+      errors.push({ row: rowNumber, message: formatMessage(messages.message6, { firstSeenRow: `${firstSeenRow}`, studentId: `${studentId}` }) });
       return;
     }
     seenStudentIds.set(studentId, rowNumber);
@@ -161,6 +164,6 @@ export function validateCsvCohortAssignments(
     const cohortCode = deriveCohortCode(row.studentId);
     return existingCohortCodes.has(cohortCode)
       ? []
-      : [{ row: index + 2, message: `ไม่พบรุ่น ${cohortCode} สำหรับรหัสนักศึกษา ${row.studentId}` }];
+      : [{ row: index + 2, message: formatMessage(messages.notFoundMessage2, { cohortCode: `${cohortCode}`, studentId: `${row.studentId}` }) }];
   });
 }

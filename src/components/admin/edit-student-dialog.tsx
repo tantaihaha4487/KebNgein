@@ -1,3 +1,5 @@
+import { adminEditStudentDialogMessages as messages } from "@/i18n/messages/th/admin/admin";
+
 import {
   Dialog,
   DialogContent,
@@ -40,19 +42,19 @@ export function EditStudentDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      {!hideTrigger && <DialogTrigger render={<Button size="sm" variant="outline" />}>แก้ไข</DialogTrigger>}
+      {!hideTrigger && <DialogTrigger render={<Button size="sm" variant="outline" />}>{messages.edit}</DialogTrigger>}
       <DialogContent finalFocus={finalFocus}>
         <DialogHeader>
-          <DialogTitle>แก้ไขข้อมูลนักศึกษา</DialogTitle>
+          <DialogTitle>{messages.copy}</DialogTitle>
           <DialogDescription>
             {studentIdLocked
-              ? "รหัสนักศึกษาแก้ไขไม่ได้ เนื่องจากเชื่อมกับบัญชีผู้ใช้แล้ว"
-              : "แก้ไขข้อมูลนักศึกษาที่ยังไม่ได้เชื่อมบัญชี"}
+              ? messages.text
+              : messages.text2}
           </DialogDescription>
         </DialogHeader>
         <form action={`/api/admin/system/students/${studentRecordId}`} method="POST" className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor={`edit-studentId-${studentRecordId}`}>รหัสนักศึกษา</Label>
+            <Label htmlFor={`edit-studentId-${studentRecordId}`}>{messages.studentId}</Label>
             <Input
               id={`edit-studentId-${studentRecordId}`}
               name="studentId"
@@ -64,15 +66,15 @@ export function EditStudentDialog({
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor={`edit-fullName-${studentRecordId}`}>ชื่อ-นามสกุล</Label>
+            <Label htmlFor={`edit-fullName-${studentRecordId}`}>{messages.fullName}</Label>
             <Input id={`edit-fullName-${studentRecordId}`} name="fullName" defaultValue={fullName} required />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor={`edit-nickname-${studentRecordId}`}>ชื่อเล่น (ไม่บังคับ)</Label>
+            <Label htmlFor={`edit-nickname-${studentRecordId}`}>{messages.copy2}</Label>
             <Input id={`edit-nickname-${studentRecordId}`} name="nickname" defaultValue={nickname ?? ""} />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor={`edit-rosterEmail-${studentRecordId}`}>อีเมล (ไม่บังคับ)</Label>
+            <Label htmlFor={`edit-rosterEmail-${studentRecordId}`}>{messages.copy3}</Label>
             <Input
               id={`edit-rosterEmail-${studentRecordId}`}
               name="rosterEmail"
@@ -81,9 +83,7 @@ export function EditStudentDialog({
             />
           </div>
           <DialogFooter>
-            <Button type="submit" className="w-full">
-              บันทึกการแก้ไข
-            </Button>
+            <Button type="submit" className="w-full">{messages.save}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

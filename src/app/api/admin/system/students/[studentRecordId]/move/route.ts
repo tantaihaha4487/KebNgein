@@ -1,3 +1,5 @@
+import { apiAdminSystemStudentsStudentRecordIdMoveRouteMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+
 import { NextResponse } from "next/server";
 import { moveStudentToCohort, previewMoveStudent } from "@/lib/students/move-cohort";
 import { dbConnect } from "@/lib/db/connect";
@@ -48,7 +50,7 @@ export async function POST(request: Request, { params }: Context) {
   const bodyRead = await readJsonBody(request);
   if (!bodyRead.ok) return bodyRead.response;
   const targetGroupId = (bodyRead.value as { targetGroupId?: unknown }).targetGroupId;
-  if (typeof targetGroupId !== "string") return NextResponse.json({ error: "กรุณาเลือกรุ่นปลายทาง" }, { status: 400 });
+  if (typeof targetGroupId !== "string") return NextResponse.json({ error: messages.pleaseError }, { status: 400 });
   const { studentRecordId } = await params;
   try {
     await moveStudentToCohort(studentRecordId, targetGroupId, { id: admin.id, email: admin.email ?? "" });

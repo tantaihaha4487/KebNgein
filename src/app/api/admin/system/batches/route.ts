@@ -1,3 +1,5 @@
+import { apiAdminSystemBatchesRouteMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+
 import { NextResponse } from "next/server";
 import { AuthorizationError, requireSuperAdmin } from "@/lib/auth/session";
 import { dbConnect } from "@/lib/db/connect";
@@ -44,13 +46,13 @@ export async function GET(request: Request) {
         amountPerMemberSatang: batch.amountPerMemberSatang,
         dueDate: batch.dueDate.toISOString(),
         createdAt: batch.createdAt.toISOString(),
-        createdBy: creator?.name || creator?.email || "ไม่พบข้อมูลผู้สร้าง",
+        createdBy: creator?.name || creator?.email || messages.createdBy,
         cohorts: batch.groupIds.map((groupId) => {
           const id = String(groupId);
           const cohort = cohortById.get(id);
           return {
             groupId: id,
-            cohortCode: cohort?.cohortCode ?? "ไม่ทราบรุ่น",
+            cohortCode: cohort?.cohortCode ?? messages.cohortCode,
             nickname: cohort?.nickname ?? null,
             status: cohort?.status ?? "archived",
             collectionId: collectionByBatchAndGroup.get(`${batch._id}:${id}`) ?? null,

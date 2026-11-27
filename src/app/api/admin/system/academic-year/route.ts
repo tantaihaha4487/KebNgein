@@ -1,3 +1,5 @@
+import { apiAdminSystemAcademicYearRouteMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+
 import { NextResponse } from "next/server";
 import { previewAcademicYearChange, setAcademicYear } from "@/lib/cohorts/academic-year";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
@@ -12,14 +14,14 @@ export async function POST(request: Request) {
   const bodyRead = await readJsonBody(request);
   if (!bodyRead.ok) return bodyRead.response;
   const body = bodyRead.value as { action?: unknown; year?: unknown };
-  if (!Number.isInteger(body.year)) return NextResponse.json({ error: "ปีการศึกษาต้องเป็นตัวเลข พ.ศ." }, { status: 400 });
+  if (!Number.isInteger(body.year)) return NextResponse.json({ error: messages.error }, { status: 400 });
   try {
     if (body.action === "preview") return NextResponse.json({ preview: await previewAcademicYearChange(body.year as number) });
     if (body.action === "set") {
       const updated = await setAcademicYear(body.year as number, { id: admin.id, email: admin.email ?? "" });
       return NextResponse.json({ ok: true, currentAcademicYear: updated.currentAcademicYear });
     }
-    return NextResponse.json({ error: "คำสั่งไม่ถูกต้อง" }, { status: 400 });
+    return NextResponse.json({ error: messages.error2 }, { status: 400 });
   } catch (error) {
     const handled = systemServiceError(error);
     if (handled) return handled;

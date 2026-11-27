@@ -1,3 +1,5 @@
+import { apiAdminCohortPaymentsBulkApproveRouteMessages as messages } from "@/i18n/messages/th/payments/api-admin";
+
 import { readJsonBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
@@ -38,12 +40,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
   if (!bodyRead.ok) return bodyRead.response;
   const parsed = bulkApproveBody.safeParse(bodyRead.value);
   if (!parsed.success) {
-    return NextResponse.json({ error: "กรุณาเลือกรายการที่ต้องการอนุมัติ" }, { status: 400 });
+    return NextResponse.json({ error: messages.pleaseError }, { status: 400 });
   }
   const body = parsed.data;
   const paymentIds = [...new Set(body.paymentIds)];
   if (paymentIds.length === 0 || paymentIds.length > 100 || paymentIds.some((id) => !mongoose.isValidObjectId(id))) {
-    return NextResponse.json({ error: "รายการที่เลือกไม่ถูกต้อง" }, { status: 400 });
+    return NextResponse.json({ error: messages.error }, { status: 400 });
   }
 
   await dbConnect();
@@ -56,7 +58,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
   const cancelledPayment = payments.find((payment) => collectionStatusById.get(String(payment.collectionId)) === "cancelled");
   if (cancelledPayment) {
     return NextResponse.json(
-      { error: "มีรายการที่เลือกถูกยกเลิกแล้ว กรุณานำออกจากรายการก่อนอนุมัติ", paymentId: String(cancelledPayment._id) },
+      { error: messages.error2, paymentId: String(cancelledPayment._id) },
       { status: 409 }
     );
   }
@@ -76,19 +78,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
     const activeSlip = slipByPaymentId.get(paymentId);
     const expectedSlipSubmissionId = body.slipSubmissionIds[paymentId];
     if (!expectedSlipSubmissionId || String(payment?.activeSlipSubmissionId) !== expectedSlipSubmissionId) {
-      results.push({ paymentId, ok: false, error: "สลิปเปลี่ยนไปแล้ว กรุณารีเฟรชแล้วตรวจสอบอีกครั้ง" });
+      results.push({ paymentId, ok: false, error: messages.error3 });
       continue;
     }
     if (!payment) {
-      results.push({ paymentId, ok: false, error: "ไม่พบรายการที่ต้องตรวจสอบ" });
+      results.push({ paymentId, ok: false, error: messages.notFoundError });
       continue;
     }
     if (payment.status !== "pending_review") {
-      results.push({ paymentId, ok: false, error: "รายการนี้ไม่ได้อยู่ในสถานะรอตรวจสอบ" });
+      results.push({ paymentId, ok: false, error: messages.error4 });
       continue;
     }
     if (!activeSlip) {
-      results.push({ paymentId, ok: false, error: "ไม่พบสลิปที่ใช้งานอยู่ กรุณาตรวจสอบรายการนี้ด้วยตนเอง" });
+      results.push({ paymentId, ok: false, error: messages.notFoundError2 });
       continue;
     }
     if (
@@ -99,7 +101,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
       results.push({
         paymentId,
         ok: false,
-        error: "ยอดไม่ตรงหรือสงสัยว่าสลิปซ้ำ กรุณาตรวจสอบรายการนี้ด้วยตนเอง",
+        error: messages.error5,
       });
       continue;
     }
@@ -111,7 +113,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
     }
     try {
       if (!await renewCollectionMutationLock({ collectionId: payment.collectionId, groupId, token: lock.token })) {
-        results.push({ paymentId, ok: false, error: "รายการนี้เพิ่งถูกยกเลิกหรืออัปเดต กรุณารีเฟรชหน้า" });
+        results.push({ paymentId, ok: false, error: messages.error6 });
         continue;
       }
       const result = await approvePayment({

@@ -1,19 +1,5 @@
+import { abbreviatedMonths } from "@/i18n/messages/th/common/number-date";
 import { TIMEZONE } from "@/lib/constants";
-
-const THAI_MONTHS = [
-  "ม.ค.",
-  "ก.พ.",
-  "มี.ค.",
-  "เม.ย.",
-  "พ.ค.",
-  "มิ.ย.",
-  "ก.ค.",
-  "ส.ค.",
-  "ก.ย.",
-  "ต.ค.",
-  "พ.ย.",
-  "ธ.ค.",
-] as const;
 
 export function formatThaiMonth(month: string): string {
   const match = /^(\d{4})-(\d{2})$/.exec(month);
@@ -24,7 +10,7 @@ export function formatThaiMonth(month: string): string {
   if (!Number.isInteger(year) || monthIndex < 0 || monthIndex > 11) return month;
 
   const buddhistYear = String((year + 543) % 100).padStart(2, "0");
-  return THAI_MONTHS[monthIndex] + " " + buddhistYear;
+  return abbreviatedMonths[monthIndex] + " " + buddhistYear;
 }
 
 const bangkokDay = new Intl.DateTimeFormat("en-CA", {
@@ -55,7 +41,7 @@ export function formatThaiDay(date: string): string {
     return date;
   }
 
-  return day + " " + THAI_MONTHS[monthIndex];
+  return day + " " + abbreviatedMonths[monthIndex];
 }
 
 export function formatBahtTick(satang: number): string {

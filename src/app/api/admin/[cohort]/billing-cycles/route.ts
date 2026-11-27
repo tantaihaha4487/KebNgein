@@ -1,3 +1,5 @@
+import { apiAdminCohortBillingCyclesRouteMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+
 import { readFormBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import { AuthorizationError } from "@/lib/auth/session";
@@ -27,7 +29,7 @@ export function createBillingCyclePost(guard: CohortGuard = requireCohortAdminFo
       groupId = context.groupId;
       if (context.cohort.status === "archived") {
         return NextResponse.json(
-          { error: "รุ่นนี้ปิดการใช้งานแล้ว ไม่สามารถสร้างรอบเก็บเงินใหม่ได้" },
+          { error: messages.error },
           { status: 409 }
         );
       }

@@ -1,5 +1,9 @@
 "use client";
 
+import { adminCsvImportDialogMessages as messages } from "@/i18n/messages/th/admin/admin";
+import { formatMessage } from "@/i18n/format-message";
+
+
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -30,7 +34,7 @@ export function CsvImportDialog({ initialOpen = false }: { initialOpen?: boolean
     e.preventDefault();
     const file = fileInputRef.current?.files?.[0];
     if (!file) {
-      toast.error("กรุณาเลือกไฟล์ CSV");
+      toast.error(messages.errorToast);
       return;
     }
 
@@ -43,16 +47,16 @@ export function CsvImportDialog({ initialOpen = false }: { initialOpen?: boolean
       const data = (await res.json()) as { ok?: boolean; count?: number; errors?: RowError[] };
 
       if (!res.ok || !data.ok) {
-        setErrors(data.errors ?? [{ row: 0, message: "นำเข้าไม่สำเร็จ" }]);
+        setErrors(data.errors ?? [{ row: 0, message: messages.importMessage }]);
         return;
       }
 
-      toast.success(`นำเข้านักศึกษาสำเร็จ ${data.count} รายการ`);
+      toast.success(formatMessage(messages.successToast, { count: `${data.count}` }));
       setOpen(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
       router.refresh();
     } catch {
-      setErrors([{ row: 0, message: "นำเข้าไม่สำเร็จ กรุณาลองใหม่" }]);
+      setErrors([{ row: 0, message: messages.importMessage2 }]);
     } finally {
       setSubmitting(false);
     }
@@ -66,18 +70,18 @@ export function CsvImportDialog({ initialOpen = false }: { initialOpen?: boolean
         if (!next) setErrors([]);
       }}
     >
-      <DialogTrigger render={<Button variant="outline" />}>นำเข้า CSV</DialogTrigger>
+      <DialogTrigger render={<Button variant="outline" />}>{messages.import}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>นำเข้ารายชื่อนักศึกษาจาก CSV</DialogTitle>
+          <DialogTitle>{messages.import2}</DialogTitle>
           <DialogDescription>
-            <span className="block">ต้องมี studentId, fullName; nickname และ email ไม่บังคับ</span>
-            <span className="block">มีแถวผิดพลาดจะไม่รับทั้งไฟล์ · ไม่เกิน 2 MB และ 10,000 รายการต่อครั้ง</span>
+            <span className="block">{messages.required}</span>
+            <span className="block">{messages.copy}</span>
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="csv-file">ไฟล์ CSV</Label>
+            <Label htmlFor="csv-file">{messages.copy2}</Label>
             <Input id="csv-file" ref={fileInputRef} type="file" accept=".csv,text/csv" required />
           </div>
 
@@ -86,8 +90,8 @@ export function CsvImportDialog({ initialOpen = false }: { initialOpen?: boolean
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>แถว</TableHead>
-                    <TableHead>ข้อผิดพลาด</TableHead>
+                    <TableHead>{messages.copy3}</TableHead>
+                    <TableHead>{messages.copy4}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -103,9 +107,7 @@ export function CsvImportDialog({ initialOpen = false }: { initialOpen?: boolean
           )}
 
           <DialogFooter>
-            <Button type="submit" className="w-full" disabled={submitting}>
-              นำเข้าไฟล์
-            </Button>
+            <Button type="submit" className="w-full" disabled={submitting}>{messages.import3}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

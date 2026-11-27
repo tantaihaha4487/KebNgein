@@ -1,0 +1,45 @@
+export const memberApplyCreditFormMessages = {
+  errorToast: "ใช้เครดิตไม่สำเร็จ",
+  successToast: "ใช้เครดิตครบแล้ว ไม่ต้องโอนเพิ่ม",
+  successToast2: "ใช้เครดิตเรียบร้อย",
+  errorToast2: "เชื่อมต่อไม่สำเร็จ กรุณาตรวจสอบยอดอีกครั้งก่อนลองใหม่",
+  copy: "เครดิตคงเหลือ",
+  text: "หลังใช้เครดิต",
+  required: "ต้องโอนเพิ่ม",
+  confirm: "ยืนยันใช้เครดิต",
+  copy2: "กับรายการนี้?",
+  text2: "ยอดนี้จ่ายครบแล้ว",
+  copy3: "เหลือยอดที่ต้องโอนอีก ",
+  copy4: "— ยกเลิกเองไม่ได้ ต้องติดต่อแอดมิน",
+  loading: "กำลังใช้เครดิต...",
+  confirm2: "ยืนยัน",
+  cancel: "ยกเลิก",
+  copy5: "ใช้เครดิต ",
+} as const;
+
+export const memberFundLabelMessages = {
+  memberFundLabel: "เงินกองกลาง",
+} as const;
+
+export const memberPromptpayActionsMessages = {
+  message: "คัดลอก{{label}}แล้ว",
+  message2: "คัดลอกไม่สำเร็จ กรุณาคัดลอกข้อมูลด้วยตนเอง",
+  alt: "QR PromptPay สำหรับยอดค้าง",
+  unable: "ไม่สามารถสร้าง QR ได้ในขณะนี้ กรุณาโอนเงินตามเลข PromptPay ด้านล่างแล้วแนบสลิป",
+  text: "ยังไม่ได้ตั้งค่า PromptPay กรุณาติดต่อแอดมิน",
+  ariaLabel: "ข้อมูลการโอน",
+  copy: "โอน",
+  copy2: "ผู้รับเงิน: ",
+  copy3: "ตรวจสอบชื่อผู้รับเงินให้ตรงกับที่แสดงในแอปธนาคารก่อนยืนยันโอน",
+  promptPayLabel: "PromptPay: ",
+  onClick: "เลข PromptPay",
+  copy4: "คัดลอกเลข",
+  promptPay: "PromptPay",
+  amount: "จำนวนเงิน",
+  copy5: "คัดลอกยอด",
+  copy6: "จำนวนเงินโอน",
+  save: "บันทึก QR",
+  copy7: "โอนแล้ว ไปแนบสลิป",
+  copy8: "แสดง",
+  text2: " QR และวิธีโอน",
+} as const;

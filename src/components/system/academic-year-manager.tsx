@@ -1,5 +1,9 @@
 "use client";
 
+import { systemAcademicYearManagerMessages as messages } from "@/i18n/messages/th/admin/system";
+import { formatMessage } from "@/i18n/format-message";
+
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -34,17 +38,17 @@ export function AcademicYearManager({ currentYear }: { currentYear: number }) {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, year: Number(year) }),
       });
       const data = await response.json() as { error?: string; preview?: Preview[]; currentAcademicYear?: number };
-      if (!response.ok) throw new Error(data.error ?? "บันทึกปีการศึกษาไม่สำเร็จ");
+      if (!response.ok) throw new Error(data.error ?? messages.saveError);
       if (action === "preview") {
         setPreview(data.preview ?? []);
         setTypedYear("");
       } else {
-        toast.success(`ตั้งปีการศึกษาเป็น พ.ศ. ${data.currentAcademicYear} แล้ว`);
+        toast.success(formatMessage(messages.successToast, { currentAcademicYear: `${data.currentAcademicYear}` }));
         setConfirmOpen(false);
         router.refresh();
       }
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "ดำเนินการไม่สำเร็จ";
+      const message = cause instanceof Error ? cause.message : messages.message;
       setError(message);
       if (action === "set") toast.error(message);
     } finally {
@@ -60,32 +64,32 @@ export function AcademicYearManager({ currentYear }: { currentYear: number }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <StepRail steps={[{ id: "year", label: "เลือกปี" }, { id: "preview", label: "ตรวจสอบป้ายรุ่น" }, { id: "confirm", label: "ยืนยัน" }]} current={currentStep} completed={preview !== null ? ["year"] : []} />
-      {error && <Alert variant="destructive"><TriangleAlertIcon aria-hidden /><div><AlertTitle>การเปลี่ยนปีการศึกษาไม่สำเร็จ</AlertTitle><AlertDescription>{error}</AlertDescription></div></Alert>}
+      <StepRail steps={[{ id: "year", label: messages.selectLabel }, { id: "preview", label: messages.label }, { id: "confirm", label: messages.confirm }]} current={currentStep} completed={preview !== null ? ["year"] : []} />
+      {error && <Alert variant="destructive"><TriangleAlertIcon aria-hidden /><div><AlertTitle>{messages.copy}</AlertTitle><AlertDescription>{error}</AlertDescription></div></Alert>}
 
       <section className="overflow-hidden rounded-md border border-border bg-card" aria-labelledby="current-academic-year-title">
         <div className="grid items-center gap-6 p-5 @2xl/page:grid-cols-[minmax(0,1fr)_auto] @2xl/page:p-7">
-          <div><p id="current-academic-year-title" className="text-caption font-medium text-subtle-foreground">ปีการศึกษาปัจจุบัน</p><p className="mt-1 font-heading text-display text-foreground">พ.ศ. {currentYear}</p><p className="mt-1 text-body-sm text-subtle-foreground">ระบบใช้ปี พ.ศ. นี้คำนวณชั้นปีของทุกรุ่น</p></div>
+          <div><p id="current-academic-year-title" className="text-caption font-medium text-subtle-foreground">{messages.copy2}</p><p className="mt-1 font-heading text-display text-foreground">{messages.copy3}{currentYear}</p><p className="mt-1 text-body-sm text-subtle-foreground">{messages.copy4}</p></div>
           <div className="grid gap-3 @2xl/page:grid-cols-[12rem_auto] @2xl/page:items-end">
-            <div className="flex flex-col gap-2"><Label htmlFor="next-academic-year">ปีการศึกษาใหม่</Label><Input id="next-academic-year" className="font-money tabular-nums" value={year} onChange={(event) => { setYear(event.target.value.replace(/\D/g, "").slice(0, 4)); setPreview(null); }} inputMode="numeric" maxLength={4} aria-invalid={!validYear} /></div>
-            <Button className="min-h-11" disabled={!validYear || !changing || busy} onClick={() => request("preview")}><EyeIcon aria-hidden />แสดงตัวอย่าง</Button>
+            <div className="flex flex-col gap-2"><Label htmlFor="next-academic-year">{messages.copy5}</Label><Input id="next-academic-year" className="font-money tabular-nums" value={year} onChange={(event) => { setYear(event.target.value.replace(/\D/g, "").slice(0, 4)); setPreview(null); }} inputMode="numeric" maxLength={4} aria-invalid={!validYear} /></div>
+            <Button className="min-h-11" disabled={!validYear || !changing || busy} onClick={() => request("preview")}><EyeIcon aria-hidden />{messages.copy6}</Button>
             <div aria-live="polite" aria-atomic="true" className="min-h-16 @2xl/page:col-span-2">
-              {directionWarning === "past" && <Alert className="border-warning/30 bg-warning/[0.06] text-warning-foreground"><TriangleAlertIcon aria-hidden /><AlertDescription className="text-warning-foreground">กำลังแก้ปีย้อนหลัง — ป้ายรุ่นจะลดชั้นปี</AlertDescription></Alert>}
-              {directionWarning === "ahead" && <Alert className="border-primary/20 bg-primary/[0.04]"><CalendarRangeIcon aria-hidden /><AlertDescription>กำลังข้ามมากกว่า 1 ปี</AlertDescription></Alert>}
+              {directionWarning === "past" && <Alert className="border-warning/30 bg-warning/[0.06] text-warning-foreground"><TriangleAlertIcon aria-hidden /><AlertDescription className="text-warning-foreground">{messages.loading}</AlertDescription></Alert>}
+              {directionWarning === "ahead" && <Alert className="border-primary/20 bg-primary/[0.04]"><CalendarRangeIcon aria-hidden /><AlertDescription>{messages.loading2}</AlertDescription></Alert>}
             </div>
           </div>
         </div>
       </section>
 
-      {preview !== null && <DataPanel title="ตรวจสอบการเปลี่ยนแปลง" footer={<div className="flex justify-end"><Button className="w-full sm:w-auto" disabled={!changing || busy} onClick={() => { setTypedYear(""); setConfirmOpen(true); }}>ยืนยันปีการศึกษาใหม่</Button></div>}>
-        {preview.length === 0 ? <div className="px-4 pb-5 sm:px-6"><EmptyState icon={CalendarRangeIcon} title="ไม่มีรุ่นที่เปิดใช้งาน" /></div> : <Table><TableHeader><TableRow><TableHead>รุ่น</TableHead><TableHead>ก่อน</TableHead><TableHead aria-label="การเปลี่ยนแปลง" /><TableHead>หลัง</TableHead></TableRow></TableHeader><TableBody>{preview.map((row) => <TableRow key={row.groupId}><TableCell><div className="flex items-center gap-3"><CohortMonogram code={row.cohortCode} size="sm" /><span className="font-medium">รุ่น {row.cohortCode}</span></div></TableCell><TableCell className="text-subtle-foreground">{row.labelBefore}</TableCell><TableCell><ArrowRightIcon className="size-4 shrink-0 text-subtle-foreground" aria-hidden /></TableCell><TableCell className="font-medium text-foreground">{row.labelAfter}</TableCell></TableRow>)}</TableBody></Table>}
+      {preview !== null && <DataPanel title={messages.title} footer={<div className="flex justify-end"><Button className="w-full sm:w-auto" disabled={!changing || busy} onClick={() => { setTypedYear(""); setConfirmOpen(true); }}>{messages.footer}</Button></div>}>
+        {preview.length === 0 ? <div className="px-4 pb-5 sm:px-6"><EmptyState icon={CalendarRangeIcon} title={messages.emptyTitle} /></div> : <Table><TableHeader><TableRow><TableHead>{messages.cohort}</TableHead><TableHead>{messages.copy7}</TableHead><TableHead aria-label={messages.ariaLabel} /><TableHead>{messages.copy8}</TableHead></TableRow></TableHeader><TableBody>{preview.map((row) => <TableRow key={row.groupId}><TableCell><div className="flex items-center gap-3"><CohortMonogram code={row.cohortCode} size="sm" /><span className="font-medium">{messages.cohort2}{row.cohortCode}</span></div></TableCell><TableCell className="text-subtle-foreground">{row.labelBefore}</TableCell><TableCell><ArrowRightIcon className="size-4 shrink-0 text-subtle-foreground" aria-hidden /></TableCell><TableCell className="font-medium text-foreground">{row.labelAfter}</TableCell></TableRow>)}</TableBody></Table>}
       </DataPanel>}
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>ยืนยันเปลี่ยนปีการศึกษาเป็น พ.ศ. {year}?</AlertDialogTitle><AlertDialogDescription>กรอกปีใหม่อีกครั้งเพื่อยืนยัน รุ่นที่เก็บถาวรจะไม่อยู่ในตัวอย่างนี้</AlertDialogDescription></AlertDialogHeader>
-          <div className="flex flex-col gap-2"><Label htmlFor="confirm-academic-year">พิมพ์ปีการศึกษาใหม่</Label><Input id="confirm-academic-year" className="text-center font-money text-h3 tabular-nums" value={typedYear} onChange={(event) => setTypedYear(event.target.value.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" maxLength={4} /></div>
-          <AlertDialogFooter><AlertDialogCancel>กลับไปตรวจสอบ</AlertDialogCancel><AlertDialogAction disabled={busy || typedYear !== year || !validYear} onClick={() => request("set")}>บันทึกปีการศึกษา</AlertDialogAction></AlertDialogFooter>
+          <AlertDialogHeader><AlertDialogTitle>{messages.confirm2}{year}?</AlertDialogTitle><AlertDialogDescription>{messages.copy9}</AlertDialogDescription></AlertDialogHeader>
+          <div className="flex flex-col gap-2"><Label htmlFor="confirm-academic-year">{messages.copy10}</Label><Input id="confirm-academic-year" className="text-center font-money text-h3 tabular-nums" value={typedYear} onChange={(event) => setTypedYear(event.target.value.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" maxLength={4} /></div>
+          <AlertDialogFooter><AlertDialogCancel>{messages.copy11}</AlertDialogCancel><AlertDialogAction disabled={busy || typedYear !== year || !validYear} onClick={() => request("set")}>{messages.save}</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </div>

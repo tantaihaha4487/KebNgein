@@ -1,3 +1,7 @@
+import { emailTemplateMessages as messages } from "@/i18n/messages/th/email/email";
+import { productMessages } from "@/i18n/messages/th/common/product";
+import { formatMessage } from "@/i18n/format-message";
+
 /** Requirement §19.4: the global email template's known placeholders. */
 export const REQUIRED_PLACEHOLDERS = [
   "memberName",
@@ -69,25 +73,25 @@ export function validateEmailTemplate(
 }
 
 export function formatEmailTemplateError(error: EmailTemplateValidationError): string {
-  return `ไม่รู้จักตัวแปร {${error.placeholder}}`;
+  return formatMessage(messages.unknownPlaceholder, { token: `{${error.placeholder}}` });
 }
 
 /** Sample data used to render the admin settings preview — not real payment data. */
 export const SAMPLE_PLACEHOLDER_VALUES: Record<TemplatePlaceholder, string> = {
-  memberName: "สมชาย ใจดี",
+  memberName: messages.memberName,
   amount: "450.00",
   originalAmount: "500.00",
   creditApplied: "50.00",
   carriedDebt: "0.00",
   balanceApplied: "50.00",
   netAmountDue: "450.00",
-  collectionTitle: "ค่ากิจกรรมภาควิชา",
-  reason: "ค่าจัดกิจกรรมรับน้อง",
+  collectionTitle: messages.collectionTitle,
+  reason: messages.reason,
   dueDate: "31/12/2569",
   paymentUrl: "https://example.com/payments/sample",
   promptPayId: "081-xxx-x789",
-  appName: "KebNgein",
-  cycleName: "รอบเดือนธันวาคม",
+  appName: productMessages.shortName,
+  cycleName: messages.cycleName,
   studentId: "65000000001",
 };
 

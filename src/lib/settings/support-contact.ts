@@ -1,3 +1,6 @@
+import { settingsSupportContactMessages as messages } from "@/i18n/messages/th/common/settings";
+import { formatMessage } from "@/i18n/format-message";
+
 /**
  * The system-wide admin contact shown when someone cannot get in (closed cohort,
  * disabled account). Pure, so both the settings API and the pages can use it.
@@ -16,13 +19,13 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function validateSupportContact(value: string): string | null {
   const text = value.trim();
   if (text.length > SUPPORT_CONTACT_MAX_LENGTH) {
-    return `ช่องทางติดต่อต้องไม่เกิน ${SUPPORT_CONTACT_MAX_LENGTH} ตัวอักษร`;
+    return formatMessage(messages.supportContact, { SUPPORT_CONTACT_MAX_LENGTH: `${SUPPORT_CONTACT_MAX_LENGTH}` });
   }
   // Plain text like "LINE: @group" is fine (it renders as text); a script/data URL is a mistake.
   if (/^(javascript|data|vbscript|file):/i.test(text)) {
-    return "ลิงก์ต้องขึ้นต้นด้วย https:// หรือ mailto:";
+    return messages.supportContact2;
   }
-  if (/^https?:/i.test(text) && !URL.canParse(text)) return "ลิงก์ไม่ถูกต้อง";
+  if (/^https?:/i.test(text) && !URL.canParse(text)) return messages.supportContact3;
   return null;
 }
 

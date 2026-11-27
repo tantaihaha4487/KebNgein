@@ -1,5 +1,8 @@
 "use client";
 
+import { errorMessages as messages } from "@/i18n/messages/th/common/app";
+
+
 import { useEffect } from "react";
 import { AlertCircleIcon, RotateCcwIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -34,20 +37,14 @@ export default function GlobalError({
           >
             <AlertCircleIcon className="size-6" />
           </span>
-          <CardTitle as="h1">เกิดข้อผิดพลาด</CardTitle>
-          <CardDescription>
-            ระบบทำงานผิดพลาดชั่วคราว กรุณาลองใหม่อีกครั้ง
-            หากยังไม่ได้กรุณาแจ้งแอดมิน
-          </CardDescription>
+          <CardTitle as="h1">{messages.copy}</CardTitle>
+          <CardDescription>{messages.copy2}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           <Button onClick={reset} size="lg" className="w-full">
-            <RotateCcwIcon aria-hidden />
-            ลองใหม่อีกครั้ง
-          </Button>
+            <RotateCcwIcon aria-hidden />{messages.copy3}</Button>
           {error.digest && (
-            <p className="text-center text-caption text-subtle-foreground">
-              รหัสอ้างอิง: <span className="font-money">{error.digest}</span>
+            <p className="text-center text-caption text-subtle-foreground">{messages.copy4}<span className="font-money">{error.digest}</span>
             </p>
           )}
         </CardContent>

@@ -91,7 +91,7 @@ test.describe("collection edit and cancel", () => {
 
       await page.goto(`/admin/${cohort.cohortCode}/payments/${paymentId}`);
       await expect(page.getByRole("heading", { name: "การตัดสินใจ" })).toHaveCount(0);
-      await expect(page.getByText("ยกเลิกแล้ว รายการนี้อนุมัติ ปฏิเสธ หรือส่งแจ้งเตือนซ้ำไม่ได้", { exact: true })).toBeVisible();
+      await expect(page.getByText("รายการนี้ยกเลิกแล้ว จึงอนุมัติ ปฏิเสธ หรือส่งแจ้งเตือนซ้ำไม่ได้", { exact: true })).toBeVisible();
 
       memberContext = await browser.newContext();
       await loginAs(memberContext, { email: memberEmail, name: memberName, status: "active" });

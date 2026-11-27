@@ -1,3 +1,6 @@
+import { batchesCreateBatchMessages as messages } from "@/i18n/messages/th/common/batches";
+import { formatMessage } from "@/i18n/format-message";
+
 import { createHash } from "node:crypto";
 import { Types } from "mongoose";
 import { dbConnect } from "@/lib/db/connect";
@@ -38,13 +41,13 @@ export type BatchPreview = {
 function normalizeFields(input: BatchInput) {
   const title = input.title.trim();
   const reason = input.reason.trim();
-  if (!title) throw new CohortServiceError("กรุณาระบุชื่อรายการ");
-  if (!reason) throw new CohortServiceError("กรุณาระบุเหตุผล");
+  if (!title) throw new CohortServiceError(messages.pleaseError);
+  if (!reason) throw new CohortServiceError(messages.pleaseError2);
   if (!Number.isSafeInteger(input.amountPerMemberSatang) || input.amountPerMemberSatang < 1) {
-    throw new CohortServiceError("จำนวนเงินต้องเป็นจำนวนสตางค์เต็มและมากกว่า 0");
+    throw new CohortServiceError(messages.error);
   }
   if (!(input.dueDate instanceof Date) || Number.isNaN(input.dueDate.getTime())) {
-    throw new CohortServiceError("กำหนดชำระเงินไม่ถูกต้อง");
+    throw new CohortServiceError(messages.error2);
   }
   return { title, reason, amountPerMemberSatang: input.amountPerMemberSatang, dueDate: input.dueDate };
 }
@@ -53,19 +56,19 @@ async function resolveCohorts(groupIds?: string[]) {
   await dbConnect();
   if (groupIds === undefined) {
     const active = await CohortGroupModel.find({ status: "active" }).sort({ cohortCode: 1 }).lean();
-    if (active.length === 0) throw new CohortServiceError("ไม่มีรุ่นที่เปิดใช้งานสำหรับสร้างรายการนี้", 409);
+    if (active.length === 0) throw new CohortServiceError(messages.emptyError, 409);
     return active;
   }
-  if (groupIds.length === 0) throw new CohortServiceError("เลือกรุ่นอย่างน้อย 1 รุ่น");
-  if (new Set(groupIds).size !== groupIds.length) throw new CohortServiceError("เลือกรุ่นซ้ำกันไม่ได้");
-  if (groupIds.some((id) => !Types.ObjectId.isValid(id))) throw new CohortServiceError("มีรหัสรุ่นไม่ถูกต้อง");
+  if (groupIds.length === 0) throw new CohortServiceError(messages.selectError);
+  if (new Set(groupIds).size !== groupIds.length) throw new CohortServiceError(messages.selectError2);
+  if (groupIds.some((id) => !Types.ObjectId.isValid(id))) throw new CohortServiceError(messages.error3);
 
   const cohorts = await CohortGroupModel.find({ _id: { $in: groupIds.map((id) => new Types.ObjectId(id)) } })
     .sort({ cohortCode: 1 })
     .lean();
-  if (cohorts.length !== groupIds.length) throw new CohortServiceError("ไม่พบรุ่นที่เลือก", 404);
+  if (cohorts.length !== groupIds.length) throw new CohortServiceError(messages.notFoundError, 404);
   if (cohorts.some((cohort) => cohort.status !== "active")) {
-    throw new CohortServiceError("เลือกรุ่นที่ปิดการใช้งานแล้วไม่ได้", 409);
+    throw new CohortServiceError(messages.selectError3, 409);
   }
   return cohorts;
 }
@@ -83,10 +86,10 @@ async function makePreview(input: BatchInput, groupIds?: string[]): Promise<Batc
     };
   }));
   if (rows.some((row) => !Number.isSafeInteger(row.expectedTotalSatang))) {
-    throw new CohortServiceError("ยอดรวมของรุ่นใดรุ่นหนึ่งเกินขอบเขตที่ระบบรองรับ");
+    throw new CohortServiceError(messages.error4);
   }
   const grandTotalSatang = rows.reduce((sum, row) => sum + row.expectedTotalSatang, 0);
-  if (!Number.isSafeInteger(grandTotalSatang)) throw new CohortServiceError("ยอดรวมเกินขอบเขตที่ระบบรองรับ");
+  if (!Number.isSafeInteger(grandTotalSatang)) throw new CohortServiceError(messages.error5);
   return { cohorts: rows, grandTotalSatang };
 }
 
@@ -119,7 +122,7 @@ export type CreateBatchResult = {
 
 export class BatchCreationError extends CohortServiceError {
   constructor(public readonly batchId: string, public readonly operationError: unknown) {
-    super(`สร้างรายการชุดได้บางส่วน รหัส ${batchId} กรุณาตรวจสอบก่อนดำเนินการซ้ำ`, 409);
+    super(formatMessage(messages.create, { batchId: `${batchId}` }), 409);
     this.name = "BatchCreationError";
   }
 }
@@ -131,22 +134,22 @@ export async function createBatch(input: BatchInput, actor: ServiceActor): Promi
   let groupIds: string[];
 
   if (input.batchId !== undefined) {
-    if (!Types.ObjectId.isValid(input.batchId)) throw new CohortServiceError("ไม่พบรายการชุดนี้", 404);
+    if (!Types.ObjectId.isValid(input.batchId)) throw new CohortServiceError(messages.notFoundError2, 404);
     batch = await CollectionBatchModel.findById(input.batchId).lean();
-    if (!batch) throw new CohortServiceError("ไม่พบรายการชุดนี้", 404);
+    if (!batch) throw new CohortServiceError(messages.notFoundError2, 404);
     if (
       batch.title !== fields.title || batch.reason !== fields.reason ||
       batch.amountPerMemberSatang !== fields.amountPerMemberSatang ||
       batch.dueDate.getTime() !== fields.dueDate.getTime() ||
       (input.groupIds !== undefined && !idsMatch(batch.groupIds as Types.ObjectId[], input.groupIds))
     ) {
-      throw new CohortServiceError("ข้อมูลไม่ตรงกับรายการชุดที่ต้องการทำต่อ", 409);
+      throw new CohortServiceError(messages.error6, 409);
     }
     groupIds = (batch.groupIds as Types.ObjectId[]).map(String);
   } else {
     const preview = await makePreview(input, input.groupIds);
     if (preview.cohorts.some((cohort) => cohort.memberCount === 0)) {
-      throw new CohortServiceError("ทุกรุ่นที่เลือกต้องมีสมาชิกที่เข้าเงื่อนไขอย่างน้อย 1 คน", 409);
+      throw new CohortServiceError(messages.error7, 409);
     }
     groupIds = preview.cohorts.map((cohort) => cohort.groupId);
     batch = await CollectionBatchModel.create({
@@ -202,7 +205,7 @@ export async function createBatch(input: BatchInput, actor: ServiceActor): Promi
           }
         }
         if (!collection) {
-          throw new CohortServiceError("สร้างรายการเก็บเงินแล้วแต่เชื่อมกับรายการชุดไม่สำเร็จ กรุณาตรวจสอบก่อนลองซ้ำ", 409);
+          throw new CohortServiceError(messages.createError, 409);
         }
         createdCollectionIds.push(String(collection._id));
       } else {

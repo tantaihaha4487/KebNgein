@@ -1,3 +1,5 @@
+import { apiAdminCohortCollectionsUrgentPreviewRouteMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+
 import { readJsonBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import { AuthorizationError } from "@/lib/auth/session";
@@ -23,7 +25,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
     groupId = context.groupId;
     if (context.cohort.status === "archived") {
       return NextResponse.json(
-        { error: "รุ่นนี้ปิดการใช้งานแล้ว ไม่สามารถสร้างรายการเรียกเงินใหม่ได้" },
+        { error: messages.error },
         { status: 409 }
       );
     }
@@ -48,21 +50,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
 
   const amountLabel = satangToBaht(parsed.value.amountSatang).toFixed(2);
   const emailPreview = renderEmailTemplate(cohortSettings.emailTemplateSubject, cohortSettings.emailTemplateBody, {
-    memberName: "(ชื่อสมาชิกแต่ละคน)",
+    memberName: messages.memberName,
     amount: amountLabel,
     originalAmount: amountLabel,
-    creditApplied: "(เครดิตคงเหลือของแต่ละคน)",
-    carriedDebt: "(ยอดค้างชำระของแต่ละคน)",
-    balanceApplied: "(ตามยอดคงเหลือของแต่ละคน)",
-    netAmountDue: "(ตามยอดคงเหลือของแต่ละคน)",
+    creditApplied: messages.creditApplied,
+    carriedDebt: messages.carriedDebt,
+    balanceApplied: messages.balanceApplied,
+    netAmountDue: messages.balanceApplied,
     collectionTitle: parsed.value.title,
     reason: parsed.value.reason,
     dueDate: formatDateTime(parsed.value.dueDate),
-    paymentUrl: "(ลิงก์เฉพาะของแต่ละคน)",
-    promptPayId: cohortSettings.promptPayId ? maskPromptPayId(cohortSettings.promptPayId) : "(ยังไม่ได้ตั้งค่า)",
+    paymentUrl: messages.paymentUrl,
+    promptPayId: cohortSettings.promptPayId ? maskPromptPayId(cohortSettings.promptPayId) : messages.promptPayId,
     appName: systemSettings.appDisplayName,
     cycleName: "",
-    studentId: "(รหัสนักศึกษา)",
+    studentId: messages.studentId,
   });
 
   return NextResponse.json({

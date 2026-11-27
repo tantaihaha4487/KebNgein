@@ -1,3 +1,5 @@
+import { onboardingOnboardingCohortClosedPageMessages as messages } from "@/i18n/messages/th/auth/app";
+
 import { redirect } from "next/navigation";
 import { ACTIVE_HOME_REDIRECT } from "@/lib/auth/home-path";
 import { auth } from "@/auth";
@@ -18,7 +20,7 @@ export default async function CohortClosedPage() {
   const contact = parseSupportContact((await getSettings()).supportContact);
 
   return (
-    <OnboardingPanel accountLabel={session?.user?.email ?? session?.user?.name ?? "บัญชี Google"}>
+    <OnboardingPanel accountLabel={session?.user?.email ?? session?.user?.name ?? messages.accountLabel}>
       <div className="flex flex-col items-center gap-3 text-center">
         <span
           aria-hidden
@@ -27,10 +29,8 @@ export default async function CohortClosedPage() {
           <BanIcon className="size-6" />
         </span>
         <div className="flex flex-col gap-1.5">
-          <h1 className="font-heading text-h3 text-foreground">รุ่นนี้ปิดการใช้งานแล้ว</h1>
-          <p className="text-body-sm text-subtle-foreground">
-            หากข้อมูลคลาดเคลื่อน ติดต่อแอดมินรุ่น
-          </p>
+          <h1 className="font-heading text-h3 text-foreground">{messages.copy}</h1>
+          <p className="text-body-sm text-subtle-foreground">{messages.copy2}</p>
         </div>
         <SupportContactAction contact={contact} />
       </div>

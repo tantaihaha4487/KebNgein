@@ -1,3 +1,5 @@
+import { apiOnboardingStudentIdRouteMessages as messages } from "@/i18n/messages/th/auth/api-onboarding";
+
 import { readFormBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import { unstable_update } from "@/auth";
@@ -49,7 +51,7 @@ export async function POST(request: Request) {
   await dbConnect();
   const dbUser = await UserModel.findById(sessionUser.id);
   if (!dbUser) {
-    return NextResponse.json({ error: "User not found" }, { status: 404 });
+    return NextResponse.json({ error: messages.error }, { status: 404 });
   }
 
   // Only onboarding/rejected users may (re)submit — active/pending users

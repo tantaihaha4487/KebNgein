@@ -1,3 +1,5 @@
+import { apiAdminCohortBillingCyclesRunDueRouteMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+
 import { NextResponse } from "next/server";
 import { AuthorizationError } from "@/lib/auth/session";
 import { requireCohortAdminForRoute } from "@/lib/auth/cohort-route";
@@ -24,7 +26,7 @@ export function createRunDueCyclesPost(guard: CohortGuard = requireCohortAdminFo
       groupId = context.groupId;
       if (context.cohort.status === "archived") {
         return NextResponse.json(
-          { error: "รุ่นนี้ปิดการใช้งานแล้ว ไม่สามารถรันรอบเก็บเงินได้" },
+          { error: messages.error },
           { status: 409 }
         );
       }

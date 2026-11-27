@@ -1,3 +1,5 @@
+import { adminAdminSystemBatchesPageMessages as messages } from "@/i18n/messages/th/admin/app";
+
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { BatchList, type BatchListRow } from "@/components/batches/batch-list";
@@ -38,13 +40,13 @@ export default async function BatchesPage() {
       amountPerMemberSatang: batch.amountPerMemberSatang,
       dueDate: batch.dueDate,
       createdAt: batch.createdAt,
-      createdBy: creator?.name || creator?.email || "ไม่พบข้อมูลผู้สร้าง",
+      createdBy: creator?.name || creator?.email || messages.createdBy,
       cohorts: batch.groupIds.map((groupId) => {
         const id = String(groupId);
         const cohort = cohortById.get(id);
         return {
           groupId: id,
-          cohortCode: cohort?.cohortCode ?? "ไม่ทราบรุ่น",
+          cohortCode: cohort?.cohortCode ?? messages.cohortCode,
           nickname: cohort?.nickname ?? null,
           status: cohort?.status ?? "archived",
           collectionId: collectionByBatchAndGroup.get(`${batch._id}:${id}`) ?? null,
@@ -57,8 +59,8 @@ export default async function BatchesPage() {
     <AdminPage>
       <AdminPageHeader
         scope={{ kind: "system" }}
-        title="รายการเก็บเงินข้ามรุ่น"
-        actions={<Button nativeButton={false} render={<Link href="/admin/system/batches/new" />}>สร้างรายการข้ามรุ่น</Button>}
+        title={messages.title}
+        actions={<Button nativeButton={false} render={<Link href="/admin/system/batches/new" />}>{messages.actions}</Button>}
       />
       <BatchList batches={batches} currentAcademicYear={settings.currentAcademicYear} />
     </AdminPage>

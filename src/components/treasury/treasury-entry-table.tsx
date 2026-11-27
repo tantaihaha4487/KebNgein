@@ -1,3 +1,5 @@
+import { treasuryTreasuryEntryTableMessages as messages } from "@/i18n/messages/th/admin/treasury";
+
 import { CalendarDaysIcon, FileImageIcon, ReceiptTextIcon, XCircleIcon } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MoneyAmount } from "@/components/ui/money-amount";
@@ -37,7 +39,7 @@ function EntryAmount({ entry }: { entry: TreasuryEntryRow }) {
 
 function ReceiptLink({ entry }: { entry: TreasuryEntryRow }) {
   if (!entry.receiptFileId) {
-    return <span className="text-subtle-foreground" aria-label="ไม่มีใบเสร็จ">—</span>;
+    return <span className="text-subtle-foreground" aria-label={messages.emptyAriaLabel}>—</span>;
   }
 
   return (
@@ -47,9 +49,7 @@ function ReceiptLink({ entry }: { entry: TreasuryEntryRow }) {
       rel="noreferrer"
       className="inline-flex min-h-11 items-center gap-1.5 text-body-sm font-medium text-accent underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
     >
-      <FileImageIcon className="size-4" aria-hidden />
-      ดูใบเสร็จ
-    </a>
+      <FileImageIcon className="size-4" aria-hidden />{messages.view}</a>
   );
 }
 
@@ -62,7 +62,7 @@ function EntryTitle({ entry }: { entry: TreasuryEntryRow }) {
       </span>
       {entry.note && <span className="text-caption text-subtle-foreground">{entry.note}</span>}
       {voided && entry.voidReason && (
-        <span className="text-caption text-destructive">เหตุผล: {entry.voidReason}</span>
+        <span className="text-caption text-destructive">{messages.copy}{entry.voidReason}</span>
       )}
     </div>
   );
@@ -81,8 +81,8 @@ export function TreasuryEntryTable({
     return (
       <EmptyState
         icon={ReceiptTextIcon}
-        title="ยังไม่มีรายการกองกลาง"
-        description="รายรับและรายจ่ายของรุ่นจะแสดงที่นี่"
+        title={messages.title}
+        description={messages.description}
       />
     );
   }
@@ -96,7 +96,7 @@ export function TreasuryEntryTable({
 
   return (
     <div className="min-w-0">
-      <div className="flex flex-col sm:hidden" aria-label="รายการกองกลาง">
+      <div className="flex flex-col sm:hidden" aria-label={messages.ariaLabel}>
         {entries.map((entry) => {
           const voided = entry.status === "voided";
           return (
@@ -123,13 +123,13 @@ export function TreasuryEntryTable({
                   </span>
                   <div className="min-w-0">
                     <EntryTitle entry={entry} />
-                    <p className="mt-1 text-caption text-subtle-foreground">วันที่รายการ {formatDate(entry.occurredOn)}</p>
+                    <p className="mt-1 text-caption text-subtle-foreground">{messages.copy2}{formatDate(entry.occurredOn)}</p>
                   </div>
                 </div>
                 <TreasuryEntryBadge entryType={entry.entryType} status={entry.status} />
               </div>
               <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
-                <span className="text-caption text-subtle-foreground">จำนวนเงิน</span>
+                <span className="text-caption text-subtle-foreground">{messages.amount}</span>
                 <EntryAmount entry={entry} />
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
@@ -137,9 +137,7 @@ export function TreasuryEntryTable({
                 {canManage && cohortCode && (
                   voided ? (
                     <span className="inline-flex min-h-11 items-center gap-1.5 text-body-sm text-subtle-foreground">
-                      <XCircleIcon className="size-4" aria-hidden />
-                      ยกเลิกแล้ว
-                    </span>
+                      <XCircleIcon className="size-4" aria-hidden />{messages.cancel}</span>
                   ) : (
                     <VoidTreasuryEntryDialog entryId={entry.id} title={entry.title} cohortCode={cohortCode} />
                   )
@@ -149,10 +147,10 @@ export function TreasuryEntryTable({
           );
         })}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-md bg-secondary px-4 py-3 text-body-sm">
-          <span className="font-medium">รายการที่มีผล (ไม่รวมยอดยกมา)</span>
+          <span className="font-medium">{messages.copy3}</span>
           <span className="grid grid-cols-[auto_auto] items-baseline justify-end gap-x-2 gap-y-1 text-caption">
-            <span>รายรับที่บันทึก</span><MoneyAmount satang={activeIncome} showPlus className="text-body-sm font-medium" />
-            <span>รายจ่าย</span><MoneyAmount satang={-activeExpense} className="text-body-sm font-medium" />
+            <span>{messages.copy4}</span><MoneyAmount satang={activeIncome} showPlus className="text-body-sm font-medium" />
+            <span>{messages.copy5}</span><MoneyAmount satang={-activeExpense} className="text-body-sm font-medium" />
           </span>
         </div>
       </div>
@@ -161,12 +159,12 @@ export function TreasuryEntryTable({
         <Table>
           <TableHeader>
             <TableRow className="bg-secondary/50 hover:bg-secondary/50">
-              <TableHead>วันที่</TableHead>
-              <TableHead>รายการ</TableHead>
-              <TableHead>ประเภท</TableHead>
-              <TableHead className="text-right">จำนวนเงิน</TableHead>
-              <TableHead>ใบเสร็จ</TableHead>
-              {canManage && <TableHead className="text-right">จัดการ</TableHead>}
+              <TableHead>{messages.date}</TableHead>
+              <TableHead>{messages.entry}</TableHead>
+              <TableHead>{messages.copy6}</TableHead>
+              <TableHead className="text-right">{messages.amount}</TableHead>
+              <TableHead>{messages.copy7}</TableHead>
+              {canManage && <TableHead className="text-right">{messages.copy8}</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -196,9 +194,7 @@ export function TreasuryEntryTable({
                     <TableCell className="text-right">
                       {voided ? (
                         <span className="inline-flex items-center gap-1.5 text-body-sm text-subtle-foreground">
-                          <XCircleIcon className="size-4" aria-hidden />
-                          ยกเลิกแล้ว
-                        </span>
+                          <XCircleIcon className="size-4" aria-hidden />{messages.cancel}</span>
                       ) : (
                         <VoidTreasuryEntryDialog entryId={entry.id} title={entry.title} cohortCode={cohortCode} />
                       )}
@@ -210,11 +206,11 @@ export function TreasuryEntryTable({
           </TableBody>
           <TableFooter>
             <TableRow>
-              <TableCell colSpan={3}>รายการที่มีผล (ไม่รวมยอดยกมา)</TableCell>
+              <TableCell colSpan={3}>{messages.copy3}</TableCell>
               <TableCell className="text-right text-body-sm">
                 <span className="grid w-full grid-cols-[auto_auto] items-baseline justify-end gap-x-2 gap-y-1 text-caption">
-                  <span>รายรับที่บันทึก</span><MoneyAmount satang={activeIncome} showPlus className="text-body-sm font-medium" />
-                  <span>รายจ่าย</span><MoneyAmount satang={-activeExpense} className="text-body-sm font-medium" />
+                  <span>{messages.copy4}</span><MoneyAmount satang={activeIncome} showPlus className="text-body-sm font-medium" />
+                  <span>{messages.copy5}</span><MoneyAmount satang={-activeExpense} className="text-body-sm font-medium" />
                 </span>
               </TableCell>
               <TableCell colSpan={canManage ? 2 : 1} />

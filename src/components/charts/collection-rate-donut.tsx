@@ -1,5 +1,9 @@
 "use client";
 
+import { chartsCollectionRateDonutMessages as messages } from "@/i18n/messages/th/admin/charts";
+import { formatMessage } from "@/i18n/format-message";
+
+
 import { Pie, PieChart } from "recharts";
 import { CircleCheckBigIcon } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,8 +13,8 @@ import { ChartDataTable, ChartFigure } from "./chart-a11y";
 import { useChartAnimation } from "./chart-utils";
 
 const donutConfig = {
-  paid: { label: "ชำระแล้ว", color: "var(--success)" },
-  remaining: { label: "ยอดที่เหลือ", color: "var(--muted-foreground)" },
+  paid: { label: messages.label, color: "var(--success)" },
+  remaining: { label: messages.label2, color: "var(--muted-foreground)" },
 };
 
 export function CollectionRateDonut({
@@ -41,10 +45,10 @@ export function CollectionRateDonut({
   return (
     <Card className="h-full min-w-0">
       <CardHeader>
-        <CardTitle>อัตราการชำระ</CardTitle>
+        <CardTitle>{messages.copy}</CardTitle>
       </CardHeader>
       <CardContent className="@container grid gap-4">
-        <ChartFigure label={`อัตราการชำระ ${percent}%`}>
+        <ChartFigure label={formatMessage(messages.label3, { percent: `${percent}` })}>
           {hasData ? (
             <>
               <div className="grid items-center gap-4 @xl:grid-cols-[minmax(14rem,0.9fr)_minmax(0,1.1fr)]">
@@ -65,7 +69,7 @@ export function CollectionRateDonut({
                   </ChartContainer>
                   <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                     <span className="font-money text-display text-foreground">{percent}%</span>
-                    <span className="text-caption text-subtle-foreground">เก็บได้</span>
+                    <span className="text-caption text-subtle-foreground">{messages.copy2}</span>
                   </div>
                 </div>
               </div>
@@ -73,12 +77,12 @@ export function CollectionRateDonut({
           ) : (
             <EmptyState
               icon={CircleCheckBigIcon}
-              title="ยังไม่มีข้อมูลการชำระ"
+              title={messages.title}
               className="py-8"
             />
           )}
         </ChartFigure>
-        <ChartDataTable caption="อัตราการชำระ" headers={["รายการ", "อัตรา"]} rows={[["อัตราการชำระ", percent + "%"]]} />
+        <ChartDataTable caption={messages.copy} headers={[messages.entry, messages.headers]} rows={[[messages.copy, percent + "%"]]} />
       </CardContent>
     </Card>
   );

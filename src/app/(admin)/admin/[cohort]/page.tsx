@@ -1,3 +1,5 @@
+import { adminAdminCohortPageMessages as messages } from "@/i18n/messages/th/admin/app";
+
 import type { Types } from "mongoose";
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import Link from "next/link";
@@ -78,35 +80,35 @@ export default async function AdminDashboardPage({
   }[] = [
     {
       href: `${cohortPath}/payments?status=pending_review`,
-      label: "สลิปรอตรวจสอบ",
+      label: messages.label,
       count: pendingSlips,
       icon: ClipboardCheckIcon,
       tone: "attention",
     },
     {
       href: `${cohortPath}/notifications?status=failed`,
-      label: "แจ้งเตือนล้มเหลว",
+      label: messages.label2,
       count: failedJobs,
       icon: MailWarningIcon,
       tone: "urgent",
     },
     {
       href: `${cohortPath}/members`,
-      label: "ยอดคงเหลือไม่ตรงกับประวัติ",
+      label: messages.label3,
       count: balanceDrift.length,
       icon: ScaleIcon,
       tone: "urgent",
     },
     {
       href: `${cohortPath}/collections`,
-      label: "รายการเก็บเงินที่เปิดอยู่",
+      label: messages.label4,
       count: activeCollections,
       icon: BanknoteIcon,
       tone: "neutral",
     },
     {
       href: `${cohortPath}/members`,
-      label: "สมาชิกที่ใช้งานอยู่",
+      label: messages.label5,
       count: activeMembers,
       icon: UsersIcon,
       tone: "neutral",
@@ -124,24 +126,19 @@ export default async function AdminDashboardPage({
     <AdminPage>
       <AdminPageHeader
         scope={scope}
-        crumbs={admin.isSuperAdmin ? [{ href: "/admin", label: "ทุกรุ่น" }] : undefined}
-        title="แดชบอร์ด"
+        crumbs={admin.isSuperAdmin ? [{ href: "/admin", label: messages.label6 }] : undefined}
+        title={messages.title}
         actions={(
           <>
             {cohort.status === "active" && (
-              <Link href={`${cohortPath}/collections/new`} className={cn(buttonVariants())}>
-                สร้างรายการเก็บเงิน
-              </Link>
+              <Link href={`${cohortPath}/collections/new`} className={cn(buttonVariants())}>{messages.actions}</Link>
             )}
             {cohort.status === "active" && (
-              <Link href={`${cohortPath}/collections#billing-cycles`} className={cn(buttonVariants({ variant: "outline" }))}>
-                รอบเก็บเงินประจำ
-              </Link>
+              <Link href={`${cohortPath}/collections#billing-cycles`} className={cn(buttonVariants({ variant: "outline" }))}>{messages.actions2}</Link>
             )}
             {admin.isSuperAdmin && (
               <Link href="/admin/system/students" className={cn(buttonVariants({ variant: "outline" }))}>
-                <UploadIcon aria-hidden />จัดการนักศึกษาทั้งหมด
-              </Link>
+                <UploadIcon aria-hidden />{messages.actions3}</Link>
             )}
           </>
         )}
@@ -151,10 +148,9 @@ export default async function AdminDashboardPage({
         <Alert className="border-warning/40 bg-warning/[0.08]">
           <TriangleAlertIcon className="text-warning-foreground" aria-hidden />
           <div className="flex min-w-0 flex-col gap-1">
-            <AlertTitle className="text-warning-foreground">ยังไม่ได้ตั้งค่า PromptPay</AlertTitle>
-            <AlertDescription>
-              สมาชิกจะยังไม่เห็น QR รับเงินในหน้าชำระรายการ —{" "}
-              <Link className="font-medium text-warning-foreground underline-offset-4 hover:underline" href={`${cohortPath}/settings#promptPayId`}>ตั้งค่า PromptPay</Link>
+            <AlertTitle className="text-warning-foreground">{messages.copy}</AlertTitle>
+            <AlertDescription>{messages.copy2}{" "}
+              <Link className="font-medium text-warning-foreground underline-offset-4 hover:underline" href={`${cohortPath}/settings#promptPayId`}>{messages.copy3}</Link>
             </AlertDescription>
           </div>
         </Alert>
@@ -164,18 +160,18 @@ export default async function AdminDashboardPage({
         <section className="grid gap-6 @4xl/page:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] @4xl/page:items-start">
           <StatStrip
             elevated
-            label="ภาพรวมการเงิน"
+            label={messages.label7}
             columns={2}
             items={[
-              { label: "ยอดที่ต้องเก็บ", value: <MoneyAmount satang={dashboardSummary.totalExpectedSatang} className="text-h2" /> },
-              { label: "ยอดที่ได้รับแล้ว", value: <MoneyAmount satang={dashboardSummary.totalPaidSatang} className="text-h2" />, tone: "positive" },
-              { label: "ยอดค้าง", value: <MoneyAmount satang={dashboardSummary.totalOutstandingSatang} className="text-h2" />, tone: "attention" },
-              { label: "รายการเกินกำหนด", value: <span className="inline-flex items-baseline"><span className="font-money text-h2">{dashboardSummary.overdueCount.toLocaleString("th-TH")}</span>{" "}<span className="text-body-sm text-subtle-foreground">รายการ</span></span>, tone: dashboardSummary.overdueCount > 0 ? "urgent" : "neutral" },
+              { label: messages.label8, value: <MoneyAmount satang={dashboardSummary.totalExpectedSatang} className="text-h2" /> },
+              { label: messages.label9, value: <MoneyAmount satang={dashboardSummary.totalPaidSatang} className="text-h2" />, tone: "positive" },
+              { label: messages.label10, value: <MoneyAmount satang={dashboardSummary.totalOutstandingSatang} className="text-h2" />, tone: "attention" },
+              { label: messages.label11, value: <span className="inline-flex items-baseline"><span className="font-money text-h2">{dashboardSummary.overdueCount.toLocaleString("th-TH")}</span>{" "}<span className="text-body-sm text-subtle-foreground">{messages.entry}</span></span>, tone: dashboardSummary.overdueCount > 0 ? "urgent" : "neutral" },
             ]}
           />
           <div className="flex min-w-0 flex-col gap-3">
             <WorkQueue
-              title="งานที่ต้องทำ"
+              title={messages.title2}
               persistItems
               items={tiles.filter((tile) => tile.tone !== "neutral").map((tile) => ({
                 href: tile.href,
@@ -184,7 +180,7 @@ export default async function AdminDashboardPage({
                 count: tile.count,
                 tone: tile.tone,
               }))}
-              emptyTitle="ไม่มีงานค้าง"
+              emptyTitle={messages.emptyTitle}
             />
           </div>
         </section>

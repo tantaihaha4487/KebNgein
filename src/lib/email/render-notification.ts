@@ -1,3 +1,6 @@
+import { emailRenderNotificationMessages as messages } from "@/i18n/messages/th/email/email";
+import { formatMessage } from "@/i18n/format-message";
+
 import { renderEmailTemplate } from "@/lib/email/template";
 import { splitBalanceApplied } from "@/lib/billing/balance-breakdown";
 import { formatBaht } from "@/lib/validation/amount";
@@ -60,19 +63,19 @@ export function renderCollectionNoticeEmail(
 
   const rendered = renderEmailTemplate(template.subject, template.body, values);
   const qrBlock = qrPng
-    ? `<div style="text-align:center;margin:24px 0"><img src="cid:${PROMPTPAY_QR_CID}" alt="คิวอาร์โค้ดสำหรับชำระผ่าน PromptPay" width="240" height="240" style="display:block;width:240px;max-width:100%;height:auto;margin:0 auto" /></div>`
+    ? `<div style="text-align:center;margin:24px 0"><img src="cid:${PROMPTPAY_QR_CID}" alt="${escapeHtml(messages.paymentQrAlt)}" width="240" height="240" style="display:block;width:240px;max-width:100%;height:auto;margin:0 auto" /></div>`
     : "";
-  const htmlBody = `<p style="margin:0">มีรายการเก็บเงินใหม่ให้ตรวจสอบ</p>${amountPanel("ยอดที่ต้องจ่ายครั้งนี้", values.netAmountDue)}${detailRows([
-    ["ยอดเรียกเก็บรอบนี้", `${values.originalAmount} บาท`],
-    ["เครดิตที่ใช้", `${values.creditApplied} บาท`],
-    ["ยอดค้างยกมา", `${values.carriedDebt} บาท`],
-    ["กำหนดชำระ", values.dueDate],
-  ])}<p style="margin:24px 0 8px;font-weight:600">รายละเอียดจากผู้ดูแล</p><div style="font-size:14px;color:#475569">${textToHtml(rendered.body)}</div>${qrBlock}<p style="font-size:14px;margin:24px 0 0">ชำระผ่าน PromptPay: <strong>${escapeHtml(settings.promptPayId)}</strong><br>ตรวจสอบชื่อผู้รับและยอดเงินก่อนยืนยันการโอน แล้วอัปโหลดสลิปในระบบด้วย</p>`;
+  const htmlBody = `<p style="margin:0">${escapeHtml(messages.newCollectionIntro)}</p>${amountPanel(messages.htmlBody, values.netAmountDue)}${detailRows([
+    [messages.htmlBody2, formatMessage(messages.htmlBody3, { originalAmount: `${values.originalAmount}` })],
+    [messages.htmlBody4, formatMessage(messages.htmlBody5, { creditApplied: `${values.creditApplied}` })],
+    [messages.htmlBody6, formatMessage(messages.htmlBody7, { carriedDebt: `${values.carriedDebt}` })],
+    [messages.htmlBody8, values.dueDate],
+  ])}<p style="margin:24px 0 8px;font-weight:600">${escapeHtml(messages.adminDetails)}</p><div style="font-size:14px;color:#475569">${textToHtml(rendered.body)}</div>${qrBlock}<p style="font-size:14px;margin:24px 0 0">${escapeHtml(messages.payViaPromptPay)} <strong>${escapeHtml(settings.promptPayId)}</strong><br>${escapeHtml(messages.transferReminder)}</p>`;
 
   return {
     subject: rendered.subject,
     text: rendered.body,
-    html: emailLayout({ appName: settings.appDisplayName, preheader: `${data.collectionTitle} · ${values.netAmountDue} บาท · ${values.dueDate}`, eyebrow: "รายการเก็บเงินใหม่", title: data.collectionTitle, bodyHtml: htmlBody, actionUrl: data.paymentUrl, actionLabel: "ดูรายการและอัปโหลดสลิป" }),
+    html: emailLayout({ appName: settings.appDisplayName, preheader: formatMessage(messages.preheader, { collectionTitle: `${data.collectionTitle}`, netAmountDue: `${values.netAmountDue}`, dueDate: `${values.dueDate}` }), eyebrow: messages.eyebrow, title: data.collectionTitle, bodyHtml: htmlBody, actionUrl: data.paymentUrl, actionLabel: messages.actionLabel }),
     attachments: qrPng
       ? [{ filename: "promptpay-qr.png", content: qrPng, content_type: "image/png", content_id: PROMPTPAY_QR_CID }]
       : undefined,
@@ -84,18 +87,12 @@ export const renderManualResendEmail = renderCollectionNoticeEmail;
 
 /** Requirement §17.5: fixed (non-customizable) rejection notice to the member. */
 export function renderPaymentRejectedEmail(data: PaymentRejectedTemplateData): RenderedEmail {
-  const text = `สวัสดี ${data.memberName}
-
-สลิปที่คุณส่งสำหรับรายการ "${data.collectionTitle}" ถูกปฏิเสธ
-
-เหตุผล: ${data.rejectionReason}
-
-ตรวจสอบและส่งสลิปใหม่ได้ที่: ${data.paymentUrl}`;
+  const text = formatMessage(messages.text, { memberName: `${data.memberName}`, collectionTitle: `${data.collectionTitle}`, rejectionReason: `${data.rejectionReason}`, paymentUrl: `${data.paymentUrl}` });
 
   return {
-    subject: `เก็บเงิน: สลิปสำหรับ "${data.collectionTitle}" ถูกปฏิเสธ`,
+    subject: formatMessage(messages.subject, { collectionTitle: `${data.collectionTitle}` }),
     text,
-    html: emailLayout({ preheader: `กรุณาตรวจสอบสลิปสำหรับ ${data.collectionTitle}`, eyebrow: "! สลิปต้องแก้ไข", title: "ตรวจสอบอีกนิด แล้วส่งใหม่ได้เลย", bodyHtml: `<p style="margin:0 0 24px">สวัสดี ${escapeHtml(data.memberName)}</p>${detailRows([["รายการ", data.collectionTitle], ["เหตุผลที่ปฏิเสธ", data.rejectionReason]])}<p style="margin:24px 0 0">ตรวจสอบรายละเอียด แล้วส่งสลิปใหม่ได้ที่หน้ารายการ</p>`, actionUrl: data.paymentUrl, actionLabel: "ตรวจสอบและส่งสลิปใหม่" }),
+    html: emailLayout({ preheader: formatMessage(messages.preheader2, { collectionTitle: `${data.collectionTitle}` }), eyebrow: messages.eyebrow2, title: messages.title, bodyHtml: `<p style="margin:0 0 24px">${escapeHtml(formatMessage(messages.greeting, { memberName: data.memberName }))}</p>${detailRows([[messages.entry, data.collectionTitle], [messages.bodyHtml, data.rejectionReason]])}<p style="margin:24px 0 0">${escapeHtml(messages.rejectedSlipNextStep)}</p>`, actionUrl: data.paymentUrl, actionLabel: messages.actionLabel2 }),
   };
 }
 
@@ -107,38 +104,25 @@ export function renderPaymentRejectedEmail(data: PaymentRejectedTemplateData): R
  */
 export function renderCreditAvailableEmail(data: CreditAvailableTemplateData): RenderedEmail {
   const openList = data.openPayments
-    .map((p) => `- ${p.collectionTitle}  ${formatBaht(p.netAmountDueSatang)} บาท`)
+    .map((p) => formatMessage(messages.openList, { collectionTitle: `${p.collectionTitle}`, netAmountDueSatang: `${formatBaht(p.netAmountDueSatang)}` }))
     .join("\n");
 
-  const text = `สวัสดี ${data.memberName}
-
-คุณมีเครดิตคงเหลือ ${formatBaht(data.balanceSatang)} บาท
-
-รายการที่ยังค้างชำระ:
-${openList}
-
-ใช้เครดิตจ่ายรายการค้างได้ที่: ${data.paymentUrl}`;
+  const text = formatMessage(messages.text2, { memberName: `${data.memberName}`, balanceSatang: `${formatBaht(data.balanceSatang)}`, openList: `${openList}`, paymentUrl: `${data.paymentUrl}` });
 
   return {
-    subject: `เก็บเงิน: คุณมีเครดิตคงเหลือ ${formatBaht(data.balanceSatang)} บาท`,
+    subject: formatMessage(messages.subject2, { balanceSatang: `${formatBaht(data.balanceSatang)}` }),
     text,
-    html: emailLayout({ preheader: `เครดิตคงเหลือ ${formatBaht(data.balanceSatang)} บาท`, eyebrow: "เครดิตพร้อมใช้", title: "มีเครดิต ใช้จ่ายรายการที่ค้างอยู่ได้เลย", bodyHtml: `<p style="margin:0">สวัสดี ${escapeHtml(data.memberName)}</p>${amountPanel("เครดิตคงเหลือของคุณ", formatBaht(data.balanceSatang))}<p style="margin:0 0 8px;font-weight:600">รายการที่ยังค้างชำระ</p>${detailRows(data.openPayments.map((p) => [p.collectionTitle, `${formatBaht(p.netAmountDueSatang)} บาท`]))}<p style="margin:24px 0 0">กดปุ่มด้านล่างเพื่อเลือกใช้เครดิตกับรายการที่ต้องการ</p>`, actionUrl: data.paymentUrl, actionLabel: "ดูรายการและเลือกใช้เครดิต" }),
+    html: emailLayout({ preheader: formatMessage(messages.preheader3, { balanceSatang: `${formatBaht(data.balanceSatang)}` }), eyebrow: messages.eyebrow3, title: messages.title2, bodyHtml: `<p style="margin:0">${escapeHtml(formatMessage(messages.greeting, { memberName: data.memberName }))}</p>${amountPanel(messages.bodyHtml2, formatBaht(data.balanceSatang))}<p style="margin:0 0 8px;font-weight:600">${escapeHtml(messages.openPaymentsHeading)}</p>${detailRows(data.openPayments.map((p) => [p.collectionTitle, formatMessage(messages.bodyHtml3, { netAmountDueSatang: `${formatBaht(p.netAmountDueSatang)}` })]))}<p style="margin:24px 0 0">${escapeHtml(messages.applyCreditNextStep)}</p>`, actionUrl: data.paymentUrl, actionLabel: messages.actionLabel3 }),
   };
 }
 
 /** Requirement §17.6: fixed (non-customizable) notice to admins when a member submits a slip. */
 export function renderAdminSlipSubmittedEmail(data: AdminSlipSubmittedTemplateData): RenderedEmail {
-  const text = `สลิปใหม่รอตรวจสอบ
-
-สมาชิก: ${data.memberName}
-รายการ: ${data.collectionTitle}
-ยอดที่แจ้งโอน: ${formatBaht(data.submittedPaidAmountSatang)} บาท
-
-ตรวจสอบได้ที่: ${data.reviewUrl}`;
+  const text = formatMessage(messages.text3, { memberName: `${data.memberName}`, collectionTitle: `${data.collectionTitle}`, submittedPaidAmountSatang: `${formatBaht(data.submittedPaidAmountSatang)}`, reviewUrl: `${data.reviewUrl}` });
 
   return {
-    subject: `เก็บเงิน: สลิปใหม่รอตรวจสอบ - ${data.collectionTitle}`,
+    subject: formatMessage(messages.subject3, { collectionTitle: `${data.collectionTitle}` }),
     text,
-    html: emailLayout({ preheader: `${data.memberName} ส่งสลิปสำหรับ ${data.collectionTitle}`, eyebrow: "◷ รอตรวจสอบสลิป", title: "สลิปใหม่มาแล้ว", bodyHtml: `${amountPanel("ยอดที่สมาชิกแจ้งโอน", formatBaht(data.submittedPaidAmountSatang))}${detailRows([["สมาชิก", data.memberName], ["รายการ", data.collectionTitle]])}<p style="margin:24px 0 0">ตรวจสอบสลิปและยอดโอนก่อนอนุมัติในระบบ</p>`, actionUrl: data.reviewUrl, actionLabel: "เปิดหน้าตรวจสอบสลิป" }),
+    html: emailLayout({ preheader: formatMessage(messages.preheader4, { memberName: `${data.memberName}`, collectionTitle: `${data.collectionTitle}` }), eyebrow: messages.eyebrow4, title: messages.title3, bodyHtml: `${amountPanel(messages.bodyHtml4, formatBaht(data.submittedPaidAmountSatang))}${detailRows([[messages.members, data.memberName], [messages.entry, data.collectionTitle]])}<p style="margin:24px 0 0">${escapeHtml(messages.reviewSlipReminder)}</p>`, actionUrl: data.reviewUrl, actionLabel: messages.actionLabel4 }),
   };
 }

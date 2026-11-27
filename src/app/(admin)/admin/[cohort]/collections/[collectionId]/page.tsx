@@ -1,3 +1,5 @@
+import { adminAdminCohortCollectionsCollectionIdPageMessages as messages } from "@/i18n/messages/th/admin/app";
+
 import { requireCohortAdminPage } from "@/lib/auth/page-session";
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
@@ -85,14 +87,14 @@ export default async function AdminCollectionDetailPage({
       <AdminPageHeader
         scope={scope}
         crumbs={user.isSuperAdmin
-          ? [{ href: "/admin", label: "ทุกรุ่น" }, { href: `/admin/${cohortCode}/collections`, label: "รายการเก็บเงิน" }]
-          : [{ href: `/admin/${cohortCode}/collections`, label: "รายการเก็บเงิน" }]}
+          ? [{ href: "/admin", label: messages.label }, { href: `/admin/${cohortCode}/collections`, label: messages.collection }]
+          : [{ href: `/admin/${cohortCode}/collections`, label: messages.collection }]}
         title={collection.title}
         description={collection.reason || undefined}
         meta={(
           <>
             <CollectionStatusBadge status={collection.status as CollectionStatus} />
-            {collection.batchId && <Badge variant="outline"><SplitIcon aria-hidden />ข้ามรุ่น</Badge>}
+            {collection.batchId && <Badge variant="outline"><SplitIcon aria-hidden />{messages.meta}</Badge>}
           </>
         )}
         actions={<ExportCsvDialog collectionId={String(collection._id)} cohortCode={cohortCode} />}
@@ -103,9 +105,9 @@ export default async function AdminCollectionDetailPage({
       {collection.status === "cancelled" && (
         <Alert role="status" variant="destructive">
           <AlertDescription className="flex flex-col gap-1">
-            <span className="font-medium">ยกเลิกแล้วและล็อกการแก้ไข ประวัติการชำระเงินยังอยู่</span>
-            {collection.cancellation?.reason && <span>เหตุผล: {collection.cancellation.reason}</span>}
-            <span>จ่ายเงินสดแล้วไม่คืนอัตโนมัติ หากคืนเงินจริง ให้บันทึกเป็นรายจ่ายกองกลาง</span>
+            <span className="font-medium">{messages.cancel}</span>
+            {collection.cancellation?.reason && <span>{messages.copy}{collection.cancellation.reason}</span>}
+            <span>{messages.copy2}</span>
           </AlertDescription>
         </Alert>
       )}
@@ -113,7 +115,7 @@ export default async function AdminCollectionDetailPage({
       {collection.status === "cancelled" && collection.pendingCancellation && (
         <Alert role="status">
           <AlertDescription className="flex flex-col items-start gap-2">
-            <span>คืนเครดิตและยอดค้างยังไม่ครบ กด “คืนยอดต่อ”</span>
+            <span>{messages.copy3}</span>
             {(!collection.batchId || user.isSuperAdmin) && (
               <ResumeCollectionCancellationButton
                 cohortCode={cohortCode}
@@ -141,21 +143,21 @@ export default async function AdminCollectionDetailPage({
 
       <StatStrip
         elevated
-        label="สรุปรายการ"
+        label={messages.label2}
         columns={4}
         items={[
-          { label: "จำนวนเงิน/คน", value: <MoneyAmount satang={collection.amountPerMemberSatang} className="text-h2" /> },
-          { label: "ครบกำหนด", value: <span className="text-body-sm font-medium">{formatDateTime(collection.dueDate)}</span> },
-          { label: "สมาชิก", value: <span className="font-money text-h2">{collection.memberSnapshot.length.toLocaleString("th-TH")}</span> },
-          { label: "แจ้งเตือน", value: <span className="text-body-sm font-medium">{collection.notificationSummary?.queued ?? 0} รอคิว · {collection.notificationSummary?.sent ?? 0} ส่งแล้ว</span> },
+          { label: messages.label3, value: <MoneyAmount satang={collection.amountPerMemberSatang} className="text-h2" /> },
+          { label: messages.label4, value: <span className="text-body-sm font-medium">{formatDateTime(collection.dueDate)}</span> },
+          { label: messages.members, value: <span className="font-money text-h2">{collection.memberSnapshot.length.toLocaleString("th-TH")}</span> },
+          { label: messages.label5, value: <span className="text-body-sm font-medium">{collection.notificationSummary?.queued ?? 0}{messages.pending}{collection.notificationSummary?.sent ?? 0}{messages.submit}</span> },
         ]}
       />
 
       {collectionChartData && <CollectionPaymentTimeline data={collectionChartData} />}
 
-      <DataPanel title="รายการจ่ายเงิน" count={payments.length}>
+      <DataPanel title={messages.title} count={payments.length}>
         {payments.length === 0 ? (
-          <EmptyState icon={ReceiptTextIcon} title="ยังไม่มีรายการจ่ายเงิน" />
+          <EmptyState icon={ReceiptTextIcon} title={messages.title2} />
         ) : (
           <CollectionPaymentRoster
             rows={rosterRows}

@@ -1,3 +1,5 @@
+import { apiAdminCohortTreasuryEntriesRouteMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+
 import { readFormBody, UPLOAD_FORM_OVERHEAD_BYTES } from "@/lib/http/request-body";
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
@@ -33,7 +35,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
   const formData = bodyRead.value;
   const receiptValue = formData.get("receipt");
   if (receiptValue !== null && !(receiptValue instanceof File)) {
-    return NextResponse.json({ error: "ไฟล์ใบเสร็จไม่ถูกต้อง" }, { status: 400 });
+    return NextResponse.json({ error: messages.error }, { status: 400 });
   }
 
   const validation = validateTreasuryEntryInput({
@@ -52,7 +54,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
   let receiptFileSize: number | null = null;
 
   if (receiptValue instanceof File) {
-    if (receiptValue.size > RECEIPT_MAX_SIZE_BYTES) return NextResponse.json({ error: "ไฟล์ใบเสร็จต้องมีขนาดไม่เกิน 4 MB" }, { status: 413 });
+    if (receiptValue.size > RECEIPT_MAX_SIZE_BYTES) return NextResponse.json({ error: messages.error2 }, { status: 413 });
     const buffer = Buffer.from(await receiptValue.arrayBuffer());
     const receiptValidation = await validateReceiptFile(buffer);
     if (!receiptValidation.valid) {

@@ -1,5 +1,8 @@
 "use client";
 
+import { adminCollectionPaymentRosterMessages as messages } from "@/i18n/messages/th/admin/admin";
+
+
 import { useState } from "react";
 import { SearchIcon, XIcon } from "lucide-react";
 import { ManualResendButton } from "@/components/admin/manual-resend-button";
@@ -25,14 +28,14 @@ type CollectionPaymentRow = {
 };
 
 const STATUS_OPTIONS: { value: "all" | PaymentStatus | "cancelled"; label: string }[] = [
-  { value: "all", label: "ทุกสถานะ" },
-  { value: "pending_review", label: "รอตรวจสอบ" },
-  { value: "unpaid", label: "ยังไม่จ่าย" },
-  { value: "rejected", label: "ถูกปฏิเสธ" },
-  { value: "overdue", label: "เกินกำหนด" },
-  { value: "paid", label: "จ่ายแล้ว" },
-  { value: "paid_by_credit", label: "จ่ายด้วยเครดิต" },
-  { value: "cancelled", label: "รายการถูกยกเลิก" },
+  { value: "all", label: messages.label },
+  { value: "pending_review", label: messages.pendingReview },
+  { value: "unpaid", label: messages.unpaid },
+  { value: "rejected", label: messages.rejected },
+  { value: "overdue", label: messages.overdue },
+  { value: "paid", label: messages.paid },
+  { value: "paid_by_credit", label: messages.label2 },
+  { value: "cancelled", label: messages.label3 },
 ];
 
 const SELECT_CLASS =
@@ -68,20 +71,20 @@ export function CollectionPaymentRoster({
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:p-6">
         <div className="flex min-w-0 flex-col gap-2">
-          <label htmlFor="collection-payment-search" className="text-body-sm font-medium">ค้นหาสมาชิก</label>
+          <label htmlFor="collection-payment-search" className="text-body-sm font-medium">{messages.search}</label>
           <div className="relative">
             <SearchIcon aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-subtle-foreground" />
             <Input
               id="collection-payment-search"
               className="pl-10"
-              placeholder="ชื่อหรือรหัสนักศึกษา"
+              placeholder={messages.placeholder}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
           </div>
         </div>
         <div className="flex min-w-0 flex-col gap-2">
-          <label htmlFor="collection-payment-status" className="text-body-sm font-medium">สถานะการชำระ</label>
+          <label htmlFor="collection-payment-status" className="text-body-sm font-medium">{messages.copy}</label>
           <select
             id="collection-payment-status"
             className={SELECT_CLASS}
@@ -91,20 +94,17 @@ export function CollectionPaymentRoster({
             {STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
         </div>
-        <p role="status" aria-live="polite" data-filtered-payment-count={filteredRows.length} className="text-caption text-subtle-foreground sm:col-span-2">
-          แสดง {filteredRows.length.toLocaleString("th-TH")} จาก {rows.length.toLocaleString("th-TH")} รายการ
-        </p>
+        <p role="status" aria-live="polite" data-filtered-payment-count={filteredRows.length} className="text-caption text-subtle-foreground sm:col-span-2">{messages.copy2}{filteredRows.length.toLocaleString("th-TH")}{messages.copy3}{rows.length.toLocaleString("th-TH")}{messages.entry}</p>
       </div>
 
       {filteredRows.length === 0 ? (
         <div className="border-t border-border p-4 sm:p-6">
           <EmptyState
-            title={hasFilters ? "ไม่พบสมาชิกที่ตรงกับตัวกรอง" : "ยังไม่มีรายการจ่ายเงิน"}
-            description={hasFilters ? "ลองเปลี่ยนคำค้นหรือเลือกสถานะอื่น" : undefined}
+            title={hasFilters ? messages.notFoundTitle : messages.title}
+            description={hasFilters ? messages.description : undefined}
             action={hasFilters ? (
               <Button variant="outline" onClick={() => { setQuery(""); setStatus("all"); }}>
-                <XIcon aria-hidden />ล้างตัวกรอง
-              </Button>
+                <XIcon aria-hidden />{messages.action}</Button>
             ) : undefined}
           />
         </div>
@@ -114,13 +114,13 @@ export function CollectionPaymentRoster({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>สมาชิก</TableHead>
-                  <TableHead className="text-right">ยอดตั้งต้น</TableHead>
-                  <TableHead className="text-right">หักเครดิต</TableHead>
-                  <TableHead className="text-right">ยอดค้างยกมา</TableHead>
-                  <TableHead className="text-right">ยอดที่ต้องจ่าย</TableHead>
-                  {collectionStatus !== "cancelled" && <TableHead>สถานะ</TableHead>}
-                  {collectionStatus !== "cancelled" && <TableHead className="text-right">การดำเนินการ</TableHead>}
+                  <TableHead>{messages.members}</TableHead>
+                  <TableHead className="text-right">{messages.copy4}</TableHead>
+                  <TableHead className="text-right">{messages.copy5}</TableHead>
+                  <TableHead className="text-right">{messages.copy6}</TableHead>
+                  <TableHead className="text-right">{messages.copy7}</TableHead>
+                  {collectionStatus !== "cancelled" && <TableHead>{messages.status}</TableHead>}
+                  {collectionStatus !== "cancelled" && <TableHead className="text-right">{messages.copy8}</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -158,10 +158,10 @@ export function CollectionPaymentRoster({
                 amount={<MoneyAmount satang={row.netAmountDueSatang} />}
               >
                 <dl className="grid grid-cols-2 gap-x-3 gap-y-2 border-y border-border py-3 text-body-sm">
-                  <div><dt className="text-caption text-subtle-foreground">ยอดตั้งต้น</dt><dd><MoneyAmount satang={row.originalAmountSatang} /></dd></div>
-                  <div><dt className="text-caption text-subtle-foreground">ยอดที่ต้องจ่าย</dt><dd><MoneyAmount satang={row.netAmountDueSatang} /></dd></div>
-                  <div><dt className="text-caption text-subtle-foreground">หักเครดิต</dt><dd className="text-success-foreground">{row.creditAppliedSatang === 0 ? "—" : <MoneyAmount satang={row.creditAppliedSatang} />}</dd></div>
-                  <div><dt className="text-caption text-subtle-foreground">ยอดค้างยกมา</dt><dd className="text-destructive">{row.carriedDebtSatang === 0 ? "—" : <MoneyAmount satang={row.carriedDebtSatang} />}</dd></div>
+                  <div><dt className="text-caption text-subtle-foreground">{messages.copy4}</dt><dd><MoneyAmount satang={row.originalAmountSatang} /></dd></div>
+                  <div><dt className="text-caption text-subtle-foreground">{messages.copy7}</dt><dd><MoneyAmount satang={row.netAmountDueSatang} /></dd></div>
+                  <div><dt className="text-caption text-subtle-foreground">{messages.copy5}</dt><dd className="text-success-foreground">{row.creditAppliedSatang === 0 ? "—" : <MoneyAmount satang={row.creditAppliedSatang} />}</dd></div>
+                  <div><dt className="text-caption text-subtle-foreground">{messages.copy6}</dt><dd className="text-destructive">{row.carriedDebtSatang === 0 ? "—" : <MoneyAmount satang={row.carriedDebtSatang} />}</dd></div>
                 </dl>
                 {collectionStatus !== "cancelled" && <ManualResendButton paymentId={row.id} cohortCode={cohortCode} />}
               </RowCard>

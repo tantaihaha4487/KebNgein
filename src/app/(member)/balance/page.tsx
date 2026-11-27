@@ -1,3 +1,5 @@
+import { memberBalancePageMessages as messages } from "@/i18n/messages/th/payments/app";
+
 import { requireActiveMemberPage } from "@/lib/auth/page-session";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -40,9 +42,7 @@ export default async function MemberBalancePage() {
             href="/dashboard"
             className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-body-sm font-medium text-accent outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring"
           >
-            <ArrowLeftIcon className="size-4" aria-hidden />
-            กลับแดชบอร์ด
-          </Link>
+            <ArrowLeftIcon className="size-4" aria-hidden />{messages.copy}</Link>
           <div className="flex items-start gap-3">
             <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-md bg-primary-soft text-primary-soft-foreground">
               <WalletCardsIcon className="size-5" aria-hidden />
@@ -71,10 +71,10 @@ export default async function MemberBalancePage() {
         <section className="flex flex-col gap-4">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
             <div className="flex flex-col gap-1">
-              <h2 className="font-heading text-h3 text-foreground">รายการกองกลาง</h2>
-              <p className="text-body-sm text-subtle-foreground">รายการที่ยกเลิกแล้วจะแสดงไว้ แต่ไม่รวมในยอดคงเหลือ</p>
+              <h2 className="font-heading text-h3 text-foreground">{messages.copy2}</h2>
+              <p className="text-body-sm text-subtle-foreground">{messages.copy3}</p>
             </div>
-            <span className="text-caption text-subtle-foreground">แสดง {rows.length} รายการล่าสุด</span>
+            <span className="text-caption text-subtle-foreground">{messages.copy4}{rows.length}{messages.copy5}</span>
           </div>
           <TreasuryEntryTable entries={rows} canManage={false} />
         </section>

@@ -1,3 +1,5 @@
+import { apiAdminSystemAdminsGroupsRouteMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 import { setGroupAdmin } from "@/lib/admin-roles";
@@ -13,7 +15,7 @@ export async function GET(request: Request) {
   const { response } = await authorizeSystemSuperAdmin();
   if (response) return response;
   const groupId = new URL(request.url).searchParams.get("groupId") ?? "";
-  if (!mongoose.isValidObjectId(groupId)) return NextResponse.json({ error: "ไม่พบรุ่น" }, { status: 404 });
+  if (!mongoose.isValidObjectId(groupId)) return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
   await dbConnect();
   const users = await UserModel.find({ groupId, status: "active", studentRecordId: { $ne: null } })
     .select("name email isGroupAdmin studentRecordId groupId")
@@ -37,7 +39,7 @@ export async function POST(request: Request) {
   if (!bodyRead.ok) return bodyRead.response;
   const body = bodyRead.value as { userId?: unknown; enabled?: unknown };
   if (typeof body.userId !== "string" || typeof body.enabled !== "boolean") {
-    return NextResponse.json({ error: "ข้อมูลสิทธิ์ไม่ถูกต้อง" }, { status: 400 });
+    return NextResponse.json({ error: messages.error }, { status: 400 });
   }
   try {
     await setGroupAdmin(body.userId, body.enabled, { id: admin.id, email: admin.email ?? "" });

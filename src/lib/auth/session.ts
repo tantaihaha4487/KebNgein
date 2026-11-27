@@ -1,3 +1,5 @@
+import { authSessionMessages as messages } from "@/i18n/messages/th/auth/auth";
+
 import { cache } from "react";
 import { auth } from "@/auth";
 import type { Session } from "next-auth";
@@ -11,7 +13,7 @@ export { AuthorizationError } from "@/lib/auth/authorization-error";
 /** Any signed-in user, regardless of onboarding/role status. */
 export async function requireUser(): Promise<Session["user"]> {
   const session = await auth();
-  if (!session?.user) throw new AuthorizationError("ต้องเข้าสู่ระบบก่อน", 401);
+  if (!session?.user) throw new AuthorizationError(messages.requiredError, 401);
   return resolveCurrentSessionUser(session.user);
 }
 
@@ -19,7 +21,7 @@ export async function requireUser(): Promise<Session["user"]> {
 export async function requireActiveMember(): Promise<Session["user"]> {
   const user = await requireUser();
   if (user.status !== "active") {
-    throw new AuthorizationError("บัญชีของคุณกำลังรอแอดมินตรวจสอบ", 403);
+    throw new AuthorizationError(messages.error, 403);
   }
   return user;
 }
@@ -41,7 +43,7 @@ export const isActiveAdmin = cache(async (userId: string): Promise<boolean> => {
 export async function requireAnyAdmin(): Promise<Session["user"]> {
   const user = await requireUser();
   if (user.status !== "active" || (!user.isSuperAdmin && !user.isGroupAdmin)) {
-    throw new AuthorizationError("ต้องเป็นแอดมินเท่านั้น", 403);
+    throw new AuthorizationError(messages.requiredError2, 403);
   }
   return user;
 }
@@ -49,7 +51,7 @@ export async function requireAnyAdmin(): Promise<Session["user"]> {
 export async function requireSuperAdmin(): Promise<Session["user"]> {
   const user = await requireUser();
   if (user.status !== "active" || !user.isSuperAdmin) {
-    throw new AuthorizationError("ต้องเป็น Super admin เท่านั้น", 403);
+    throw new AuthorizationError(messages.requiredError3, 403);
   }
   return user;
 }

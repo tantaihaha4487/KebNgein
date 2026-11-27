@@ -1,3 +1,5 @@
+import { apiAdminCohortSettingsRouteMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+
 import { readJsonBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import { AuthorizationError } from "@/lib/auth/session";
@@ -84,16 +86,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
   const rawBody = bodyRead.value;
   if (hasSystemSettingsFields(rawBody)) {
     return NextResponse.json(
-      { error: "การตั้งค่าระบบต้องจัดการที่หน้าตั้งค่าระบบ" },
+      { error: messages.error },
       { status: 400 }
     );
   }
   if (rawBody === null || typeof rawBody !== "object" || Array.isArray(rawBody)) {
-    return NextResponse.json({ error: "ข้อมูลการตั้งค่าไม่ถูกต้อง" }, { status: 400 });
+    return NextResponse.json({ error: messages.error2 }, { status: 400 });
   }
   const body = rawBody as Partial<SettingsPayload>;
   if (Object.keys(rawBody).some((key) => !COHORT_SETTINGS_FIELDS.has(key))) {
-    return NextResponse.json({ error: "ข้อมูลการตั้งค่าไม่ถูกต้อง" }, { status: 400 });
+    return NextResponse.json({ error: messages.error2 }, { status: 400 });
   }
 
   const stringFields = [
@@ -114,11 +116,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
     booleanFields.some((key) => body[key] !== undefined && typeof body[key] !== "boolean") ||
     (body.treasuryOpeningBalanceBaht !== undefined && typeof body.treasuryOpeningBalanceBaht !== "number")
   ) {
-    return NextResponse.json({ error: "ข้อมูลการตั้งค่าไม่ถูกต้อง" }, { status: 400 });
+    return NextResponse.json({ error: messages.error2 }, { status: 400 });
   }
   if (body.defaultUrgentDueBehavior !== undefined &&
       body.defaultUrgentDueBehavior !== "today" && body.defaultUrgentDueBehavior !== "tomorrow") {
-    return NextResponse.json({ error: "วันครบกำหนดเริ่มต้นไม่ถูกต้อง" }, { status: 400 });
+    return NextResponse.json({ error: messages.error3 }, { status: 400 });
   }
 
 
@@ -136,7 +138,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
   }
 
   if (!isTimeOfDay(body.defaultCycleSendTime)) {
-    return NextResponse.json({ error: "เวลาส่งรอบเก็บเงินไม่ถูกต้อง (HH:MM)" }, { status: 400 });
+    return NextResponse.json({ error: messages.error4 }, { status: 400 });
   }
 
   await dbConnect();
@@ -153,7 +155,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
     : body.treasuryOpeningBalanceBaht;
   if (!isValidAmountBaht(openingBalanceBaht) || openingBalanceBaht < 0) {
     return NextResponse.json(
-      { error: "ยอดยกมาต้องเป็นตัวเลขตั้งแต่ 0 บาทขึ้นไป และมีทศนิยมไม่เกิน 2 ตำแหน่ง" },
+      { error: messages.error5 },
       { status: 400 }
     );
   }

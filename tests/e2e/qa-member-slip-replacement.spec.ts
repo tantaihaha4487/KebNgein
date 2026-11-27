@@ -128,10 +128,10 @@ test.describe("QA: member pending slip replacement", () => {
       await expect(latestCard).toBeVisible();
       await expect(latestCard).toContainText("฿90.00");
 
-      const replacementDetails = page.locator("details").filter({ hasText: "สลิปเดิมจะถูกแทนที่" });
+      const replacementDetails = page.locator("details").filter({ hasText: "สลิปใหม่จะแทนที่สลิปเดิม" });
       await expect(replacementDetails).toBeVisible();
       await replacementDetails.locator("summary").click();
-      await expect(replacementDetails.getByText("สลิปเดิมจะถูกแทนที่", { exact: true })).toBeVisible();
+      await expect(replacementDetails.getByText("สลิปใหม่จะแทนที่สลิปเดิม", { exact: true })).toBeVisible();
 
       const fileInput = replacementDetails.locator("input[type='file']");
       await expect(fileInput).toHaveCount(1);
@@ -143,7 +143,7 @@ test.describe("QA: member pending slip replacement", () => {
       await expect(amountInput).toHaveValue("100");
       await replacementDetails.getByLabel("หมายเหตุ (ถ้ามี)").fill("สลิปใหม่");
 
-      const submitButton = replacementDetails.getByRole("button", { name: "ส่งสลิปฉบับใหม่" });
+      const submitButton = replacementDetails.getByRole("button", { name: "ส่งสลิปใหม่" });
       await expect(submitButton).toBeEnabled({ timeout: 30_000 });
       const responsePromise = page.waitForResponse((response) =>
         response.request().method() === "POST" &&

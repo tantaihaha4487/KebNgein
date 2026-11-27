@@ -1,5 +1,8 @@
 "use client";
 
+import { navCohortSwitcherMessages as messages } from "@/i18n/messages/th/admin/nav";
+
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDownIcon, Layers3Icon } from "lucide-react";
@@ -35,7 +38,7 @@ export function CohortSwitcher({
   const currentCode = segments[0] === "admin" && /^\d{2}$/.test(segments[1] ?? "")
     ? segments[1]
     : null;
-  const currentLabel = cohorts.find((cohort) => cohort.cohortCode === currentCode)?.label ?? "ทุกรุ่น";
+  const currentLabel = cohorts.find((cohort) => cohort.cohortCode === currentCode)?.label ?? messages.currentLabel;
   const currentCohort = cohorts.find((cohort) => cohort.cohortCode === currentCode);
   const currentName = currentCohort
     ? cohortNameWithoutCode(currentCohort.cohortCode, currentCohort.label)
@@ -57,13 +60,13 @@ export function CohortSwitcher({
         )}
         <span className="hidden min-w-0 max-w-56 truncate text-body-sm font-medium sm:inline">
           {/* The monogram shows the code visually; screen readers still need "รุ่น NN" first. */}
-          {currentCohort && <span className="sr-only">รุ่น {currentCohort.cohortCode} · </span>}
+          {currentCohort && <span className="sr-only">{messages.cohort}{currentCohort.cohortCode} · </span>}
           {currentName}
-          {currentCohort?.status === "archived" && <span className="sr-only"> · เก็บถาวร</span>}
+          {currentCohort?.status === "archived" && <span className="sr-only">{messages.copy}</span>}
         </span>
         {currentCohort && <span className="sr-only sm:hidden">{currentLabel}</span>}
-        {!currentCohort && <span className="text-body-sm font-medium sm:hidden">ทุกรุ่น</span>}
-        <span className="sr-only">เปิดเมนูเลือกรุ่น</span>
+        {!currentCohort && <span className="text-body-sm font-medium sm:hidden">{messages.currentLabel}</span>}
+        <span className="sr-only">{messages.copy2}</span>
         <ChevronDownIcon aria-hidden className="size-4 shrink-0 text-subtle-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-72 max-w-[calc(100vw-2rem)]">
@@ -71,14 +74,12 @@ export function CohortSwitcher({
           render={<Link href="/admin" />}
           aria-current={currentCode === null ? "page" : undefined}
           className={`min-h-11 px-3 text-body-sm ${COHORT_MENU_ITEM_FOCUS}`}
-        >
-          ทุกรุ่น
-        </DropdownMenuItem>
+        >{messages.currentLabel}</DropdownMenuItem>
         {activeCohorts.length > 0 && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuLabel>รุ่นที่กำลังใช้งาน</DropdownMenuLabel>
+              <DropdownMenuLabel>{messages.copy3}</DropdownMenuLabel>
               {activeCohorts.map((cohort) => (
                 <DropdownMenuItem
                   key={cohort.cohortCode}
@@ -98,7 +99,7 @@ export function CohortSwitcher({
           <>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="text-subtle-foreground">รุ่นที่เก็บถาวร</DropdownMenuLabel>
+              <DropdownMenuLabel className="text-subtle-foreground">{messages.copy4}</DropdownMenuLabel>
               {archivedCohorts.map((cohort) => (
                 <DropdownMenuItem
                   key={cohort.cohortCode}

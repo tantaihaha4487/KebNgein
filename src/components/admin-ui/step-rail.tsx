@@ -1,3 +1,5 @@
+import { adminUiStepRailMessages as messages } from "@/i18n/messages/th/admin/admin-ui";
+
 import { CheckIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -16,9 +18,8 @@ export function StepRail({
   const currentStep = steps[currentIndex];
 
   return (
-    <div role="group" aria-label="ขั้นตอน" className={cn("min-w-0", className)}>
-      <p className="mb-2 text-body-sm font-medium text-foreground sm:hidden">
-        ขั้นที่ {currentIndex + 1} จาก {steps.length} · {currentStep?.label}
+    <div role="group" aria-label={messages.ariaLabel} className={cn("min-w-0", className)}>
+      <p className="mb-2 text-body-sm font-medium text-foreground sm:hidden">{messages.copy}{currentIndex + 1}{messages.copy2}{steps.length} · {currentStep?.label}
       </p>
       <div className="mb-3 flex gap-1 sm:hidden" aria-hidden="true">
         {steps.map((step, index) => (

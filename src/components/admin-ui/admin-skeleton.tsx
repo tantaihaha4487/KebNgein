@@ -1,3 +1,5 @@
+import { adminUiAdminSkeletonMessages as messages } from "@/i18n/messages/th/admin/admin-ui";
+
 import { Skeleton } from "@/components/ui/skeleton";
 
 function HeaderSkeleton() {
@@ -36,7 +38,7 @@ export function AdminSkeleton({ variant }: { variant: "overview" | "dashboard" |
 
   return (
     <main className={`@container/page mx-auto flex w-full min-w-0 ${widthClass} flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8`} aria-busy="true">
-      <span className="sr-only">กำลังโหลดข้อมูล</span>
+      <span className="sr-only">{messages.loading}</span>
       <HeaderSkeleton />
       {variant === "overview" && <><PanelSkeleton rows={3} /><PanelSkeleton rows={5} /></>}
       {variant === "dashboard" && <><Skeleton className="h-40 w-full rounded-md" /><div className="grid gap-6 @4xl/page:grid-cols-2"><PanelSkeleton rows={4} /><PanelSkeleton rows={4} /></div></>}

@@ -1,3 +1,6 @@
+import { onboardingOnboardingRejectedPageMessages as messages } from "@/i18n/messages/th/auth/app";
+import { formatMessage } from "@/i18n/format-message";
+
 import { redirect } from "next/navigation";
 import { ACTIVE_HOME_REDIRECT } from "@/lib/auth/home-path";
 import { auth } from "@/auth";
@@ -26,7 +29,7 @@ export default async function OnboardingRejectedPage({
   const { error } = await searchParams;
 
   return (
-    <OnboardingPanel accountLabel={session.user.email ?? session.user.name ?? "บัญชี Google"} currentStep={2}>
+    <OnboardingPanel accountLabel={session.user.email ?? session.user.name ?? messages.accountLabel} currentStep={2}>
       <div className="flex flex-col items-center gap-3 text-center">
         <span
           aria-hidden
@@ -35,19 +38,17 @@ export default async function OnboardingRejectedPage({
           <AlertCircleIcon className="size-6" />
         </span>
         <div className="flex flex-col gap-1.5">
-          <h1 className="font-heading text-h3 text-foreground">คำขอไม่ผ่าน</h1>
+          <h1 className="font-heading text-h3 text-foreground">{messages.copy}</h1>
           <p className="text-body-sm text-subtle-foreground">
             {fields?.rejectionReason
-              ? `เหตุผล: ${fields.rejectionReason}`
-              : "แอดมินไม่อนุมัติคำขอ"}
+              ? formatMessage(messages.text, { rejectionReason: `${fields.rejectionReason}` })
+              : messages.text2}
           </p>
         </div>
         <form action="/api/onboarding/student-id" method="POST" className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="studentId">รหัสนักศึกษา</Label>
-            <p id="student-id-guidance" className="rounded-md border border-warning/40 bg-warning/[0.08] p-3 text-caption text-warning-foreground">
-              11 หลัก เช่น 65123456789 · เลข 2 หลักแรกต้องตรงกับรุ่น
-            </p>
+            <Label htmlFor="studentId">{messages.studentId}</Label>
+            <p id="student-id-guidance" className="rounded-md border border-warning/40 bg-warning/[0.08] p-3 text-caption text-warning-foreground">{messages.copy2}</p>
             <Input
               id="studentId"
               name="studentId"
@@ -66,9 +67,7 @@ export default async function OnboardingRejectedPage({
               </p>
             )}
           </div>
-          <Button type="submit" className="w-full" size="lg">
-            ส่งอีกครั้ง
-          </Button>
+          <Button type="submit" className="w-full" size="lg">{messages.submit}</Button>
         </form>
       </div>
     </OnboardingPanel>

@@ -1,5 +1,8 @@
 "use client";
 
+import { adminCollectionEditCancelControlsMessages as messages } from "@/i18n/messages/th/admin/admin";
+
+
 import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -48,10 +51,10 @@ function dateInputValue(value: string): string {
 
 function statusLabel(status: string): string {
   return ({
-    unpaid: "ยังไม่จ่าย",
-    rejected: "ถูกปฏิเสธ",
-    pending_review: "รอตรวจสอบ",
-    paid_by_credit: "จ่ายด้วยเครดิต",
+    unpaid: messages.unpaid,
+    rejected: messages.rejected,
+    pending_review: messages.pendingReview,
+    paid_by_credit: messages.paidByCredit,
   } as Record<string, string>)[status] ?? status;
 }
 
@@ -110,13 +113,13 @@ export function CollectionEditCancelControls({
       });
       const data = await response.json() as EditPreview & { error?: string };
       if (!response.ok) {
-        toast.error(data.error ?? "ตรวจสอบผลกระทบไม่สำเร็จ");
+        toast.error(data.error ?? messages.errorToast);
         return;
       }
       setEditPreview(data);
       setEditStep("confirm");
     } catch {
-      toast.error("เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่");
+      toast.error(messages.errorToast2);
     } finally {
       setLoadingEditPreview(false);
     }
@@ -133,17 +136,17 @@ export function CollectionEditCancelControls({
       });
       const data = await response.json() as { error?: string; affectedMembers?: AffectedMember[] };
       if (!response.ok) {
-        toast.error(data.error ?? "บันทึกการแก้ไขไม่สำเร็จ");
+        toast.error(data.error ?? messages.errorToast3);
         setEditPreview(null);
         setEditStep("fields");
         return;
       }
       setAffectedMembers(data.affectedMembers ?? []);
       setEditOpen(false);
-      toast.success("บันทึกการแก้ไขแล้ว — ไม่มีการส่งอีเมลอัตโนมัติ");
+      toast.success(messages.successToast);
       router.refresh();
     } catch {
-      toast.error("เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่");
+      toast.error(messages.errorToast2);
     } finally {
       setSavingEdit(false);
     }
@@ -156,13 +159,13 @@ export function CollectionEditCancelControls({
       const data = await response.json() as CancelPreview & { error?: string };
       if (!response.ok) {
         setCancelPreview(null);
-        toast.error(data.error ?? "โหลดตัวอย่างยอดคืนไม่สำเร็จ");
+        toast.error(data.error ?? messages.errorToast4);
         return;
       }
       setCancelPreview(data);
     } catch {
       setCancelPreview(null);
-      toast.error("เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่");
+      toast.error(messages.errorToast2);
     } finally {
       setLoadingCancelPreview(false);
     }
@@ -179,15 +182,15 @@ export function CollectionEditCancelControls({
       });
       const data = await response.json() as { error?: string };
       if (!response.ok) {
-        toast.error(data.error ?? "ยกเลิกรายการไม่สำเร็จ");
+        toast.error(data.error ?? messages.errorToast5);
         if (response.status === 409) await loadCancelPreview();
         return;
       }
       setCancelOpen(false);
-      toast.success("ยกเลิกรายการแล้ว และคืนเครดิต/ยอดค้างเรียบร้อย");
+      toast.success(messages.successToast2);
       router.refresh();
     } catch {
-      toast.error("เชื่อมต่อไม่สำเร็จ หากรายการเริ่มยกเลิกแล้ว ให้ส่งคำขอเดิมซ้ำเพื่อดำเนินการต่อ");
+      toast.error(messages.errorToast6);
     } finally {
       setCancelling(false);
     }
@@ -198,7 +201,7 @@ export function CollectionEditCancelControls({
       {editRecoveryPending && (
         <div role="status" className="flex basis-full items-start gap-2 rounded-md border border-warning/40 bg-warning/[0.08] px-3 py-2.5 text-body-sm">
           <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-warning-foreground" aria-hidden />
-          <p>มีการแก้ไขที่ยังทำไม่เสร็จ เปิด “แก้ไขรายการ” แล้วตรวจตัวอย่างและยืนยันด้วยข้อมูลเดิมเพื่อดำเนินการต่อ</p>
+          <p>{messages.copy}</p>
         </div>
       )}
       <AlertDialog open={editOpen} onOpenChange={(open) => {
@@ -210,19 +213,18 @@ export function CollectionEditCancelControls({
         }
       }}>
         <AlertDialogTrigger render={<Button variant="outline" className="min-h-11" />}>
-          <PencilLineIcon aria-hidden />แก้ไขรายการ
-        </AlertDialogTrigger>
+          <PencilLineIcon aria-hidden />{messages.copy2}</AlertDialogTrigger>
         <AlertDialogContent className="gap-5 sm:max-w-xl">
           <AlertDialogHeader>
-            <AlertDialogTitle>{editStep === "fields" ? "แก้ไขรายการเก็บเงิน" : "ยืนยันการแก้ไขรายการ?"}</AlertDialogTitle>
+            <AlertDialogTitle>{editStep === "fields" ? messages.text : messages.confirm}</AlertDialogTitle>
             <AlertDialogDescription>
-              {editStep === "fields" ? "ปรับหัวข้อ เหตุผล วันครบกำหนด และยอดต่อคน" : "ตรวจผลกระทบก่อนบันทึก ระบบจะไม่ส่งอีเมลอัตโนมัติ"}
+              {editStep === "fields" ? messages.text2 : messages.text3}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <StepRail
             steps={[
-              { id: "fields", label: "รายละเอียด" },
-              { id: "confirm", label: "ตรวจผลกระทบ" },
+              { id: "fields", label: messages.label },
+              { id: "confirm", label: messages.label2 },
             ]}
             current={editStep}
             completed={editStep === "confirm" ? ["fields"] : []}
@@ -230,38 +232,38 @@ export function CollectionEditCancelControls({
           {editStep === "fields" ? (
             <form onSubmit={(event) => void loadEditPreview(event)} className="flex flex-col gap-3">
               <div className="flex flex-col gap-2">
-                <Label htmlFor="collection-edit-title">หัวข้อรายการ</Label>
+                <Label htmlFor="collection-edit-title">{messages.copy3}</Label>
                 <Input id="collection-edit-title" value={fields.title} maxLength={200} onChange={(event) => setField("title", event.target.value)} required />
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="collection-edit-reason">เหตุผล{urgent ? " (จำเป็น)" : " (ไม่บังคับ)"}</Label>
+                <Label htmlFor="collection-edit-reason">{messages.reason}{urgent ? messages.text4 : messages.text5}</Label>
                 <Textarea id="collection-edit-reason" value={fields.reason} maxLength={1000} onChange={(event) => setField("reason", event.target.value)} required={urgent} rows={3} />
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor="collection-edit-amount">จำนวนเงินต่อคน (฿)</Label>
+                  <Label htmlFor="collection-edit-amount">{messages.copy4}</Label>
                   <Input id="collection-edit-amount" type="number" min="0.01" step="0.01" value={fields.amountBaht} onChange={(event) => setField("amountBaht", event.target.value)} required />
                 </div>
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor="collection-edit-due">วันครบกำหนด</Label>
+                  <Label htmlFor="collection-edit-due">{messages.copy5}</Label>
                   <DateInput id="collection-edit-due" value={fields.dueDate} onChange={(event) => setField("dueDate", event.target.value)} required />
                 </div>
               </div>
               <AlertDialogFooter>
-                <AlertDialogCancel disabled={loadingEditPreview}>ปิด</AlertDialogCancel>
-                <Button type="submit" disabled={loadingEditPreview}>{loadingEditPreview ? "กำลังตรวจสอบ…" : "ตรวจผลกระทบก่อนบันทึก"}</Button>
+                <AlertDialogCancel disabled={loadingEditPreview}>{messages.close}</AlertDialogCancel>
+                <Button type="submit" disabled={loadingEditPreview}>{loadingEditPreview ? messages.loading : messages.text6}</Button>
               </AlertDialogFooter>
             </form>
           ) : (
             <>
               <div className="max-h-[45vh] overflow-y-auto rounded-md border border-border p-3 text-body-sm">
-                <p>ยอดของสมาชิกที่ยังไม่จ่ายจะเปลี่ยน {editPreview?.affectedPaymentCount.toLocaleString("th-TH")} รายการ</p>
-                <p className="mt-2 text-subtle-foreground">รายการที่ส่งสลิปแล้ว รอตรวจสอบ จ่ายแล้ว หรือถูกปฏิเสธ จะคงยอดเดิมไว้</p>
-                <p className="mt-2 font-medium">ไม่มีการส่งอีเมลอัตโนมัติหลังแก้ไข</p>
+                <p>{messages.copy6}{editPreview?.affectedPaymentCount.toLocaleString("th-TH")}{messages.entry}</p>
+                <p className="mt-2 text-subtle-foreground">{messages.copy7}</p>
+                <p className="mt-2 font-medium">{messages.empty}</p>
               </div>
               <AlertDialogFooter>
-                <Button variant="outline" onClick={() => { setEditStep("fields"); setEditPreview(null); }}>กลับไปแก้ข้อมูล</Button>
-                <Button onClick={() => void saveEdit()} disabled={savingEdit}>{savingEdit ? "กำลังบันทึก…" : "ยืนยันบันทึก"}</Button>
+                <Button variant="outline" onClick={() => { setEditStep("fields"); setEditPreview(null); }}>{messages.copy8}</Button>
+                <Button onClick={() => void saveEdit()} disabled={savingEdit}>{savingEdit ? messages.loading2 : messages.confirm2}</Button>
               </AlertDialogFooter>
             </>
           )}
@@ -269,8 +271,8 @@ export function CollectionEditCancelControls({
       </AlertDialog>
 
       <section aria-labelledby="collection-danger-zone-title" className="basis-full border-t border-border pt-4">
-        <h2 id="collection-danger-zone-title" className="font-heading text-body-sm font-medium text-foreground">โซนอันตราย</h2>
-        <p className="mt-1 text-caption text-subtle-foreground">ยกเลิกแล้วจะล็อกการแก้ไขและเก็บประวัติการชำระเงินไว้</p>
+        <h2 id="collection-danger-zone-title" className="font-heading text-body-sm font-medium text-foreground">{messages.copy9}</h2>
+        <p className="mt-1 text-caption text-subtle-foreground">{messages.cancel}</p>
         <div className="mt-3 w-fit rounded-md border border-destructive/20 bg-destructive/[0.04] p-3">
       <AlertDialog open={cancelOpen} onOpenChange={(open) => {
         setCancelOpen(open);
@@ -284,23 +286,22 @@ export function CollectionEditCancelControls({
           variant="outline"
           className="min-h-11 border-destructive/40 text-destructive hover:border-destructive hover:bg-destructive/10 hover:text-destructive"
         />}>
-          <XCircleIcon aria-hidden />ยกเลิกรายการ
-        </AlertDialogTrigger>
+          <XCircleIcon aria-hidden />{messages.cancel2}</AlertDialogTrigger>
         <AlertDialogContent className="gap-5 sm:max-w-2xl" initialFocus={cancelReasonRef}>
           <AlertDialogHeader>
-            <AlertDialogTitle>ยกเลิกรายการเก็บเงิน?</AlertDialogTitle>
-            <AlertDialogDescription>ตรวจสมาชิกและยอดที่จะคืนก่อนยืนยัน ยกเลิกแล้วจะล็อกการแก้ไขและเก็บประวัติไว้</AlertDialogDescription>
+            <AlertDialogTitle>{messages.cancel3}</AlertDialogTitle>
+            <AlertDialogDescription>{messages.copy10}</AlertDialogDescription>
           </AlertDialogHeader>
           <StepRail
             steps={[
-              { id: "preview", label: "ตรวจยอดคืน" },
-              { id: "confirm", label: "ยืนยันยกเลิก" },
+              { id: "preview", label: messages.label3 },
+              { id: "confirm", label: messages.confirmLabel },
             ]}
             current={cancelPreview ? "confirm" : "preview"}
             completed={cancelPreview ? ["preview"] : []}
           />
           <div className="flex max-h-[48vh] flex-col gap-3 overflow-y-auto text-body-sm">
-            {loadingCancelPreview && <p role="status" className="text-subtle-foreground">กำลังโหลดตัวอย่างยอดคืน…</p>}
+            {loadingCancelPreview && <p role="status" className="text-subtle-foreground">{messages.loading3}</p>}
             {cancelPreview && (() => {
               // Only members who actually get something back are listed; the rest are counted.
               const refundRows = cancelPreview.members.filter((member) => member.creditToReturnSatang > 0 || member.debtToRestoreSatang > 0);
@@ -308,10 +309,10 @@ export function CollectionEditCancelControls({
               return (
               <>
                 {refundRows.length > 0 ? <>
-                <p className="font-medium">จะคืนเครดิต/ยอดค้างให้สมาชิกต่อไปนี้ ({refundRows.length.toLocaleString("th-TH")} คน)</p>
+                <p className="font-medium">{messages.copy11}{refundRows.length.toLocaleString("th-TH")}{messages.copy12}</p>
                 <div className="overflow-x-auto rounded-md border border-border">
                   <table className="w-full min-w-[560px] text-left text-body-sm">
-                    <thead className="bg-secondary/60"><tr><th className="px-3 py-2">สมาชิก</th><th className="px-3 py-2">สถานะ</th><th className="px-3 py-2">เครดิตที่คืน</th><th className="px-3 py-2">ยอดค้างที่คืน</th></tr></thead>
+                    <thead className="bg-secondary/60"><tr><th className="px-3 py-2">{messages.members}</th><th className="px-3 py-2">{messages.status}</th><th className="px-3 py-2">{messages.copy13}</th><th className="px-3 py-2">{messages.copy14}</th></tr></thead>
                     <tbody>
                       {refundRows.map((member) => (
                         <tr key={member.paymentId} className="border-t border-border">
@@ -324,25 +325,25 @@ export function CollectionEditCancelControls({
                     </tbody>
                   </table>
                 </div>
-                </> : <p className="font-medium">ไม่มีสมาชิกที่ต้องคืนเครดิตหรือยอดค้าง</p>}
-                {nothingToReturn > 0 && <p className="text-subtle-foreground">{refundRows.length > 0 ? "อีก " : "สมาชิก "}{nothingToReturn.toLocaleString("th-TH")} คนที่ยังไม่ได้จ่ายเงินสด ไม่มีเครดิตหรือยอดค้างที่ต้องคืน</p>}
+                </> : <p className="font-medium">{messages.empty2}</p>}
+                {nothingToReturn > 0 && <p className="text-subtle-foreground">{refundRows.length > 0 ? messages.text7 : messages.members2}{nothingToReturn.toLocaleString("th-TH")}{messages.copy15}</p>}
                 <div className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-md border border-border bg-muted/30 p-3">
-                  <span className="text-subtle-foreground">เครดิตรวมที่จะคืน</span><MoneyAmount satang={cancelPreview.totals.creditToReturnSatang} className="text-right font-medium" />
-                  <span className="text-subtle-foreground">ยอดค้างรวมที่จะคืน</span><MoneyAmount satang={cancelPreview.totals.debtToRestoreSatang} className="text-right font-medium" />
-                  <span className="col-span-2 text-caption text-subtle-foreground">สมาชิกที่จ่ายเงินสดแล้ว {cancelPreview.totals.cashPaidPaymentCount.toLocaleString("th-TH")} คน จะไม่ได้รับเงินคืนอัตโนมัติ — หากต้องคืนเงินจริงให้บันทึกรายจ่ายกองกลางแยกต่างหาก</span>
+                  <span className="text-subtle-foreground">{messages.copy16}</span><MoneyAmount satang={cancelPreview.totals.creditToReturnSatang} className="text-right font-medium" />
+                  <span className="text-subtle-foreground">{messages.copy17}</span><MoneyAmount satang={cancelPreview.totals.debtToRestoreSatang} className="text-right font-medium" />
+                  <span className="col-span-2 text-caption text-subtle-foreground">{messages.copy18}{cancelPreview.totals.cashPaidPaymentCount.toLocaleString("th-TH")}{messages.copy19}</span>
                 </div>
               </>
               );
             })()}
             <div className="flex flex-col gap-2">
-              <Label htmlFor="collection-cancel-reason">เหตุผลการยกเลิก (จำเป็น)</Label>
+              <Label htmlFor="collection-cancel-reason">{messages.copy20}</Label>
               <Textarea ref={cancelReasonRef} id="collection-cancel-reason" value={cancelReason} maxLength={1000} onChange={(event) => setCancelReason(event.target.value)} rows={3} required />
             </div>
           </div>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={cancelling}>กลับ</AlertDialogCancel>
+            <AlertDialogCancel disabled={cancelling}>{messages.copy21}</AlertDialogCancel>
             <Button variant="destructive" onClick={() => void confirmCancel()} disabled={!cancelPreview || loadingCancelPreview || cancelling || !cancelReason.trim()}>
-              {cancelling ? "กำลังยกเลิก…" : "ยืนยันยกเลิกรายการ"}
+              {cancelling ? messages.loading4 : messages.confirm3}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -352,14 +353,14 @@ export function CollectionEditCancelControls({
 
       {affectedMembers.length > 0 && (
         <Card className="basis-full">
-          <CardHeader><CardTitle>สมาชิกที่ยอดเปลี่ยน ({affectedMembers.length})</CardTitle></CardHeader>
+          <CardHeader><CardTitle>{messages.copy22}{affectedMembers.length})</CardTitle></CardHeader>
           <CardContent className="flex flex-col gap-2">
-            <p className="text-body-sm text-subtle-foreground">ระบบไม่ได้ส่งอีเมลให้อัตโนมัติ สามารถส่งแจ้งเตือนซ้ำให้แต่ละคนได้จากปุ่มด้านล่าง</p>
+            <p className="text-body-sm text-subtle-foreground">{messages.copy23}</p>
             {affectedMembers.map((member) => (
               <div key={member.paymentId} className="flex flex-col gap-3 rounded-md border border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <p className="truncate text-body-sm font-medium">{member.name} · {member.studentId}</p>
-                  <p className="text-caption text-subtle-foreground">ยอดใหม่ <MoneyAmount satang={member.netAmountDueSatang} /></p>
+                  <p className="text-caption text-subtle-foreground">{messages.copy24}<MoneyAmount satang={member.netAmountDueSatang} /></p>
                 </div>
                 <ManualResendButton paymentId={member.paymentId} cohortCode={cohortCode} />
               </div>
@@ -395,13 +396,13 @@ export function ResumeCollectionCancellationButton({
       });
       const data = await response.json() as { error?: string };
       if (!response.ok) {
-        toast.error(data.error ?? "ดำเนินการคืนยอดต่อไม่สำเร็จ");
+        toast.error(data.error ?? messages.errorToast7);
         return;
       }
-      toast.success("คืนเครดิตและยอดค้างครบแล้ว");
+      toast.success(messages.successToast3);
       router.refresh();
     } catch {
-      toast.error("เชื่อมต่อไม่สำเร็จ กดลองดำเนินการต่ออีกครั้งได้");
+      toast.error(messages.errorToast8);
     } finally {
       setResuming(false);
     }
@@ -409,7 +410,7 @@ export function ResumeCollectionCancellationButton({
 
   return (
     <Button variant="outline" onClick={() => void resumeCancellation()} disabled={resuming}>
-      {resuming ? "กำลังคืนยอด…" : "คืนยอดต่อ"}
+      {resuming ? messages.loading5 : messages.text8}
     </Button>
   );
 }

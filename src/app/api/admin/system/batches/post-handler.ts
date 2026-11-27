@@ -1,3 +1,5 @@
+import { apiAdminSystemBatchesPostHandlerMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+
 import { NextResponse } from "next/server";
 import { AuthorizationError, requireSuperAdmin } from "@/lib/auth/session";
 import { BatchCreationError, createBatch } from "@/lib/batches/create-batch";
@@ -68,7 +70,7 @@ export function createBatchPostHandler(overrides: Partial<BatchPostDependencies>
       const cohort = cohortById.get(groupId);
       return [{
         groupId,
-        cohortCode: cohort?.cohortCode ?? "ไม่ทราบรุ่น",
+        cohortCode: cohort?.cohortCode ?? messages.cohortCode,
         collectionId,
         memberCount: collection.memberSnapshot.length,
         expectedTotalSatang: collection.memberSnapshot.length * collection.amountPerMemberSatang,

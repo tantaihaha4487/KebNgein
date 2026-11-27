@@ -1,5 +1,9 @@
 "use client";
 
+import { adminRegRosterImportDialogMessages as messages } from "@/i18n/messages/th/admin/admin";
+import { formatMessage } from "@/i18n/format-message";
+
+
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -34,9 +38,9 @@ function RosterTable({ rows, showStatus = false }: { rows: PlanRow[]; showStatus
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>รหัสนักศึกษา</TableHead>
-            <TableHead>ชื่อ</TableHead>
-            {showStatus && <TableHead>สถานภาพ</TableHead>}
+            <TableHead>{messages.studentId}</TableHead>
+            <TableHead>{messages.name}</TableHead>
+            {showStatus && <TableHead>{messages.copy}</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -44,7 +48,7 @@ function RosterTable({ rows, showStatus = false }: { rows: PlanRow[]; showStatus
             <TableRow key={row.studentId}>
               <TableCell className="font-mono tabular-nums">{row.studentId}</TableCell>
               <TableCell>{row.fullName}</TableCell>
-              {showStatus && <TableCell>{row.statusLabel ?? `รหัส ${row.statusCode}`}</TableCell>}
+              {showStatus && <TableCell>{row.statusLabel ?? formatMessage(messages.text, { statusCode: `${row.statusCode}` })}</TableCell>}
             </TableRow>
           ))}
         </TableBody>
@@ -77,7 +81,7 @@ export function RegRosterImportDialog() {
     const data = (await res.json()) as Record<string, unknown> & { ok?: boolean; errors?: RowError[] };
     if (!res.ok || !data.ok) {
       setPreview(null);
-      setErrors(data.errors ?? [{ row: 0, message: "นำเข้าไม่สำเร็จ" }]);
+      setErrors(data.errors ?? [{ row: 0, message: messages.importMessage }]);
       return null;
     }
     return data;
@@ -87,7 +91,7 @@ export function RegRosterImportDialog() {
     e.preventDefault();
     const selected = fileInputRef.current?.files?.[0];
     if (!selected) {
-      toast.error("กรุณาเลือกไฟล์จาก REG");
+      toast.error(messages.errorToast);
       return;
     }
     setBusy(true);
@@ -99,7 +103,7 @@ export function RegRosterImportDialog() {
         setPreview(data as unknown as Preview);
       }
     } catch {
-      setErrors([{ row: 0, message: "อ่านไฟล์ไม่สำเร็จ กรุณาลองใหม่" }]);
+      setErrors([{ row: 0, message: messages.message }]);
     } finally {
       setBusy(false);
     }
@@ -116,22 +120,22 @@ export function RegRosterImportDialog() {
       const existing = Number(data.existing ?? 0);
       toast.success(
         existing > (preview?.existing.length ?? 0)
-          ? `นำเข้าแล้ว ${created} คน · มีคนถูกเพิ่มไปก่อนหน้า ${existing - (preview?.existing.length ?? 0)} คน`
-          : `นำเข้าแล้ว ${created} คน`
+          ? formatMessage(messages.successToast, { created: `${created}`, value2: `${existing - (preview?.existing.length ?? 0)}` })
+          : formatMessage(messages.successToast2, { created: `${created}` })
       );
       setOpen(false);
       reset();
       router.refresh();
     } catch {
-      setErrors([{ row: 0, message: "นำเข้าไม่สำเร็จ กรุณาลองใหม่" }]);
+      setErrors([{ row: 0, message: messages.importMessage2 }]);
     } finally {
       setBusy(false);
     }
   }
 
-  const cohortText = preview?.cohortCodes.length ? `รุ่น ${preview.cohortCodes.join(", ")}` : null;
+  const cohortText = preview?.cohortCodes.length ? formatMessage(messages.cohortText, { cohortCodes: `${preview.cohortCodes.join(", ")}` }) : null;
   const summary = preview
-    ? [preview.program, preview.entryYear ? `เข้าปี ${preview.entryYear}` : null, cohortText].filter(Boolean).join(" · ")
+    ? [preview.program, preview.entryYear ? formatMessage(messages.summary, { entryYear: `${preview.entryYear}` }) : null, cohortText].filter(Boolean).join(" · ")
     : "";
 
   return (
@@ -142,20 +146,20 @@ export function RegRosterImportDialog() {
         if (!next) reset();
       }}
     >
-      <DialogTrigger render={<Button variant="outline" />}>นำเข้าจาก REG</DialogTrigger>
+      <DialogTrigger render={<Button variant="outline" />}>{messages.import}</DialogTrigger>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>นำเข้ารายชื่อจาก REG</DialogTitle>
+          <DialogTitle>{messages.import2}</DialogTitle>
           <DialogDescription>
-            <span className="block">ใช้ไฟล์ .doc จากไอคอน Word ในหน้ารายชื่อนักศึกษาของ REG</span>
-            <span className="block">เพิ่มเฉพาะคนที่ยังเรียนอยู่และยังไม่มีในระบบ</span>
+            <span className="block">{messages.copy2}</span>
+            <span className="block">{messages.add}</span>
           </DialogDescription>
         </DialogHeader>
 
         {!preview ? (
           <form onSubmit={handlePreview} className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="reg-roster-file">ไฟล์จาก REG</Label>
+              <Label htmlFor="reg-roster-file">{messages.copy3}</Label>
               <Input
                 id="reg-roster-file"
                 ref={fileInputRef}
@@ -166,9 +170,7 @@ export function RegRosterImportDialog() {
             </div>
             {errors.length > 0 && <ErrorTable errors={errors} />}
             <DialogFooter>
-              <Button type="submit" className="w-full" disabled={busy}>
-                ดูตัวอย่าง
-              </Button>
+              <Button type="submit" className="w-full" disabled={busy}>{messages.view}</Button>
             </DialogFooter>
           </form>
         ) : (
@@ -176,15 +178,15 @@ export function RegRosterImportDialog() {
             {summary && <p className="text-body-sm text-muted-foreground">{summary}</p>}
             <dl className="grid grid-cols-3 gap-2 text-center">
               <div className="rounded-lg border p-3">
-                <dt className="text-caption text-muted-foreground">จะเพิ่ม</dt>
+                <dt className="text-caption text-muted-foreground">{messages.copy4}</dt>
                 <dd className="text-h3 tabular-nums">{preview.toCreate.length}</dd>
               </div>
               <div className="rounded-lg border p-3">
-                <dt className="text-caption text-muted-foreground">มีในระบบแล้ว</dt>
+                <dt className="text-caption text-muted-foreground">{messages.copy5}</dt>
                 <dd className="text-h3 tabular-nums">{preview.existing.length}</dd>
               </div>
               <div className="rounded-lg border p-3">
-                <dt className="text-caption text-muted-foreground">ไม่ได้เรียนแล้ว</dt>
+                <dt className="text-caption text-muted-foreground">{messages.copy6}</dt>
                 <dd className="text-h3 tabular-nums">{preview.notEnrolled.length}</dd>
               </div>
             </dl>
@@ -192,14 +194,12 @@ export function RegRosterImportDialog() {
             {preview.toCreate.length > 0 ? (
               <RosterTable rows={preview.toCreate} />
             ) : (
-              <p className="text-body-sm">ไม่มีคนใหม่ให้เพิ่ม</p>
+              <p className="text-body-sm">{messages.empty}</p>
             )}
 
             {preview.notEnrolled.length > 0 && (
               <details className="flex flex-col gap-2">
-                <summary className="cursor-pointer text-body-sm font-medium">
-                  ข้าม {preview.notEnrolled.length} คนที่ไม่ได้เรียนแล้ว
-                </summary>
+                <summary className="cursor-pointer text-body-sm font-medium">{messages.copy7}{preview.notEnrolled.length}{messages.copy8}</summary>
                 <div className="mt-2">
                   <RosterTable rows={preview.notEnrolled} showStatus />
                 </div>
@@ -207,9 +207,7 @@ export function RegRosterImportDialog() {
             )}
             {preview.existing.length > 0 && (
               <details className="flex flex-col gap-2">
-                <summary className="cursor-pointer text-body-sm font-medium">
-                  ข้าม {preview.existing.length} คนที่มีในระบบแล้ว
-                </summary>
+                <summary className="cursor-pointer text-body-sm font-medium">{messages.copy7}{preview.existing.length}{messages.copy9}</summary>
                 <div className="mt-2">
                   <RosterTable rows={preview.existing} />
                 </div>
@@ -219,12 +217,8 @@ export function RegRosterImportDialog() {
             {errors.length > 0 && <ErrorTable errors={errors} />}
 
             <DialogFooter className="gap-2">
-              <Button type="button" variant="outline" onClick={reset} disabled={busy}>
-                เลือกไฟล์ใหม่
-              </Button>
-              <Button type="button" onClick={handleImport} disabled={busy || preview.toCreate.length === 0}>
-                นำเข้า {preview.toCreate.length} คน
-              </Button>
+              <Button type="button" variant="outline" onClick={reset} disabled={busy}>{messages.select}</Button>
+              <Button type="button" onClick={handleImport} disabled={busy || preview.toCreate.length === 0}>{messages.import3}{preview.toCreate.length}{messages.copy10}</Button>
             </DialogFooter>
           </div>
         )}
@@ -239,8 +233,8 @@ function ErrorTable({ errors }: { errors: RowError[] }) {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>แถว</TableHead>
-            <TableHead>ข้อผิดพลาด</TableHead>
+            <TableHead>{messages.copy11}</TableHead>
+            <TableHead>{messages.copy12}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

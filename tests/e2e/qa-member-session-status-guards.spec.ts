@@ -41,7 +41,7 @@ test.describe("QA: member session status guards", () => {
 
       await expect(page).toHaveURL(/\/onboarding\/pending$/);
       await expect(page.getByRole("heading", { name: "รอแอดมินตรวจสอบ", level: 1 })).toBeVisible();
-      await expect(page.getByText("อนุมัติแล้วจะเข้าใช้ได้ทันที", { exact: true })).toBeVisible();
+      await expect(page.getByText("เมื่อแอดมินอนุมัติ คุณจะเข้าใช้งานได้ทันที", { exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "ตรวจสอบสถานะอีกครั้ง" })).toBeVisible();
     } finally {
       await deleteMockUser(email);

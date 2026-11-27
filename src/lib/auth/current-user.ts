@@ -1,3 +1,5 @@
+import { authCurrentUserMessages as messages } from "@/i18n/messages/th/auth/auth";
+
 import { cache } from "react";
 import type { Session } from "next-auth";
 import { dbConnect } from "@/lib/db/connect";
@@ -17,7 +19,7 @@ export const getCurrentUser = cache(async (userId: string) => {
 /** JWT identity selects the user; current database fields determine authority. */
 export async function resolveCurrentSessionUser(user: Session["user"]): Promise<Session["user"]> {
   const fresh = await getCurrentUser(user.id);
-  if (!fresh) throw new AuthorizationError("ต้องเข้าสู่ระบบก่อน", 401);
+  if (!fresh) throw new AuthorizationError(messages.requiredError, 401);
   return {
     ...user,
     name: fresh.name,

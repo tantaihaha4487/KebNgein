@@ -1,3 +1,5 @@
+import { balanceLedgerMessages as messages } from "@/i18n/messages/th/payments/balance";
+
 import mongoose, { type Types } from "mongoose";
 import { dbConnect } from "@/lib/db/connect";
 import { MemberBalanceLedgerModel, PaymentModel, UserModel } from "@/lib/db/models";
@@ -298,7 +300,7 @@ export async function initializePaymentBalance(paymentId: Types.ObjectId | strin
     userId: payment.userId, studentRecordId: payment.studentRecordId,
     sourceType: "credit_applied", amountDeltaSatang: 0,
     collectionId: payment.collectionId, paymentId: payment._id,
-    operationId: payment._id, reason: "นำยอดคงเหลือมาใช้กับรายการเก็บเงิน",
+    operationId: payment._id, reason: messages.reason,
   }, {}, { paymentId: payment._id, originalAmountSatang: payment.originalAmountSatang });
 }
 

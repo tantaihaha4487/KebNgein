@@ -1,5 +1,8 @@
 "use client";
 
+import { chartsCollectionProgressBarsMessages as messages } from "@/i18n/messages/th/admin/charts";
+
+
 import Link from "next/link";
 import { ChartNoAxesColumnIncreasingIcon } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,10 +13,10 @@ import { ChartDataTable, ChartFigure } from "./chart-a11y";
 import { formatThaiDay } from "./chart-utils";
 
 const progressSegments = [
-  { key: "paidSatang", label: "จ่ายแล้ว", color: "var(--success)" },
-  { key: "pendingReviewSatang", label: "รอตรวจสอบ", color: "var(--warning)" },
-  { key: "outstandingSatang", label: "ยังไม่จ่าย", color: "var(--muted-foreground)" },
-  { key: "overdueSatang", label: "เกินกำหนด", color: "var(--destructive)" },
+  { key: "paidSatang", label: messages.paid, color: "var(--success)" },
+  { key: "pendingReviewSatang", label: messages.pendingReview, color: "var(--warning)" },
+  { key: "outstandingSatang", label: messages.unpaid, color: "var(--muted-foreground)" },
+  { key: "overdueSatang", label: messages.overdue, color: "var(--destructive)" },
 ] as const;
 
 export function CollectionProgressBars({
@@ -35,19 +38,19 @@ export function CollectionProgressBars({
   return (
     <Card className="min-w-0">
       <CardHeader>
-        <CardTitle>ความคืบหน้าการเก็บเงิน</CardTitle>
+        <CardTitle>{messages.copy}</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">
         {rows.length === 0 ? (
           <EmptyState
             icon={ChartNoAxesColumnIncreasingIcon}
-            title="ยังไม่มีรายการเก็บเงิน"
+            title={messages.title}
             className="py-8"
           />
         ) : (
           <ChartFigure
             interactive
-            label={"ความคืบหน้าการเก็บเงิน " + rows.length + " รายการ แตะชื่อเพื่อดูรายละเอียด"}
+            label={messages.label + rows.length + messages.label2}
           >
             <ul className="grid min-w-0 gap-3">
               {rows.map((row) => {
@@ -75,8 +78,7 @@ export function CollectionProgressBars({
                         <span title={row.title} className="min-w-0 truncate text-body-sm font-medium text-foreground">
                           {row.title}
                         </span>
-                        <span className="shrink-0 text-caption text-subtle-foreground">
-                          ครบกำหนด {formatThaiDay(row.dueDate)}
+                        <span className="shrink-0 text-caption text-subtle-foreground">{messages.copy2}{formatThaiDay(row.dueDate)}
                         </span>
                       </span>
                       <span
@@ -100,7 +102,7 @@ export function CollectionProgressBars({
                         })}
                       </span>
                       <span className="mt-1 flex items-baseline justify-between gap-2 text-caption text-muted-foreground">
-                        <span>จ่ายแล้ว</span>
+                        <span>{messages.paid}</span>
                         <span className="font-money font-medium text-foreground">
                           {formatBahtWithUnit(amounts.paidSatang)} / {formatBahtWithUnit(total)}
                         </span>
@@ -111,7 +113,7 @@ export function CollectionProgressBars({
                 );
               })}
             </ul>
-            <ul aria-label="คำอธิบายสีสถานะ" className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
+            <ul aria-label={messages.ariaLabel} className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
               {progressSegments.map((segment) => (
                 <li key={segment.key} className="flex min-w-0 items-center gap-2">
                   <span
@@ -126,8 +128,8 @@ export function CollectionProgressBars({
           </ChartFigure>
         )}
         <ChartDataTable
-          caption="ความคืบหน้าการชำระเงินแต่ละรายการ"
-          headers={["รายการ", "ครบกำหนด", "จ่ายแล้ว", "รอตรวจสอบ", "ยังไม่จ่าย", "เกินกำหนด"]}
+          caption={messages.caption}
+          headers={[messages.entry, messages.headers, messages.paid, messages.pendingReview, messages.unpaid, messages.overdue]}
           rows={tableRows}
         />
       </CardContent>

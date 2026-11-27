@@ -1,3 +1,5 @@
+import { cohortCohortBadgeMessages as messages } from "@/i18n/messages/th/admin/cohort";
+
 import { Badge } from "@/components/ui/badge";
 import { formatCohortLabel } from "@/lib/cohorts/label";
 import type { CohortView } from "@/lib/cohorts";
@@ -17,7 +19,7 @@ export function CohortBadge({
       className={cn("min-h-8 max-w-full px-3 text-body-sm", archived && "text-subtle-foreground")}
     >
       <span className="truncate">{formatCohortLabel(cohort, currentAcademicYear)}</span>
-      {archived && <span className="shrink-0">· เก็บถาวร</span>}
+      {archived && <span className="shrink-0">{messages.copy}</span>}
     </Badge>
   );
 }

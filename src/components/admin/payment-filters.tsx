@@ -1,5 +1,9 @@
 "use client";
 
+import { adminPaymentFiltersMessages as messages } from "@/i18n/messages/th/payments/admin";
+import { formatMessage } from "@/i18n/format-message";
+
+
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { useState } from "react";
@@ -20,12 +24,12 @@ const SELECT_CLASS =
   "h-[44px] min-w-40 appearance-none rounded-md border border-input bg-card bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat py-2.5 pr-9 pl-3.5 text-base md:text-body-sm text-foreground transition-colors outline-none hover:border-primary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring bg-[url('data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 fill=%22none%22 stroke=%22%2364748b%22 stroke-width=%222%22 stroke-linecap=%22round%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22m6 9 6 6 6-6%22/%3E%3C/svg%3E')]";
 
 const STATUS_OPTIONS: { value: PaymentStatus | "all"; label: string }[] = [
-  { value: "all", label: "ทุกสถานะ" },
-  { value: "pending_review", label: "รอตรวจสอบ" },
-  { value: "unpaid", label: "ยังไม่จ่าย" },
-  { value: "rejected", label: "ถูกปฏิเสธ" },
-  { value: "paid", label: "จ่ายแล้ว" },
-  { value: "paid_by_credit", label: "จ่ายด้วยเครดิต" },
+  { value: "all", label: messages.label },
+  { value: "pending_review", label: messages.pendingReview },
+  { value: "unpaid", label: messages.unpaid },
+  { value: "rejected", label: messages.rejected },
+  { value: "paid", label: messages.paid },
+  { value: "paid_by_credit", label: messages.label2 },
 ];
 
 export type PaymentFiltersValue = {
@@ -61,10 +65,10 @@ export function PaymentFilters({
   const activeFilterSummary = [
     values.status && values.status !== "all" && STATUS_OPTIONS.find((option) => option.value === values.status)?.label,
     values.collectionId && collections.find((collection) => collection.id === values.collectionId)?.title,
-    values.q && `คำค้นหา ${values.q}`,
-    values.duplicate && "สงสัยว่าซ้ำ",
-    values.mismatch && "ยอดไม่ตรง",
-    values.overdue && "เกินกำหนด",
+    values.q && formatMessage(messages.activeFilterSummary, { q: `${values.q}` }),
+    values.duplicate && messages.activeFilterSummary2,
+    values.mismatch && messages.activeFilterSummary3,
+    values.overdue && messages.overdue,
   ].filter((label): label is string => Boolean(label));
 
   function apply(next: PaymentFiltersValue) {
@@ -96,13 +100,13 @@ export function PaymentFilters({
 
   return (
     <div className="flex flex-col gap-3">
-      <div role="group" aria-label="มุมมองรายการชำระเงิน" className="grid grid-cols-2 gap-2">
+      <div role="group" aria-label={messages.ariaLabel} className="grid grid-cols-2 gap-2">
         <Link
           href={statusHref("pending_review")}
           aria-current={initial.status === "pending_review" ? "page" : undefined}
           className={cn(buttonVariants({ variant: initial.status === "pending_review" ? "default" : "outline" }), "min-h-11 justify-between gap-2")}
         >
-          <span>รอตรวจสอบ</span>
+          <span>{messages.pendingReview}</span>
           <Badge variant="warning" className={cn("shrink-0", initial.status === "pending_review" && activeCountClass)}>{statusCounts.pendingReview.toLocaleString("th-TH")}</Badge>
         </Link>
         <Link
@@ -110,7 +114,7 @@ export function PaymentFilters({
           aria-current={initial.status === "all" ? "page" : undefined}
           className={cn(buttonVariants({ variant: initial.status === "all" ? "default" : "outline" }), "min-h-11 justify-between gap-2")}
         >
-          <span>ดูทั้งหมด</span>
+          <span>{messages.view}</span>
           <Badge variant="secondary" className={cn("shrink-0", initial.status === "all" && activeCountClass)}>{statusCounts.all.toLocaleString("th-TH")}</Badge>
         </Link>
       </div>
@@ -123,10 +127,10 @@ export function PaymentFilters({
       >
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
           <SlidersHorizontalIcon className="size-4 shrink-0 text-subtle-foreground" aria-hidden />
-          <span className="shrink-0 whitespace-nowrap">ตัวกรอง</span>
+          <span className="shrink-0 whitespace-nowrap">{messages.copy}</span>
           {appliedFilterCount > 0 ? (
             <>
-              <span className="sr-only">กำลังใช้ {appliedFilterCount} ตัวกรอง</span>
+              <span className="sr-only">{messages.loading}{appliedFilterCount}{messages.copy2}</span>
               <span className="flex min-w-0 flex-1 flex-wrap gap-1 font-normal">
                 {activeFilterSummary.map((label, index) => (
                   <span
@@ -139,7 +143,7 @@ export function PaymentFilters({
               </span>
             </>
           ) : (
-            <span className="min-w-0 font-normal text-subtle-foreground">ยังไม่ใช้ตัวกรอง</span>
+            <span className="min-w-0 font-normal text-subtle-foreground">{messages.copy3}</span>
           )}
         </span>
         <ChevronDownIcon
@@ -154,7 +158,7 @@ export function PaymentFilters({
       >
         <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)_minmax(0,1.6fr)]">
           <div className="flex w-full min-w-0 flex-col gap-2">
-            <Label htmlFor="filter-status">สถานะ</Label>
+            <Label htmlFor="filter-status">{messages.status}</Label>
             <select
               id="filter-status"
               className={`${SELECT_CLASS} w-full`}
@@ -170,14 +174,14 @@ export function PaymentFilters({
           </div>
 
           <div className="flex w-full min-w-0 flex-col gap-2">
-            <Label htmlFor="filter-collection">รายการเก็บเงิน</Label>
+            <Label htmlFor="filter-collection">{messages.collection}</Label>
             <select
               id="filter-collection"
               className={`${SELECT_CLASS} w-full`}
               value={values.collectionId}
               onChange={(e) => apply({ ...values, collectionId: e.target.value })}
             >
-              <option value="">ทั้งหมด</option>
+              <option value="">{messages.copy4}</option>
               {collections.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.title}
@@ -187,7 +191,7 @@ export function PaymentFilters({
           </div>
 
           <div className="flex w-full min-w-0 flex-col gap-2">
-            <Label htmlFor="filter-q">ชื่อ / รหัสนักศึกษา</Label>
+            <Label htmlFor="filter-q">{messages.copy5}</Label>
             <div className="flex min-w-0 gap-2">
               <Input
                 id="filter-q"
@@ -198,9 +202,7 @@ export function PaymentFilters({
                   if (e.key === "Enter") apply(values);
                 }}
               />
-              <Button type="button" className="min-h-11 shrink-0" onClick={() => apply(values)}>
-                ค้นหา
-              </Button>
+              <Button type="button" className="min-h-11 shrink-0" onClick={() => apply(values)}>{messages.search}</Button>
             </div>
           </div>
         </div>
@@ -208,37 +210,29 @@ export function PaymentFilters({
         <div className="flex flex-wrap items-center gap-4">
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-body-sm">
             <Checkbox
-              aria-label="สงสัยว่าซ้ำ"
+              aria-label={messages.activeFilterSummary2}
               checked={values.duplicate}
               onCheckedChange={(checked) => apply({ ...values, duplicate: checked === true })}
-            />
-            สงสัยว่าซ้ำ
-          </label>
+            />{messages.activeFilterSummary2}</label>
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-body-sm">
             <Checkbox
-              aria-label="ยอดไม่ตรง"
+              aria-label={messages.activeFilterSummary3}
               checked={values.mismatch}
               onCheckedChange={(checked) => apply({ ...values, mismatch: checked === true })}
-            />
-            ยอดไม่ตรง
-          </label>
+            />{messages.activeFilterSummary3}</label>
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-body-sm">
             <Checkbox
-              aria-label="เกินกำหนด"
+              aria-label={messages.overdue}
               checked={values.overdue}
               onCheckedChange={(checked) => apply({ ...values, overdue: checked === true })}
-            />
-            เกินกำหนด
-          </label>
+            />{messages.overdue}</label>
           <Button
             variant="ghost"
             size="sm"
             onClick={() =>
               apply({ collectionId: "", status: "", q: "", duplicate: false, mismatch: false, overdue: false })
             }
-          >
-            ล้างตัวกรอง
-          </Button>
+          >{messages.copy6}</Button>
         </div>
       </div>
     </div>

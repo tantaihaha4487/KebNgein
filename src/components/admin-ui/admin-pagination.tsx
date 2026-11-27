@@ -1,3 +1,5 @@
+import { adminUiAdminPaginationMessages as messages } from "@/i18n/messages/th/admin/admin-ui";
+
 import Link from "next/link";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
@@ -11,7 +13,7 @@ export function AdminPagination({
   pageSize,
   totalItems,
   query,
-  itemLabel = "รายการ",
+  itemLabel = messages.entry,
 }: {
   basePath: string;
   currentPage: number;
@@ -37,33 +39,24 @@ export function AdminPagination({
 
   return (
     <nav
-      aria-label="การแบ่งหน้า"
+      aria-label={messages.ariaLabel}
       className="flex flex-col gap-3 border-t border-border px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
     >
-      <p role="status" aria-live="polite" className="text-caption text-subtle-foreground">
-        แสดง {start.toLocaleString("th-TH")}–{end.toLocaleString("th-TH")} จาก {totalItems.toLocaleString("th-TH")} {itemLabel} · หน้า {currentPage.toLocaleString("th-TH")} จาก {pageCount.toLocaleString("th-TH")}
+      <p role="status" aria-live="polite" className="text-caption text-subtle-foreground">{messages.copy}{start.toLocaleString("th-TH")}–{end.toLocaleString("th-TH")}{messages.copy2}{totalItems.toLocaleString("th-TH")} {itemLabel}{messages.copy3}{currentPage.toLocaleString("th-TH")}{messages.copy2}{pageCount.toLocaleString("th-TH")}
       </p>
       <div className="flex items-center justify-between gap-2 sm:justify-end">
         {currentPage > 1 ? (
           <Link href={hrefFor(currentPage - 1)} className={buttonVariants({ variant: "outline", className: "min-w-28" })}>
-            <ArrowLeftIcon aria-hidden />
-            ก่อนหน้า
-          </Link>
+            <ArrowLeftIcon aria-hidden />{messages.copy4}</Link>
         ) : (
           <span aria-disabled="true" className={cn(buttonVariants({ variant: "outline", className: "min-w-28 pointer-events-none opacity-50" }))}>
-            <ArrowLeftIcon aria-hidden />
-            ก่อนหน้า
-          </span>
+            <ArrowLeftIcon aria-hidden />{messages.copy4}</span>
         )}
         {currentPage < pageCount ? (
-          <Link href={hrefFor(currentPage + 1)} className={buttonVariants({ variant: "outline", className: "min-w-28" })}>
-            ถัดไป
-            <ArrowRightIcon aria-hidden />
+          <Link href={hrefFor(currentPage + 1)} className={buttonVariants({ variant: "outline", className: "min-w-28" })}>{messages.copy5}<ArrowRightIcon aria-hidden />
           </Link>
         ) : (
-          <span aria-disabled="true" className={cn(buttonVariants({ variant: "outline", className: "min-w-28 pointer-events-none opacity-50" }))}>
-            ถัดไป
-            <ArrowRightIcon aria-hidden />
+          <span aria-disabled="true" className={cn(buttonVariants({ variant: "outline", className: "min-w-28 pointer-events-none opacity-50" }))}>{messages.copy5}<ArrowRightIcon aria-hidden />
           </span>
         )}
       </div>

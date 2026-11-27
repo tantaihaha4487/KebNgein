@@ -1,3 +1,5 @@
+import { apiAdminCohortCollectionsUrgentRouteMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+
 import { readJsonBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import { AuthorizationError } from "@/lib/auth/session";
@@ -23,7 +25,7 @@ export function createUrgentCollectionPost(guard: CohortGuard = requireCohortAdm
       groupId = context.groupId;
       if (context.cohort.status === "archived") {
         return NextResponse.json(
-          { error: "รุ่นนี้ปิดการใช้งานแล้ว ไม่สามารถสร้างรายการเรียกเงินใหม่ได้" },
+          { error: messages.error },
           { status: 409 }
         );
       }

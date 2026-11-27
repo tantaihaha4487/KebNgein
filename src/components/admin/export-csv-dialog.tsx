@@ -1,5 +1,8 @@
 "use client";
 
+import { adminExportCsvDialogMessages as messages } from "@/i18n/messages/th/admin/admin";
+
+
 import { useState } from "react";
 import {
   Dialog,
@@ -36,16 +39,16 @@ export function ExportCsvDialog({ collectionId, cohortCode }: { collectionId: st
 
   return (
     <Dialog>
-      <DialogTrigger render={<Button size="sm" variant="outline" />}>ส่งออก CSV</DialogTrigger>
+      <DialogTrigger render={<Button size="sm" variant="outline" />}>{messages.submit}</DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>เลือกคอลัมน์ที่ต้องการส่งออก</DialogTitle>
-          <DialogDescription>ไฟล์ CSV จะรองรับข้อความภาษาไทยและเปิดใน Excel ได้ถูกต้อง</DialogDescription>
+          <DialogTitle>{messages.select}</DialogTitle>
+          <DialogDescription>{messages.copy}</DialogDescription>
         </DialogHeader>
 
         <div className="flex max-h-80 flex-col gap-4 overflow-y-auto">
           <div className="flex flex-col gap-2">
-            <p className="text-xs font-medium text-muted-foreground">คอลัมน์หลัก</p>
+            <p className="text-xs font-medium text-muted-foreground">{messages.copy2}</p>
             {defaultFields.map((field) => (
               <label key={field.key} className="flex items-center gap-2 text-sm">
                 <Checkbox
@@ -57,7 +60,7 @@ export function ExportCsvDialog({ collectionId, cohortCode }: { collectionId: st
             ))}
           </div>
           <div className="flex flex-col gap-2">
-            <p className="text-xs font-medium text-muted-foreground">คอลัมน์เพิ่มเติม</p>
+            <p className="text-xs font-medium text-muted-foreground">{messages.copy3}</p>
             {optionalFields.map((field) => (
               <label key={field.key} className="flex items-center gap-2 text-sm">
                 <Checkbox
@@ -80,9 +83,7 @@ export function ExportCsvDialog({ collectionId, cohortCode }: { collectionId: st
               "w-full",
               !hasSelectedFields && "pointer-events-none cursor-not-allowed opacity-40",
             )}
-          >
-            ดาวน์โหลด CSV
-          </a>
+          >{messages.copy4}</a>
         </DialogFooter>
       </DialogContent>
     </Dialog>

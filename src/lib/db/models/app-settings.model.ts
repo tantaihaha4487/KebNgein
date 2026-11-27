@@ -1,3 +1,5 @@
+import { productMessages } from "@/i18n/messages/th/common/product";
+
 import { Schema, model, models, type InferSchemaType, type Model } from "mongoose";
 import { TIMEZONE } from "@/lib/constants";
 
@@ -14,7 +16,7 @@ const appSettingsSchema = new Schema(
     ocrEnabled: { type: Boolean, default: true },
     automaticCyclesEnabled: { type: Boolean, default: true },
     timezone: { type: String, default: TIMEZONE },
-    appDisplayName: { type: String, default: "KebNgein" },
+    appDisplayName: { type: String, default: productMessages.shortName },
     // Shown to people who cannot get in (closed cohort, disabled account); empty hides it.
     supportContact: { type: String, default: "" },
     updatedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },

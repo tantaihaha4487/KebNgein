@@ -1,3 +1,6 @@
+import { validationAmountMessages as messages } from "@/i18n/messages/th/errors/validation";
+import { formatMessage } from "@/i18n/format-message";
+
 /**
  * All money in KebNgein is stored and computed as integer satang (1 THB = 100 satang)
  * to avoid floating point rounding errors. Convert to baht only at display/QR/email boundaries.
@@ -63,5 +66,5 @@ export function formatBaht(satang: number): string {
 }
 
 export function formatBahtWithUnit(satang: number): string {
-  return `${satang < 0 ? "-" : ""}฿${formatBaht(Math.abs(satang))}`;
+  return formatMessage(messages.bahtWithUnit, { value: `${satang < 0 ? "-" : ""}`, value2: `${formatBaht(Math.abs(satang))}` });
 }

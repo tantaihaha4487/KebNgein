@@ -1,3 +1,6 @@
+import { adminAdminPageMessages as messages } from "@/i18n/messages/th/admin/app";
+import { formatMessage } from "@/i18n/format-message";
+
 import { Types } from "mongoose";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -103,7 +106,7 @@ export default async function AdminOverviewPage() {
     {
       href: "/admin/system/pending",
       icon: UserCheckIcon,
-      label: "คำขอผู้ใช้รอตรวจสอบ",
+      label: messages.label,
       count: pendingUsers,
       tone: "attention" as const,
     },
@@ -113,14 +116,14 @@ export default async function AdminOverviewPage() {
     <AdminPage>
       <AdminPageHeader
         scope={{ kind: "system" }}
-        title="ภาพรวมทุกรุ่น"
-        description={`ปีการศึกษา พ.ศ. ${settings.currentAcademicYear} · เปิดใช้งาน ${active.length.toLocaleString("th-TH")} รุ่น`}
+        title={messages.title}
+        description={formatMessage(messages.description, { currentAcademicYear: `${settings.currentAcademicYear}`, length: `${active.length.toLocaleString("th-TH")}` })}
         actions={
           <>
-            <Link href="/admin/system/batches/new" className={cn(buttonVariants())}>สร้างรายการข้ามรุ่น</Link>
+            <Link href="/admin/system/batches/new" className={cn(buttonVariants())}>{messages.actions}</Link>
             <div className="grid grid-cols-2 gap-2 @2xl/page:flex">
-              <Link href="/admin/system/cohorts" className={cn(buttonVariants({ variant: "outline" }))}>จัดการรุ่น</Link>
-              <Link href="/admin/system/settings#academic-year" className={cn(buttonVariants({ variant: "outline" }))}>เลื่อนปีการศึกษา</Link>
+              <Link href="/admin/system/cohorts" className={cn(buttonVariants({ variant: "outline" }))}>{messages.actions2}</Link>
+              <Link href="/admin/system/settings#academic-year" className={cn(buttonVariants({ variant: "outline" }))}>{messages.actions3}</Link>
             </div>
           </>
         }
@@ -129,17 +132,17 @@ export default async function AdminOverviewPage() {
       <FadeIn>
         {queueItems.some((item) => item.count > 0) ? (
           <WorkQueue
-            title="งานที่รอดำเนินการ"
+            title={messages.title2}
             items={queueItems}
-            emptyTitle="ไม่มีงานค้างในทุกรุ่น"
-            emptyDescription="คำขอและสลิปรอตรวจได้รับการดูแลครบแล้ว"
+            emptyTitle={messages.emptyTitle}
+            emptyDescription={messages.emptyDescription}
           />
         ) : (
           // Nothing to act on: one quiet line, so the ledger stays the focus of the page.
           <p role="status" className="flex min-h-12 items-center gap-3 rounded-md border border-success/20 bg-success/[0.06] px-4 py-3 text-body-sm sm:px-6">
             <CheckCircle2Icon aria-hidden className="size-5 shrink-0 text-success-foreground" />
-            <span className="font-medium text-success-foreground">ไม่มีงานค้างในทุกรุ่น</span>
-            <span className="hidden text-subtle-foreground sm:inline">คำขอและสลิปรอตรวจได้รับการดูแลครบแล้ว</span>
+            <span className="font-medium text-success-foreground">{messages.emptyTitle}</span>
+            <span className="hidden text-subtle-foreground sm:inline">{messages.emptyDescription}</span>
           </p>
         )}
       </FadeIn>
@@ -147,17 +150,17 @@ export default async function AdminOverviewPage() {
       <FadeIn delay={0.05}>
         <DataPanel
           id="active-cohort-ledger"
-          title="รุ่นที่เปิดใช้งาน"
+          title={messages.title3}
           count={active.length}
-          footer="ยอดเงินแสดงแยกตามรุ่น และไม่รวมข้ามรุ่น"
+          footer={messages.footer}
           elevated
         >
           {active.length === 0 ? (
             <EmptyState
               icon={Layers3Icon}
-              title="ยังไม่มีรุ่นที่เปิดใช้งาน"
-              description="สร้างรุ่นก่อน แล้วจึงเริ่มเพิ่มนักศึกษาและรายการเก็บเงิน"
-              action={<Link href="/admin/system/cohorts" className={cn(buttonVariants())}>จัดการรุ่น <ArrowRightIcon aria-hidden /></Link>}
+              title={messages.title4}
+              description={messages.createDescription}
+              action={<Link href="/admin/system/cohorts" className={cn(buttonVariants())}>{messages.action}<ArrowRightIcon aria-hidden /></Link>}
             />
           ) : (
             <CohortLedger rows={active} academicYear={settings.currentAcademicYear} />
@@ -168,12 +171,12 @@ export default async function AdminOverviewPage() {
       <FadeIn delay={0.1}>
         <details className="group overflow-hidden rounded-md border border-border bg-card">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring sm:px-6">
-            <span className="font-heading text-h4 text-foreground">รุ่นที่เก็บถาวร ({archived.length.toLocaleString("th-TH")})</span>
+            <span className="font-heading text-h4 text-foreground">{messages.copy}{archived.length.toLocaleString("th-TH")})</span>
             <ChevronDownIcon aria-hidden className="size-4 shrink-0 text-subtle-foreground transition-transform group-open:rotate-180" />
           </summary>
           <div className="border-t border-border">
             {archived.length === 0 ? (
-              <EmptyState icon={Layers3Icon} title="ยังไม่มีรุ่นที่เก็บถาวร" />
+              <EmptyState icon={Layers3Icon} title={messages.title5} />
             ) : (
               <CohortLedger rows={archived} academicYear={settings.currentAcademicYear} />
             )}
@@ -301,16 +304,16 @@ function CohortLedger({ rows, academicYear }: { rows: CohortOverview[]; academic
   return (
     <>
       <div className="hidden @4xl/page:block">
-        <Table aria-label="ภาพรวมแยกตามรุ่น">
+        <Table aria-label={messages.ariaLabel}>
           <TableHeader>
             <TableRow>
-              <TableHead>รุ่น</TableHead>
-              <TableHead className="text-right">สมาชิก</TableHead>
-              <TableHead className="text-right">รายการที่เปิด</TableHead>
-              <TableHead className="text-right">สลิปรอตรวจ</TableHead>
-              <TableHead className="text-right">ยอดค้างสุทธิ</TableHead>
-              <TableHead className="text-right">ยอดกองกลาง</TableHead>
-              <TableHead><span className="sr-only">เปิดรุ่น</span></TableHead>
+              <TableHead>{messages.cohort}</TableHead>
+              <TableHead className="text-right">{messages.members}</TableHead>
+              <TableHead className="text-right">{messages.copy2}</TableHead>
+              <TableHead className="text-right">{messages.copy3}</TableHead>
+              <TableHead className="text-right">{messages.copy4}</TableHead>
+              <TableHead className="text-right">{messages.copy5}</TableHead>
+              <TableHead><span className="sr-only">{messages.copy6}</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -362,11 +365,11 @@ function LedgerRowCard({ row, academicYear }: { row: CohortOverview; academicYea
       className="transition-colors hover:bg-muted/50"
     >
       <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-        <LedgerMetric label="สมาชิก" value={row.members.toLocaleString("th-TH")} />
-        <LedgerMetric label="รายการที่เปิด" value={row.activeCollections.toLocaleString("th-TH")} />
-        <LedgerMetric label="สลิปรอตรวจ" value={row.pendingReviews.toLocaleString("th-TH")} attention={row.pendingReviews > 0} />
-        <div><p className="text-caption text-subtle-foreground">ยอดค้างสุทธิ</p><MoneyAmount satang={row.outstandingSatang} className="text-body-sm" numberClassName="text-body-sm font-medium" currencyClassName="text-body-sm" /></div>
-        <div className="col-span-2 border-t border-border pt-3"><p className="text-caption text-subtle-foreground">ยอดกองกลาง</p><MoneyAmount satang={row.centralBalanceSatang} className="text-body-sm" numberClassName="text-body-sm font-medium" currencyClassName="text-body-sm" /></div>
+        <LedgerMetric label={messages.members} value={row.members.toLocaleString("th-TH")} />
+        <LedgerMetric label={messages.copy2} value={row.activeCollections.toLocaleString("th-TH")} />
+        <LedgerMetric label={messages.copy3} value={row.pendingReviews.toLocaleString("th-TH")} attention={row.pendingReviews > 0} />
+        <div><p className="text-caption text-subtle-foreground">{messages.copy4}</p><MoneyAmount satang={row.outstandingSatang} className="text-body-sm" numberClassName="text-body-sm font-medium" currencyClassName="text-body-sm" /></div>
+        <div className="col-span-2 border-t border-border pt-3"><p className="text-caption text-subtle-foreground">{messages.copy5}</p><MoneyAmount satang={row.centralBalanceSatang} className="text-body-sm" numberClassName="text-body-sm font-medium" currencyClassName="text-body-sm" /></div>
       </div>
     </RowCard>
   );

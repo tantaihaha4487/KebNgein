@@ -1,3 +1,5 @@
+import { apiAdminSystemAdminsSuperRouteMessages as messages } from "@/i18n/messages/th/admin/api-admin";
+
 import { NextResponse } from "next/server";
 import { appointSuperAdmin } from "@/lib/admin-roles";
 import { dbConnect } from "@/lib/db/connect";
@@ -31,7 +33,7 @@ export async function POST(request: Request) {
   const bodyRead = await readJsonBody(request);
   if (!bodyRead.ok) return bodyRead.response;
   const targetUserId = (bodyRead.value as { targetUserId?: unknown }).targetUserId;
-  if (typeof targetUserId !== "string") return NextResponse.json({ error: "กรุณาเลือกผู้ใช้" }, { status: 400 });
+  if (typeof targetUserId !== "string") return NextResponse.json({ error: messages.pleaseError }, { status: 400 });
   try {
     await appointSuperAdmin(targetUserId, { id: admin.id, email: admin.email ?? "" });
     return NextResponse.json({ ok: true }, { status: 201 });

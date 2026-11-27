@@ -1,3 +1,6 @@
+import { studentsRegRosterImportMessages as messages } from "@/i18n/messages/th/common/students";
+import { formatMessage } from "@/i18n/format-message";
+
 import { writeAuditLog } from "@/lib/audit/log";
 import { deriveCohortCode } from "@/lib/cohorts/label";
 import { dbConnect } from "@/lib/db/connect";
@@ -41,7 +44,7 @@ export async function planRegRosterImport(rows: RegRosterRow[]): Promise<RegRost
   if (missing.length > 0) {
     return {
       ok: false,
-      errors: missing.map((code) => ({ row: 0, message: `ยังไม่มีรุ่น ${code} — สร้างรุ่นก่อนแล้วค่อยนำเข้า` })),
+      errors: missing.map((code) => ({ row: 0, message: formatMessage(messages.message, { code: `${code}` }) })),
     };
   }
 

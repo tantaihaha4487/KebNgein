@@ -1,3 +1,6 @@
+import { billingEditCancelCollectionMessages as messages } from "@/i18n/messages/th/payments/billing";
+import { formatMessage } from "@/i18n/format-message";
+
 import { createHash } from "node:crypto";
 import mongoose, { type Types } from "mongoose";
 import { dbConnect } from "@/lib/db/connect";
@@ -92,13 +95,13 @@ export type CancellationPreview = {
 function requireValidEdit(input: Pick<EditableCollectionFields, "title" | "reason" | "amountPerMemberSatang" | "dueDate">) {
   const title = input.title.trim();
   const reason = input.reason?.trim() || null;
-  if (!title || title.length > 200) throw new CollectionOperationError("กรุณาระบุชื่อรายการไม่เกิน 200 ตัวอักษร", 400);
-  if ((reason?.length ?? 0) > 1000) throw new CollectionOperationError("เหตุผลต้องไม่เกิน 1,000 ตัวอักษร", 400);
+  if (!title || title.length > 200) throw new CollectionOperationError(messages.pleaseError, 400);
+  if ((reason?.length ?? 0) > 1000) throw new CollectionOperationError(messages.error, 400);
   if (!Number.isSafeInteger(input.amountPerMemberSatang) || input.amountPerMemberSatang < 1 || input.amountPerMemberSatang > MAX_AMOUNT_SATANG) {
-    throw new CollectionOperationError("จำนวนเงินไม่ถูกต้อง", 400);
+    throw new CollectionOperationError(messages.error2, 400);
   }
   if (!(input.dueDate instanceof Date) || Number.isNaN(input.dueDate.getTime())) {
-    throw new CollectionOperationError("วันครบกำหนดไม่ถูกต้อง", 400);
+    throw new CollectionOperationError(messages.error3, 400);
   }
   return { title, reason };
 }
@@ -123,8 +126,8 @@ export async function getCancellationPreview(input: {
     { _id: input.collectionId, groupId: input.groupId },
     { status: 1, memberSnapshot: 1 }
   ).lean();
-  if (!collection) throw new CollectionOperationError("ไม่พบรายการเก็บเงิน", 404);
-  if (collection.status !== "active") throw new CollectionOperationError("ยกเลิกได้เฉพาะรายการที่กำลังเก็บเงิน", 409);
+  if (!collection) throw new CollectionOperationError(messages.notFoundError, 404);
+  if (collection.status !== "active") throw new CollectionOperationError(messages.cancelError, 409);
 
   const payments = await PaymentModel.find({ collectionId: input.collectionId, groupId: input.groupId }).sort({ _id: 1 }).lean();
   const memberByUserId = new Map(collection.memberSnapshot.map((member) => [String(member.userId), member]));
@@ -139,7 +142,7 @@ export async function getCancellationPreview(input: {
     debtToRestoreSatang += carriedDebtSatang;
     members.push({
       paymentId: String(payment._id),
-      name: member?.name ?? "สมาชิก",
+      name: member?.name ?? messages.members,
       studentId: member?.studentId ?? "-",
       status: payment.status,
       creditToReturnSatang: creditAppliedSatang,
@@ -147,7 +150,7 @@ export async function getCancellationPreview(input: {
     });
   }
   if (!Number.isSafeInteger(creditToReturnSatang) || !Number.isSafeInteger(debtToRestoreSatang)) {
-    throw new CollectionOperationError("ยอดรวมเกินขอบเขตที่ระบบรองรับ", 409);
+    throw new CollectionOperationError(messages.error4, 409);
   }
 
   const statusCounts = statusCountsOf(payments);
@@ -190,7 +193,7 @@ async function makeEditPreview(collection: { _id: Types.ObjectId; amountPerMembe
     .select("_id status mutationRevision originalAmountSatang balanceAppliedSatang netAmountDueSatang balanceInitializationPending")
     .lean();
   if (payments.some((payment) => payment.status === "unpaid" && payment.balanceInitializationPending)) {
-    throw new CollectionOperationError("กำลังตั้งยอดรายการของสมาชิก กรุณารอสักครู่แล้วลองใหม่", 409);
+    throw new CollectionOperationError(messages.loadingError, 409);
   }
   const affectedPaymentIds = target.amountPerMemberSatang === collection.amountPerMemberSatang
     ? []
@@ -222,12 +225,12 @@ export async function getCollectionEditPreview(input: {
   await dbConnect();
   const target = { ...requireValidEdit(input), dueDate: input.dueDate, amountPerMemberSatang: input.amountPerMemberSatang };
   const collection = await CollectionModel.findOne({ _id: input.collectionId, groupId: input.groupId }).lean();
-  if (!collection) throw new CollectionOperationError("ไม่พบรายการเก็บเงิน", 404);
-  if (collection.status !== "active") throw new CollectionOperationError("แก้ไขได้เฉพาะรายการที่กำลังเก็บเงิน", 409);
-  if (collection.type === "urgent" && !target.reason) throw new CollectionOperationError("รายการเร่งด่วนต้องระบุเหตุผล", 400);
+  if (!collection) throw new CollectionOperationError(messages.notFoundError, 404);
+  if (collection.status !== "active") throw new CollectionOperationError(messages.error5, 409);
+  if (collection.type === "urgent" && !target.reason) throw new CollectionOperationError(messages.error6, 400);
   const pending = collection.pendingEdit as unknown as CollectionEditJournal | null;
   if (pending && !sameEditTarget(pending, target)) {
-    throw new CollectionOperationError("มีการแก้ไขที่ยังดำเนินการไม่เสร็จ กรุณาดำเนินการต่อด้วยข้อมูลเดิม", 409);
+    throw new CollectionOperationError(messages.error7, 409);
   }
   if (pending) {
     return { previewHash: pending.previewHash, affectedPaymentCount: pending.affectedPaymentCount };
@@ -247,10 +250,10 @@ async function finishPendingEdit(collectionId: string, groupId: string, token: T
     : [];
   for (const payment of payments) {
     if (!await renewCollectionMutationLock({ collectionId, groupId, token })) {
-      throw new CollectionOperationError("การแก้ไขหมดเวลาปลอดภัย กรุณาลองบันทึกอีกครั้ง", 409);
+      throw new CollectionOperationError(messages.error8, 409);
     }
     if (payment.balanceInitializationPending) {
-      throw new CollectionOperationError("กำลังตั้งยอดรายการของสมาชิก กรุณารอสักครู่แล้วลองใหม่", 409);
+      throw new CollectionOperationError(messages.loadingError, 409);
     }
     // Creation has already journaled the balance application. An edit changes the bill
     // snapshot only: keep that applied amount and clamp the payable amount at zero. In
@@ -283,7 +286,7 @@ async function finishPendingEdit(collectionId: string, groupId: string, token: T
       const latest = await PaymentModel.findById(payment._id).lean();
       if (latest?.status !== "unpaid" ||
           (latest.originalAmountSatang === pending.after.amountPerMemberSatang && latest.netAmountDueSatang === newNetAmountDueSatang)) continue;
-      throw new CollectionOperationError("ข้อมูลการชำระเงินเปลี่ยนระหว่างแก้ไข กรุณารีเฟรชแล้วลองใหม่", 409);
+      throw new CollectionOperationError(messages.error9, 409);
     }
   }
 
@@ -301,7 +304,7 @@ async function finishPendingEdit(collectionId: string, groupId: string, token: T
     },
     { returnDocument: "after" }
   ).lean();
-  if (!finalized) throw new CollectionOperationError("บันทึกรายการไม่สำเร็จ กรุณารีเฟรชแล้วลองใหม่", 409);
+  if (!finalized) throw new CollectionOperationError(messages.saveError, 409);
   return pending;
 }
 
@@ -342,7 +345,7 @@ async function getAffectedMembers(collectionId: string, groupId: string, pending
     const member = memberByUserId.get(String(payment.userId));
     return {
       paymentId: String(payment._id),
-      name: member?.name ?? "สมาชิก",
+      name: member?.name ?? messages.members,
       studentId: member?.studentId ?? "-",
       originalAmountSatang: payment.originalAmountSatang,
       netAmountDueSatang: payment.netAmountDueSatang,
@@ -361,14 +364,14 @@ export async function editCollection(input: EditCollectionInput): Promise<{
   try {
     await writePendingEditAudit(input.collectionId, input.groupId);
     let collection = await CollectionModel.findOne({ _id: input.collectionId, groupId: input.groupId }).lean();
-    if (!collection) throw new CollectionOperationError("ไม่พบรายการเก็บเงิน", 404);
-    if (collection.pendingCancellation) throw new CollectionOperationError("รายการนี้กำลังถูกยกเลิก", 409);
-    if (collection.type === "urgent" && !target.reason) throw new CollectionOperationError("รายการเร่งด่วนต้องระบุเหตุผล", 400);
+    if (!collection) throw new CollectionOperationError(messages.notFoundError, 404);
+    if (collection.pendingCancellation) throw new CollectionOperationError(messages.error10, 409);
+    if (collection.type === "urgent" && !target.reason) throw new CollectionOperationError(messages.error6, 400);
 
     let pending = collection.pendingEdit as unknown as CollectionEditJournal | null;
     if (pending) {
       if (!sameEditTarget(pending, target) || pending.previewHash !== input.previewHash) {
-        throw new CollectionOperationError("มีการแก้ไขที่ยังดำเนินการไม่เสร็จ กรุณาลองบันทึกข้อมูลเดิมอีกครั้ง", 409);
+        throw new CollectionOperationError(messages.error11, 409);
       }
     } else {
       const before = {
@@ -379,7 +382,7 @@ export async function editCollection(input: EditCollectionInput): Promise<{
       };
       const preview = await makeEditPreview(collection, input.groupId, target);
       if (preview.previewHash !== input.previewHash) {
-        throw new CollectionOperationError("ข้อมูลสมาชิกหรือยอดเปลี่ยนหลังจากดูตัวอย่าง กรุณาดูตัวอย่างใหม่", 409);
+        throw new CollectionOperationError(messages.error12, 409);
       }
       const operation = {
         operationId: new mongoose.Types.ObjectId(),
@@ -396,7 +399,7 @@ export async function editCollection(input: EditCollectionInput): Promise<{
         { $set: { pendingEdit: operation } },
         { returnDocument: "after" }
       ).lean();
-      if (!recorded) throw new CollectionOperationError("สถานะรายการเพิ่งเปลี่ยน กรุณารีเฟรชหน้า", 409);
+      if (!recorded) throw new CollectionOperationError(messages.error13, 409);
       collection = recorded;
       pending = operation;
     }
@@ -446,14 +449,14 @@ async function processCancellationPayments(input: {
 
   for (const payment of eligiblePayments) {
     if (!await renewCollectionMutationLock({ collectionId: input.collectionId, groupId: input.groupId, token: input.token })) {
-      throw new CollectionOperationError("การคืนยอดหมดเวลาปลอดภัย กรุณาส่งคำขอยกเลิกซ้ำเพื่อดำเนินการต่อ", 409);
+      throw new CollectionOperationError(messages.error14, 409);
     }
     if (payment.cancellationReversedAt) continue;
 
     let current = payment;
     if (payment.cancellationReversalPending) {
       if (String(payment.cancellationReversalCollectionOperationId) !== String(input.operation.operationId)) {
-        throw new CollectionOperationError("พบรายการคืนยอดที่รอตรวจสอบ กรุณาติดต่อ Super admin", 409);
+        throw new CollectionOperationError(messages.error15, 409);
       }
     } else {
       const reversalOperationId = new mongoose.Types.ObjectId();
@@ -482,7 +485,7 @@ async function processCancellationPayments(input: {
         if (current?.cancellationReversedAt) continue;
         if (!current?.cancellationReversalPending ||
             String(current.cancellationReversalCollectionOperationId) !== String(input.operation.operationId)) {
-          throw new CollectionOperationError("ข้อมูลการชำระเงินเปลี่ยนระหว่างยกเลิก กรุณาลองใหม่", 409);
+          throw new CollectionOperationError(messages.error16, 409);
         }
       } else {
         current = claimed as typeof payment;
@@ -502,7 +505,7 @@ async function processCancellationPayments(input: {
         operationId: current.cancellationReversalOperationId!,
         actorUserId: input.operation.actorUserId,
         actorEmail: input.operation.actorEmail,
-        reason: `ยกเลิกรายการ "${input.collectionTitle}" — ${input.operation.reason}`,
+        reason: formatMessage(messages.reason, { collectionTitle: `${input.collectionTitle}`, reason: `${input.operation.reason}` }),
       });
     }
 
@@ -554,20 +557,20 @@ export async function cancelCollection(input: {
   previewHash: string;
 }): Promise<{ operationId: string; creditReturnedSatang: number; debtRestoredSatang: number }> {
   const reason = input.reason.trim();
-  if (!reason || reason.length > 1000) throw new CollectionOperationError("กรุณาระบุเหตุผลการยกเลิกรายการไม่เกิน 1,000 ตัวอักษร", 400);
-  if (!/^[a-f0-9]{64}$/i.test(input.previewHash)) throw new CollectionOperationError("ข้อมูลตัวอย่างการคืนยอดไม่ถูกต้อง กรุณาโหลดใหม่", 400);
+  if (!reason || reason.length > 1000) throw new CollectionOperationError(messages.pleaseError2, 400);
+  if (!/^[a-f0-9]{64}$/i.test(input.previewHash)) throw new CollectionOperationError(messages.error17, 400);
 
   await dbConnect();
   const lock = await acquireCollectionMutationLock({ collectionId: input.collectionId, groupId: input.groupId, mode: "cancel" });
   if (!lock.ok) throw new CollectionOperationError(lock.error, lock.status);
   try {
     let collection = await CollectionModel.findOne({ _id: input.collectionId, groupId: input.groupId }).lean();
-    if (!collection) throw new CollectionOperationError("ไม่พบรายการเก็บเงิน", 404);
+    if (!collection) throw new CollectionOperationError(messages.notFoundError, 404);
     let operation = collection.pendingCancellation as unknown as CollectionCancellationJournal | null;
     if (collection.status === "active") {
       const preview = await getCancellationPreview({ collectionId: input.collectionId, groupId: input.groupId });
       if (preview.previewHash !== input.previewHash) {
-        throw new CollectionOperationError("มีสมาชิกหรือยอดชำระเปลี่ยนหลังจากดูตัวอย่าง กรุณาโหลดตัวอย่างใหม่", 409);
+        throw new CollectionOperationError(messages.error18, 409);
       }
       operation = cancellationOperationFromPreview({ preview, previewHash: input.previewHash, reason, actor: input.actor });
       const cancelled = await CollectionModel.findOneAndUpdate(
@@ -582,14 +585,14 @@ export async function cancelCollection(input: {
         { $set: { status: "cancelled", pendingCancellation: operation } },
         { returnDocument: "after" }
       ).lean();
-      if (!cancelled) throw new CollectionOperationError("สถานะรายการเพิ่งเปลี่ยน กรุณารีเฟรชหน้า", 409);
+      if (!cancelled) throw new CollectionOperationError(messages.error13, 409);
       collection = cancelled;
     } else {
       if (collection.status !== "cancelled" || !operation) {
-        throw new CollectionOperationError("ยกเลิกได้เฉพาะรายการที่กำลังเก็บเงิน", 409);
+        throw new CollectionOperationError(messages.cancelError, 409);
       }
       if (operation.previewHash !== input.previewHash || operation.reason !== reason) {
-        throw new CollectionOperationError("การยกเลิกนี้เริ่มดำเนินการแล้ว กรุณาส่งเหตุผลและตัวอย่างเดิมซ้ำเพื่อดำเนินการต่อ", 409);
+        throw new CollectionOperationError(messages.error19, 409);
       }
     }
 
@@ -612,7 +615,7 @@ export async function cancelCollection(input: {
       },
       { $set: { cancellation: operation, pendingCancellation: null } }
     );
-    if (finalized.modifiedCount !== 1) throw new CollectionOperationError("บันทึกผลการยกเลิกไม่สำเร็จ กรุณาส่งคำขอเดิมซ้ำ", 409);
+    if (finalized.modifiedCount !== 1) throw new CollectionOperationError(messages.saveError2, 409);
     return {
       operationId: String(operation.operationId),
       creditReturnedSatang: operation.creditReturnedSatang,

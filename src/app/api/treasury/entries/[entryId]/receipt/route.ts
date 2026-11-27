@@ -1,3 +1,5 @@
+import { apiTreasuryEntriesEntryIdReceiptRouteMessages as messages } from "@/i18n/messages/th/common/api-treasury";
+
 import mongoose from "mongoose";
 import type { Session } from "next-auth";
 import { NextResponse } from "next/server";
@@ -7,7 +9,7 @@ import { TreasuryEntryModel } from "@/lib/db/models";
 import { downloadReceiptFile } from "@/lib/storage/gridfs";
 import { canAccessReceiptForCohort } from "@/lib/auth/cohort-access";
 
-const RECEIPT_NOT_FOUND = "ไม่พบไฟล์ใบเสร็จ";
+const RECEIPT_NOT_FOUND = messages.rECEIPTNOTFOUND;
 
 function notFound() {
   return NextResponse.json({ error: RECEIPT_NOT_FOUND }, { status: 404 });

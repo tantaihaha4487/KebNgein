@@ -1,5 +1,8 @@
 "use client";
 
+import { onboardingPdpaConsentFormMessages as messages } from "@/i18n/messages/th/auth/onboarding";
+
+
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -22,7 +25,7 @@ export function PdpaConsentForm() {
           checked={checked}
           onCheckedChange={(next) => setChecked(next === true)}
         />
-        <span>ฉันรับทราบและยินยอมให้ระบบจัดเก็บและใช้ข้อมูลตามที่ระบุข้างต้น</span>
+        <span>{messages.copy}</span>
       </label>
       <div className="flex flex-col gap-2">
         <Button
@@ -31,13 +34,9 @@ export function PdpaConsentForm() {
           size="lg"
           disabled={!checked}
           aria-describedby={checked ? undefined : "pdpa-consent-hint"}
-        >
-          ยินยอมและดำเนินการต่อ
-        </Button>
+        >{messages.copy2}</Button>
         {!checked && (
-          <p id="pdpa-consent-hint" className="text-center text-caption text-subtle-foreground">
-            ติ๊กยินยอมด้านบนก่อน จึงจะกดต่อได้
-          </p>
+          <p id="pdpa-consent-hint" className="text-center text-caption text-subtle-foreground">{messages.copy3}</p>
         )}
       </div>
     </form>

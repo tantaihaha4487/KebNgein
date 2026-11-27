@@ -1,3 +1,5 @@
+import { apiSlipsSlipIdFileRouteMessages as messages } from "@/i18n/messages/th/payments/api-slips";
+
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { AuthorizationError, requireUser } from "@/lib/auth/session";
@@ -24,27 +26,27 @@ export async function GET(_request: Request, { params }: { params: Promise<{ sli
 
   const { slipId } = await params;
   if (!mongoose.isValidObjectId(slipId)) {
-    return NextResponse.json({ error: "ไม่พบไฟล์สลิป" }, { status: 404 });
+    return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
   }
 
   await dbConnect();
   const slip = await SlipSubmissionModel.findById(slipId).lean();
   if (!slip) {
-    return NextResponse.json({ error: "ไม่พบไฟล์สลิป" }, { status: 404 });
+    return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
   }
 
   const payment = await PaymentModel.findOne({ _id: slip.paymentId, groupId: slip.groupId }, { userId: 1, groupId: 1 }).lean();
   if (!payment) {
-    return NextResponse.json({ error: "ไม่พบไฟล์สลิป" }, { status: 404 });
+    return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
   }
 
   if (!canAccessSlipForCohort(user, String(payment.userId), String(slip.groupId))) {
-    return NextResponse.json({ error: "ไม่พบไฟล์สลิป" }, { status: 404 });
+    return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
   }
 
   const file = await downloadSlipFile(slip.gridfsFileId);
   if (!file) {
-    return NextResponse.json({ error: "ไม่พบไฟล์สลิป" }, { status: 404 });
+    return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
   }
 
   return new NextResponse(new Uint8Array(file.buffer), {

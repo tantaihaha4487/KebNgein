@@ -1,5 +1,8 @@
 "use client";
 
+import { adminBulkApproveBarMessages as messages } from "@/i18n/messages/th/admin/admin";
+
+
 import { DUPLICATE_SLIP_TRANSACTION } from "@/lib/billing/slip-transaction";
 
 import type { ReactNode } from "react";
@@ -40,10 +43,10 @@ export type BulkPaymentRow = {
 
 const transactionNotices = {
   used: DUPLICATE_SLIP_TRANSACTION,
-  other_bank: "เลขรายการนี้เคยใช้กับธนาคารอื่น",
-  mismatch: "เลขจาก QR กับ OCR ไม่ตรงกัน",
-  unreadable: "อ่าน QR ไม่ได้",
-  unchecked: "ยังไม่ได้อ่าน QR เปิดดูรายตัว",
+  other_bank: messages.otherBank,
+  mismatch: messages.mismatch,
+  unreadable: messages.unreadable,
+  unchecked: messages.unchecked,
 };
 
 function TransactionNotice({ notice }: { notice: keyof typeof transactionNotices }) {
@@ -100,22 +103,22 @@ export function BulkApproveBar({
       });
       const data = (await response.json().catch(() => null)) as { results?: BulkApproveResult[]; error?: string } | null;
       if (!response.ok || !data?.results) {
-        toast.error(data?.error ?? "อนุมัติไม่สำเร็จ");
+        toast.error(data?.error ?? messages.errorToast);
         return;
       }
 
       const approvedCount = data.results.filter((result) => result.ok).length;
       const skippedCount = data.results.length - approvedCount;
       if (skippedCount > 0) {
-        toast.warning("อนุมัติแล้ว " + approvedCount + " รายการ, ข้าม " + skippedCount + " รายการ");
+        toast.warning(messages.warningToast + approvedCount + messages.warningToast2 + skippedCount + messages.entry);
       } else {
-        toast.success("อนุมัติแล้ว " + approvedCount + " รายการ");
+        toast.success(messages.warningToast + approvedCount + messages.entry);
       }
       setSelectedIds([]);
       setConfirmOpen(false);
       router.refresh();
     } catch {
-      toast.error("เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+      toast.error(messages.errorToast2);
     } finally {
       setSubmitting(false);
     }
@@ -128,39 +131,36 @@ export function BulkApproveBar({
         on a phone: sticky bottom positioning renders below the fold, and fixed resolves against
         the page transition transform instead of the viewport. Top anchoring avoids both issues.
       */}
-      <StickyActionBar open={selectableRows.length > 0} label="การอนุมัติสลิปที่เลือก">
+      <StickyActionBar open={selectableRows.length > 0} label={messages.label}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-2 text-body-sm">
-            <span>เลือกแล้ว {selectedIds.length} รายการ</span>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setSelectedIds(selectableIds)} disabled={submitting}>
-              เลือกยอดตรงทั้งหมด ({selectableRows.length})
+            <span>{messages.select}{selectedIds.length}{messages.entry}</span>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setSelectedIds(selectableIds)} disabled={submitting}>{messages.select2}{selectableRows.length})
             </Button>
           </div>
           <Button className="w-full sm:w-auto" type="button" onClick={() => setConfirmOpen(true)} disabled={selectedIds.length === 0 || submitting}>
-            {submitting ? <Loader2Icon className="animate-spin" aria-hidden /> : <CheckIcon aria-hidden />}
-            อนุมัติที่เลือก
-          </Button>
+            {submitting ? <Loader2Icon className="animate-spin" aria-hidden /> : <CheckIcon aria-hidden />}{messages.copy}</Button>
         </div>
       </StickyActionBar>
 
       <DataPanel
-        title="รายการ"
+        title={messages.entry2}
         count={rows.length}
-        description="รายการรอตรวจสอบจะแสดงก่อน เลือกอนุมัติได้เฉพาะยอดตรงและไม่พบสลิปซ้ำ"
+        description={messages.description}
         toolbar={toolbar}
       >
         {rows.length === 0 ? (
           <div className="p-4 sm:p-6">
             <EmptyState
               icon={InboxIcon}
-              title="ไม่พบรายการ"
-              description="ยังไม่มีรายการ หรือไม่มีรายการตรงกับตัวกรองที่เลือก"
-              action={<Link href={"/admin/" + cohortCode + "/payments?status=all"} className={buttonVariants({ variant: "secondary" })}><XIcon aria-hidden />ล้างตัวกรอง</Link>}
+              title={messages.notFoundTitle}
+              description={messages.description2}
+              action={<Link href={"/admin/" + cohortCode + "/payments?status=all"} className={buttonVariants({ variant: "secondary" })}><XIcon aria-hidden />{messages.action}</Link>}
             />
           </div>
         ) : (
           <>
-            <RowCardList className="@4xl/page:hidden" role="list" aria-label="รายการชำระเงิน">
+            <RowCardList className="@4xl/page:hidden" role="list" aria-label={messages.ariaLabel}>
               {rows.map((row) => {
                 const canSelect = selectableIds.includes(row.id);
                 return (
@@ -171,7 +171,7 @@ export function BulkApproveBar({
                           {row.status === "pending_review" && (
                             <span className="relative z-10 flex min-h-11 shrink-0 items-center">
                               <Checkbox
-                                aria-label={"เลือกสลิปของ " + row.memberName}
+                                aria-label={messages.selectAriaLabel + row.memberName}
                                 checked={selectedSet.has(row.id)}
                                 disabled={!canSelect || submitting}
                                 onCheckedChange={(checked) => toggle(row.id, checked === true)}
@@ -183,7 +183,7 @@ export function BulkApproveBar({
                       )}
                       subtitle={(
                         <span className="flex flex-col gap-0.5">
-                          <span className="font-mono">รหัสนักศึกษา {row.studentId}</span>
+                          <span className="font-mono">{messages.studentId}{row.studentId}</span>
                           <span>{row.collectionTitle}</span>
                         </span>
                       )}
@@ -191,13 +191,13 @@ export function BulkApproveBar({
                       amount={(
                         <dl className="grid grid-cols-2 gap-3 text-left">
                           <div className="min-w-0">
-                            <dt className="text-caption text-subtle-foreground">ยอดที่ต้องจ่าย</dt>
+                            <dt className="text-caption text-subtle-foreground">{messages.amount}</dt>
                             <dd className="font-medium text-foreground"><MoneyAmount satang={row.netAmountDueSatang} /></dd>
                           </div>
                           <div className="min-w-0">
-                            <dt className="text-caption text-subtle-foreground">ยอดที่แจ้ง</dt>
+                            <dt className="text-caption text-subtle-foreground">{messages.amount2}</dt>
                             <dd className={cn("font-medium", row.hasMismatch ? "text-warning-foreground" : "text-foreground")}>
-                              {row.submittedPaidAmountSatang == null ? "ยังไม่มีข้อมูล" : <MoneyAmount satang={row.submittedPaidAmountSatang} />}
+                              {row.submittedPaidAmountSatang == null ? messages.amount3 : <MoneyAmount satang={row.submittedPaidAmountSatang} />}
                             </dd>
                           </div>
                         </dl>
@@ -207,25 +207,22 @@ export function BulkApproveBar({
                         <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-caption">
                           {row.hasMismatch && (
                             <span className="inline-flex items-center gap-1 text-warning-foreground">
-                              <TriangleAlertIcon className="size-3.5" aria-hidden />ยอดไม่ตรง
-                              {row.submittedPaidAmountSatang != null && (
-                                <span>· ต่าง <MoneyAmount satang={Math.abs(row.submittedPaidAmountSatang - row.netAmountDueSatang)} /></span>
+                              <TriangleAlertIcon className="size-3.5" aria-hidden />{messages.copy2}{row.submittedPaidAmountSatang != null && (
+                                <span>{messages.copy3}<MoneyAmount satang={Math.abs(row.submittedPaidAmountSatang - row.netAmountDueSatang)} /></span>
                               )}
                             </span>
                           )}
-                          {row.hasDuplicate && row.transactionNotice !== "used" && <span className="inline-flex items-center gap-1 text-destructive-hover"><CopyIcon className="size-3.5" aria-hidden />สลิปซ้ำ</span>}
+                          {row.hasDuplicate && row.transactionNotice !== "used" && <span className="inline-flex items-center gap-1 text-destructive-hover"><CopyIcon className="size-3.5" aria-hidden />{messages.copy4}</span>}
                           {row.transactionNotice && <TransactionNotice notice={row.transactionNotice} />}
                           {row.status === "pending_review" && !canSelect && !row.hasMismatch && !row.hasDuplicate && !row.transactionNotice && (
-                            <span className="text-subtle-foreground">ตรวจข้อมูลก่อนอนุมัติ</span>
+                            <span className="text-subtle-foreground">{messages.copy5}</span>
                           )}
                         </div>
                       )}
                       <Link
                         href={"/admin/" + cohortCode + "/payments/" + row.id}
                         className={cn(buttonVariants({ variant: "outline" }), "min-h-11 w-full")}
-                      >
-                        ดูรายละเอียดสลิป
-                      </Link>
+                      >{messages.view}</Link>
                     </RowCard>
                   </div>
                 );
@@ -236,12 +233,12 @@ export function BulkApproveBar({
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-12 text-center">เลือก</TableHead>
-                    <TableHead>สมาชิก</TableHead>
-                    <TableHead>รายการเก็บเงิน</TableHead>
-                    <TableHead className="text-right">ยอดที่ต้องจ่าย / ยอดที่แจ้ง</TableHead>
-                    <TableHead>สถานะ</TableHead>
-                    <TableHead className="text-right">การดำเนินการ</TableHead>
+                    <TableHead className="w-12 text-center">{messages.select3}</TableHead>
+                    <TableHead>{messages.members}</TableHead>
+                    <TableHead>{messages.collection}</TableHead>
+                    <TableHead className="text-right">{messages.copy6}</TableHead>
+                    <TableHead>{messages.status}</TableHead>
+                    <TableHead className="text-right">{messages.copy7}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -249,10 +246,10 @@ export function BulkApproveBar({
                     <TableRow className="bg-muted/50 hover:bg-muted/50">
                       <TableCell colSpan={6}>
                         <div className="flex items-center gap-2 text-body-sm font-medium text-foreground">
-                          <Badge variant="warning">รอตรวจสอบ</Badge>
+                          <Badge variant="warning">{messages.pendingReview}</Badge>
                           <span className="inline-flex items-baseline text-subtle-foreground">
                             <span className="font-money">{pendingCount.toLocaleString("th-TH")}</span>
-                            {" "}<span className="text-caption">รายการ</span>
+                            {" "}<span className="text-caption">{messages.entry2}</span>
                           </span>
                         </div>
                       </TableCell>
@@ -265,7 +262,7 @@ export function BulkApproveBar({
                         <TableCell className="text-center">
                           {row.status === "pending_review" ? (
                             <Checkbox
-                              aria-label={"เลือกรายการ " + row.memberName}
+                              aria-label={messages.selectAriaLabel2 + row.memberName}
                               checked={selectedSet.has(row.id)}
                               disabled={!canSelect || submitting}
                               onCheckedChange={(checked) => toggle(row.id, checked === true)}
@@ -282,11 +279,11 @@ export function BulkApproveBar({
                         <TableCell>
                           <dl className="flex flex-col items-end gap-1 text-right">
                             <div>
-                              <dt className="text-caption text-subtle-foreground">ยอดที่ต้องจ่าย</dt>
+                              <dt className="text-caption text-subtle-foreground">{messages.amount}</dt>
                               <dd className="font-medium"><MoneyAmount satang={row.netAmountDueSatang} /></dd>
                             </div>
                             <div>
-                              <dt className="text-caption text-subtle-foreground">ยอดที่แจ้ง</dt>
+                              <dt className="text-caption text-subtle-foreground">{messages.amount2}</dt>
                               <dd className={cn("font-medium", row.hasMismatch ? "text-warning-foreground" : "text-foreground")}>
                                 {row.submittedPaidAmountSatang == null ? "—" : <MoneyAmount satang={row.submittedPaidAmountSatang} />}
                               </dd>
@@ -296,22 +293,19 @@ export function BulkApproveBar({
                             <div className="mt-1 flex flex-col items-end gap-1 text-caption">
                               {row.hasMismatch && (
                                 <span className="inline-flex items-center gap-1 text-warning-foreground">
-                                  <TriangleAlertIcon className="size-3.5" aria-hidden />ยอดไม่ตรง
-                                  {row.submittedPaidAmountSatang != null && (
-                                    <span>· ต่าง <MoneyAmount satang={Math.abs(row.submittedPaidAmountSatang - row.netAmountDueSatang)} /></span>
+                                  <TriangleAlertIcon className="size-3.5" aria-hidden />{messages.copy2}{row.submittedPaidAmountSatang != null && (
+                                    <span>{messages.copy3}<MoneyAmount satang={Math.abs(row.submittedPaidAmountSatang - row.netAmountDueSatang)} /></span>
                                   )}
                                 </span>
                               )}
-                              {row.hasDuplicate && row.transactionNotice !== "used" && <span className="inline-flex items-center gap-1 text-destructive-hover"><CopyIcon className="size-3.5" aria-hidden />สลิปซ้ำ</span>}
+                              {row.hasDuplicate && row.transactionNotice !== "used" && <span className="inline-flex items-center gap-1 text-destructive-hover"><CopyIcon className="size-3.5" aria-hidden />{messages.copy4}</span>}
                               {row.transactionNotice && <TransactionNotice notice={row.transactionNotice} />}
                             </div>
                           )}
                         </TableCell>
                         <TableCell><PaymentStatusBadge status={row.status} dueDate={new Date(row.dueDate)} /></TableCell>
                         <TableCell className="text-right">
-                          <Link href={"/admin/" + cohortCode + "/payments/" + row.id} className={cn(buttonVariants({ size: "sm", variant: "outline" }))}>
-                            ดูรายละเอียดสลิป
-                          </Link>
+                          <Link href={"/admin/" + cohortCode + "/payments/" + row.id} className={cn(buttonVariants({ size: "sm", variant: "outline" }))}>{messages.view}</Link>
                         </TableCell>
                       </TableRow>
                     );
@@ -326,16 +320,12 @@ export function BulkApproveBar({
       <AlertDialog open={confirmOpen} onOpenChange={(open) => !submitting && setConfirmOpen(open)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>อนุมัติสลิป {selectedIds.length.toLocaleString("th-TH")} รายการ?</AlertDialogTitle>
-            <AlertDialogDescription>
-              ระบบจะบันทึกยอดที่สมาชิกแจ้งเป็นยอดชำระ และปิดรายการเหล่านี้ว่าได้รับเงินแล้ว
-            </AlertDialogDescription>
+            <AlertDialogTitle>{messages.copy8}{selectedIds.length.toLocaleString("th-TH")}{messages.copy9}</AlertDialogTitle>
+            <AlertDialogDescription>{messages.copy10}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={submitting}>กลับไปตรวจสอบ</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void approveSelected()} disabled={submitting || selectedIds.length === 0}>
-              อนุมัติ {selectedIds.length.toLocaleString("th-TH")} รายการ
-            </AlertDialogAction>
+            <AlertDialogCancel disabled={submitting}>{messages.copy11}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void approveSelected()} disabled={submitting || selectedIds.length === 0}>{messages.approve}{selectedIds.length.toLocaleString("th-TH")}{messages.entry}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

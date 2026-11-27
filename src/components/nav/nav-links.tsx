@@ -1,5 +1,9 @@
 "use client";
 
+import { navNavLinksMessages as messages } from "@/i18n/messages/th/admin/nav";
+import { formatMessage } from "@/i18n/format-message";
+
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CheckIcon, ChevronDownIcon, MenuIcon } from "lucide-react";
@@ -18,7 +22,7 @@ export type { NavItem } from "@/components/nav/nav-active";
 
 export function NavLinks({
   items,
-  label = "เมนูแอดมิน",
+  label = messages.text,
   mobilePrimaryHref,
   mobileLayout = "dropdown",
 }: {
@@ -34,7 +38,7 @@ export function NavLinks({
 
   function itemLabel(item: NavItem) {
     return item.badge && item.badge > 0
-      ? `${item.label} (${item.badge} ${item.badgeLabel ?? "รายการรอดำเนินการ"})`
+      ? `${item.label} (${item.badge} ${item.badgeLabel ?? messages.text2})`
       : item.label;
   }
 
@@ -62,11 +66,11 @@ export function NavLinks({
         <DropdownMenu>
           <DropdownMenuTrigger
             render={<Button variant="outline" className="w-full min-w-0 justify-between" />}
-            aria-label={`${label}: ${activeItem?.label ?? "เลือกหน้า"}${pendingCount > 0 ? ` (${pendingCount} รายการรอดำเนินการ)` : ""}`}
+            aria-label={`${label}: ${activeItem?.label ?? messages.selectAriaLabel}${pendingCount > 0 ? formatMessage(messages.ariaLabel, { pendingCount: `${pendingCount}` }) : ""}`}
           >
             <span className="flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap">
               <MenuIcon aria-hidden />
-              <span className="min-w-0 flex-1 truncate whitespace-nowrap">{activeItem?.label ?? "เลือกหน้า"}</span>
+              <span className="min-w-0 flex-1 truncate whitespace-nowrap">{activeItem?.label ?? messages.selectAriaLabel}</span>
               {pendingCount > 0 && <Badge variant="warning" aria-hidden>{pendingCount}</Badge>}
             </span>
             <ChevronDownIcon aria-hidden />

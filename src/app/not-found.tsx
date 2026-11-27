@@ -1,3 +1,5 @@
+import { notFoundMessages as messages } from "@/i18n/messages/th/common/app";
+
 import Link from "next/link";
 import { CompassIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
@@ -15,15 +17,11 @@ export default function NotFound() {
           >
             <CompassIcon className="size-6" />
           </span>
-          <CardTitle as="h1">ไม่พบหน้าที่ต้องการ</CardTitle>
-          <CardDescription>
-            หน้านี้อาจถูกลบไปแล้ว หรือคุณไม่มีสิทธิ์เข้าถึง
-          </CardDescription>
+          <CardTitle as="h1">{messages.notFound}</CardTitle>
+          <CardDescription>{messages.copy}</CardDescription>
         </CardHeader>
         <CardContent>
-          <Link href="/" className={cn(buttonVariants({ size: "lg" }), "w-full")}>
-            กลับหน้าหลัก
-          </Link>
+          <Link href="/" className={cn(buttonVariants({ size: "lg" }), "w-full")}>{messages.copy2}</Link>
         </CardContent>
       </Card>
     </main>

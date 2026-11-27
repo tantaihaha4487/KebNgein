@@ -1,3 +1,5 @@
+import { locale, productMessages } from "@/i18n/messages/th/common/product";
+
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Toaster } from "@/components/ui/sonner";
@@ -45,16 +47,14 @@ const manrope = localFont({
 
 export const metadata: Metadata = {
   title: {
-    default: "KebNgein เก็บเงิน",
-    template: "%s | KebNgein",
+    default: productMessages.name,
+    template: `%s | ${productMessages.shortName}`,
   },
-  description:
-    "แอปเก็บเงินสำหรับกลุ่มนักศึกษา จัดการเรียกเงิน ติดตามการจ่าย และหลักฐานสลิปในที่เดียว",
-  manifest: "/manifest.webmanifest",
+  description: productMessages.description,
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "KebNgein",
+    title: productMessages.shortName,
   },
 };
 
@@ -71,7 +71,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="th"
+      lang={locale}
       className={`${notoSansThai.variable} ${plusJakartaSans.variable} ${dmSans.variable} ${firaCode.variable} ${manrope.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">

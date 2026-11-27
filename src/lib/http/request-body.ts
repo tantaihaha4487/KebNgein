@@ -1,3 +1,5 @@
+import { httpRequestBodyMessages as messages } from "@/i18n/messages/th/errors/http";
+
 import { Buffer } from "node:buffer";
 
 export const JSON_BODY_MAX_BYTES = 64 * 1024;
@@ -24,12 +26,12 @@ export async function readRequestBytes(request: Request, limits: ByteLimits): Pr
   const declared = request.headers.get("content-length");
   if (declared && /^\d+$/.test(declared) && Number(declared) > maximumBytes) {
     cancelBody(request);
-    return failure(413, "ข้อมูลคำขอมีขนาดใหญ่เกินกำหนด");
+    return failure(413, messages.text);
   }
   if (!request.body) return { ok: true, value: new Uint8Array(0) };
   let reader: ReadableStreamDefaultReader<Uint8Array>;
   try { reader = request.body.getReader(); }
-  catch { return failure(400, "ไม่สามารถอ่านข้อมูลคำขอได้"); }
+  catch { return failure(400, messages.unable); }
   const deadline = performance.now() + timeoutMs;
   let timedOut = false;
   const expire = () => {
@@ -44,14 +46,14 @@ export async function readRequestBytes(request: Request, limits: ByteLimits): Pr
     while (true) {
       // Check elapsed time as well: continuously ready chunks can delay timers.
       if (performance.now() >= deadline) expire();
-      if (timedOut) return failure(408, "ส่งข้อมูลไม่สำเร็จภายในเวลาที่กำหนด กรุณาลองใหม่");
+      if (timedOut) return failure(408, messages.submit);
       const chunk = await reader.read();
       if (performance.now() >= deadline) expire();
-      if (timedOut) return failure(408, "ส่งข้อมูลไม่สำเร็จภายในเวลาที่กำหนด กรุณาลองใหม่");
+      if (timedOut) return failure(408, messages.submit);
       if (chunk.done) break;
       if (chunk.value.byteLength > maximumBytes - size) {
         void reader.cancel().catch(() => {});
-        return failure(413, "ข้อมูลคำขอมีขนาดใหญ่เกินกำหนด");
+        return failure(413, messages.text);
       }
       const needed = size + chunk.value.byteLength;
       if (needed > buffer.byteLength) {
@@ -66,7 +68,7 @@ export async function readRequestBytes(request: Request, limits: ByteLimits): Pr
   } catch {
     void reader.cancel().catch(() => {});
     return failure(timedOut ? 408 : 400,
-      timedOut ? "ส่งข้อมูลไม่สำเร็จภายในเวลาที่กำหนด กรุณาลองใหม่" : "ไม่สามารถอ่านข้อมูลคำขอได้");
+      timedOut ? messages.submit : messages.unable);
   } finally {
     clearTimeout(timer);
     try { reader.releaseLock(); } catch { /* cancellation may still be settling */ }
@@ -77,15 +79,15 @@ export async function readJsonBody(request: Request, maximumBytes = JSON_BODY_MA
   const mime = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() ?? "";
   if (mime !== "application/json" && !/^application\/[a-z0-9.+-]+\+json$/.test(mime)) {
     cancelBody(request);
-    return failure(415, "กรุณาส่งข้อมูลในรูปแบบ JSON");
+    return failure(415, messages.please);
   }
   const bytes = await readRequestBytes(request, { maximumBytes });
   if (!bytes.ok) return bytes;
   try {
     const value: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes.value));
-    if (!value || typeof value !== "object" || Array.isArray(value)) return failure(400, "ข้อมูลคำขอไม่ถูกต้อง");
+    if (!value || typeof value !== "object" || Array.isArray(value)) return failure(400, messages.text2);
     return { ok: true, value: value as Record<string, unknown> };
-  } catch { return failure(400, "ข้อมูล JSON ไม่ถูกต้อง"); }
+  } catch { return failure(400, messages.text3); }
 }
 
 export async function readFormBody(request: Request, maximumBytes = TEXT_FORM_MAX_BYTES): Promise<ReadResult<FormData>> {
@@ -98,13 +100,13 @@ export async function readFormBody(request: Request, maximumBytes = TEXT_FORM_MA
     boundary = match?.[1] ?? match?.[2];
     if (!boundary || boundary.length > 70 || !/^[0-9A-Za-z'()+_,\-./:=? ]+$/.test(boundary) || boundary.endsWith(" ")) {
       cancelBody(request);
-      return failure(400, "รูปแบบข้อมูลฟอร์มไม่ถูกต้อง");
+      return failure(400, messages.text4);
     }
     // Parsing and preflight must use the same boundary, including duplicate parameters.
     canonicalType = `multipart/form-data; boundary="${boundary}"`;
   } else if (mime !== "application/x-www-form-urlencoded") {
     cancelBody(request);
-    return failure(415, "กรุณาส่งข้อมูลในรูปแบบฟอร์ม");
+    return failure(415, messages.please2);
   }
   const bytes = await readRequestBytes(request, { maximumBytes });
   if (!bytes.ok) return bytes;
@@ -120,7 +122,7 @@ export async function readFormBody(request: Request, maximumBytes = TEXT_FORM_MA
       if (payload[position] === 45 && payload[position + 1] === 45 &&
         (position + 2 === payload.length || (payload[position + 2] === 13 && payload[position + 3] === 10))) break;
       if (payload[position] === 13 && payload[position + 1] === 10 && ++count > FORM_MAX_FIELDS) {
-        return failure(413, "ฟอร์มมีข้อมูลมากเกินกำหนด");
+        return failure(413, messages.text5);
       }
     }
   }
@@ -129,10 +131,10 @@ export async function readFormBody(request: Request, maximumBytes = TEXT_FORM_MA
     let fields = 0;
     for (const [name, entry] of value) {
       if (name.length > 100 || (typeof entry === "string" ? Buffer.byteLength(entry, "utf8") > TEXT_FORM_MAX_BYTES : entry.name.length > 255)) {
-        return failure(413, "ข้อมูลในฟอร์มมีขนาดใหญ่เกินกำหนด");
+        return failure(413, messages.text6);
       }
-      if (++fields > FORM_MAX_FIELDS) return failure(413, "ฟอร์มมีข้อมูลมากเกินกำหนด");
+      if (++fields > FORM_MAX_FIELDS) return failure(413, messages.text5);
     }
     return { ok: true, value };
-  } catch { return failure(400, "รูปแบบข้อมูลฟอร์มไม่ถูกต้อง"); }
+  } catch { return failure(400, messages.text4); }
 }

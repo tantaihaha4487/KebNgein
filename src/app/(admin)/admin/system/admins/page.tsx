@@ -1,3 +1,5 @@
+import { adminAdminSystemAdminsPageMessages as messages } from "@/i18n/messages/th/admin/app";
+
 import { requireSuperAdminPage } from "@/lib/auth/page-session";
 import { AdminsManager, type AdminCohort, type SuperAdminRow } from "@/components/system/admins-manager";
 import { listSuperAdmins } from "@/lib/admin-roles";
@@ -16,7 +18,7 @@ export default async function SystemAdminsPage() {
     id: String(cohort._id), cohortCode: cohort.cohortCode, nickname: cohort.nickname ?? null, status: cohort.status,
   }));
   return <AdminPage>
-    <AdminPageHeader scope={{ kind: "system" }} title="จัดการผู้ดูแล" />
+    <AdminPageHeader scope={{ kind: "system" }} title={messages.title} />
     <AdminsManager superAdmins={superRows} cohorts={cohortRows} currentUserId={currentUser.id} />
   </AdminPage>;
 }
