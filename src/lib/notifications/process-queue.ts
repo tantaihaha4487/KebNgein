@@ -223,7 +223,16 @@ export async function processNotificationQueue({
 async function renderJobEmail(
   type: string,
   templateData: unknown,
-  settings: { promptPayId: string; appDisplayName: string; emailTemplateSubject: string; emailTemplateBody: string }
+  settings: {
+    promptPayId: string;
+    promptPayRecipientName?: string;
+    bankName?: string;
+    bankAccountNumber?: string;
+    bankAccountName?: string;
+    appDisplayName: string;
+    emailTemplateSubject: string;
+    emailTemplateBody: string;
+  }
 ) {
   switch (type) {
     case "collection_notice":

@@ -138,7 +138,8 @@ Admins can configure business defaults in the app. Settings are split into syste
 
 Settings include:
 
-- PromptPay ID
+- PromptPay ID and optional recipient name
+- Bank account transfer details (bank name, 9–15 digit account number, account holder name — optional, all-or-nothing when configured, for cohorts without PromptPay or using a separate bank)
 - Default email template
 - Include admins in collections toggle
 - Admin slip-submission email toggle
@@ -151,9 +152,9 @@ Settings include:
 Rules:
 
 - All settings changes require AuditLog entries.
-- Payment-critical settings, especially PromptPay ID, require confirmation.
-- PromptPay ID changes must show masked preview before saving.
-- PromptPay ID must validate accepted Thai PromptPay formats, such as phone number or national ID format.
+- Payment-critical settings, especially PromptPay ID and bank account settings, require confirmation.
+- PromptPay ID and bank account number changes must show masked preview before saving.
+- PromptPay ID must validate accepted Thai PromptPay formats, such as phone number or national ID format; bank account transfer requires all three fields (`bankName`, 9–15 digit `bankAccountNumber`, `bankAccountName`) when configured.
 - Technical secrets stay environment-only.
 
 ## 6. Deployment Requirements
@@ -748,8 +749,9 @@ Payment detail must show:
 - Net amount due
 - Due date
 - Reason
-- PromptPay QR
+- PromptPay QR (when PromptPay ID is configured)
 - PromptPay ID masked/visible as appropriate for payment
+- Bank account transfer details (bank name, formatted account number, account name, copy account number action) when configured; tabbed switcher when both PromptPay and bank account are configured
 - Payment instructions
 - Upload proof/slip form
 - Current payment status
@@ -1099,12 +1101,16 @@ Required placeholders:
 - `{dueDate}`
 - `{paymentUrl}`
 - `{promptPayId}`
+- `{paymentChannels}`
 
 Optional placeholders:
 
 - `{appName}`
 - `{cycleName}`
 - `{studentId}`
+- `{bankName}`
+- `{bankAccountNumber}`
+- `{bankAccountName}`
 
 ### 19.5 Recommended default email template
 
@@ -1297,6 +1303,7 @@ Required audited actions:
 - Notification job retried/failed/sent if useful
 - Settings changed
 - PromptPay ID changed
+- Bank account changed (masked account number)
 - Treasury income/expense entry created or voided
 - Cohort created/renamed/archived/unarchived
 - Academic year changed
@@ -2063,7 +2070,7 @@ Every settings change is audited with the cohort it applies to, or as system-lev
 ### 35.14 Data model changes
 
 - New `CohortGroup` model: `cohortCode` (unique, 2 digits), optional `nickname`, `status`
-  (`active`/`archived`), `archivedAt`/`archivedBy`, embedded cohort settings (35.5), timestamps.
+  (`active`/`archived`), `archivedAt`/`archivedBy`, embedded cohort settings (35.5, including PromptPay and optional bank account transfer settings), timestamps.
 - New `CollectionBatch` model for cross-cohort requests: title, reason, amount per member, due
   date, selected cohort IDs, created-by, timestamps.
 - `AppSettings` keeps only system settings and adds `currentAcademicYear`. Cohort settings move to

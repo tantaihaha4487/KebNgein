@@ -65,6 +65,57 @@ describe("renderCollectionNoticeEmail", () => {
     assert.ok(!result.html.includes("<img"));
     assert.equal(result.attachments, undefined);
   });
+
+  test("renders bank-account-only collection notice without PromptPay QR or blank PromptPay text", () => {
+    const bankTemplate = {
+      subject: "เก็บเงิน: {collectionTitle}",
+      body: "สวัสดี {memberName}\n{paymentChannels}\n{paymentUrl}",
+    };
+    const result = renderCollectionNoticeEmail(
+      bankTemplate,
+      data,
+      {
+        promptPayId: "",
+        bankName: "ธนาคารกสิกรไทย (KBANK)",
+        bankAccountNumber: "1234567890",
+        bankAccountName: "บัญชีกลางรุ่น 65",
+        appDisplayName: "KebNgein",
+      },
+      null
+    );
+    assert.ok(!result.html.includes("<img"));
+    assert.ok(!result.html.includes("ชำระผ่าน PromptPay:"));
+    assert.equal(result.attachments, undefined);
+    assert.match(result.text, /โอนเข้าบัญชีธนาคาร: ธนาคารกสิกรไทย \(KBANK\) เลขบัญชี 123-4-56789-0 ชื่อบัญชี บัญชีกลางรุ่น 65/);
+    assert.ok(result.html.includes("โอนเข้าบัญชีธนาคาร"));
+    assert.ok(result.html.includes("123-4-56789-0"));
+    assert.ok(result.html.includes("บัญชีกลางรุ่น 65"));
+  });
+
+  test("renders both PromptPay and bank account channels together and escapes bank fields", () => {
+    const dualTemplate = {
+      subject: "{collectionTitle}",
+      body: "{paymentChannels}",
+    };
+    const result = renderCollectionNoticeEmail(
+      dualTemplate,
+      data,
+      {
+        promptPayId: "0812345678",
+        bankName: "<script>alert(1)</script>",
+        bankAccountNumber: "012345678901",
+        bankAccountName: 'A & "B"',
+        appDisplayName: "KebNgein",
+      },
+      Buffer.from("qr-png")
+    );
+    assert.ok(result.html.includes(`cid:${PROMPTPAY_QR_CID}`));
+    assert.ok(result.html.includes("0812345678"));
+    assert.ok(result.html.includes("0123-4567-8901"));
+    assert.ok(!result.html.includes("<script>"));
+    assert.ok(result.html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+    assert.ok(result.html.includes("A &amp; &quot;B&quot;"));
+  });
 });
 
 describe("renderManualResendEmail", () => {

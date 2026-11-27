@@ -274,7 +274,17 @@ test.describe("payment workflow improvements", () => {
     );
 
     try {
-      await CohortGroupModel.updateOne({ _id: groupId }, { $unset: { "settings.promptPayId": 1 } });
+      await CohortGroupModel.updateOne(
+        { _id: groupId },
+        {
+          $unset: {
+            "settings.promptPayId": 1,
+            "settings.bankName": 1,
+            "settings.bankAccountNumber": 1,
+            "settings.bankAccountName": 1,
+          },
+        }
+      );
       const screenshotDir = path.resolve(
         __dirname,
         "../../artifacts/ui-ux-loop/iteration-4",
@@ -381,7 +391,7 @@ test.describe("payment workflow improvements", () => {
       await expect(page.getByRole("heading", { name: openCollection.title })).toBeVisible();
       const paymentPageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(paymentPageOverflow).toBeLessThanOrEqual(1);
-      await expect(page.getByRole("alert").getByText("ยังไม่ได้ตั้งค่า PromptPay กรุณาติดต่อแอดมิน")).toBeVisible();
+      await expect(page.getByRole("alert").getByText("ยังไม่ได้ตั้งค่าช่องทางรับเงิน กรุณาติดต่อแอดมิน")).toBeVisible();
       await expect(page.getByText(/ส่งสลิปแล้วรอแอดมินตรวจ เมื่ออนุมัติแล้ว/)).toBeVisible();
 
       const amountInput = page.getByLabel("ยอดที่จ่ายจริง (฿)");
@@ -499,6 +509,47 @@ test.describe("payment workflow improvements", () => {
       await expect(promptPayQr).toBeVisible();
       await page.getByRole("link", { name: "โอนแล้ว ไปแนบสลิป" }).click();
 
+      // Bank-account-only view: no QR missing alert, formatted account number, and digits-only copy.
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      await CohortGroupModel.updateOne(
+        { _id: groupId },
+        {
+          $set: {
+            "settings.promptPayId": "",
+            "settings.bankName": "ธนาคารกสิกรไทย (KBANK)",
+            "settings.bankAccountNumber": "1234567890",
+            "settings.bankAccountName": "บัญชีกลางรุ่น 65",
+          },
+        }
+      );
+      await page.goto(`/payments/${openPayment._id}`, { waitUntil: "commit" });
+      await expect(page.getByText("123-4-56789-0", { exact: true })).toBeVisible();
+      await expect(page.getByText("ไม่สามารถสร้าง QR ได้ในขณะนี้")).toHaveCount(0);
+      await page.getByRole("button", { name: "คัดลอกเลขบัญชี ธนาคาร" }).click();
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("1234567890");
+
+      // Dual-channel view: PromptPay + Bank tabs switch cleanly.
+      await CohortGroupModel.updateOne(
+        { _id: groupId },
+        { $set: { "settings.promptPayId": "0812345678" } }
+      );
+      await page.goto(`/payments/${openPayment._id}`, { waitUntil: "commit" });
+      await expect(page.getByRole("tab", { name: "พร้อมเพย์ (QR)" })).toBeVisible();
+      const bankTab = page.getByRole("tab", { name: "บัญชีธนาคาร" });
+      await expect(bankTab).toBeVisible();
+      await bankTab.click();
+      await expect(page.getByText("123-4-56789-0", { exact: true })).toBeVisible();
+      await CohortGroupModel.updateOne(
+        { _id: groupId },
+        {
+          $unset: {
+            "settings.bankName": 1,
+            "settings.bankAccountNumber": 1,
+            "settings.bankAccountName": 1,
+          },
+        }
+      );
+
       const slipFile = page.locator("#slip-file");
       await slipFile.setInputFiles(SLIP_FIXTURE);
       const ocrProgress = page.getByRole("status").filter({ hasText: "กำลังอ่านข้อมูลจากสลิป..." });
@@ -518,7 +569,17 @@ test.describe("payment workflow improvements", () => {
       if (originalPromptPayId) {
         await CohortGroupModel.updateOne({ _id: groupId }, { $set: { "settings.promptPayId": originalPromptPayId } });
       } else {
-        await CohortGroupModel.updateOne({ _id: groupId }, { $unset: { "settings.promptPayId": 1 } });
+        await CohortGroupModel.updateOne(
+        { _id: groupId },
+        {
+          $unset: {
+            "settings.promptPayId": 1,
+            "settings.bankName": 1,
+            "settings.bankAccountNumber": 1,
+            "settings.bankAccountName": 1,
+          },
+        }
+      );
       }
       if (originalPromptPayRecipientName) {
         await CohortGroupModel.updateOne({ _id: groupId }, { $set: { "settings.promptPayRecipientName": originalPromptPayRecipientName } });
@@ -534,8 +595,8 @@ test.describe("payment workflow improvements", () => {
         await page.waitForTimeout(900);
         await expect(page.getByRole("heading", { name: "แดชบอร์ด", level: 1 })).toBeVisible({ timeout: 20_000 });
         await expect(page.getByText(/มีรายการค้างใน \d+ ประเภทงาน/)).toHaveCount(0);
-        await expect(page.getByRole("alert").getByText("ยังไม่ได้ตั้งค่า PromptPay")).toBeVisible();
-        await expect(page.getByRole("link", { name: "ตั้งค่า PromptPay" })).toHaveAttribute("href", `/admin/${cohortCode}/settings#promptPayId`);
+        await expect(page.getByRole("alert").getByText("ยังไม่ได้ตั้งค่าช่องทางรับเงิน")).toBeVisible();
+        await expect(page.getByRole("link", { name: "ตั้งค่าช่องทางรับเงิน" })).toHaveAttribute("href", `/admin/${cohortCode}/settings#promptPayId`);
         const reviewTask = page.getByRole("link", { name: /^สลิปรอตรวจสอบ / });
         await expect(reviewTask).toBeVisible();
         await expect(reviewTask).toHaveAttribute("href", `/admin/${cohortCode}/payments?status=pending_review`);
@@ -670,7 +731,17 @@ test.describe("payment workflow improvements", () => {
       if (originalPromptPayId) {
         await CohortGroupModel.updateOne({ _id: groupId }, { $set: { "settings.promptPayId": originalPromptPayId } });
       } else {
-        await CohortGroupModel.updateOne({ _id: groupId }, { $unset: { "settings.promptPayId": 1 } });
+        await CohortGroupModel.updateOne(
+        { _id: groupId },
+        {
+          $unset: {
+            "settings.promptPayId": 1,
+            "settings.bankName": 1,
+            "settings.bankAccountNumber": 1,
+            "settings.bankAccountName": 1,
+          },
+        }
+      );
       }
       if (originalPromptPayRecipientName) {
         await CohortGroupModel.updateOne({ _id: groupId }, { $set: { "settings.promptPayRecipientName": originalPromptPayRecipientName } });

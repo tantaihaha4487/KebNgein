@@ -1,0 +1,194 @@
+import { formatMessage } from "@/i18n/format-message";
+import { validationBankAccountMessages as messages } from "@/i18n/messages/th/errors/validation";
+import { maskPromptPayId } from "@/lib/validation/promptpay-id";
+
+export const BANK_NAME_MAX_LENGTH = 100;
+export const BANK_ACCOUNT_NAME_MAX_LENGTH = 100;
+export const BANK_ACCOUNT_NUMBER_MIN_DIGITS = 9;
+export const BANK_ACCOUNT_NUMBER_MAX_DIGITS = 15;
+export const OTHER_BANK_OPTION = "__other__";
+
+export const THAI_BANKS: readonly string[] = messages.thaiBanks;
+
+export type BankAccountSettingsValue = {
+  bankName: string;
+  bankAccountNumber: string;
+  bankAccountName: string;
+};
+
+export type BankAccountFieldErrors = {
+  bankName?: string;
+  bankAccountNumber?: string;
+  bankAccountName?: string;
+};
+
+export type BankAccountValidationResult =
+  | { valid: true; configured: boolean; value: BankAccountSettingsValue }
+  | { valid: false; error: string; fieldErrors: BankAccountFieldErrors };
+
+/** Strips everything except digits — accepts input typed with dashes or spaces. */
+export function normalizeBankAccountNumber(raw: string): string {
+  return raw.replace(/[^0-9]/g, "");
+}
+
+/**
+ * Masks the middle digits for confirmation previews and audit logs while
+ * keeping enough leading/trailing digits for admins to recognize the account.
+ */
+export function maskBankAccountNumber(raw: string): string {
+  const value = normalizeBankAccountNumber(raw);
+  if (value.length <= 6) return "•".repeat(value.length);
+  const keepStart = 3;
+  const keepEnd = 4;
+  return `${value.slice(0, keepStart)}${"•".repeat(value.length - keepStart - keepEnd)}${value.slice(value.length - keepEnd)}`;
+}
+
+/** Formats common Thai bank account lengths for display only (copy always uses raw digits). */
+export function formatBankAccountNumber(raw: string): string {
+  const value = normalizeBankAccountNumber(raw);
+  if (value.length === 10) {
+    return `${value.slice(0, 3)}-${value.slice(3, 4)}-${value.slice(4, 9)}-${value.slice(9)}`;
+  }
+  if (value.length === 12) {
+    return `${value.slice(0, 4)}-${value.slice(4, 8)}-${value.slice(8)}`;
+  }
+  return value;
+}
+
+export function validateBankAccountSettings(input: {
+  bankName?: unknown;
+  bankAccountNumber?: unknown;
+  bankAccountName?: unknown;
+}): BankAccountValidationResult {
+  const rawBankName = input.bankName ?? "";
+  const rawAccountNumber = input.bankAccountNumber ?? "";
+  const rawAccountName = input.bankAccountName ?? "";
+
+  if (
+    typeof rawBankName !== "string" ||
+    typeof rawAccountNumber !== "string" ||
+    typeof rawAccountName !== "string"
+  ) {
+    return {
+      valid: false,
+      error: messages.typeError,
+      fieldErrors: { bankName: messages.typeError },
+    };
+  }
+
+  const bankName = rawBankName.trim();
+  const bankAccountNumber = normalizeBankAccountNumber(rawAccountNumber);
+  const bankAccountName = rawAccountName.trim();
+
+  if (bankName === "" && bankAccountNumber === "" && bankAccountName === "" && rawAccountNumber.trim() === "") {
+    return {
+      valid: true,
+      configured: false,
+      value: { bankName: "", bankAccountNumber: "", bankAccountName: "" },
+    };
+  }
+
+  const fieldErrors: BankAccountFieldErrors = {};
+
+  if (!bankName) {
+    fieldErrors.bankName = messages.bankNameRequired;
+  } else if (bankName.length > BANK_NAME_MAX_LENGTH) {
+    fieldErrors.bankName = formatMessage(messages.bankNameMaxLength, {
+      maxLength: `${BANK_NAME_MAX_LENGTH}`,
+    });
+  }
+
+  if (
+    bankAccountNumber.length < BANK_ACCOUNT_NUMBER_MIN_DIGITS ||
+    bankAccountNumber.length > BANK_ACCOUNT_NUMBER_MAX_DIGITS ||
+    rawAccountNumber.trim() === ""
+  ) {
+    fieldErrors.bankAccountNumber = formatMessage(messages.accountNumberDigits, {
+      min: `${BANK_ACCOUNT_NUMBER_MIN_DIGITS}`,
+      max: `${BANK_ACCOUNT_NUMBER_MAX_DIGITS}`,
+    });
+  }
+
+  if (!bankAccountName) {
+    fieldErrors.bankAccountName = messages.accountNameRequired;
+  } else if (bankAccountName.length > BANK_ACCOUNT_NAME_MAX_LENGTH) {
+    fieldErrors.bankAccountName = formatMessage(messages.accountNameMaxLength, {
+      maxLength: `${BANK_ACCOUNT_NAME_MAX_LENGTH}`,
+    });
+  }
+
+  const firstError =
+    fieldErrors.bankName ?? fieldErrors.bankAccountNumber ?? fieldErrors.bankAccountName;
+  if (firstError) {
+    return { valid: false, error: firstError, fieldErrors };
+  }
+
+  return {
+    valid: true,
+    configured: true,
+    value: { bankName, bankAccountNumber, bankAccountName },
+  };
+}
+
+export function hasConfiguredBankAccount(settings: {
+  bankName?: string | null;
+  bankAccountNumber?: string | null;
+  bankAccountName?: string | null;
+}): boolean {
+  return Boolean(
+    settings.bankName?.trim() &&
+      normalizeBankAccountNumber(settings.bankAccountNumber ?? "").length >= BANK_ACCOUNT_NUMBER_MIN_DIGITS &&
+      settings.bankAccountName?.trim()
+  );
+}
+
+export function hasConfiguredPaymentChannel(settings: {
+  promptPayId?: string | null;
+  bankName?: string | null;
+  bankAccountNumber?: string | null;
+  bankAccountName?: string | null;
+}): boolean {
+  return Boolean(settings.promptPayId?.trim()) || hasConfiguredBankAccount(settings);
+}
+
+export function formatPaymentChannelsText(
+  settings: {
+    promptPayId?: string | null;
+    promptPayRecipientName?: string | null;
+    bankName?: string | null;
+    bankAccountNumber?: string | null;
+    bankAccountName?: string | null;
+  },
+  options?: { mask?: boolean; emptyFallback?: string }
+): string {
+  const lines: string[] = [];
+  const promptPayId = settings.promptPayId?.trim() ?? "";
+  if (promptPayId) {
+    const displayedId = options?.mask ? maskPromptPayId(promptPayId) : promptPayId;
+    const recipient = settings.promptPayRecipientName?.trim() ?? "";
+    const recipientSuffix = recipient
+      ? formatMessage(messages.promptPayRecipientSuffix, { recipientName: recipient })
+      : "";
+    lines.push(`${formatMessage(messages.promptPayChannelLine, { promptPayId: displayedId })}${recipientSuffix}`);
+  }
+
+  if (hasConfiguredBankAccount(settings)) {
+    const rawNumber = settings.bankAccountNumber ?? "";
+    const displayedNumber = options?.mask
+      ? maskBankAccountNumber(rawNumber)
+      : formatBankAccountNumber(rawNumber);
+    lines.push(
+      formatMessage(messages.bankChannelLine, {
+        bankName: settings.bankName!.trim(),
+        accountNumber: displayedNumber,
+        accountName: settings.bankAccountName!.trim(),
+      })
+    );
+  }
+
+  if (lines.length === 0) {
+    return options?.emptyFallback ?? messages.noPaymentChannelFallback;
+  }
+
+  return lines.join("\n");
+}

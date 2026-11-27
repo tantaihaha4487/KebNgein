@@ -11,6 +11,7 @@ import { getCohortSettings } from "@/lib/cohorts";
 import { renderEmailTemplate } from "@/lib/email/template";
 import { satangToBaht } from "@/lib/validation/amount";
 import { maskPromptPayId } from "@/lib/validation/promptpay-id";
+import { formatPaymentChannelsText, maskBankAccountNumber } from "@/lib/validation/bank-account";
 import { formatDateTime } from "@/lib/format-date";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
@@ -62,6 +63,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
     dueDate: formatDateTime(parsed.value.dueDate),
     paymentUrl: messages.paymentUrl,
     promptPayId: cohortSettings.promptPayId ? maskPromptPayId(cohortSettings.promptPayId) : messages.promptPayId,
+    paymentChannels: formatPaymentChannelsText(cohortSettings, { mask: true, emptyFallback: messages.promptPayId }),
+    bankName: cohortSettings.bankName?.trim() || messages.promptPayId,
+    bankAccountNumber: cohortSettings.bankAccountNumber ? maskBankAccountNumber(cohortSettings.bankAccountNumber) : messages.promptPayId,
+    bankAccountName: cohortSettings.bankAccountName?.trim() || messages.promptPayId,
     appName: systemSettings.appDisplayName,
     cycleName: "",
     studentId: messages.studentId,

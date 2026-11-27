@@ -27,7 +27,7 @@ test.describe("admin settings", () => {
     await page.goto(`/admin/${cohortCode}/settings`);
 
     await expect(page.getByRole("heading", { name: "ตั้งค่ารุ่น" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "PromptPay", level: 2 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "ช่องทางรับเงิน", level: 2 })).toBeVisible();
     await expect(page.getByRole("heading", { name: "เทมเพลตอีเมล", level: 2 })).toBeVisible();
 
     const switches = page.getByRole("switch");
@@ -182,7 +182,7 @@ test.describe("admin settings", () => {
     const sectionNav = page.getByRole("navigation", { name: "ส่วนการตั้งค่ารุ่น" });
     await expect(sectionNav.getByRole("link")).toHaveCount(4);
     const sections = [
-      { label: "PromptPay", id: "settings-promptpay" },
+      { label: "ช่องทางรับเงิน", id: "settings-promptpay" },
       { label: "เทมเพลตอีเมล", id: "settings-email" },
       { label: "การเก็บเงิน", id: "settings-collections" },
       { label: "กองกลาง", id: "settings-treasury" },
@@ -347,6 +347,80 @@ test.describe("admin settings", () => {
       await appNameInput.fill(original);
       await page.getByRole("button", { name: "บันทึกการตั้งค่า" }).click();
       await expect(saveRegion.getByRole("status")).toHaveText("บันทึกการตั้งค่าระบบแล้ว");
+    }
+  });
+
+  test("group admin can configure a bank account without PromptPay and clear the dashboard warning", async ({ page, context }) => {
+    const email = `e2e-bank-admin-${randomUUID()}@ubu.ac.th`;
+    const cohortCode = randomTestCohortCode();
+    const adminId = await loginAs(context, {
+      email,
+      name: "E2E Bank Admin",
+      isGroupAdmin: true,
+      cohortCode,
+      status: "active",
+    });
+
+    await connectE2eDb();
+    const originalCohort = await CohortGroupModel.findOne(
+      { cohortCode },
+      {
+        "settings.promptPayId": 1,
+        "settings.bankName": 1,
+        "settings.bankAccountNumber": 1,
+        "settings.bankAccountName": 1,
+      }
+    ).lean();
+
+    try {
+      await CohortGroupModel.updateOne(
+        { cohortCode },
+        {
+          $set: {
+            "settings.promptPayId": "",
+            "settings.bankName": "",
+            "settings.bankAccountNumber": "",
+            "settings.bankAccountName": "",
+          },
+        }
+      );
+
+      await page.goto(`/admin/${cohortCode}`);
+      await expect(page.getByRole("alert").getByText("ยังไม่ได้ตั้งค่าช่องทางรับเงิน")).toBeVisible();
+
+      await page.goto(`/admin/${cohortCode}/settings`);
+      await page.getByLabel("ธนาคาร", { exact: true }).selectOption("ธนาคารกสิกรไทย (KBANK)");
+      await page.getByLabel("เลขบัญชีธนาคาร").fill("123-4-56789-0");
+      await page.getByLabel("ชื่อบัญชีธนาคาร").fill("บัญชีกลางรุ่นทดสอบ");
+
+      const saveRegion = page.getByRole("region", { name: "การบันทึกการตั้งค่ารุ่น" });
+      await saveRegion.getByRole("button", { name: "บันทึกการตั้งค่า" }).click();
+
+      const confirmation = page.getByRole("alertdialog");
+      await expect(confirmation.getByRole("heading", { name: "ยืนยันการเปลี่ยนบัญชีธนาคาร?" })).toBeVisible();
+      await expect(confirmation).toContainText("123•••7890");
+      await confirmation.getByRole("button", { name: "ยืนยันบันทึก" }).click();
+
+      await expect(saveRegion.getByRole("status")).toHaveText("บันทึกการตั้งค่าแล้ว");
+      await expect(page.getByLabel("เลขบัญชีธนาคาร")).toHaveValue("1234567890");
+
+      await page.goto(`/admin/${cohortCode}`);
+      await expect(page.getByRole("alert").getByText("ยังไม่ได้ตั้งค่าช่องทางรับเงิน")).toHaveCount(0);
+    } finally {
+      await connectE2eDb();
+      await CohortGroupModel.updateOne(
+        { cohortCode },
+        {
+          $set: {
+            "settings.promptPayId": originalCohort?.settings?.promptPayId ?? "",
+            "settings.bankName": originalCohort?.settings?.bankName ?? "",
+            "settings.bankAccountNumber": originalCohort?.settings?.bankAccountNumber ?? "",
+            "settings.bankAccountName": originalCohort?.settings?.bankAccountName ?? "",
+          },
+        }
+      );
+      if (adminId) await AuditLogModel.deleteMany({ actorUserId: new mongoose.Types.ObjectId(adminId) });
+      await deleteMockUser(email);
     }
   });
 });

@@ -21,6 +21,9 @@ export default async function AdminSettingsPage({ params }: { params: Promise<{ 
   const initial: SettingsFormValues = {
     promptPayId: cohortSettings.promptPayId ?? "",
     promptPayRecipientName: cohortSettings.promptPayRecipientName ?? "",
+    bankName: cohortSettings.bankName ?? "",
+    bankAccountNumber: cohortSettings.bankAccountNumber ?? "",
+    bankAccountName: cohortSettings.bankAccountName ?? "",
     emailTemplateSubject: cohortSettings.emailTemplateSubject ?? "",
     emailTemplateBody: cohortSettings.emailTemplateBody ?? "",
     includeAdminsInCollections: Boolean(cohortSettings.includeAdminsInCollections),

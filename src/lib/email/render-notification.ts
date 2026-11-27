@@ -4,6 +4,11 @@ import { formatMessage } from "@/i18n/format-message";
 import { renderEmailTemplate } from "@/lib/email/template";
 import { splitBalanceApplied } from "@/lib/billing/balance-breakdown";
 import { formatBaht } from "@/lib/validation/amount";
+import {
+  formatBankAccountNumber,
+  formatPaymentChannelsText,
+  hasConfiguredBankAccount,
+} from "@/lib/validation/bank-account";
 import { formatDateTime } from "@/lib/format-date";
 import type {
   CollectionNoticeTemplateData,
@@ -40,10 +45,22 @@ export type RenderedEmail = { subject: string; html: string; text: string; attac
 export function renderCollectionNoticeEmail(
   template: { subject: string; body: string },
   data: CollectionNoticeTemplateData,
-  settings: { promptPayId: string; appDisplayName: string },
+  settings: {
+    promptPayId: string;
+    promptPayRecipientName?: string;
+    bankName?: string;
+    bankAccountNumber?: string;
+    bankAccountName?: string;
+    appDisplayName: string;
+  },
   qrPng: Buffer | null
 ): RenderedEmail {
   const breakdown = splitBalanceApplied(data.balanceAppliedSatang);
+  const promptPayId = settings.promptPayId.trim();
+  const hasBank = hasConfiguredBankAccount(settings);
+  const formattedBankNumber = hasBank
+    ? formatBankAccountNumber(settings.bankAccountNumber ?? "")
+    : "";
   const values: Record<string, string> = {
     memberName: data.memberName,
     amount: formatBaht(data.netAmountDueSatang),
@@ -56,7 +73,11 @@ export function renderCollectionNoticeEmail(
     reason: data.reason,
     dueDate: formatDateTime(new Date(data.dueDate)),
     paymentUrl: data.paymentUrl,
-    promptPayId: settings.promptPayId,
+    promptPayId,
+    paymentChannels: formatPaymentChannelsText(settings),
+    bankName: settings.bankName?.trim() ?? "",
+    bankAccountNumber: formattedBankNumber,
+    bankAccountName: settings.bankAccountName?.trim() ?? "",
     appName: settings.appDisplayName,
     studentId: data.studentId,
   };
@@ -65,12 +86,25 @@ export function renderCollectionNoticeEmail(
   const qrBlock = qrPng
     ? `<div style="text-align:center;margin:24px 0"><img src="cid:${PROMPTPAY_QR_CID}" alt="${escapeHtml(messages.paymentQrAlt)}" width="240" height="240" style="display:block;width:240px;max-width:100%;height:auto;margin:0 auto" /></div>`
     : "";
+  const promptPayBlock = promptPayId
+    ? `<p style="font-size:14px;margin:16px 0 0">${escapeHtml(messages.payViaPromptPay)} <strong>${escapeHtml(promptPayId)}</strong>${settings.promptPayRecipientName?.trim() ? `<br>${escapeHtml(messages.promptPayRecipientLabel)} <strong>${escapeHtml(settings.promptPayRecipientName.trim())}</strong>` : ""}</p>`
+    : "";
+  const bankBlock = hasBank
+    ? `<p style="margin:20px 0 8px;font-weight:600;font-size:14px">${escapeHtml(messages.bankTransferHeading)}</p>${detailRows([
+        [messages.bankNameLabel, settings.bankName!.trim()],
+        [messages.bankAccountNumberLabel, formattedBankNumber],
+        [messages.bankAccountNameLabel, settings.bankAccountName!.trim()],
+      ])}`
+    : "";
+  const reminderBlock = promptPayId || hasBank
+    ? `<p style="font-size:14px;margin:16px 0 0;color:#475569">${escapeHtml(messages.transferReminder)}</p>`
+    : "";
   const htmlBody = `<p style="margin:0">${escapeHtml(messages.newCollectionIntro)}</p>${amountPanel(messages.htmlBody, values.netAmountDue)}${detailRows([
     [messages.htmlBody2, formatMessage(messages.htmlBody3, { originalAmount: `${values.originalAmount}` })],
     [messages.htmlBody4, formatMessage(messages.htmlBody5, { creditApplied: `${values.creditApplied}` })],
     [messages.htmlBody6, formatMessage(messages.htmlBody7, { carriedDebt: `${values.carriedDebt}` })],
     [messages.htmlBody8, values.dueDate],
-  ])}<p style="margin:24px 0 8px;font-weight:600">${escapeHtml(messages.adminDetails)}</p><div style="font-size:14px;color:#475569">${textToHtml(rendered.body)}</div>${qrBlock}<p style="font-size:14px;margin:24px 0 0">${escapeHtml(messages.payViaPromptPay)} <strong>${escapeHtml(settings.promptPayId)}</strong><br>${escapeHtml(messages.transferReminder)}</p>`;
+  ])}<p style="margin:24px 0 8px;font-weight:600">${escapeHtml(messages.adminDetails)}</p><div style="font-size:14px;color:#475569">${textToHtml(rendered.body)}</div>${qrBlock}${promptPayBlock}${bankBlock}${reminderBlock}`;
 
   return {
     subject: rendered.subject,

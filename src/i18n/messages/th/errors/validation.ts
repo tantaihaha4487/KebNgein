@@ -24,6 +24,37 @@ export const validationPromptpayRecipientNameMessages = {
   error2: "ชื่อผู้รับเงินต้องไม่เกิน {{PROMPTPAY_RECIPIENT_NAME_MAX_LENGTH}} ตัวอักษร",
 } as const;
 
+export const validationBankAccountMessages = {
+  thaiBanks: [
+    "ธนาคารกสิกรไทย (KBANK)",
+    "ธนาคารไทยพาณิชย์ (SCB)",
+    "ธนาคารกรุงไทย (KTB)",
+    "ธนาคารกรุงเทพ (BBL)",
+    "ธนาคารกรุงศรีอยุธยา (BAY)",
+    "ธนาคารทหารไทยธนชาต (ttb)",
+    "ธนาคารออมสิน (GSB)",
+    "ธนาคารเพื่อการเกษตรและสหกรณ์การเกษตร (ธ.ก.ส.)",
+    "ธนาคารยูโอบี (UOB)",
+    "ธนาคารซีไอเอ็มบี ไทย (CIMB)",
+    "ธนาคารเกียรตินาคินภัทร (KKP)",
+    "ธนาคารทิสโก้ (TISCO)",
+    "ธนาคารแลนด์ แอนด์ เฮ้าส์ (LH Bank)",
+    "ธนาคารอาคารสงเคราะห์ (ธอส.)",
+    "ธนาคารอิสลามแห่งประเทศไทย (IBANK)",
+    "ธนาคารไทยเครดิต (TCRB)",
+  ] as const,
+  typeError: "ข้อมูลบัญชีธนาคารต้องเป็นข้อความ",
+  bankNameRequired: "กรุณาระบุชื่อธนาคาร",
+  bankNameMaxLength: "ชื่อธนาคารต้องไม่เกิน {{maxLength}} ตัวอักษร",
+  accountNumberDigits: "เลขบัญชีธนาคารต้องเป็นตัวเลข {{min}}–{{max}} หลัก",
+  accountNameRequired: "กรุณาระบุชื่อบัญชีธนาคาร",
+  accountNameMaxLength: "ชื่อบัญชีธนาคารต้องไม่เกิน {{maxLength}} ตัวอักษร",
+  promptPayChannelLine: "จ่ายผ่าน PromptPay: {{promptPayId}}",
+  promptPayRecipientSuffix: " (ชื่อบัญชี {{recipientName}})",
+  bankChannelLine: "โอนเข้าบัญชีธนาคาร: {{bankName}} เลขบัญชี {{accountNumber}} ชื่อบัญชี {{accountName}}",
+  noPaymentChannelFallback: "ยังไม่ได้ตั้งค่าช่องทางรับเงิน กรุณาติดต่อแอดมิน",
+} as const;
+
 export const validationRegRosterMessages = {
   message: "ไฟล์ต้องมีขนาดไม่เกิน 5 MB",
   message2: "ไม่ใช่ไฟล์รายชื่อจาก REG — ใช้ไฟล์ .doc ที่กดไอคอน Word ในหน้ารายชื่อนักศึกษา",

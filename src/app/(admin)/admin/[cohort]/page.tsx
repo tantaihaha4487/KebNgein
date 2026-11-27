@@ -30,6 +30,7 @@ import { AdminPageHeader } from "@/components/admin-ui/page-header";
 import { StatStrip } from "@/components/admin-ui/stat-strip";
 import { WorkQueue } from "@/components/admin-ui/work-queue";
 import { formatCohortLabel } from "@/lib/cohorts/label";
+import { hasConfiguredPaymentChannel } from "@/lib/validation/bank-account";
 import { getSettings } from "@/lib/settings/get-settings";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { TriangleAlertIcon } from "lucide-react";
@@ -144,7 +145,7 @@ export default async function AdminDashboardPage({
         )}
       />
 
-      {!cohortSettings.promptPayId && (
+      {!hasConfiguredPaymentChannel(cohortSettings) && (
         <Alert className="border-warning/40 bg-warning/[0.08]">
           <TriangleAlertIcon className="text-warning-foreground" aria-hidden />
           <div className="flex min-w-0 flex-col gap-1">

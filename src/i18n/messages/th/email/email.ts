@@ -3,6 +3,11 @@ export const emailRenderNotificationMessages = {
   newCollectionIntro: "มีรายการเก็บเงินใหม่ให้ตรวจสอบ",
   adminDetails: "รายละเอียดจากผู้ดูแล",
   payViaPromptPay: "ชำระผ่าน PromptPay:",
+  promptPayRecipientLabel: "ชื่อบัญชี:",
+  bankTransferHeading: "โอนเข้าบัญชีธนาคาร",
+  bankNameLabel: "ธนาคาร",
+  bankAccountNumberLabel: "เลขบัญชี",
+  bankAccountNameLabel: "ชื่อบัญชี",
   transferReminder: "ตรวจสอบชื่อผู้รับและยอดเงินก่อนยืนยันการโอน แล้วอัปโหลดสลิปในระบบด้วย",
   rejectedSlipNextStep: "ตรวจสอบรายละเอียด แล้วส่งสลิปใหม่ได้ที่หน้ารายการ",
   openPaymentsHeading: "รายการที่ยังค้างชำระ",
@@ -53,6 +58,9 @@ export const emailTemplateMessages = {
   collectionTitle: "ค่ากิจกรรมภาควิชา",
   reason: "ค่าจัดกิจกรรมรับน้อง",
   cycleName: "รอบเดือนธันวาคม",
+  bankName: "ธนาคารกสิกรไทย (KBANK)",
+  bankAccountName: "บัญชีกลางรุ่น 65",
+  paymentChannels: "จ่ายผ่าน PromptPay: 081-xxx-x789\nโอนเข้าบัญชีธนาคาร: ธนาคารกสิกรไทย (KBANK) เลขบัญชี 123-4-56789-0 ชื่อบัญชี บัญชีกลางรุ่น 65",
 } as const;
 
 export const emailHtmlLayoutMessages = {

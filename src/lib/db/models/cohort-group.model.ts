@@ -9,6 +9,7 @@ export const DEFAULT_EMAIL_BODY = messages.defaultBody;
 
 /** Previously shipped defaults are upgraded only when the stored body matches exactly. */
 export const LEGACY_DEFAULT_EMAIL_BODIES: readonly string[] = [
+  "สวัสดี {memberName}\n\nมีรายการเก็บเงินใหม่: {collectionTitle}\n\nยอดเรียกเก็บรอบนี้: {originalAmount} บาท\nใช้เครดิต: {creditApplied} บาท\nยอดค้างจากรอบก่อน: {carriedDebt} บาท\nยอดที่ต้องจ่าย: {netAmountDue} บาท\n\nกำหนดจ่ายภายใน: {dueDate}\nเหตุผล: {reason}\n\nจ่ายผ่าน PromptPay: {promptPayId}\nเปิดหน้าจ่ายเงินและอัปโหลดสลิปได้ที่: {paymentUrl}\n\nจ่ายแล้วอย่าลืมอัปโหลดสลิปในระบบนะ\nขอบคุณมาก",
   `สวัสดี {memberName}
 
 มีรายการเก็บเงินใหม่: {collectionTitle}
@@ -47,6 +48,9 @@ const cohortSettingsSchema = new Schema(
   {
     promptPayId: { type: String, default: "" },
     promptPayRecipientName: { type: String, default: "", trim: true, maxlength: 100 },
+    bankName: { type: String, default: "", trim: true, maxlength: 100 },
+    bankAccountNumber: { type: String, default: "" },
+    bankAccountName: { type: String, default: "", trim: true, maxlength: 100 },
     emailTemplateSubject: { type: String, default: DEFAULT_EMAIL_SUBJECT },
     emailTemplateBody: { type: String, default: DEFAULT_EMAIL_BODY },
     includeAdminsInCollections: { type: Boolean, default: true },

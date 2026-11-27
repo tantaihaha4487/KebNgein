@@ -94,7 +94,7 @@ test.describe("QA: cohort-admin dashboard navigation", () => {
       }
 
       await page.goto(dashboardUrl, { waitUntil: "commit" });
-      const promptPayLink = main.getByRole("link", { name: "ตั้งค่า PromptPay", exact: true });
+      const promptPayLink = main.getByRole("link", { name: "ตั้งค่าช่องทางรับเงิน", exact: true });
       await expect(promptPayLink).toHaveCount(1);
       await expect(promptPayLink).toBeVisible();
       await expect(promptPayLink).toHaveAttribute("href", `${dashboardUrl}/settings#promptPayId`);

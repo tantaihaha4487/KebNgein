@@ -12,6 +12,7 @@ import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 import { getSettings } from "@/lib/settings/get-settings";
 import { satangToBaht } from "@/lib/validation/amount";
 import { maskPromptPayId } from "@/lib/validation/promptpay-id";
+import { formatPaymentChannelsText, maskBankAccountNumber } from "@/lib/validation/bank-account";
 import { parseBatchInput } from "../batch-input";
 
 type PreviewPostDependencies = {
@@ -73,6 +74,12 @@ export function createBatchPreviewPostHandler(
             promptPayId: cohortSettings.promptPayId
               ? maskPromptPayId(cohortSettings.promptPayId)
               : messages.promptPayId,
+            paymentChannels: formatPaymentChannelsText(cohortSettings, { mask: true, emptyFallback: messages.promptPayId }),
+            bankName: cohortSettings.bankName?.trim() || messages.promptPayId,
+            bankAccountNumber: cohortSettings.bankAccountNumber
+              ? maskBankAccountNumber(cohortSettings.bankAccountNumber)
+              : messages.promptPayId,
+            bankAccountName: cohortSettings.bankAccountName?.trim() || messages.promptPayId,
             appName: systemSettings.appDisplayName,
             cycleName: "",
             studentId: messages.studentId,
