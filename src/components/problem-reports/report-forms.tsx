@@ -1,0 +1,133 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { problemReportMessages as messages } from "@/i18n/messages/th/common/problem-reports";
+import { memberReportsPath, REPORT_CATEGORIES, REPORT_STATUSES, type ReportStatus } from "@/lib/problem-reports/contract";
+import { REPORT_UPDATED_EVENT } from "./counts-provider";
+
+const fieldClass = "w-full rounded-md border border-input bg-background px-3 py-2 text-body-sm outline-none focus-visible:ring-3 focus-visible:ring-ring";
+const labelClass = "flex flex-col gap-1.5 text-body-sm font-medium";
+type Result = { id?: string; error?: string };
+
+export function NewReportForm({
+  payments, selectedPaymentId,
+}: {
+  payments: { id: string; title: string }[];
+  selectedPaymentId?: string;
+}) {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const values = new FormData(event.currentTarget);
+    setError("");
+    setBusy(true);
+    try {
+      const response = await fetch("/api/member/problem-reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          category: values.get("category"),
+          details: values.get("details"),
+          paymentId: values.get("paymentId") || undefined,
+        }),
+      });
+      const result: Result = await response.json();
+      if (response.ok && result.id) {
+        router.push(`${memberReportsPath}/${result.id}`);
+        router.refresh();
+        return;
+      }
+      setError(result.error || messages.saveError);
+    } catch {
+      setError(messages.saveError);
+    }
+    setBusy(false);
+  }
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4">
+      <div className={labelClass}>
+        <label htmlFor="support-report-category">{messages.category}</label>
+        <select className={fieldClass} id="support-report-category" name="category" defaultValue={selectedPaymentId ? "payment" : "other"}>
+          {REPORT_CATEGORIES.map((category) => <option key={category} value={category}>{messages.categories[category]}</option>)}
+        </select>
+      </div>
+      <div className={labelClass}>
+        <label htmlFor="support-report-payment">{messages.payment}</label>
+        <select className={fieldClass} id="support-report-payment" name="paymentId" defaultValue={selectedPaymentId ?? ""}>
+          <option value="">{messages.noPayment}</option>
+          {payments.map((payment) => <option key={payment.id} value={payment.id}>{payment.title}</option>)}
+        </select>
+      </div>
+      <div className={labelClass}>
+        <label htmlFor="support-report-details">{messages.details}</label>
+        <textarea className={fieldClass} id="support-report-details" name="details" rows={5} required maxLength={2000} aria-describedby="report-details-hint" />
+        <span className="font-normal text-subtle-foreground" id="report-details-hint">{messages.detailHint}</span>
+      </div>
+      {error && <p role="alert" className="text-body-sm text-destructive">{error}</p>}
+      <Button type="submit" className="w-fit" disabled={busy}>{busy ? messages.submitting : messages.submit}</Button>
+    </form>
+  );
+}
+
+export function ModerateReportForm({ id, status, revision }: { id: string; status: ReportStatus; revision: number }) {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    setSaved(false);
+    setError("");
+    setBusy(true);
+    try {
+      const response = await fetch(`/api/admin/system/problem-reports/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: values.get("status"), reply: values.get("reply"), revision }),
+      });
+      if (!response.ok) {
+        const result: Result = await response.json();
+        setError(result.error || messages.saveError);
+      } else {
+        // Clear only the sent draft. Resetting the whole form would briefly restore
+        // the old status before the next server render.
+        const reply = form.elements.namedItem("reply");
+        if (reply instanceof HTMLTextAreaElement) reply.value = "";
+        setSaved(true);
+        window.dispatchEvent(new Event(REPORT_UPDATED_EVENT));
+        router.refresh();
+      }
+    } catch {
+      setError(messages.saveError);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4">
+      <div className={labelClass}>
+        <label htmlFor="support-report-status">{messages.status}</label>
+        <select key={revision} className={fieldClass} id="support-report-status" name="status" defaultValue={status}>
+          {REPORT_STATUSES.map((option) => <option key={option} value={option}>{messages.statuses[option]}</option>)}
+        </select>
+      </div>
+      <div className={labelClass}>
+        <label htmlFor="support-report-reply">{messages.reply}</label>
+        <textarea className={fieldClass} id="support-report-reply" name="reply" rows={4} maxLength={1000} />
+      </div>
+      {error && <p role="alert" className="text-body-sm text-destructive">{error}</p>}
+      {saved && <p role="status" className="text-body-sm text-success-foreground">{messages.saved}</p>}
+      <Button type="submit" className="w-fit" disabled={busy}>{busy ? messages.submitting : messages.save}</Button>
+    </form>
+  );
+}

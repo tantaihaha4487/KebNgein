@@ -20,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { SPRING } from "@/lib/motion";
+import { useReportCounts } from "@/components/problem-reports/counts-provider";
 import { getAdminNav } from "@/lib/admin-nav/model";
 import { resolveActiveItem } from "@/components/nav/nav-active";
 import { cn } from "@/lib/utils";
@@ -35,6 +36,7 @@ export function AdminNavBar({
   pendingUsers: number;
 }) {
   const pathname = usePathname();
+  const reports = useReportCounts();
   const selectedCohortCode = /^\/admin\/(\d{2})(?:\/|$)/.exec(pathname)?.[1] ?? null;
   const [pendingSlipCount, setPendingSlipCount] = useState<{ cohortCode: string; count: number } | null>(null);
 
@@ -73,6 +75,7 @@ export function AdminNavBar({
     groupAdminCohortCode,
     pendingUsers,
     pendingSlipReviews: selectedCohortPendingCount,
+    newReports: reports?.new,
   });
   const activeItem = resolveActiveItem(model.flatItems, pathname);
   // Inside a cohort the "back to all cohorts" badge counts system work, so it must not inflate the cohort menu badge.

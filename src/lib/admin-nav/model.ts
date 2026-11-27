@@ -1,5 +1,7 @@
 import { adminNavModelMessages as messages } from "@/i18n/messages/th/admin/admin-nav";
 
+import { problemReportMessages } from "@/i18n/messages/th/common/problem-reports";
+import { adminReportsPath } from "@/lib/problem-reports/contract";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowLeftIcon,
@@ -10,6 +12,7 @@ import {
   Layers3Icon,
   LayoutDashboardIcon,
   MailIcon,
+  MessageSquareWarningIcon,
   Settings2Icon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
@@ -35,12 +38,14 @@ export function getAdminNav({
   groupAdminCohortCode,
   pendingUsers,
   pendingSlipReviews,
+  newReports = 0,
 }: {
   pathname: string;
   isSuperAdmin: boolean;
   groupAdminCohortCode: string | null;
   pendingUsers: number;
   pendingSlipReviews: number;
+  newReports?: number;
 }): AdminNavModel {
   const segments = pathname.split("/").filter(Boolean);
   const routeCohortCode = segments[0] === "admin" && /^\d{2}$/.test(segments[1] ?? "")
@@ -100,7 +105,10 @@ export function getAdminNav({
     { label: messages.overview, items: [{ href: "/admin", label: messages.allCohortsOverview, exact: true, icon: Layers3Icon }] },
     {
       label: messages.pendingWork,
-      items: [{ href: "/admin/system/pending", label: messages.pendingRequests, badge: pendingUsers, badgeLabel: messages.pendingRequests, icon: UserCheckIcon }],
+      items: [
+        { href: "/admin/system/pending", label: messages.pendingRequests, badge: pendingUsers, badgeLabel: messages.pendingRequests, icon: UserCheckIcon },
+        { href: adminReportsPath, label: problemReportMessages.adminTitle, badge: newReports, badgeLabel: problemReportMessages.statuses.new, icon: MessageSquareWarningIcon },
+      ],
     },
     {
       label: messages.cohortStructure,

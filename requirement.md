@@ -2097,3 +2097,25 @@ Every settings change is audited with the cohort it applies to, or as system-lev
   count toward its own cohort fund.
 - A move between cohorts is rejected while the member has a non-zero balance or an open payment.
 - Onboarding into an archived cohort is blocked with the specified message.
+
+## 36. Member problem reports
+
+- Active members with a linked student record can open **แจ้งปัญหา** from their
+  account menu, create a report with category and details, and follow its
+  reference number, status, and replies. A payment detail page links to the
+  form with that payment and the payment category preselected.
+- A report can link only a payment belonging to that member in their current
+  cohort. Members can keep reading their own report history after a cohort
+  move, but cannot use it to access a payment from their old cohort. Report
+  prose and replies are rendered as plain text; do not request passwords,
+  bank details, or slip files in this workflow.
+- Only active Super admins can see and manage the system-wide queue. The list
+  is newest first and filters by status. Super admins can update status and
+  reply to the reporter from the detail page, with audit metadata recording
+  the action but not copying the private reply text. Concurrent edits use a
+  document revision to prevent an older form from overwriting a newer action.
+- The system navigation shows the new-report count. The overview shows total
+  open reports and each open status (new, acknowledged, in progress), with
+  links to the filtered queue. Resolved reports stay in history, not in open
+  counts. Alerts are in-app only in this release; no email or third-party
+  notification is sent.

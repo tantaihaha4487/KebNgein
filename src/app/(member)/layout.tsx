@@ -1,4 +1,6 @@
 import { memberLayoutMessages as messages } from "@/i18n/messages/th/member/app";
+import { problemReportMessages } from "@/i18n/messages/th/common/problem-reports";
+import { memberReportsPath } from "@/lib/problem-reports/contract";
 import { productMessages } from "@/i18n/messages/th/common/product";
 
 import { redirect } from "next/navigation";
@@ -19,7 +21,7 @@ export default async function MemberLayout({ children }: { children: React.React
       <TopNav title={productMessages.shortName} user={user} navLabel={messages.navLabel} navMobileLayout="links" navItems={[
         { href: "/balance", label: messages.label },
         { href: "/dashboard", label: messages.label2, activePathPrefixes: ["/payments"] },
-      ]} />
+      ]} accountLink={{ href: memberReportsPath, label: problemReportMessages.memberMenu, menuLabel: problemReportMessages.accountMenu }} />
       <PageTransition className="scroll-mt-32">{children}</PageTransition>
       {/* useSearchParams needs a Suspense boundary to keep the layout statically shaped. */}
       <Suspense fallback={null}>
