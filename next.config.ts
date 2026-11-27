@@ -1,4 +1,9 @@
 import type { NextConfig } from "next";
+import { X_ROBOTS_TAG_VALUE } from "./src/lib/security/bot-guard";
+
+const securityHeaders = [
+  { key: "X-Robots-Tag", value: X_ROBOTS_TAG_VALUE },
+];
 
 const nextConfig: NextConfig = {
   images: {
@@ -14,6 +19,10 @@ const nextConfig: NextConfig = {
         // Email clients that support web fonts load these public files cross-origin.
         source: "/fonts/:file(.*\\.woff2)",
         headers: [{ key: "Access-Control-Allow-Origin", value: "*" }],
+      },
+      {
+        source: "/(.*)",
+        headers: securityHeaders,
       },
     ];
   },
