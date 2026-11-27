@@ -108,7 +108,7 @@ test.describe("QA: dashboard and system route-link coverage", () => {
         heading: "สมาชิก",
       },
       {
-        href: `${dashboardUrl}/settings#promptPayId`,
+        href: `${dashboardUrl}/settings#settings-promptpay`,
         label: "ตั้งค่าช่องทางรับเงิน",
         name: "ตั้งค่าช่องทางรับเงิน",
         heading: "ตั้งค่ารุ่น",

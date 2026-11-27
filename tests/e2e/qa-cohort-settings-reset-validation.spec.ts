@@ -55,6 +55,8 @@ test.describe("cohort settings reset and validation", () => {
       });
       await openSettings(page, fixture.cohortCode);
 
+      const promptPaySwitch = page.getByRole("switch", { name: "เปิดรับโอนผ่านพร้อมเพย์ (PromptPay)" });
+      await setSwitch(promptPaySwitch, true);
       const promptPay = page.locator("input#promptPayId");
       const recipient = page.getByLabel("ชื่อผู้รับเงิน (ไม่บังคับ)");
       const subject = page.getByLabel("หัวข้ออีเมล");
@@ -181,6 +183,7 @@ test.describe("cohort settings reset and validation", () => {
       });
       await openSettings(page, fixture.cohortCode);
 
+      const promptPaySwitch = page.getByRole("switch", { name: "เปิดรับโอนผ่านพร้อมเพย์ (PromptPay)" });
       const promptPay = page.locator("input#promptPayId");
       const recipient = page.getByLabel("ชื่อผู้รับเงิน (ไม่บังคับ)");
       const subject = page.getByLabel("หัวข้ออีเมล");
@@ -192,12 +195,11 @@ test.describe("cohort settings reset and validation", () => {
       const saveRegion = page.getByRole("region", { name: saveRegionName });
       const saveButton = saveRegion.getByRole("button", { name: "บันทึกการตั้งค่า" });
 
-      // Establish a valid saved state with an empty optional PromptPay ID, a whitespace-only
-      // optional recipient, and the legacy placeholder that remains intentionally supported.
+      // Establish a valid saved state with PromptPay disabled (empty optional PromptPay ID),
+      // and the legacy placeholder that remains intentionally supported.
       const savedSubject = `QA validation subject ${token} {collectionTitle}`;
       const savedBody = `QA validation body ${token} {memberName} {balanceApplied}`;
-      await promptPay.fill("");
-      await recipient.fill("   ");
+      await setSwitch(promptPaySwitch, false);
       await subject.fill(savedSubject);
       await body.fill(savedBody);
       await setSwitch(cycleSwitch, false);
@@ -206,7 +208,6 @@ test.describe("cohort settings reset and validation", () => {
       await openingBalance.fill("10.10");
       await saveButton.click();
       await expect(saveRegion.getByRole("status")).toHaveText("บันทึกการตั้งค่าแล้ว");
-      await expect(recipient).toHaveValue("");
 
       const persistedValid = await CohortGroupModel.findById(fixture.groupId, { settings: 1 }).lean();
       expect(persistedValid?.settings).toMatchObject({
@@ -221,12 +222,15 @@ test.describe("cohort settings reset and validation", () => {
 
       // Each invalid branch is reset to the same saved state before the next branch, so the
       // assertions cover independent validation combinations rather than accumulated drafts.
+      await setSwitch(promptPaySwitch, true);
       await promptPay.fill("12345");
       await expect(page.getByText(/PromptPay ID ต้องเป็นเบอร์โทร 10 หลัก/)).toBeVisible();
       await expect(saveButton).toBeDisabled();
       await saveRegion.getByRole("button", { name: "คืนค่า" }).click();
 
       const overlongRecipient = "x".repeat(101);
+      await setSwitch(promptPaySwitch, true);
+      await promptPay.fill("0812345678");
       await recipient.fill(overlongRecipient);
       await expect(recipient).toHaveAttribute("maxlength", "100");
       await expect(recipient).toHaveValue(overlongRecipient.slice(0, 100));

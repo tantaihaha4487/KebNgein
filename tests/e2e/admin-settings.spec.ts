@@ -1,6 +1,15 @@
 import { randomInt, randomUUID } from "node:crypto";
 import mongoose from "mongoose";
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
+
+async function ensureSwitchChecked(control: Locator): Promise<void> {
+  await expect(async () => {
+    if ((await control.getAttribute("aria-checked")) !== "true") {
+      await control.click();
+    }
+    await expect(control).toHaveAttribute("aria-checked", "true", { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+}
 import { loginAs } from "./helpers/login";
 import {
   connectE2eDb,
@@ -31,7 +40,10 @@ test.describe("admin settings", () => {
     await expect(page.getByRole("heading", { name: "เทมเพลตอีเมล", level: 2 })).toBeVisible();
 
     const switches = page.getByRole("switch");
-    await expect(switches).toHaveCount(3);
+    await expect(switches).toHaveCount(5);
+    const promptPaySwitch = page.getByRole("switch", { name: "เปิดรับโอนผ่านพร้อมเพย์ (PromptPay)" });
+    await expect(promptPaySwitch).toBeVisible();
+    await expect(page.getByRole("switch", { name: "เปิดรับโอนผ่านบัญชีธนาคาร" })).toBeVisible();
     await expect(page.getByRole("switch", { name: "แจ้งเตือนแอดมินเมื่อมีการส่งสลิป" }))
       .not.toHaveAttribute("aria-describedby");
     await expect(page.getByRole("switch", { name: "ส่งอีเมลรอบเก็บเงินอัตโนมัติทันที" }))
@@ -39,6 +51,7 @@ test.describe("admin settings", () => {
     await expect(page.getByRole("switch", { name: "รวมแอดมินในรายการเก็บเงิน" }))
       .toHaveAccessibleDescription("เก็บเงินแอดมินด้วย เฉพาะคนที่เชื่อมรหัสนักศึกษา");
 
+    await ensureSwitchChecked(promptPaySwitch);
     const promptPayInput = page.getByLabel("PromptPay ID");
     await promptPayInput.fill("not-a-valid-id");
     const saveRegion = page.getByRole("region", { name: "การบันทึกการตั้งค่ารุ่น" });
@@ -132,6 +145,8 @@ test.describe("admin settings", () => {
     await loginAs(context, { email, name: "E2E Settings QR", isGroupAdmin: true, cohortCode, status: "active" });
     await page.goto(`/admin/${cohortCode}/settings`);
 
+    const promptPaySwitch = page.getByRole("switch", { name: "เปิดรับโอนผ่านพร้อมเพย์ (PromptPay)" });
+    await ensureSwitchChecked(promptPaySwitch);
     const promptPayInput = page.getByLabel("PromptPay ID");
     const qr = page.getByRole("img", { name: /^ตัวอย่าง QR PromptPay/ });
     const savedPromptPayId = (await promptPayInput.inputValue()).replaceAll("-", "");
@@ -246,6 +261,8 @@ test.describe("admin settings", () => {
     try {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(`/admin/${cohortCode}/settings`);
+      const promptPaySwitch = page.getByRole("switch", { name: "เปิดรับโอนผ่านพร้อมเพย์ (PromptPay)" });
+      await ensureSwitchChecked(promptPaySwitch);
       await page.getByLabel("PromptPay ID").fill(promptPayId);
       await page.getByLabel("ชื่อผู้รับเงิน (ไม่บังคับ)").fill(`  ${recipientName}  `);
       const saveRegion = page.getByRole("region", { name: "การบันทึกการตั้งค่ารุ่น" });
@@ -389,6 +406,7 @@ test.describe("admin settings", () => {
       await expect(page.getByRole("alert").getByText("ยังไม่ได้ตั้งค่าช่องทางรับเงิน")).toBeVisible();
 
       await page.goto(`/admin/${cohortCode}/settings`);
+      await ensureSwitchChecked(page.getByRole("switch", { name: "เปิดรับโอนผ่านบัญชีธนาคาร" }));
       await page.getByLabel("ธนาคาร", { exact: true }).selectOption("ธนาคารกสิกรไทย (KBANK)");
       await page.getByLabel("เลขบัญชีธนาคาร").fill("123-4-56789-0");
       await page.getByLabel("ชื่อบัญชีธนาคาร").fill("บัญชีกลางรุ่นทดสอบ");

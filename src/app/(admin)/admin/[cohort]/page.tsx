@@ -151,7 +151,7 @@ export default async function AdminDashboardPage({
           <div className="flex min-w-0 flex-col gap-1">
             <AlertTitle className="text-warning-foreground">{messages.copy}</AlertTitle>
             <AlertDescription>{messages.copy2}{" "}
-              <Link className="font-medium text-warning-foreground underline-offset-4 hover:underline" href={`${cohortPath}/settings#promptPayId`}>{messages.copy3}</Link>
+              <Link className="font-medium text-warning-foreground underline-offset-4 hover:underline" href={`${cohortPath}/settings#settings-promptpay`}>{messages.copy3}</Link>
             </AlertDescription>
           </div>
         </Alert>

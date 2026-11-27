@@ -596,7 +596,7 @@ test.describe("payment workflow improvements", () => {
         await expect(page.getByRole("heading", { name: "แดชบอร์ด", level: 1 })).toBeVisible({ timeout: 20_000 });
         await expect(page.getByText(/มีรายการค้างใน \d+ ประเภทงาน/)).toHaveCount(0);
         await expect(page.getByRole("alert").getByText("ยังไม่ได้ตั้งค่าช่องทางรับเงิน")).toBeVisible();
-        await expect(page.getByRole("link", { name: "ตั้งค่าช่องทางรับเงิน" })).toHaveAttribute("href", `/admin/${cohortCode}/settings#promptPayId`);
+        await expect(page.getByRole("link", { name: "ตั้งค่าช่องทางรับเงิน" })).toHaveAttribute("href", `/admin/${cohortCode}/settings#settings-promptpay`);
         const reviewTask = page.getByRole("link", { name: /^สลิปรอตรวจสอบ / });
         await expect(reviewTask).toBeVisible();
         await expect(reviewTask).toHaveAttribute("href", `/admin/${cohortCode}/payments?status=pending_review`);
