@@ -10,6 +10,7 @@ import { FadeIn } from "@/components/motion/fade-in";
 import { AdminPage } from "@/components/admin-ui/admin-page";
 import { AdminPageHeader } from "@/components/admin-ui/page-header";
 import { CohortMonogram } from "@/components/admin-ui/cohort-monogram";
+import { ReportDashboardCard, WhenNoOpenReports } from "@/components/problem-reports/dashboard-card";
 import { WorkQueue } from "@/components/admin-ui/work-queue";
 import { DataPanel } from "@/components/admin-ui/data-panel";
 import { RowCard, RowCardList } from "@/components/admin-ui/responsive-rows";
@@ -139,13 +140,15 @@ export default async function AdminOverviewPage() {
           />
         ) : (
           // Nothing to act on: one quiet line, so the ledger stays the focus of the page.
-          <p role="status" className="flex min-h-12 items-center gap-3 rounded-md border border-success/20 bg-success/[0.06] px-4 py-3 text-body-sm sm:px-6">
+          <WhenNoOpenReports><p role="status" className="flex min-h-12 items-center gap-3 rounded-md border border-success/20 bg-success/[0.06] px-4 py-3 text-body-sm sm:px-6">
             <CheckCircle2Icon aria-hidden className="size-5 shrink-0 text-success-foreground" />
             <span className="font-medium text-success-foreground">{messages.emptyTitle}</span>
             <span className="hidden text-subtle-foreground sm:inline">{messages.emptyDescription}</span>
-          </p>
+          </p></WhenNoOpenReports>
         )}
       </FadeIn>
+
+      <ReportDashboardCard />
 
       <FadeIn delay={0.05}>
         <DataPanel

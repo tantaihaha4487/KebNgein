@@ -1,6 +1,9 @@
 import { memberPaymentsPaymentIdPageMessages as messages } from "@/i18n/messages/th/payments/app";
 
 import Link from "next/link";
+import { reportLink } from "@/components/problem-reports/report-display";
+import { memberReportsPath } from "@/lib/problem-reports/contract";
+import { problemReportMessages } from "@/i18n/messages/th/common/problem-reports";
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
 import { ArrowLeftIcon, ExternalLinkIcon } from "lucide-react";
@@ -76,6 +79,9 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
               <PaymentStatusBadge status={status} dueDate={collection.dueDate} collectionStatus={collection.status} />
             )}
           </div>
+          <Link className={reportLink} href={`${memberReportsPath}/new?paymentId=${paymentId}`}>
+            {problemReportMessages.paymentShortcut}
+          </Link>
         </div>
       </FadeIn>
 
