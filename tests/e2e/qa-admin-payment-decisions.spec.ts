@@ -27,7 +27,7 @@ import { deleteSlipFile, uploadSlipFile } from "@/lib/storage/gridfs";
 
 registerTestCohortReservationCleanup();
 
-const SLIP_FIXTURE = path.resolve(__dirname, "../../public/icons/favicon-32.png");
+const SLIP_FIXTURE = path.resolve(__dirname, "../../src/app/icon.png");
 const AMOUNT_SATANG = 10_000;
 
 type PaymentDecisionFixture = {

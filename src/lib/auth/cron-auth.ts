@@ -7,17 +7,10 @@ import { timingSafeEqual } from "node:crypto";
 const MIN_CRON_SECRET_LENGTH = 16;
 
 /**
- * Requirement §6.2: the only thing standing between the public internet and the billing/email
- * cron routes. `middleware.ts` deliberately treats `/api/cron/*` as public
- * (`lib/auth/auth.config.ts`) so Vercel's unauthenticated cron request isn't redirected, which
- * makes this the entire authorization boundary for those routes.
- *
- * Fails closed on a missing secret. The naive form —
- * `authHeader !== \`Bearer ${process.env.CRON_SECRET}\`` — builds the comparison target by
- * interpolation, so an unset variable makes the expected value the literal string
- * "Bearer undefined" and anyone sending that header can trigger a billing run. An empty value
- * (the shape `.env.example` ships) is just as bad: "Bearer ". Neither is hypothetical — a
- * missed environment variable on a new Vercel project produces exactly the first case.
+ * Requirement §6.2: the billing and email cron routes use the scheduler's bearer token
+ * for authorization. Middleware lets `/api/cron/*` through without a user session.
+ * Validate the configured secret before comparing tokens so missing or empty config
+ * fails closed.
  */
 export function isAuthorizedCronRequest(request: Request): boolean {
   const secret = process.env.CRON_SECRET;

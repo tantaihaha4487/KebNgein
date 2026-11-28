@@ -25,7 +25,7 @@ import { deleteSlipFile, uploadSlipFile } from "@/lib/storage/gridfs";
 
 registerTestCohortReservationCleanup();
 
-const SLIP_FIXTURE = path.join(__dirname, "..", "..", "public", "icons", "favicon-32.png");
+const SLIP_FIXTURE = path.join(__dirname, "..", "..", "src", "app", "icon.png");
 
 test.describe("QA: member pending slip replacement", () => {
   test("member replaces a pending slip through the payment page and sees refreshed history", async ({

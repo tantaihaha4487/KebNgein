@@ -1,7 +1,7 @@
 /**
- * Vercel Hobby caps functions at 10s and maxDuration cannot raise it, so every cron-driven loop
- * has to stop itself before the platform stops it mid-write. The budget is deliberately below the
- * cap: the loop must have time to finish the iteration it is in and serialize a response.
+ * Scheduled work uses a shared time budget to bound each invocation. Loops stop
+ * between items so they can finish the current write and leave remaining work for
+ * a later invocation.
  */
 export const CRON_BUDGET_MS = 8_000;
 

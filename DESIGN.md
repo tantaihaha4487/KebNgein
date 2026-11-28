@@ -510,6 +510,8 @@ React owns.
 
 ## 8. Content and language
 
+For the message catalog workflow, see [Editing the Thai message catalog](docs/I18N.md).
+
 - **Thai first, always.** Every user-facing string is Thai, including empty states, errors,
   toasts and aria-labels. Latin appears only in the brand, email addresses, IDs and code.
 - Voice: plain, calm, and specific about what happens next. "แอดมินกำลังตรวจสลิปของคุณ
