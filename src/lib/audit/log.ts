@@ -6,6 +6,7 @@ import type { AuditLogCategory } from "@/lib/constants";
 
 export type AuditLogEntry = {
   operationId?: Types.ObjectId | string;
+  occurredAt?: Date;
   actorUserId: string | null;
   actorEmail: string;
   groupId?: Types.ObjectId | string | null;
@@ -28,6 +29,7 @@ export async function writeAuditLog(entry: AuditLogEntry): Promise<void> {
     entityType: entry.entityType,
     entityId: entry.entityId ?? null,
     metadata: entry.metadata ?? {},
+    ...(entry.occurredAt ? { createdAt: entry.occurredAt } : {}),
   };
   if (!entry.operationId) {
     await AuditLogModel.create(row);
@@ -35,7 +37,7 @@ export async function writeAuditLog(entry: AuditLogEntry): Promise<void> {
   }
   const id = new mongoose.Types.ObjectId(String(entry.operationId));
   try {
-    await AuditLogModel.updateOne({ _id: id }, { $setOnInsert: row }, { upsert: true });
+    await AuditLogModel.updateOne({ _id: id }, { $setOnInsert: row }, { upsert: true, ...(entry.occurredAt ? { timestamps: false } : {}) });
   } catch (error) {
     if (!isDuplicateKeyError(error)) throw error;
   }
