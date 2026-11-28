@@ -1,9 +1,7 @@
 # Self-hosting through Cloudflare Tunnel
 
-Deployment direction confirmed November 16, 2026: a self-hosted Next.js server
-behind Cloudflare Tunnel. Vercel-specific limits in older hand-offs are historical.
-This document describes the deployment requirements; it does not claim the actual
-server or tunnel has been installed or verified.
+Use a self-hosted Next.js server behind Cloudflare Tunnel. Configure the app,
+scheduler and database below, then verify them on the target server.
 
 ## Serving the app
 
@@ -17,9 +15,10 @@ Cloudflare documents this public-hostname-to-local-service mapping in
 
 Set `APP_URL` and `AUTH_URL` to the same final public **HTTPS** URL. Register
 `https://<public-hostname>/api/auth/callback/google` on the Google OAuth client.
-Keep the existing explicit `AUTH_GOOGLE_CLIENT_ID` and
-`AUTH_GOOGLE_CLIENT_SECRET` names. Use a stable AUTH_SECRET, the correct ADMIN_EMAILS,
-and a persistent production MONGODB_URI. Keep mock auth out of production config.
+Set `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET`, a stable `AUTH_SECRET`,
+`ADMIN_EMAILS`, and a persistent production `MONGODB_URI`. Keep mock auth out of
+production configuration. For email, configure `RESEND_API_KEY` and set `EMAIL_FROM`
+to an address on a domain verified in the Resend account.
 
 Preserve the public host and forwarded HTTPS scheme through the proxy. The app's
 same-origin mutation guard accepts its configured public URLs and checks forwarded
@@ -30,11 +29,10 @@ forwarding behavior have been tested. See Cloudflare's
 
 ## Background work requires a scheduler
 
-`vercel.json` does not schedule anything when running `bun run start` yourself.
 Install server-side timers (systemd timers or cron) that call these loopback routes
-with `Authorization: Bearer <CRON_SECRET>`:
+with the `Authorization: Bearer <CRON_SECRET>` header.
 
-| Route | Existing schedule | Purpose |
+| Route | Schedule | Purpose |
 |---|---|---|
 | `/api/cron/run-due-cycles` | Daily 08:00 Asia/Bangkok (01:00 UTC) | Due collections, interrupted financial writes, completion reconciliation and drift detection |
 | `/api/cron/process-notifications` | Every five minutes | Claim and process notification jobs |
@@ -70,9 +68,10 @@ unreadable ones); rerun until it is zero. A second dry run after apply should re
 new keys.
 Keep payment writes paused if apply fails, then fix the reported problem and rerun it.
 
-Run the gates in `QUALITY.md`. Then verify the real hostname on desktop and phone:
-Google login and logout; secure cookies and redirect URLs; member slip upload;
-admin review and CSV download; cohort access boundaries; successful email from a
-verified sender; scheduled jobs; and app/tunnel recovery after service restart.
+Run the [release checks](QUALITY.md). Then use the real hostname on desktop and
+phone to verify Google login and logout, secure cookies and redirects, member slip
+upload, admin review and CSV download, and cohort access. Confirm that a real notice
+arrives from the verified sender and its inline PromptPay QR scans in a mail client.
+Verify that scheduled jobs run and that the app and tunnel recover after restart.
 Do not cache authenticated pages or private file responses with a broad
 Cloudflare cache rule. Keep raw screenshots, traces and logs local under `artifacts/`.

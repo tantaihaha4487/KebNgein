@@ -55,13 +55,6 @@ export const chartsCollectionRateDonutMessages = {
   headers: "อัตรา",
 } as const;
 
-export const chartsDemoFixturesMessages = {
-  title: "ค่ากิจกรรมประจำภาคเรียนที่ 1 ปีการศึกษา 2569",
-  title2: "ค่าอุปกรณ์รับน้องและกิจกรรมปฐมนิเทศ",
-  title3: "เงินบำรุงชมรม",
-  title4: "เสื้อรุ่น",
-} as const;
-
 export const chartsIncomeSourceDonutMessages = {
   label: "ยอดยกมา",
   label2: "เงินที่รับจากสมาชิก",

@@ -231,13 +231,8 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
   });
 
   /**
-   * Regression test for the cycleRunKey unique-sparse-index bug (QA_REPORT.md
-   * Top Issue #1): every non-recurring (urgent) collection used to get an
-   * explicit cycleRunKey of null, and Mongo's sparse index still indexes an
-   * explicitly-null field, so only ONE urgent collection could ever exist —
-   * every subsequent one 500'd. Deliberately does NOT delete the first
-   * collection before creating the second, unlike the test above, since that
-   * cleanup-before-next-test pattern is exactly what let the bug hide.
+   * Keep both urgent collections present. An explicit null cycleRunKey once
+   * made them conflict under the unique sparse index.
    */
   test("creating a second urgent collection succeeds without deleting the first", async ({ page, context }) => {
     const firstTitle = `E2E Urgent First ${randomUUID()}`;
