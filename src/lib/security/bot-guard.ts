@@ -7,6 +7,9 @@
  * the public sign-in page (/) so Google can read `X-Robots-Tag: noindex`.
  */
 
+// Only this synthetic, static image is public for homepage link previews.
+export const PUBLIC_LINK_PREVIEW_IMAGE_PATH = "/og/kebngein-line-cover-02.png";
+
 export const X_ROBOTS_TAG_VALUE =
   "noindex, nofollow, noarchive, nosnippet, noimageindex, noydir";
 

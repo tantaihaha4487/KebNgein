@@ -3,10 +3,12 @@ import { describe, test } from "node:test";
 import { NextRequest, type NextFetchEvent } from "next/server";
 import nextConfig from "../../next.config";
 import robots from "@/app/robots";
+import { authConfig } from "@/lib/auth/auth.config";
 import {
   BOT_BLOCK_RESPONSE_HEADERS,
   EXPLICIT_DISALLOWED_BOTS,
   GOOGLE_SEARCH_CRAWLERS,
+  PUBLIC_LINK_PREVIEW_IMAGE_PATH,
   X_ROBOTS_TAG_VALUE,
   isBlockedCrawlerUserAgent,
   isGoogleSearchCrawlerUserAgent,
@@ -122,6 +124,19 @@ describe("bot-guard User-Agent classification", () => {
 });
 
 describe("robots.txt, next.config headers, and middleware enforcement", () => {
+  test("exposes only the homepage cover to signed-out preview fetchers", () => {
+    const lineAgent = "Linespider/1.0 Line/14.2.0";
+    const requestFor = (path: string) => new NextRequest(`https://kebngein.example${path}`, {
+      headers: { "user-agent": lineAgent },
+    });
+
+    assert.equal(authConfig.callbacks.authorized({ auth: null, request: requestFor(PUBLIC_LINK_PREVIEW_IMAGE_PATH) }), true);
+    assert.equal(shouldBlockCrawlerRequest(lineAgent, PUBLIC_LINK_PREVIEW_IMAGE_PATH), false);
+    assert.equal(shouldBlockCrawlerRequest("Googlebot-Image/1.0", PUBLIC_LINK_PREVIEW_IMAGE_PATH), true);
+    assert.equal(authConfig.callbacks.authorized({ auth: null, request: requestFor("/og/private.png") }), false);
+    assert.equal(authConfig.callbacks.authorized({ auth: null, request: requestFor("/dashboard") }), false);
+  });
+
   test("allows Google Search bots on / only while disallowing internal routes and explicit AI/SEO bots", () => {
     const config = robots();
     assert.equal(config.sitemap, undefined);

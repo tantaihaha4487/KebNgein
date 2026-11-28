@@ -1,4 +1,5 @@
 import type { NextAuthConfig } from "next-auth";
+import { PUBLIC_LINK_PREVIEW_IMAGE_PATH } from "@/lib/security/bot-guard";
 
 /**
  * Edge/middleware-safe subset of the Auth.js config: no Mongoose access here.
@@ -39,6 +40,7 @@ export const authConfig = {
 
       const isPublic =
         pathname === "/" ||
+        pathname === PUBLIC_LINK_PREVIEW_IMAGE_PATH ||
         pathname.startsWith("/auth/") ||
         pathname.startsWith("/api/auth/") ||
         pathname.startsWith("/api/cron/");
