@@ -66,7 +66,7 @@ KebNgein centralizes collection, notification, payment proof, review, and report
 - Use TypeScript
 - Use Bun as the package/runtime workflow where possible
 - Use MongoDB with Mongoose
-- Use MongoDB Atlas in production and local MongoDB for local development
+- Use persistent MongoDB in production and local MongoDB for development
 - Use NextAuth/Auth.js with Google provider
 - Use Resend for email delivery
 - Use a server-side scheduler for recurring cycle and background job processing
@@ -101,7 +101,7 @@ Account deletion/export is out of scope for v1 and must be revisited before real
 - Language: TypeScript
 - Database: MongoDB
 - ODM: Mongoose
-- Production database: MongoDB Atlas
+- Production database: persistent MongoDB (self-hosted or Atlas)
 - Local development database: local MongoDB
 - Authentication: NextAuth/Auth.js with Google provider
 - Email: Resend
@@ -116,17 +116,20 @@ Account deletion/export is out of scope for v1 and must be revisited before real
 
 ### 5.2 Environment variables
 
-Required environment variables:
+The deployment environment uses the following variables. See [the development
+guide](AGENTS.md) for the full list.
 
 - `MONGODB_URI`
-- `MONGODB_TEST_URI`
-- `AUTH_SECRET` or `NEXTAUTH_SECRET`, depending on selected Auth.js version
-- `GOOGLE_CLIENT_ID`
-- `GOOGLE_CLIENT_SECRET`
-- `RESEND_API_KEY`
+- `AUTH_SECRET`
+- `AUTH_URL`
+- `AUTH_GOOGLE_CLIENT_ID`
+- `AUTH_GOOGLE_CLIENT_SECRET`
 - `APP_URL`
 - `ADMIN_EMAILS`
 - `CRON_SECRET`
+- `RESEND_API_KEY` and `EMAIL_FROM` when email is enabled
+
+Tests require a dedicated `MONGODB_TEST_URI`.
 
 Business settings must not require env changes except provider credentials and bootstrap values.
 
@@ -160,9 +163,8 @@ Rules:
 
 ### 6.1 Self-hosted deployment
 
-The deployment direction confirmed on November 16, 2026 is a self-hosted Next.js
-server exposed through Cloudflare Tunnel. See `docs/SELF_HOSTING.md` for setup and
-verification requirements. The actual server and tunnel are not yet verified.
+The production target is a self-hosted Next.js server behind Cloudflare Tunnel.
+See the [self-hosting guide](docs/SELF_HOSTING.md) for setup and verification.
 
 Production must use:
 
@@ -186,11 +188,10 @@ Required cron jobs:
 
 - Recurring billing cycle generation, daily at 08:00 Asia/Bangkok
 - Notification queue processing, every five minutes
-- Optional overdue status refresh if overdue is stored instead of computed
 
-`vercel.json` does not install these schedules on a self-hosted server. The server
-scheduler must call the same endpoints with the bearer secret, preferably through
-the local origin, and its actual scheduled invocations must be verified.
+Configure the server scheduler to call the cron endpoints on the local origin
+with the bearer secret. Verify both jobs run on schedule. Overdue payments are
+identified from their due date and payment status at read time.
 
 Manual admin fallback must exist for:
 
@@ -1020,13 +1021,8 @@ email:
 
 ### 19.1 Email provider
 
-Use Resend API.
-
-Sender:
-
-```txt
-KebNgein <onboarding@resend.dev>
-```
+Use the Resend API. Configure `EMAIL_FROM` with a sender on a domain verified in
+the Resend account before enabling email notifications.
 
 ### 19.2 Email format
 
@@ -1359,7 +1355,7 @@ The UI should be:
 - Student-oriented
 - Trustworthy for payment tracking
 
-The current `DESIGN.md` in the repository describes a different product, `WattVision`, and does not match KebNgein. It should be replaced or ignored when implementing KebNgein design.
+Follow the [KebNgein design system](DESIGN.md) for visual design and Thai copy.
 
 ### 26.2 Style requirements
 
@@ -1376,7 +1372,6 @@ Use:
 
 Avoid:
 
-- Dark electrical monitoring dashboard style from current `DESIGN.md`
 - Overly corporate banking tone
 - Too many charts in v1
 - Hidden payment status
@@ -1816,8 +1811,6 @@ Before v1 is considered done:
 
 ## 33. Open Notes
 
-- `DESIGN.md` currently describes a different app and should be rewritten for KebNgein.
-- Resend sender is fixed as `KebNgein <onboarding@resend.dev>` for v1.
 - Account deletion/export is intentionally out of scope for v1.
 - Bank API/payment gateway integration is intentionally out of scope for v1.
 

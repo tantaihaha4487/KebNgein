@@ -13,7 +13,7 @@ import { deleteSlipFile } from "@/lib/storage/gridfs";
 
 registerTestCohortReservationCleanup();
 
-const SLIP_FIXTURE = path.join(__dirname, "..", "..", "public", "icons", "favicon-32.png");
+const SLIP_FIXTURE = path.join(__dirname, "..", "..", "src", "app", "icon.png");
 
 function randomStudentId(): string {
   return randomTestStudentId();

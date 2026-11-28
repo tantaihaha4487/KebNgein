@@ -1,14 +1,15 @@
 import sharp from "sharp";
 import { mkdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
-const OUT_DIR = "/home/mashiro/Development/JavaScript/KebNgein/public/icons";
-mkdirSync(OUT_DIR, { recursive: true });
+const root = new URL("../", import.meta.url);
+mkdirSync(new URL("public/icons/", root), { recursive: true });
 
 // Verdana Health navy (DESIGN.md Primary Navy → its darkest hover step).
 const NAVY = "#0F172A";
 const NAVY_DARK = "#020617";
 
-function flatIconSvg(size, { padding = 0 } = {}) {
+function flatIconSvg(size, padding) {
   const inner = size - padding * 2;
   const r = inner * 0.22;
   const symbolSize = inner * 0.56;
@@ -28,20 +29,16 @@ function flatIconSvg(size, { padding = 0 } = {}) {
 }
 
 const targets = [
-  { name: "icon-192.png", size: 192, padding: 0 },
-  { name: "icon-512.png", size: 512, padding: 0 },
-  { name: "maskable-icon-512.png", size: 512, padding: 64 },
-  { name: "apple-touch-icon.png", size: 180, padding: 0 },
+  { path: "public/icons/icon-192.png", size: 192, padding: 0 },
+  { path: "public/icons/icon-512.png", size: 512, padding: 0 },
+  { path: "public/icons/maskable-icon-512.png", size: 512, padding: 64 },
+  { path: "src/app/apple-icon.png", size: 180, padding: 0 },
+  { path: "src/app/icon.png", size: 32, padding: 0 },
 ];
 
-for (const t of targets) {
-  const svg = Buffer.from(flatIconSvg(t.size, { padding: t.padding }));
-  await sharp(svg).png().toFile(`${OUT_DIR}/${t.name}`);
-  console.log("wrote", t.name);
+for (const { path, size, padding } of targets) {
+  const svg = Buffer.from(flatIconSvg(size, padding));
+  const outputPath = fileURLToPath(new URL(path, root));
+  await sharp(svg).png().toFile(outputPath);
+  console.log("wrote", path);
 }
-
-// favicon-sized PNG (32) for browser tab; also write a .ico via PNG fallback handled separately
-await sharp(Buffer.from(flatIconSvg(32))).png().toFile(
-  "/home/mashiro/Development/JavaScript/KebNgein/public/icons/favicon-32.png"
-);
-console.log("wrote favicon-32.png");

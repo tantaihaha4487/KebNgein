@@ -25,7 +25,7 @@ import { deleteReceiptFile, deleteSlipFile, uploadSlipFile } from "@/lib/storage
 
 registerTestCohortReservationCleanup();
 
-const SLIP_FIXTURE = path.resolve(__dirname, "../../public/icons/favicon-32.png");
+const SLIP_FIXTURE = path.resolve(__dirname, "../../src/app/icon.png");
 const PNG_BYTES = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
   "base64",

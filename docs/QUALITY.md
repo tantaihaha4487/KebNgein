@@ -1,9 +1,10 @@
 # Release verification
 
-`requirement.md` §30.4 defines the release gates. A successful build alone does not
-verify sign-in, payment review, cohort separation, or external delivery.
+The [product requirements](../requirement.md#304-quality-gates) define the release
+gates, including browser and deployment smoke tests.
 
-Latest recorded run: [November 24, 2026 follow-up](QA_2026-11-16.md#november-24-follow-up).
+See the [November 2026 verification record](QA_2026-11-16.md) for the full November
+16 run and the focused November 24 follow-up.
 
 ## Run safely
 
@@ -13,47 +14,54 @@ Latest recorded run: [November 24, 2026 follow-up](QA_2026-11-16.md#november-24-
    `disconnectTestDb()` drops that database. Keep unit-test concurrency at one.
 3. Run `bun run check`: repository lint, default production build including
    TypeScript, then business/API tests. Save output only under `artifacts/`.
-4. Run the complete Playwright suite on desktop and mobile with one worker and a
-   fresh, separate E2E database. Global setup clears every collection in that DB.
+4. Run the complete Playwright suite on desktop and mobile with `--workers=1` and
+   a fresh, separate E2E database. Global setup clears every collection in that DB.
    Stop other dev servers from this checkout first. An isolated config must import
    the base config before overriding worker environment and server environment:
    the base config loads `.env.test` and overwrites external values. Set an explicit
-   test directory/global setup, a free matching APP_URL/AUTH_URL/port, and
-   `reuseExistingServer: false`. Clear RESEND_API_KEY for the test server.
+   test directory and global setup. Point `APP_URL` and `AUTH_URL` at a free port,
+   set the server's `PORT` to match, and use `reuseExistingServer: false`.
+   Clear `RESEND_API_KEY` for the test server.
 5. Review failures and skips individually. Preserve screenshots/traces for failures
    locally. Expected failures injected by recovery tests are different from an
    unexplained application error. Do not remove an assertion to make a run green.
 6. Smoke-test the production build with `bun run start` on an isolated local test
-   database behind an HTTPS reverse proxy, or the intended Preview deployment.
-   Verify signed-out redirects,
-   protected APIs, cron rejection without credentials, and the mock-login 404.
+   database behind an HTTPS reverse proxy. Verify signed-out redirects, protected
+   APIs, cron rejection without credentials, and the mock-login 404.
    Production disables mock login even when the mock flag and a test database are
    present. A local harness may seed synthetic users and sign their test sessions
    with an isolated test secret; that verifies post-login behavior, not Google OAuth.
-   See `SELF_HOSTING.md` for the planned Cloudflare Tunnel deployment.
+   Follow the [self-hosting guide](SELF_HOSTING.md) for deployment checks.
 
-Keep raw evidence out of Git with `/artifacts/` in `.git/info/exclude`. Record the
+Keep screenshots, traces, logs and temporary test configuration under `artifacts/`,
+which the repository's `.gitignore` excludes. In a concise dated result, record the
 tested commit, local changes, environment, exact counts, unresolved failures and
-external limitations in a concise dated result. Never store secrets or cookies in
-tracked reports. Stage explicit source/document paths only when a commit is
-requested.
+external limitations. Keep secrets, cookies and personal data out of tracked reports.
+When committing, stage explicit source and document paths.
 
 ## Scenarios that matter
 
 - Member onboarding: consent, student-ID claim, pending/rejected/disabled/closed
   cohort states, and stale-session recovery after a status change.
-- Collections: consecutive urgent creation, recurring idempotency, eligibility,
-  credit/debt snapshots, and edit/cancel interruption recovery.
-- Payments: amount mismatch, upload/replacement, approve/reject, credit use,
-  derived completion, and cached balance against ledger truth.
+- Collections include two urgent collections that coexist, resuming a partially
+  created recurring collection, eligibility, credit and debt snapshots, and
+  resuming an interrupted edit or cancellation.
+- Payments include a review queue with existing payments, amount mismatch, slip
+  upload and replacement, approval and rejection, credit use, derived completion,
+  and cached balances against ledger totals.
 - Privacy: payment ownership, cross-cohort administration, slips and receipts,
   system-only operations, malformed IDs, and foreign-origin mutations.
-- Reports and funds: Thai CSV filenames/content, cancelled and voided entries,
-  cohort-scoped totals, notification deduplication and retry behavior.
+- Reports and funds include Thai CSV filenames and content, cancelled and voided
+  entries, and cohort-scoped totals.
+- Notifications include concurrent queue claims, expired-lease recovery, and using
+  the current amount in delayed notices.
 - Interface: desktop/mobile navigation, 820px tablet layout, keyboard/focus,
   inline errors, sticky actions, reduced motion, and chart dimensions.
 
 ## Lessons retained from earlier local QA
+
+The [July 2026 hardening audit](https://github.com/tantaihaha4487/KebNgein/blob/9a32fbf45304f00d5414905cb1ac60cb4e00fee1/AUDIT.md)
+records the original findings and their fixing commits.
 
 The October 24, 2026 report recorded two full runs of 432 invocations: each had
 381 passes, 51 skips and no failures. Those are historical results, not a claim

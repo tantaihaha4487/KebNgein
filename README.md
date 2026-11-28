@@ -1,8 +1,6 @@
 # KebNgein (เก็บเงิน)
 
-Thai-first student money-collection web app. Full product spec in
-[`requirement.md`](./requirement.md); design direction in [`DESIGN.md`](./DESIGN.md);
-agent/dev instructions in [`AGENTS.md`](./AGENTS.md) — start there.
+Thai-first web app for collecting student payments and tracking funds by cohort.
 
 ## Quick start
 
@@ -23,5 +21,11 @@ bun run test:unit  # node:test business/API tests
 bun run test:e2e   # Playwright E2E
 ```
 
-See [`AGENTS.md`](./AGENTS.md) for the full command reference, environment variable
-list, and architecture map.
+## Project guides
+
+- [Development and project conventions](./AGENTS.md)
+- [Product requirements](./requirement.md)
+- [Design system and Thai copy](./DESIGN.md)
+- [Editing the Thai message catalog](./docs/I18N.md)
+- [Release verification](./docs/QUALITY.md)
+- [Self-hosting through Cloudflare Tunnel](./docs/SELF_HOSTING.md)

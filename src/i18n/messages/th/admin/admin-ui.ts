@@ -16,10 +16,6 @@ export const adminUiCohortNameMessages = {
   secondary: "เก็บถาวร",
 } as const;
 
-export const adminUiScopeChipMessages = {
-  ariaLabel: "ทุกรุ่น",
-} as const;
-
 export const adminUiStatStripMessages = {
   text: "สรุปตัวเลข",
 } as const;

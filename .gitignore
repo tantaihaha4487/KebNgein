@@ -12,6 +12,8 @@
 
 # testing
 /coverage
+/artifacts/
+/.playwright-mcp/
 /test-results/
 /playwright-report/
 /blob-report/
@@ -44,8 +46,8 @@ yarn-error.log*
 /backups/
 /data/
 
-# vercel
-.vercel
+# local hosting metadata
+/.vercel/
 
 # typescript
 *.tsbuildinfo
