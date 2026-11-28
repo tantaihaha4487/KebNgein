@@ -2,8 +2,9 @@
  * Edge-safe crawler/bot classification for Middleware and robots.ts.
  *
  * Keeps KebNgein unindexed and unscraped by search engines, AI crawlers, and
- * automated SEO/scraping bots, while allowing legitimate browsers and social
- * link-preview fetchers (LINE, Discord, etc.) so students can share the login link.
+ * automated SEO/scraping bots, while allowing legitimate browsers, social
+ * link-preview fetchers (LINE, Discord, etc.), and Google Search crawlers on
+ * the public sign-in page (/) so Google can read `X-Robots-Tag: noindex`.
  */
 
 export const X_ROBOTS_TAG_VALUE =
@@ -28,13 +29,22 @@ const SOCIAL_PREVIEW_BOT_PATTERNS = [
   "twitterbot",
 ] as const;
 
-export const EXPLICIT_DISALLOWED_BOTS = [
+/**
+ * Google Search & inspection crawlers allowed to read ONLY `/` (public sign-in)
+ * so they observe HTTP 200 + `X-Robots-Tag: noindex` and drop the URL from search.
+ * AI-training crawlers like `Google-Extended` intentionally stay blocked everywhere.
+ */
+export const GOOGLE_SEARCH_CRAWLERS = [
   "Googlebot",
   "Googlebot-Image",
   "Googlebot-News",
   "Googlebot-Video",
-  "Google-Extended",
   "GoogleOther",
+  "Google-InspectionTool",
+] as const;
+
+export const EXPLICIT_DISALLOWED_BOTS = [
+  "Google-Extended",
   "AdsBot-Google",
   "Mediapartners-Google",
   "APIs-Google",
@@ -73,9 +83,11 @@ export const EXPLICIT_DISALLOWED_BOTS = [
   "ia_archiver",
 ] as const;
 
+const GOOGLE_SEARCH_CRAWLER_SIGNATURES = GOOGLE_SEARCH_CRAWLERS.map((name) => name.toLowerCase());
+
 const BLOCKED_CRAWLER_SIGNATURES = [
+  ...GOOGLE_SEARCH_CRAWLER_SIGNATURES,
   ...EXPLICIT_DISALLOWED_BOTS.map((name) => name.toLowerCase()),
-  "google-inspectiontool",
   "storebot-google",
   "adidxbot",
   "bingpreview",
@@ -113,9 +125,27 @@ export function isSocialPreviewUserAgent(userAgent: string | null | undefined): 
   return SOCIAL_PREVIEW_BOT_PATTERNS.some((pattern) => ua.includes(pattern));
 }
 
+export function isGoogleSearchCrawlerUserAgent(userAgent: string | null | undefined): boolean {
+  if (!userAgent) return false;
+  const ua = userAgent.toLowerCase();
+  if (isSocialPreviewUserAgent(ua)) return false;
+  return GOOGLE_SEARCH_CRAWLER_SIGNATURES.some((signature) => ua.includes(signature));
+}
+
 export function isBlockedCrawlerUserAgent(userAgent: string | null | undefined): boolean {
   if (!userAgent) return false;
   const ua = userAgent.toLowerCase();
   if (isSocialPreviewUserAgent(ua)) return false;
   return BLOCKED_CRAWLER_SIGNATURES.some((signature) => ua.includes(signature));
+}
+
+export function shouldBlockCrawlerRequest(
+  userAgent: string | null | undefined,
+  pathname: string,
+): boolean {
+  if (isSocialPreviewUserAgent(userAgent)) return false;
+  if (isGoogleSearchCrawlerUserAgent(userAgent)) {
+    return pathname !== "/";
+  }
+  return isBlockedCrawlerUserAgent(userAgent);
 }

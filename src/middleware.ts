@@ -1,7 +1,7 @@
 import NextAuth from "next-auth";
 import { NextResponse, type NextFetchEvent, type NextMiddleware, type NextRequest } from "next/server";
 import { authConfig } from "@/lib/auth/auth.config";
-import { BOT_BLOCK_RESPONSE_HEADERS, isBlockedCrawlerUserAgent } from "@/lib/security/bot-guard";
+import { BOT_BLOCK_RESPONSE_HEADERS, shouldBlockCrawlerRequest } from "@/lib/security/bot-guard";
 
 // Edge-safe (JWT-claims-only, no Mongoose). This is UX routing, NOT the security
 // boundary — every server component/route handler still calls
@@ -12,11 +12,12 @@ const authMiddleware = auth as unknown as NextMiddleware;
 export function middleware(request: NextRequest, event: NextFetchEvent) {
   const { pathname } = request.nextUrl;
 
-  // Allow internal cron calls (guarded by CRON_SECRET) and let crawlers read /robots.txt
-  // via the matcher exclusion below.
+  // Allow internal cron calls (guarded by CRON_SECRET), let crawlers read /robots.txt
+  // via the matcher exclusion below, and let Google Search crawlers read / so they
+  // observe HTTP 200 + X-Robots-Tag: noindex while blocking all internal paths/APIs.
   if (!pathname.startsWith("/api/cron/")) {
     const userAgent = request.headers.get("user-agent");
-    if (isBlockedCrawlerUserAgent(userAgent)) {
+    if (shouldBlockCrawlerRequest(userAgent, pathname)) {
       return new NextResponse("Access Denied", {
         status: 403,
         headers: BOT_BLOCK_RESPONSE_HEADERS,

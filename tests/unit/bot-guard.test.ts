@@ -6,9 +6,12 @@ import robots from "@/app/robots";
 import {
   BOT_BLOCK_RESPONSE_HEADERS,
   EXPLICIT_DISALLOWED_BOTS,
+  GOOGLE_SEARCH_CRAWLERS,
   X_ROBOTS_TAG_VALUE,
   isBlockedCrawlerUserAgent,
+  isGoogleSearchCrawlerUserAgent,
   isSocialPreviewUserAgent,
+  shouldBlockCrawlerRequest,
 } from "@/lib/security/bot-guard";
 
 function createFetchEvent(): NextFetchEvent {
@@ -24,6 +27,7 @@ describe("bot-guard User-Agent classification", () => {
     const blockedAgents = [
       "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
       "Googlebot-Image/1.0",
+      "Google-Extended",
       "Mozilla/5.0 (compatible; Bingbot/2.0; +http://www.bing.com/bingbot.htm)",
       "DuckDuckBot/1.1; (+http://duckduckgo.com/duckduckbot.html)",
       "Mozilla/5.0 (compatible; Baiduspider/2.0; +http://www.baidu.com/search/spider.html)",
@@ -50,6 +54,26 @@ describe("bot-guard User-Agent classification", () => {
     }
   });
 
+  test("allows Google Search crawlers only on / while keeping AI crawlers blocked everywhere", () => {
+    for (const bot of GOOGLE_SEARCH_CRAWLERS) {
+      assert.equal(isGoogleSearchCrawlerUserAgent(bot), true, `Expected Google Search UA: ${bot}`);
+      assert.equal(shouldBlockCrawlerRequest(bot, "/"), false, `Expected ${bot} allowed on /`);
+      assert.equal(shouldBlockCrawlerRequest(bot, "/dashboard"), true, `Expected ${bot} blocked on /dashboard`);
+      assert.equal(shouldBlockCrawlerRequest(bot, "/api/admin/65/settings"), true, `Expected ${bot} blocked on API`);
+    }
+
+    for (const aiOrScraper of [
+      "Google-Extended",
+      "GPTBot/1.2",
+      "ClaudeBot/1.0",
+      "AhrefsBot/7.0",
+    ]) {
+      assert.equal(isGoogleSearchCrawlerUserAgent(aiOrScraper), false);
+      assert.equal(shouldBlockCrawlerRequest(aiOrScraper, "/"), true, `Expected ${aiOrScraper} blocked on /`);
+      assert.equal(shouldBlockCrawlerRequest(aiOrScraper, "/dashboard"), true);
+    }
+  });
+
   test("allows legitimate browsers, Playwright, and empty User-Agent", () => {
     const allowedAgents = [
       "",
@@ -63,6 +87,7 @@ describe("bot-guard User-Agent classification", () => {
 
     for (const ua of allowedAgents) {
       assert.equal(isBlockedCrawlerUserAgent(ua), false, `Expected UA to be allowed: ${String(ua)}`);
+      assert.equal(shouldBlockCrawlerRequest(ua, "/"), false);
     }
   });
 
@@ -81,6 +106,7 @@ describe("bot-guard User-Agent classification", () => {
     for (const ua of socialAgents) {
       assert.equal(isSocialPreviewUserAgent(ua), true, `Expected social preview UA: ${ua}`);
       assert.equal(isBlockedCrawlerUserAgent(ua), false, `Expected social preview UA not to be blocked: ${ua}`);
+      assert.equal(shouldBlockCrawlerRequest(ua, "/"), false);
     }
   });
 
@@ -96,7 +122,7 @@ describe("bot-guard User-Agent classification", () => {
 });
 
 describe("robots.txt, next.config headers, and middleware enforcement", () => {
-  test("disallows root for * and explicit search/AI bots without exposing a sitemap", () => {
+  test("allows Google Search bots on / only while disallowing internal routes and explicit AI/SEO bots", () => {
     const config = robots();
     assert.equal(config.sitemap, undefined);
     assert.ok(Array.isArray(config.rules));
@@ -104,15 +130,31 @@ describe("robots.txt, next.config headers, and middleware enforcement", () => {
     const wildcardRule = config.rules.find((r) => r.userAgent === "*");
     assert.deepEqual(wildcardRule, { userAgent: "*", disallow: "/" });
 
+    for (const bot of GOOGLE_SEARCH_CRAWLERS) {
+      const rule = config.rules.find((r) => r.userAgent === bot);
+      assert.deepEqual(
+        rule,
+        { userAgent: bot, allow: "/$", disallow: "/" },
+        `Expected Allow: /$ + Disallow: / rule for ${bot}`,
+      );
+    }
+
     for (const bot of EXPLICIT_DISALLOWED_BOTS) {
       const rule = config.rules.find((r) => r.userAgent === bot);
       assert.deepEqual(rule, { userAgent: bot, disallow: "/" }, `Missing Disallow: / rule for ${bot}`);
     }
   });
 
-  test("next.config.ts sets global X-Robots-Tag anti-indexing header", async () => {
+  test("next.config.ts sets font CORS headers and global X-Robots-Tag anti-indexing header", async () => {
     assert.equal(typeof nextConfig.headers, "function");
     const rules = await nextConfig.headers!();
+    const fontsCors = rules.find((r) => r.source === "/fonts/:file(.*\\.woff2)");
+    assert.ok(fontsCors);
+    assert.deepEqual(
+      fontsCors.headers.find((h) => h.key === "Access-Control-Allow-Origin"),
+      { key: "Access-Control-Allow-Origin", value: "*" },
+    );
+
     const catchAll = rules.find((r) => r.source === "/(.*)");
     assert.ok(catchAll);
     assert.deepEqual(
@@ -121,25 +163,48 @@ describe("robots.txt, next.config headers, and middleware enforcement", () => {
     );
   });
 
-  test("middleware excludes /robots.txt in matcher, blocks crawlers, and passes LINE preview & normal entry", async () => {
+  test("middleware excludes /robots.txt and /fonts/, allows Googlebot on /, blocks crawlers on internal paths & AI bots", async () => {
     const prevSecret = process.env.AUTH_SECRET;
     process.env.AUTH_SECRET = "test-secret-for-middleware-unit-check-1234";
     const { config: middlewareConfig, middleware } = await import("@/middleware");
     const matcherRegex = new RegExp(`^${middlewareConfig.matcher[0]}$`);
     assert.equal(matcherRegex.test("/robots.txt"), false);
+    assert.equal(matcherRegex.test("/fonts/noto-sans-thai.woff2"), false);
     assert.equal(matcherRegex.test("/manifest.webmanifest"), false);
     assert.equal(matcherRegex.test("/"), true);
 
     try {
-      const botRes = await middleware(
+      const googleRootRes = await middleware(
         new NextRequest("http://localhost:3000/", {
           headers: { "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1)" },
         }),
         createFetchEvent(),
       );
-      assert.ok(botRes instanceof Response);
-      assert.equal(botRes.status, 403);
-      assert.equal(botRes.headers.get("X-Robots-Tag"), X_ROBOTS_TAG_VALUE);
+      assert.notEqual(googleRootRes?.status, 403);
+
+      for (const blockedPath of ["/dashboard", "/api/member/payments/123"]) {
+        const googleInternalRes = await middleware(
+          new NextRequest(`http://localhost:3000${blockedPath}`, {
+            headers: { "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1)" },
+          }),
+          createFetchEvent(),
+        );
+        assert.ok(googleInternalRes instanceof Response);
+        assert.equal(googleInternalRes.status, 403);
+        assert.equal(googleInternalRes.headers.get("X-Robots-Tag"), X_ROBOTS_TAG_VALUE);
+      }
+
+      for (const blockedBot of ["GPTBot/1.2", "Google-Extended"]) {
+        const aiRes = await middleware(
+          new NextRequest("http://localhost:3000/", {
+            headers: { "user-agent": blockedBot },
+          }),
+          createFetchEvent(),
+        );
+        assert.ok(aiRes instanceof Response);
+        assert.equal(aiRes.status, 403);
+        assert.equal(aiRes.headers.get("X-Robots-Tag"), X_ROBOTS_TAG_VALUE);
+      }
 
       const lineRes = await middleware(
         new NextRequest("http://localhost:3000/", {
