@@ -1,12 +1,50 @@
 import { pageMessages as messages } from "@/i18n/messages/th/common/app";
 import { productMessages } from "@/i18n/messages/th/common/product";
 
+import type { Metadata } from "next";
+import { PUBLIC_LINK_PREVIEW_IMAGE_PATH } from "@/lib/security/bot-guard";
 import { redirect } from "next/navigation";
 import { ACTIVE_HOME_REDIRECT } from "@/lib/auth/home-path";
 import { auth, signIn } from "@/auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FadeIn } from "@/components/motion/fade-in";
+
+// Use the configured public origin on self-hosted installs, without trusting request headers.
+function deploymentOrigin(): URL | undefined {
+  for (const value of [process.env.APP_URL, process.env.AUTH_URL]) {
+    if (!value) continue;
+    try {
+      const url = new URL(value);
+      if (url.protocol === "https:" || url.protocol === "http:") {
+        return new URL(url.origin);
+      }
+    } catch {
+      // Use the next configured candidate, or Next.js's deployment fallback.
+    }
+  }
+  return undefined;
+}
+
+export const metadata: Metadata = {
+  metadataBase: deploymentOrigin(),
+  openGraph: {
+    type: "website",
+    locale: "th_TH",
+    siteName: productMessages.shortName,
+    title: productMessages.name,
+    description: productMessages.description,
+    images: [
+      {
+        url: PUBLIC_LINK_PREVIEW_IMAGE_PATH,
+        width: 1200,
+        height: 630,
+        type: "image/png",
+        alt: productMessages.linkPreviewImageAlt,
+      },
+    ],
+  },
+};
 
 export default async function LandingPage() {
   const session = await auth();
