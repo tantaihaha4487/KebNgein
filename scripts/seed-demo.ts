@@ -462,6 +462,7 @@ async function seedCohortMoney(group: { _id: Types.ObjectId; cohortCode: string 
     {
       $set: {
         "settings.treasuryOpeningBalanceSatang": amount(1500),
+        "settings.promptPayEnabled": true,
         "settings.promptPayId": DEMO_PROMPTPAY_ID,
         "settings.promptPayRecipientName": "บัญชีตัวอย่าง (DEMO)",
       },

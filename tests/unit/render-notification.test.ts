@@ -1,11 +1,15 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import jsQR from "jsqr";
+import sharp from "sharp";
+import { COLLECTION_EMAIL_SAMPLE_QR } from "@/lib/email/preview-qr";
 import { emailFontFaces, emailTheme, emailUxTheme } from "@/lib/email/visual-theme";
 import {
   escapeHtml,
   renderAdminSlipSubmittedEmail,
   renderCollectionNoticeEmail,
+  renderCollectionNoticePreview,
   renderCreditAvailableEmail,
   renderManualResendEmail,
   PROMPTPAY_QR_CID,
@@ -118,6 +122,56 @@ describe("renderCollectionNoticeEmail", () => {
     assert.ok(!result.html.includes("<script>"));
     assert.ok(result.html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
     assert.ok(result.html.includes("A &amp; &quot;B&quot;"));
+  });
+});
+
+describe("collection email preview", () => {
+  const template = {
+    subject: "ตัวอย่าง: {collectionTitle} {bankAccountNumber}",
+    body: "{paymentChannels}\n081-234-5678\n123-4-56789-0\n<script>test</script>",
+  };
+  const settings = {
+    promptPayId: "0812345678",
+    promptPayRecipientName: "บัญชีพร้อมเพย์",
+    bankName: "ธนาคารตัวอย่าง",
+    bankAccountNumber: "1234567890",
+    bankAccountName: "ชื่อบัญชีตัวอย่าง",
+    appDisplayName: "KebNgein",
+  };
+
+  test("uses the collection email design with masked identifiers and inert links", () => {
+    const preview = renderCollectionNoticePreview(template, settings);
+    assert.match(preview.subject, /ค่ากิจกรรมภาควิชา 123•••7890/);
+    assert.match(preview.html, new RegExp(`bgcolor="${emailUxTheme.paper}"`));
+    assert.match(preview.html, /ยอดที่ต้องชำระ/);
+    assert.match(preview.html, /ดูวิธีชำระและส่งสลิป/);
+    assert.match(preview.html, /\/fonts\/noto-sans-thai\.woff2/);
+    assert.match(preview.html, /<img src="data:image\/png;base64,/);
+    assert.match(preview.html, /081•••5678/);
+    assert.match(preview.html, /123•••7890/);
+    assert.match(preview.html, /&lt;script&gt;test&lt;\/script&gt;/);
+    assert.doesNotMatch(preview.html, /<script|\shref=|cid:|0812345678|081-234-5678|1234567890|123-4-56789-0/);
+    assert.doesNotMatch(preview.text, /0812345678|081-234-5678|1234567890|123-4-56789-0/);
+  });
+
+  test("keeps bank transfer data when PromptPay is disabled and omits unset channels", () => {
+    const editedTemplate = { subject: "ทดสอบ", body: "{paymentChannels}" };
+    const bankOnly = renderCollectionNoticePreview(editedTemplate, { ...settings, promptPayId: "" });
+    assert.match(bankOnly.html, /โอนเข้าบัญชีธนาคาร/);
+    assert.doesNotMatch(bankOnly.html, /081|<img /);
+
+    const noChannels = renderCollectionNoticePreview(editedTemplate, { promptPayId: "", appDisplayName: "KebNgein" });
+    assert.doesNotMatch(noChannels.html, /โอนเข้าบัญชีธนาคาร|ชำระผ่าน PromptPay|<img /);
+  });
+
+  test("the sample QR contains inert demo text", async () => {
+    const png = Buffer.from(COLLECTION_EMAIL_SAMPLE_QR.split(",")[1], "base64");
+    const { data, info } = await sharp(png)
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const decoded = jsQR(new Uint8ClampedArray(data), info.width, info.height);
+    assert.equal(decoded?.data, "KebNgein sample QR code. No payment information.");
   });
 });
 

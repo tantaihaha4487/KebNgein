@@ -4,32 +4,15 @@ import { readJsonBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import { AuthorizationError } from "@/lib/auth/session";
 import { requireCohortAdminForRoute } from "@/lib/auth/cohort-route";
-import { dbConnect } from "@/lib/db/connect";
-import { CohortGroupModel } from "@/lib/db/models";
+import { CohortGroupModel, type CohortSettingsDoc } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
 import { validatePromptPayId, maskPromptPayId } from "@/lib/validation/promptpay-id";
 import { maskBankAccountNumber, validateBankAccountSettings } from "@/lib/validation/bank-account";
 import { validateEmailTemplate, formatEmailTemplateError } from "@/lib/email/template";
-import { getCohortSettings } from "@/lib/cohorts";
-import { bahtToSatang, isValidAmountBaht, satangToBaht } from "@/lib/validation/amount";
+import { getEditableCohortSettings, toCohortSettingsFormValues } from "@/lib/cohorts";
+import { bahtToSatang, isValidAmountBaht } from "@/lib/validation/amount";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 import { normalizePromptPayRecipientName } from "@/lib/validation/promptpay-recipient-name";
-
-type SettingsPayload = {
-  promptPayId: string;
-  promptPayRecipientName?: string;
-  bankName?: string;
-  bankAccountNumber?: string;
-  bankAccountName?: string;
-  emailTemplateSubject: string;
-  emailTemplateBody: string;
-  includeAdminsInCollections: boolean;
-  adminSlipEmailsEnabled: boolean;
-  sendCycleNoticesInstantly: boolean;
-  defaultCycleSendTime: string;
-  defaultUrgentDueBehavior: "today" | "tomorrow";
-  treasuryOpeningBalanceBaht: number;
-};
 
 const SYSTEM_SETTINGS_FIELDS = new Set([
   "emailSendingEnabled",
@@ -42,8 +25,10 @@ const SYSTEM_SETTINGS_FIELDS = new Set([
 ]);
 
 const COHORT_SETTINGS_FIELDS = new Set([
+  "promptPayEnabled",
   "promptPayId",
   "promptPayRecipientName",
+  "bankTransferEnabled",
   "bankName",
   "bankAccountNumber",
   "bankAccountName",
@@ -103,7 +88,7 @@ export function createCohortSettingsPost(guard: CohortGuard = requireCohortAdmin
     if (rawBody === null || typeof rawBody !== "object" || Array.isArray(rawBody)) {
       return NextResponse.json({ error: messages.error2 }, { status: 400 });
     }
-    const body = rawBody as Partial<SettingsPayload>;
+    const body = rawBody as Partial<ReturnType<typeof toCohortSettingsFormValues>>;
     if (Object.keys(rawBody).some((key) => !COHORT_SETTINGS_FIELDS.has(key))) {
       return NextResponse.json({ error: messages.error2 }, { status: 400 });
     }
@@ -120,6 +105,8 @@ export function createCohortSettingsPost(guard: CohortGuard = requireCohortAdmin
       "defaultUrgentDueBehavior",
     ] as const;
     const booleanFields = [
+      "promptPayEnabled",
+      "bankTransferEnabled",
       "includeAdminsInCollections",
       "adminSlipEmailsEnabled",
       "sendCycleNoticesInstantly",
@@ -136,131 +123,160 @@ export function createCohortSettingsPost(guard: CohortGuard = requireCohortAdmin
       return NextResponse.json({ error: messages.error3 }, { status: 400 });
     }
 
-    const promptPayResult = validatePromptPayId(body.promptPayId ?? "");
-    if (!promptPayResult.valid) {
-      return NextResponse.json({ error: promptPayResult.error }, { status: 400 });
-    }
-
-    const templateResult = validateEmailTemplate(body.emailTemplateSubject ?? "", body.emailTemplateBody ?? "");
-    if (!templateResult.valid) {
-      return NextResponse.json(
-        { error: templateResult.errors.map(formatEmailTemplateError).join(", ") },
-        { status: 400 }
-      );
-    }
-
-    if (!isTimeOfDay(body.defaultCycleSendTime)) {
+    if (body.defaultCycleSendTime !== undefined && !isTimeOfDay(body.defaultCycleSendTime)) {
       return NextResponse.json({ error: messages.error4 }, { status: 400 });
     }
-
-    await dbConnect();
-    const beforeCohort = await getCohortSettings(groupId);
-    const recipientNameResult = normalizePromptPayRecipientName(
-      body.promptPayRecipientName ?? beforeCohort.promptPayRecipientName ?? ""
-    );
-    if (!recipientNameResult.valid) {
-      return NextResponse.json({ error: recipientNameResult.error }, { status: 400 });
-    }
-
-    const bankResult = validateBankAccountSettings({
-      bankName: body.bankName ?? beforeCohort.bankName ?? "",
-      bankAccountNumber: body.bankAccountNumber ?? beforeCohort.bankAccountNumber ?? "",
-      bankAccountName: body.bankAccountName ?? beforeCohort.bankAccountName ?? "",
-    });
-    if (!bankResult.valid) {
-      return NextResponse.json({ error: bankResult.error }, { status: 400 });
-    }
-
-    const openingBalanceBaht = body.treasuryOpeningBalanceBaht === undefined
-      ? satangToBaht(beforeCohort.treasuryOpeningBalanceSatang ?? 0)
-      : body.treasuryOpeningBalanceBaht;
-    if (!isValidAmountBaht(openingBalanceBaht) || openingBalanceBaht < 0) {
+    const openingBalanceBaht = body.treasuryOpeningBalanceBaht;
+    if (openingBalanceBaht !== undefined && (!isValidAmountBaht(openingBalanceBaht) || openingBalanceBaht < 0)) {
       return NextResponse.json(
         { error: messages.error5 },
         { status: 400 }
       );
     }
 
-    const nextCohort = {
-      promptPayId: promptPayResult.value,
-      promptPayRecipientName: recipientNameResult.value,
-      bankName: bankResult.value.bankName,
-      bankAccountNumber: bankResult.value.bankAccountNumber,
-      bankAccountName: bankResult.value.bankAccountName,
-      emailTemplateSubject: body.emailTemplateSubject ?? "",
-      emailTemplateBody: body.emailTemplateBody ?? "",
-      includeAdminsInCollections: body.includeAdminsInCollections ?? Boolean(beforeCohort.includeAdminsInCollections),
-      adminSlipEmailsEnabled: body.adminSlipEmailsEnabled ?? Boolean(beforeCohort.adminSlipEmailsEnabled),
-      sendCycleNoticesInstantly: body.sendCycleNoticesInstantly ?? beforeCohort.sendCycleNoticesInstantly !== false,
-      defaultCycleSendTime: body.defaultCycleSendTime,
-      defaultUrgentDueBehavior: body.defaultUrgentDueBehavior ??
-        (beforeCohort.defaultUrgentDueBehavior === "tomorrow" ? "tomorrow" : "today"),
-      treasuryOpeningBalanceSatang: bahtToSatang(openingBalanceBaht),
-    };
-
-    await CohortGroupModel.updateOne(
-      { _id: cohort._id },
-      { $set: Object.fromEntries(Object.entries(nextCohort).map(([key, value]) => [`settings.${key}`, value])) }
-    );
-
-    const cohortFields = (Object.keys(nextCohort) as (keyof typeof nextCohort)[]).filter((key) => {
-      return String(beforeCohort[key as keyof typeof beforeCohort] ?? "") !== String(nextCohort[key]);
-    });
-    if (cohortFields.length > 0) {
-      await writeAuditLog({
-        actorUserId: admin.id,
-        actorEmail: admin.email ?? "",
-        groupId,
-        category: "settings",
-        action: "updated",
-        entityType: "CohortGroup",
-        entityId: cohort._id,
-        metadata: { changedFields: cohortFields },
-      });
+    const beforeCohort = await getEditableCohortSettings(groupId);
+    const changes: Partial<CohortSettingsDoc> = {};
+    const promptPayDetailsSubmitted = body.promptPayId !== undefined || body.promptPayRecipientName !== undefined;
+    const promptPayEnabled = body.promptPayEnabled ?? beforeCohort.promptPayEnabled;
+    if (promptPayDetailsSubmitted || body.promptPayEnabled !== undefined) {
+      changes.promptPayEnabled = promptPayEnabled;
+      if (promptPayDetailsSubmitted || promptPayEnabled) {
+        const promptPayResult = validatePromptPayId(body.promptPayId ?? beforeCohort.promptPayId ?? "");
+        if (!promptPayResult.valid) {
+          return NextResponse.json({ error: promptPayResult.error }, { status: 400 });
+        }
+        if (promptPayEnabled && promptPayResult.value === "") {
+          return NextResponse.json({ error: messages.promptPayRequired }, { status: 400 });
+        }
+        const recipientNameResult = normalizePromptPayRecipientName(
+          body.promptPayRecipientName ?? beforeCohort.promptPayRecipientName ?? ""
+        );
+        if (!recipientNameResult.valid) {
+          return NextResponse.json({ error: recipientNameResult.error }, { status: 400 });
+        }
+        changes.promptPayId = promptPayResult.value;
+        changes.promptPayRecipientName = recipientNameResult.value;
+      }
     }
-    if (beforeCohort.promptPayId !== nextCohort.promptPayId) {
+
+    const bankDetailsSubmitted = body.bankName !== undefined ||
+      body.bankAccountNumber !== undefined || body.bankAccountName !== undefined;
+    const bankTransferEnabled = body.bankTransferEnabled ?? beforeCohort.bankTransferEnabled;
+    if (bankDetailsSubmitted || body.bankTransferEnabled !== undefined) {
+      changes.bankTransferEnabled = bankTransferEnabled;
+      if (bankDetailsSubmitted || bankTransferEnabled) {
+        const bankResult = validateBankAccountSettings({
+          bankName: body.bankName ?? beforeCohort.bankName,
+          bankAccountNumber: body.bankAccountNumber ?? beforeCohort.bankAccountNumber,
+          bankAccountName: body.bankAccountName ?? beforeCohort.bankAccountName,
+        });
+        if (!bankResult.valid) {
+          return NextResponse.json({ error: bankResult.error }, { status: 400 });
+        }
+        if (bankTransferEnabled && !bankResult.configured) {
+          return NextResponse.json({ error: messages.bankAccountRequired }, { status: 400 });
+        }
+        Object.assign(changes, bankResult.value);
+      }
+    }
+
+    if (body.emailTemplateSubject !== undefined || body.emailTemplateBody !== undefined) {
+      const subject = body.emailTemplateSubject ?? beforeCohort.emailTemplateSubject ?? "";
+      const templateBody = body.emailTemplateBody ?? beforeCohort.emailTemplateBody ?? "";
+      const templateResult = validateEmailTemplate(subject, templateBody);
+      if (!templateResult.valid) {
+        return NextResponse.json(
+          { error: templateResult.errors.map(formatEmailTemplateError).join(", ") },
+          { status: 400 }
+        );
+      }
+      changes.emailTemplateSubject = subject;
+      changes.emailTemplateBody = templateBody;
+    }
+    if (body.includeAdminsInCollections !== undefined) changes.includeAdminsInCollections = body.includeAdminsInCollections;
+    if (body.adminSlipEmailsEnabled !== undefined) changes.adminSlipEmailsEnabled = body.adminSlipEmailsEnabled;
+    if (body.sendCycleNoticesInstantly !== undefined) changes.sendCycleNoticesInstantly = body.sendCycleNoticesInstantly;
+    if (body.defaultCycleSendTime !== undefined) changes.defaultCycleSendTime = body.defaultCycleSendTime;
+    if (body.defaultUrgentDueBehavior !== undefined) changes.defaultUrgentDueBehavior = body.defaultUrgentDueBehavior;
+    if (openingBalanceBaht !== undefined) changes.treasuryOpeningBalanceSatang = bahtToSatang(openingBalanceBaht);
+
+    const fields = Object.keys(changes) as (keyof CohortSettingsDoc)[];
+    const changedFields = fields.filter((key) => beforeCohort[key] !== changes[key]);
+    if (changedFields.length === 0) {
+      return NextResponse.json({ ok: true, settings: toCohortSettingsFormValues(beforeCohort) });
+    }
+
+    // Match the details we validated or will audit, including when only a channel switch changes.
+    const previousFields = new Set(fields);
+    if (changes.promptPayEnabled !== undefined) {
+      previousFields.add("promptPayId").add("promptPayRecipientName");
+    }
+    if (changes.bankTransferEnabled !== undefined) {
+      previousFields.add("bankName").add("bankAccountNumber").add("bankAccountName");
+    }
+    const previous = Object.fromEntries(Array.from(previousFields, (key) => {
+      const value = beforeCohort[key];
+      const wasDisabled = (key === "promptPayEnabled" || key === "bankTransferEnabled") && value === false;
+      return [`settings.${key}`, wasDisabled ? { $ne: true } : value ?? null];
+    }));
+    const updated = await CohortGroupModel.findOneAndUpdate(
+      { _id: cohort._id, ...previous },
+      { $set: Object.fromEntries(fields.map((key) => [`settings.${key}`, changes[key]])) },
+      { returnDocument: "after" }
+    ).lean();
+    if (!updated) {
+      return NextResponse.json({ error: messages.settingsChanged }, { status: 409 });
+    }
+    const nextCohort = updated.settings;
+    const auditScope = {
+      actorUserId: admin.id,
+      actorEmail: admin.email ?? "",
+      groupId,
+      category: "settings" as const,
+      entityType: "CohortGroup",
+      entityId: cohort._id,
+    };
+    await writeAuditLog({
+      ...auditScope,
+      action: "updated",
+      metadata: { changedFields },
+    });
+    if (changedFields.includes("promptPayId") || changedFields.includes("promptPayEnabled")) {
       await writeAuditLog({
-        actorUserId: admin.id,
-        actorEmail: admin.email ?? "",
-        groupId,
-        category: "settings",
+        ...auditScope,
         action: "promptpay_id_changed",
-        entityType: "CohortGroup",
-        entityId: cohort._id,
         metadata: {
           previous: maskPromptPayId(beforeCohort.promptPayId ?? ""),
-          next: maskPromptPayId(nextCohort.promptPayId),
+          next: maskPromptPayId(nextCohort.promptPayId ?? ""),
+          previousEnabled: beforeCohort.promptPayEnabled,
+          nextEnabled: nextCohort.promptPayEnabled === true,
         },
       });
     }
     if (
-      (beforeCohort.bankName ?? "") !== nextCohort.bankName ||
-      (beforeCohort.bankAccountNumber ?? "") !== nextCohort.bankAccountNumber ||
-      (beforeCohort.bankAccountName ?? "") !== nextCohort.bankAccountName
+      changedFields.includes("bankTransferEnabled") || changedFields.includes("bankName") ||
+      changedFields.includes("bankAccountNumber") || changedFields.includes("bankAccountName")
     ) {
       await writeAuditLog({
-        actorUserId: admin.id,
-        actorEmail: admin.email ?? "",
-        groupId,
-        category: "settings",
+        ...auditScope,
         action: "bank_account_changed",
-        entityType: "CohortGroup",
-        entityId: cohort._id,
         metadata: {
           previous: {
+            enabled: beforeCohort.bankTransferEnabled,
             bankName: beforeCohort.bankName ?? "",
             bankAccountNumber: maskBankAccountNumber(beforeCohort.bankAccountNumber ?? ""),
             bankAccountName: beforeCohort.bankAccountName ?? "",
           },
           next: {
-            bankName: nextCohort.bankName,
-            bankAccountNumber: maskBankAccountNumber(nextCohort.bankAccountNumber),
-            bankAccountName: nextCohort.bankAccountName,
+            enabled: nextCohort.bankTransferEnabled === true,
+            bankName: nextCohort.bankName ?? "",
+            bankAccountNumber: maskBankAccountNumber(nextCohort.bankAccountNumber ?? ""),
+            bankAccountName: nextCohort.bankAccountName ?? "",
           },
         },
       });
     }
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, settings: toCohortSettingsFormValues(nextCohort) });
   };
 }

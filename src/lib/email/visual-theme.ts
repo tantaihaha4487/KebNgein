@@ -63,6 +63,14 @@ export function emailFontFaces(appUrl: string | undefined): string {
     return "";
   }
 
+  return fontFacesAt(origin);
+}
+
+export function emailPreviewFontFaces(): string {
+  return fontFacesAt("");
+}
+
+function fontFacesAt(origin: string): string {
   const faces = [
     ["DM Sans", "dm-sans", "400 500"],
     ["Plus Jakarta Sans", "plus-jakarta-sans", "500 700"],

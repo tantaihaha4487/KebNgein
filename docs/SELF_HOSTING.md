@@ -68,6 +68,11 @@ unreadable ones); rerun until it is zero. A second dry run after apply should re
 new keys.
 Keep payment writes paused if apply fails, then fix the reported problem and rerun it.
 
+When upgrading to payment channel switches, the app keeps any saved PromptPay and
+bank account details. An absent activation flag starts off. Before resuming payment
+notices or directing members to pay, confirm the intended destination in each cohort's
+settings and enable and save the channels it uses.
+
 Run the [release checks](QUALITY.md). Then use the real hostname on desktop and
 phone to verify Google login and logout, secure cookies and redirects, member slip
 upload, admin review and CSV download, and cohort access. Confirm that a real notice

@@ -1,5 +1,6 @@
 export const emailRenderNotificationMessages = {
   paymentQrAlt: "คิวอาร์โค้ดสำหรับชำระผ่าน PromptPay",
+  examplePaymentQrAlt: "ตัวอย่างคิวอาร์โค้ด PromptPay ใช้ชำระเงินไม่ได้",
   newCollectionIntro: "มีรายการเก็บเงินใหม่ให้ตรวจสอบ",
   adminDetails: "รายละเอียดจากผู้ดูแล",
   payViaPromptPay: "ชำระผ่าน PromptPay:",

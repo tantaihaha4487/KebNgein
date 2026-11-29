@@ -1,11 +1,9 @@
 "use client";
 
 import { adminSettingsFormMessages as messages } from "@/i18n/messages/th/admin/admin";
-
-
 import { useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ClockIcon, MailIcon, ZapIcon } from "lucide-react";
+import { ClockIcon, ZapIcon } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -25,18 +23,17 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { PromptPayQrPreview } from "@/components/admin/promptpay-qr-preview";
+import { CollectionEmailPreview } from "@/components/admin/collection-email-preview";
+import { BankSelect } from "@/components/admin/bank-select";
 import {
   formatEmailTemplateError,
   OPTIONAL_PLACEHOLDERS,
   REQUIRED_PLACEHOLDERS,
-  renderEmailTemplate,
-  SAMPLE_PLACEHOLDER_VALUES,
   validateEmailTemplate,
 } from "@/lib/email/template";
 import { maskPromptPayId, normalizePromptPayId, validatePromptPayId } from "@/lib/validation/promptpay-id";
 import { normalizePromptPayRecipientName } from "@/lib/validation/promptpay-recipient-name";
 import {
-  formatPaymentChannelsText,
   maskBankAccountNumber,
   normalizeBankAccountNumber,
   OTHER_BANK_OPTION,
@@ -49,8 +46,10 @@ import { DataPanel } from "@/components/admin-ui/data-panel";
 import { StickyActionBar } from "@/components/admin-ui/sticky-action-bar";
 
 export type SettingsFormValues = {
+  promptPayEnabled: boolean;
   promptPayId: string;
   promptPayRecipientName: string;
+  bankTransferEnabled: boolean;
   bankName: string;
   bankAccountNumber: string;
   bankAccountName: string;
@@ -71,9 +70,11 @@ function isPresetBank(bankName: string): boolean {
 export function SettingsForm({
   initial,
   cohortCode,
+  appDisplayName,
 }: {
   initial: SettingsFormValues;
   cohortCode: string;
+  appDisplayName: string;
 }) {
   const router = useRouter();
   const initialRecipientName = normalizePromptPayRecipientName(initial.promptPayRecipientName);
@@ -83,12 +84,7 @@ export function SettingsForm({
     bankAccountName: initial.bankAccountName,
   });
   const [values, setValues] = useState<SettingsFormValues>(initial);
-  const [promptPayEnabled, setPromptPayEnabled] = useState<boolean>(
-    () => Boolean(initial.promptPayId.trim())
-  );
-  const [bankTransferEnabled, setBankTransferEnabled] = useState<boolean>(
-    () => Boolean(initial.bankName.trim() || initial.bankAccountNumber.trim() || initial.bankAccountName.trim())
-  );
+  const { promptPayEnabled, bankTransferEnabled } = values;
   const [isOtherBankSelected, setIsOtherBankSelected] = useState<boolean>(
     () => Boolean(initial.bankName.trim()) && !isPresetBank(initial.bankName)
   );
@@ -112,17 +108,9 @@ export function SettingsForm({
 
   const promptPayResult = useMemo(() => validatePromptPayId(values.promptPayId), [values.promptPayId]);
   const recipientNameResult = normalizePromptPayRecipientName(values.promptPayRecipientName);
-  const effectivePromptPayId = promptPayEnabled
-    ? (promptPayResult.valid ? promptPayResult.value : values.promptPayId)
-    : "";
-  const effectiveRecipientName = promptPayEnabled
-    ? (recipientNameResult.valid ? recipientNameResult.value : values.promptPayRecipientName)
-    : "";
   const promptPaySectionValid = promptPayEnabled
     ? promptPayResult.valid && promptPayResult.value !== "" && recipientNameResult.valid
     : true;
-  const comparablePromptPayId = effectivePromptPayId;
-  const comparableRecipientName = effectiveRecipientName;
 
   const bankResult = useMemo(
     () =>
@@ -133,77 +121,33 @@ export function SettingsForm({
       }),
     [values.bankName, values.bankAccountNumber, values.bankAccountName]
   );
-  const effectiveBankResult = useMemo(
-    () =>
-      bankTransferEnabled
-        ? bankResult
-        : ({
-            valid: true as const,
-            configured: false,
-            value: { bankName: "", bankAccountNumber: "", bankAccountName: "" },
-          }),
-    [bankTransferEnabled, bankResult]
-  );
   const bankSectionValid = bankTransferEnabled ? bankResult.valid && bankResult.configured : true;
-  const comparableBankName = effectiveBankResult.valid ? effectiveBankResult.value.bankName : values.bankName.trim();
-  const comparableBankNumber = effectiveBankResult.valid
-    ? effectiveBankResult.value.bankAccountNumber
-    : normalizeBankAccountNumber(values.bankAccountNumber);
-  const comparableBankAccountName = effectiveBankResult.valid
-    ? effectiveBankResult.value.bankAccountName
-    : values.bankAccountName.trim();
   const templateResult = useMemo(
     () => validateEmailTemplate(values.emailTemplateSubject, values.emailTemplateBody),
     [values.emailTemplateSubject, values.emailTemplateBody]
   );
-  const previewValues = useMemo(() => {
-    const livePromptPayId =
-      promptPayEnabled && promptPayResult.valid && promptPayResult.value !== ""
-        ? promptPayResult.value
-        : "";
-    const livePromptPayRecipientName =
-      promptPayEnabled && recipientNameResult.valid ? recipientNameResult.value : "";
-    const liveBank =
-      bankTransferEnabled && effectiveBankResult.valid && effectiveBankResult.configured
-        ? effectiveBankResult.value
-        : { bankName: "", bankAccountNumber: "", bankAccountName: "" };
-
-    return {
-      ...SAMPLE_PLACEHOLDER_VALUES,
-      promptPayId: livePromptPayId ? maskPromptPayId(livePromptPayId) : "-",
-      bankName: liveBank.bankName || "-",
-      bankAccountNumber: liveBank.bankAccountNumber ? maskBankAccountNumber(liveBank.bankAccountNumber) : "-",
-      bankAccountName: liveBank.bankAccountName || "-",
-      paymentChannels: formatPaymentChannelsText(
-        {
-          promptPayId: livePromptPayId,
-          promptPayRecipientName: livePromptPayRecipientName,
-          bankName: liveBank.bankName,
-          bankAccountNumber: liveBank.bankAccountNumber,
-          bankAccountName: liveBank.bankAccountName,
-        },
-        { mask: true }
-      ),
-    };
-  }, [
-    promptPayEnabled,
-    promptPayResult,
-    recipientNameResult,
-    bankTransferEnabled,
-    effectiveBankResult,
-  ]);
-  const preview = useMemo(
-    () => renderEmailTemplate(values.emailTemplateSubject, values.emailTemplateBody, previewValues),
-    [values.emailTemplateSubject, values.emailTemplateBody, previewValues]
-  );
-
-  const promptPayChanged = promptPaySectionValid && effectivePromptPayId !== savedValues.promptPayId;
-  const bankAccountChanged =
-    bankSectionValid &&
-    effectiveBankResult.valid &&
-    (effectiveBankResult.value.bankName !== savedValues.bankName ||
-      effectiveBankResult.value.bankAccountNumber !== savedValues.bankAccountNumber ||
-      effectiveBankResult.value.bankAccountName !== savedValues.bankAccountName);
+  const promptPayDetails = {
+    promptPayId: promptPayResult.valid ? promptPayResult.value : values.promptPayId,
+    promptPayRecipientName: recipientNameResult.valid ? recipientNameResult.value : values.promptPayRecipientName,
+  };
+  const bankDetails = bankResult.valid
+    ? bankResult.value
+    : {
+        bankName: values.bankName.trim(),
+        bankAccountNumber: normalizeBankAccountNumber(values.bankAccountNumber),
+        bankAccountName: values.bankAccountName.trim(),
+      };
+  const promptPayChanged = promptPayEnabled !== savedValues.promptPayEnabled ||
+    (promptPayEnabled && (
+      promptPayDetails.promptPayId !== savedValues.promptPayId ||
+      promptPayDetails.promptPayRecipientName !== savedValues.promptPayRecipientName
+    ));
+  const bankAccountChanged = bankTransferEnabled !== savedValues.bankTransferEnabled ||
+    (bankTransferEnabled && (
+      bankDetails.bankName !== savedValues.bankName ||
+      bankDetails.bankAccountNumber !== savedValues.bankAccountNumber ||
+      bankDetails.bankAccountName !== savedValues.bankAccountName
+    ));
   // The API validates the stored schedule even when notices are sent instantly. Keep the
   // invariant here too, while still letting an admin turn the switch off to repair a hidden
   // invalid value before saving.
@@ -215,14 +159,20 @@ export function SettingsForm({
     templateResult.valid &&
     sendTimeValid &&
     openingBalanceValid;
-  const hasChanges = (Object.keys(values) as (keyof SettingsFormValues)[]).some((key) => {
-    if (key === "promptPayId") return comparablePromptPayId !== savedValues.promptPayId;
-    if (key === "promptPayRecipientName") return comparableRecipientName !== savedValues.promptPayRecipientName;
-    if (key === "bankName") return comparableBankName !== savedValues.bankName;
-    if (key === "bankAccountNumber") return comparableBankNumber !== savedValues.bankAccountNumber;
-    if (key === "bankAccountName") return comparableBankAccountName !== savedValues.bankAccountName;
-    return values[key] !== savedValues[key];
-  });
+  const nonPaymentSettings = {
+    emailTemplateSubject: values.emailTemplateSubject,
+    emailTemplateBody: values.emailTemplateBody,
+    includeAdminsInCollections: values.includeAdminsInCollections,
+    adminSlipEmailsEnabled: values.adminSlipEmailsEnabled,
+    sendCycleNoticesInstantly: values.sendCycleNoticesInstantly,
+    defaultCycleSendTime: values.defaultCycleSendTime,
+    defaultUrgentDueBehavior: values.defaultUrgentDueBehavior,
+    treasuryOpeningBalanceBaht: values.treasuryOpeningBalanceBaht,
+  };
+  const hasChanges = promptPayChanged || bankAccountChanged ||
+    (Object.keys(nonPaymentSettings) as (keyof typeof nonPaymentSettings)[]).some(
+      (key) => nonPaymentSettings[key] !== savedValues[key]
+    );
 
   function set<K extends keyof SettingsFormValues>(key: K, value: SettingsFormValues[K]) {
     setShowSavedFeedback(false);
@@ -232,10 +182,6 @@ export function SettingsForm({
   function resetChanges() {
     setShowSavedFeedback(false);
     setValues(savedValues);
-    setPromptPayEnabled(Boolean(savedValues.promptPayId));
-    setBankTransferEnabled(
-      Boolean(savedValues.bankName || savedValues.bankAccountNumber || savedValues.bankAccountName)
-    );
     setIsOtherBankSelected(Boolean(savedValues.bankName) && !isPresetBank(savedValues.bankName));
   }
 
@@ -253,16 +199,6 @@ export function SettingsForm({
     setValues((prev) => ({ ...prev, bankName: selected }));
   }
 
-  function handlePromptPayToggleChange(enabled: boolean) {
-    setShowSavedFeedback(false);
-    setPromptPayEnabled(enabled);
-  }
-
-  function handleBankToggleChange(enabled: boolean) {
-    setShowSavedFeedback(false);
-    setBankTransferEnabled(enabled);
-  }
-
   const bankSelectValue = isOtherBankSelected
     ? OTHER_BANK_OPTION
     : isPresetBank(values.bankName)
@@ -272,44 +208,24 @@ export function SettingsForm({
   async function submit() {
     setSaving(true);
     try {
-      const payload: SettingsFormValues = {
-        ...values,
-        promptPayId: promptPayEnabled ? values.promptPayId : "",
-        promptPayRecipientName: promptPayEnabled ? values.promptPayRecipientName : "",
-        bankName: effectiveBankResult.valid ? effectiveBankResult.value.bankName : values.bankName,
-        bankAccountNumber: effectiveBankResult.valid
-          ? effectiveBankResult.value.bankAccountNumber
-          : values.bankAccountNumber,
-        bankAccountName: effectiveBankResult.valid
-          ? effectiveBankResult.value.bankAccountName
-          : values.bankAccountName,
+      const payload = {
+        ...nonPaymentSettings,
+        ...(promptPayChanged && { promptPayEnabled, ...(promptPayEnabled && promptPayDetails) }),
+        ...(bankAccountChanged && { bankTransferEnabled, ...(bankTransferEnabled && bankDetails) }),
       };
       const res = await fetch(`/api/admin/${cohortCode}/settings`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data = (await res.json()) as { ok?: boolean; error?: string };
-      if (!res.ok || !data.ok) {
+      const data = (await res.json()) as { ok?: boolean; error?: string; settings?: SettingsFormValues };
+      if (!res.ok || !data.ok || !data.settings) {
         toast.error(data.error ?? messages.errorToast);
         return;
       }
-      const saved: SettingsFormValues = {
-        ...payload,
-        promptPayId: promptPayEnabled ? normalizePromptPayId(payload.promptPayId) : "",
-        promptPayRecipientName: promptPayEnabled && recipientNameResult.valid ? recipientNameResult.value : "",
-        bankName: effectiveBankResult.valid ? effectiveBankResult.value.bankName : payload.bankName.trim(),
-        bankAccountNumber: effectiveBankResult.valid
-          ? effectiveBankResult.value.bankAccountNumber
-          : normalizeBankAccountNumber(payload.bankAccountNumber),
-        bankAccountName: effectiveBankResult.valid
-          ? effectiveBankResult.value.bankAccountName
-          : payload.bankAccountName.trim(),
-      };
+      const saved = data.settings;
       setValues(saved);
       setSavedValues(saved);
-      setPromptPayEnabled(Boolean(saved.promptPayId));
-      setBankTransferEnabled(Boolean(saved.bankName || saved.bankAccountNumber || saved.bankAccountName));
       setIsOtherBankSelected(Boolean(saved.bankName) && !isPresetBank(saved.bankName));
       setShowSavedFeedback(true);
       window.setTimeout(() => setShowSavedFeedback(false), 5000);
@@ -351,12 +267,15 @@ export function SettingsForm({
               <div className="flex flex-col gap-0.5">
                 <span id="promptpay-toggle-label" className="text-body-sm font-medium">{messages.promptPayToggleLabel}</span>
                 <span id="promptpay-toggle-description" className="text-body-sm text-subtle-foreground">{messages.promptPayToggleDescription}</span>
+                {!promptPayEnabled && savedValues.promptPayId && (
+                  <span className="text-body-sm text-subtle-foreground">{messages.promptPayStoredWhileOff}</span>
+                )}
               </div>
               <Switch
                 aria-labelledby="promptpay-toggle-label"
                 aria-describedby="promptpay-toggle-description"
                 checked={promptPayEnabled}
-                onCheckedChange={handlePromptPayToggleChange}
+                onCheckedChange={(enabled) => set("promptPayEnabled", enabled)}
               />
             </div>
 
@@ -408,12 +327,15 @@ export function SettingsForm({
               <div className="flex flex-col gap-0.5">
                 <span id="bank-transfer-toggle-label" className="text-body-sm font-medium">{messages.bankToggleLabel}</span>
                 <span id="bank-transfer-toggle-description" className="text-body-sm text-subtle-foreground">{messages.bankToggleDescription}</span>
+                {!bankTransferEnabled && savedValues.bankAccountNumber && (
+                  <span className="text-body-sm text-subtle-foreground">{messages.bankStoredWhileOff}</span>
+                )}
               </div>
               <Switch
                 aria-labelledby="bank-transfer-toggle-label"
                 aria-describedby="bank-transfer-toggle-description"
                 checked={bankTransferEnabled}
-                onCheckedChange={handleBankToggleChange}
+                onCheckedChange={(enabled) => set("bankTransferEnabled", enabled)}
               />
             </div>
 
@@ -421,19 +343,12 @@ export function SettingsForm({
               <div className="flex flex-col gap-4 border-t border-border pt-4">
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="bankNameSelect">{messages.bankNameLabel}</Label>
-                  <select
+                  <BankSelect
                     id="bankNameSelect"
                     value={bankSelectValue}
-                    onChange={(e) => handleBankSelectChange(e.target.value)}
-                    aria-invalid={!bankResult.valid && Boolean(bankResult.fieldErrors.bankName)}
-                    className="h-11 w-full rounded-md border border-input bg-background px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring md:text-body-sm"
-                  >
-                    <option value="">{messages.bankSelectPlaceholder}</option>
-                    {THAI_BANKS.map((bank) => (
-                      <option key={bank} value={bank}>{bank}</option>
-                    ))}
-                    <option value={OTHER_BANK_OPTION}>{messages.bankOtherOption}</option>
-                  </select>
+                    onValueChange={handleBankSelectChange}
+                    invalid={!bankResult.valid && Boolean(bankResult.fieldErrors.bankName)}
+                  />
                   {isOtherBankSelected && (
                     <div className="mt-1 flex flex-col gap-1.5">
                       <Label htmlFor="bankNameCustom">{messages.bankNameCustomLabel}</Label>
@@ -464,8 +379,8 @@ export function SettingsForm({
                   />
                   {!bankResult.valid && bankResult.fieldErrors.bankAccountNumber ? (
                     <p className="text-body-sm text-destructive">{bankResult.fieldErrors.bankAccountNumber}</p>
-                  ) : comparableBankNumber === "" ? null : (
-                    <p className="text-body-sm text-subtle-foreground">{messages.copy5}{maskBankAccountNumber(comparableBankNumber)}</p>
+                  ) : bankDetails.bankAccountNumber === "" ? null : (
+                    <p className="text-body-sm text-subtle-foreground">{messages.copy5}{maskBankAccountNumber(bankDetails.bankAccountNumber)}</p>
                   )}
                 </div>
 
@@ -537,37 +452,18 @@ export function SettingsForm({
               {"{creditApplied}"}{messages.copy10}{"{carriedDebt}"}{" "}{messages.copy11}</p>
           </div>
 
-          <div className="overflow-hidden rounded-xl border border-border bg-muted/30">
-            <div className="flex items-center justify-between gap-3 border-b border-border bg-card px-4 py-3">
-              <div className="flex min-w-0 items-center gap-2">
-                <MailIcon className="size-4 shrink-0 text-subtle-foreground" aria-hidden />
-                <p className="truncate text-body-sm font-medium">{messages.copy12}</p>
-              </div>
-            </div>
-            <div className="p-4 sm:p-6">
-              <article className="mx-auto w-full max-w-2xl overflow-hidden rounded-lg border border-border border-t-4 border-t-primary bg-card">
-                <header className="border-b border-border px-5 py-4">
-                  <p className="text-body-sm font-semibold text-foreground">{messages.brand}<span className="font-normal text-subtle-foreground">{messages.copy13}</span></p>
-                  <p className="mt-2 text-caption text-subtle-foreground">{messages.copy14}</p>
-                  <p className="mt-4 text-caption text-subtle-foreground">{messages.copy7}</p>
-                  <h3 className="mt-1 break-words font-heading text-h3 text-foreground">{preview.subject}</h3>
-                </header>
-                <div className="flex flex-col gap-4 p-5">
-                  <div>
-                    <p className="text-caption font-medium text-subtle-foreground">{messages.copy15}</p>
-                    <p className="mt-1 font-heading text-body font-semibold text-foreground">{SAMPLE_PLACEHOLDER_VALUES.collectionTitle}</p>
-                  </div>
-                  <div className="flex flex-col gap-3 rounded-lg bg-muted/40 p-4 text-body-sm text-foreground">
-                    {preview.body.split(/\n{2,}/).map((paragraph, index) => (
-                      <p key={index} className="whitespace-pre-wrap break-words">{paragraph}</p>
-                    ))}
-                  </div>
-                  <div className="rounded-md bg-primary-soft px-4 py-3 text-center text-body-sm font-semibold text-primary-soft-foreground">{messages.view}</div>
-                </div>
-                <footer className="border-t border-border px-5 py-3 text-center text-caption text-subtle-foreground">{messages.copy16}</footer>
-              </article>
-            </div>
-          </div>
+          <CollectionEmailPreview
+            subject={values.emailTemplateSubject}
+            body={values.emailTemplateBody}
+            appDisplayName={appDisplayName}
+            settings={{
+              promptPayId: promptPayEnabled && promptPaySectionValid ? promptPayDetails.promptPayId : "",
+              promptPayRecipientName: promptPayEnabled && promptPaySectionValid ? promptPayDetails.promptPayRecipientName : "",
+              bankName: bankTransferEnabled && bankSectionValid ? bankDetails.bankName : "",
+              bankAccountNumber: bankTransferEnabled && bankSectionValid ? bankDetails.bankAccountNumber : "",
+              bankAccountName: bankTransferEnabled && bankSectionValid ? bankDetails.bankAccountName : "",
+            }}
+          />
           <SettingToggle
             label={messages.label}
             checked={values.adminSlipEmailsEnabled}
@@ -662,13 +558,13 @@ export function SettingsForm({
                       : messages.confirmPromptPayCleared}
                   </span>
                 )}
-                {bankAccountChanged && effectiveBankResult.valid && (
+                {bankAccountChanged && (
                   <span>
-                    {effectiveBankResult.configured
+                    {bankTransferEnabled && bankResult.valid && bankResult.configured
                       ? formatMessage(messages.confirmBankPreview, {
-                          bankName: effectiveBankResult.value.bankName,
-                          accountNumber: maskBankAccountNumber(effectiveBankResult.value.bankAccountNumber),
-                          accountName: effectiveBankResult.value.bankAccountName,
+                          bankName: bankResult.value.bankName,
+                          accountNumber: maskBankAccountNumber(bankResult.value.bankAccountNumber),
+                          accountName: bankResult.value.bankAccountName,
                         })
                       : messages.confirmBankCleared}
                   </span>

@@ -8,7 +8,7 @@ export const BANK_ACCOUNT_NUMBER_MIN_DIGITS = 9;
 export const BANK_ACCOUNT_NUMBER_MAX_DIGITS = 15;
 export const OTHER_BANK_OPTION = "__other__";
 
-export const THAI_BANKS: readonly string[] = messages.thaiBanks;
+export const THAI_BANKS: readonly string[] = Object.values(messages.thaiBanks);
 
 export type BankAccountSettingsValue = {
   bankName: string;

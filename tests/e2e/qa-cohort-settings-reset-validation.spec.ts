@@ -91,13 +91,14 @@ test.describe("cohort settings reset and validation", () => {
       );
       await saveButton.click();
       const confirmation = page.getByRole("alertdialog");
-      await expect(confirmation.getByRole("heading", { name: "ยืนยันการเปลี่ยน PromptPay ID?" })).toBeVisible();
+      await expect(confirmation.getByRole("heading", { name: "ยืนยันการตั้งค่าพร้อมเพย์?" })).toBeVisible();
       await confirmation.getByRole("button", { name: "ยืนยันบันทึก" }).click();
       expect((await saveResponse).ok()).toBe(true);
       await expect(saveRegion.getByRole("status")).toHaveText("บันทึกการตั้งค่าแล้ว");
 
       const persistedSaved = await CohortGroupModel.findById(fixture.groupId, { settings: 1 }).lean();
       expect(persistedSaved?.settings).toMatchObject({
+        promptPayEnabled: true,
         promptPayId: "0812345678",
         promptPayRecipientName: "QA saved recipient",
         emailTemplateSubject: savedSubject,

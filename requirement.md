@@ -141,8 +141,8 @@ Admins can configure business defaults in the app. Settings are split into syste
 
 Settings include:
 
-- PromptPay ID and optional recipient name
-- Bank account transfer details (bank name, 9–15 digit account number, account holder name — optional, all-or-nothing when configured, for cohorts without PromptPay or using a separate bank)
+- PromptPay with its own activation switch, ID, and optional recipient name
+- Bank account transfer with its own activation switch, bank name, 9–15 digit account number, and account holder name
 - Default email template
 - Include admins in collections toggle
 - Admin slip-submission email toggle
@@ -158,6 +158,9 @@ Rules:
 - Payment-critical settings, especially PromptPay ID and bank account settings, require confirmation.
 - PromptPay ID and bank account number changes must show masked preview before saving.
 - PromptPay ID must validate accepted Thai PromptPay formats, such as phone number or national ID format; bank account transfer requires all three fields (`bankName`, 9–15 digit `bankAccountNumber`, `bankAccountName`) when configured.
+- The bank picker shows each preset bank's logo in an equally sized slot and allows a custom bank name through the Other option.
+- Both channels start off. A cohort admin must enable each channel and save it with valid details. Only enabled channels appear to members and in payment emails. Turning a channel off retains the saved details for later reactivation.
+- Cohorts saved before activation switches were introduced keep their details and start with the affected channels off until an admin enables them. Before rollout, review existing payment destinations and re-enable the intended channels before resuming payment notices.
 - Technical secrets stay environment-only.
 
 ## 6. Deployment Requirements
@@ -750,9 +753,9 @@ Payment detail must show:
 - Net amount due
 - Due date
 - Reason
-- PromptPay QR (when PromptPay ID is configured)
+- PromptPay QR (when PromptPay is enabled)
 - PromptPay ID masked/visible as appropriate for payment
-- Bank account transfer details (bank name, formatted account number, account name, copy account number action) when configured; tabbed switcher when both PromptPay and bank account are configured
+- Bank account transfer details (bank name, formatted account number, account name, copy account number action) when enabled. Show a tab switcher when both channels are enabled.
 - Payment instructions
 - Upload proof/slip form
 - Current payment status
@@ -1042,9 +1045,9 @@ Collection notification emails must include:
 - Net amount due
 - Reason
 - Due date
-- PromptPay QR embedded in HTML email
+- PromptPay QR embedded in HTML email when PromptPay is enabled
 - Login-required payment page link as fallback
-- PromptPay payment instructions
+- Payment instructions for the cohort's enabled channels
 
 Tone:
 
@@ -1080,7 +1083,7 @@ Template editor must provide:
 
 - Text editor
 - Placeholder help list
-- Preview with sample data
+- Live preview with sample payment data and the actual collection notice layout. Render the draft subject, body and enabled channels, mask payment identifiers, and use a demo QR that cannot initiate payment.
 - Validation for unknown placeholders
 
 Unknown placeholders must block save/send.
@@ -1298,8 +1301,8 @@ Required audited actions:
 - Balance adjusted/applied
 - Notification job retried/failed/sent if useful
 - Settings changed
-- PromptPay ID changed
-- Bank account changed (masked account number)
+- PromptPay ID or activation changed (masked ID)
+- Bank account details or activation changed (masked account number)
 - Treasury income/expense entry created or voided
 - Cohort created/renamed/archived/unarchived
 - Academic year changed
@@ -1958,7 +1961,7 @@ System settings (`AppSettings` singleton, Super admin only):
 
 Cohort settings (one set per cohort, editable by that cohort's Group admins and by Super admins):
 
-- PromptPay ID (same validation, masked preview, and confirmation rules as §5.3)
+- PromptPay and bank transfer activation and details (same validation, masked preview, and confirmation rules as §5.3)
 - Email template subject and body (§19.4)
 - Include admins in collections
 - Admin slip-submission emails enabled

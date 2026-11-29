@@ -46,8 +46,10 @@ export const LEGACY_DEFAULT_EMAIL_BODIES: readonly string[] = [
 
 const cohortSettingsSchema = new Schema(
   {
+    promptPayEnabled: { type: Boolean, default: false },
     promptPayId: { type: String, default: "" },
     promptPayRecipientName: { type: String, default: "", trim: true, maxlength: 100 },
+    bankTransferEnabled: { type: Boolean, default: false },
     bankName: { type: String, default: "", trim: true, maxlength: 100 },
     bankAccountNumber: { type: String, default: "" },
     bankAccountName: { type: String, default: "", trim: true, maxlength: 100 },

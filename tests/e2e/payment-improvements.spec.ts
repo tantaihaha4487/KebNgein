@@ -428,6 +428,7 @@ test.describe("payment workflow improvements", () => {
 
       await CohortGroupModel.updateOne({ _id: groupId }, {
         $set: {
+          "settings.promptPayEnabled": true,
           "settings.promptPayId": "0812345678",
           "settings.promptPayRecipientName": "กองกลาง มหาวิทยาลัย",
         },
@@ -515,7 +516,8 @@ test.describe("payment workflow improvements", () => {
         { _id: groupId },
         {
           $set: {
-            "settings.promptPayId": "",
+            "settings.promptPayEnabled": false,
+            "settings.bankTransferEnabled": true,
             "settings.bankName": "ธนาคารกสิกรไทย (KBANK)",
             "settings.bankAccountNumber": "1234567890",
             "settings.bankAccountName": "บัญชีกลางรุ่น 65",
@@ -531,7 +533,7 @@ test.describe("payment workflow improvements", () => {
       // Dual-channel view: PromptPay + Bank tabs switch cleanly.
       await CohortGroupModel.updateOne(
         { _id: groupId },
-        { $set: { "settings.promptPayId": "0812345678" } }
+        { $set: { "settings.promptPayEnabled": true } }
       );
       await page.goto(`/payments/${openPayment._id}`, { waitUntil: "commit" });
       await expect(page.getByRole("tab", { name: "พร้อมเพย์ (QR)" })).toBeVisible();
@@ -542,6 +544,7 @@ test.describe("payment workflow improvements", () => {
       await CohortGroupModel.updateOne(
         { _id: groupId },
         {
+          $set: { "settings.bankTransferEnabled": false },
           $unset: {
             "settings.bankName": 1,
             "settings.bankAccountNumber": 1,

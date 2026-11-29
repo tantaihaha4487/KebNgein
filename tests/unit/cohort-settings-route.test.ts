@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import { createCohortSettingsPost } from "@/app/api/admin/[cohort]/settings/handler";
 import type { requireCohortAdminForRoute } from "@/lib/auth/cohort-route";
 import { AuditLogModel, CohortGroupModel } from "@/lib/db/models";
+import { getCohortSettings } from "@/lib/cohorts";
 import { clearCollections, connectTestDb, disconnectTestDb, TEST_GROUP_ID } from "../setup/test-db";
 
 before(connectTestDb);
@@ -35,6 +36,14 @@ const basePayload = {
   treasuryOpeningBalanceBaht: 0,
 };
 
+function postSettings(post: ReturnType<typeof createCohortSettingsPost>, payload: object) {
+  return post(new Request("http://localhost/api/admin/65/settings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  }), { params: Promise.resolve({ cohort: "65" }) });
+}
+
 test("settings route saves bank account settings, normalizes account number, and masks audit log", async () => {
   const cohort = await CohortGroupModel.create({ _id: TEST_GROUP_ID, cohortCode: "65" });
   const post = createCohortSettingsPost(buildGuard(cohort._id));
@@ -45,6 +54,7 @@ test("settings route saves bank account settings, normalizes account number, and
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...basePayload,
+        bankTransferEnabled: true,
         bankName: "  ธนาคารกสิกรไทย (KBANK)  ",
         bankAccountNumber: "123-4-56789-0",
         bankAccountName: "  บัญชีกลางรุ่น 65  ",
@@ -55,6 +65,7 @@ test("settings route saves bank account settings, normalizes account number, and
 
   assert.equal(res.status, 200);
   const updated = await CohortGroupModel.findById(cohort._id).lean();
+  assert.equal(updated?.settings.bankTransferEnabled, true);
   assert.equal(updated?.settings.bankName, "ธนาคารกสิกรไทย (KBANK)");
   assert.equal(updated?.settings.bankAccountNumber, "1234567890");
   assert.equal(updated?.settings.bankAccountName, "บัญชีกลางรุ่น 65");
@@ -120,4 +131,77 @@ test("settings route preserves existing bank account settings when omitted by ol
   assert.equal(updated?.settings.bankName, "ธนาคารกรุงไทย (KTB)");
   assert.equal(updated?.settings.bankAccountNumber, "9876543210");
   assert.equal(updated?.settings.bankAccountName, "บัญชีรุ่น 65");
+  assert.equal((await getCohortSettings(cohort._id)).bankAccountNumber, "");
+});
+
+test("legacy payment details remain dormant until enabled, and survive deactivation", async () => {
+  const cohort = await CohortGroupModel.create({
+    _id: TEST_GROUP_ID,
+    cohortCode: "65",
+    settings: {
+      promptPayId: "0812345678",
+      promptPayRecipientName: "พร้อมเพย์รุ่น 65",
+      bankName: "ธนาคารกรุงไทย (KTB)",
+      bankAccountNumber: "9876543210",
+      bankAccountName: "บัญชีรุ่น 65",
+    },
+  });
+  await CohortGroupModel.collection.updateOne({ _id: cohort._id }, {
+    $unset: { "settings.promptPayEnabled": "", "settings.bankTransferEnabled": "" },
+  });
+  const post = createCohortSettingsPost(buildGuard(cohort._id));
+
+  const unrelatedSave = await postSettings(post, { adminSlipEmailsEnabled: true, promptPayId: "081-234-5678" });
+  assert.equal(unrelatedSave.status, 200);
+  const editor = (await unrelatedSave.json()).settings;
+  assert.equal(editor.promptPayEnabled, false);
+  assert.equal(editor.bankTransferEnabled, false);
+  assert.equal(editor.promptPayId, "0812345678");
+  assert.equal(editor.bankAccountNumber, "9876543210");
+
+  const assertVisibleChannels = async (promptPayId: string, bankAccountNumber: string) => {
+    const active = await getCohortSettings(cohort._id);
+    assert.equal(active.promptPayId, promptPayId);
+    assert.equal(active.promptPayRecipientName, promptPayId ? "พร้อมเพย์รุ่น 65" : "");
+    assert.equal(active.bankAccountNumber, bankAccountNumber);
+    assert.equal(active.bankName, bankAccountNumber ? "ธนาคารกรุงไทย (KTB)" : "");
+    assert.equal(active.bankAccountName, bankAccountNumber ? "บัญชีรุ่น 65" : "");
+  };
+  await assertVisibleChannels("", "");
+  assert.equal((await postSettings(post, { promptPayEnabled: true })).status, 200);
+  await assertVisibleChannels("0812345678", "");
+  assert.equal((await postSettings(post, { bankTransferEnabled: true })).status, 200);
+  await assertVisibleChannels("0812345678", "9876543210");
+  assert.equal((await postSettings(post, { promptPayEnabled: false })).status, 200);
+  await assertVisibleChannels("", "9876543210");
+  assert.equal((await postSettings(post, { bankTransferEnabled: false })).status, 200);
+  await assertVisibleChannels("", "");
+
+  const saved = await CohortGroupModel.findById(cohort._id).lean();
+  assert.equal(saved?.settings.promptPayId, "0812345678");
+  assert.equal(saved?.settings.bankAccountNumber, "9876543210");
+  const audits = await AuditLogModel.find({
+    groupId: cohort._id,
+    action: { $in: ["promptpay_id_changed", "bank_account_changed"] },
+  }).lean();
+  assert.equal(audits.length, 4);
+  const auditJson = JSON.stringify(audits);
+  assert.match(auditJson, /081•••5678/);
+  assert.match(auditJson, /987•••3210/);
+  assert.doesNotMatch(auditJson, /0812345678|9876543210/);
+});
+
+test("settings route rejects enabling a channel without valid details", async () => {
+  const cohort = await CohortGroupModel.create({ _id: TEST_GROUP_ID, cohortCode: "65" });
+  const post = createCohortSettingsPost(buildGuard(cohort._id));
+
+  assert.equal((await postSettings(post, { promptPayEnabled: true })).status, 400);
+  assert.equal((await postSettings(post, { bankTransferEnabled: true })).status, 400);
+  assert.equal((await postSettings(post, { promptPayEnabled: "true" })).status, 400);
+  assert.equal((await postSettings(post, { promptPayEnabled: true, promptPayId: "0812345678", bankTransferEnabled: true })).status, 400);
+  const saved = await CohortGroupModel.findById(cohort._id).lean();
+  assert.equal(saved?.settings.promptPayEnabled, false);
+  assert.equal(saved?.settings.bankTransferEnabled, false);
+  assert.equal(saved?.settings.promptPayId, "");
+  assert.equal(await AuditLogModel.countDocuments({ groupId: cohort._id }), 0);
 });
