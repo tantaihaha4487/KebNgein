@@ -7,6 +7,7 @@ import { dbConnect } from "@/lib/db/connect";
 import { PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { downloadSlipFile } from "@/lib/storage/gridfs";
 import { canAccessSlipForCohort } from "@/lib/auth/cohort-access";
+import { X_ROBOTS_TAG_VALUE } from "@/lib/security/bot-guard";
 
 /**
  * Slip-privacy boundary (AGENTS.md): only the payment's owner or an admin may fetch the raw
@@ -55,7 +56,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ sli
       "Content-Disposition": "inline",
       "Content-Security-Policy": "default-src 'none'; sandbox",
       "X-Content-Type-Options": "nosniff",
-      "X-Robots-Tag": "noindex, nofollow, noarchive",
+      "X-Robots-Tag": X_ROBOTS_TAG_VALUE,
       "Cache-Control": "private, max-age=0, no-store",
     },
   });

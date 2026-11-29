@@ -101,7 +101,7 @@ describe("HTTP security headers & GridFS response hardening", () => {
       assert.match(src, /"X-Content-Type-Options": "nosniff"/);
       assert.match(src, /"Content-Disposition": "inline"/);
       assert.match(src, /"Content-Security-Policy": "default-src 'none'; sandbox"/);
-      assert.match(src, /"X-Robots-Tag": "noindex, nofollow, noarchive"/);
+      assert.match(src, /"X-Robots-Tag": X_ROBOTS_TAG_VALUE/);
     }
 
     const instrumentation = read("src/instrumentation.ts");

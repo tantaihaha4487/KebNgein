@@ -1,5 +1,3 @@
-import fs from "node:fs";
-import path from "node:path";
 import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import { GridFSBucket } from "mongodb";
@@ -14,10 +12,15 @@ import {
 import { createActiveLinkedMember, deleteMockUser } from "./helpers/billing";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { loginAs } from "./helpers/login";
+import { X_ROBOTS_TAG_VALUE } from "@/lib/security/bot-guard";
 
 registerTestCohortReservationCleanup();
 
-const SLIP_BYTES = fs.readFileSync(path.join(__dirname, "..", "..", "public", "icons", "favicon-32.png"));
+// Minimal valid 1x1 PNG so the test does not depend on any file under public/.
+const SLIP_BYTES = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
 
 test.describe("HTTP security headers, CSP compliance, and GridFS hardening", () => {
   test("sets hardened response headers and omits X-Powered-By on GET /", async ({ request }) => {
@@ -148,7 +151,7 @@ test.describe("HTTP security headers, CSP compliance, and GridFS hardening", () 
       expect(headers["x-content-type-options"]).toBe("nosniff");
       expect(headers["content-disposition"]).toBe("inline");
       expect(headers["content-security-policy"]).toBe("default-src 'none'; sandbox");
-      expect(headers["x-robots-tag"]).toBe("noindex, nofollow, noarchive");
+      expect(headers["x-robots-tag"]).toBe(X_ROBOTS_TAG_VALUE);
     } finally {
       await connectE2eDb();
       if (gridfsFileId) {
