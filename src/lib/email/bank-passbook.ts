@@ -58,16 +58,16 @@ function getPassbookColors(brandColor?: string) {
     };
   }
 
-  const useWhiteText = contrastWithWhite(brandColor) >= 4.5;
+  const logoHasContrast = contrastWithWhite(brandColor) >= 4.5;
   return {
-    cover: brandColor,
-    coverText: useWhiteText ? theme.primaryForeground : black,
-    paper: mix(ux.paper, brandColor, 0.12),
+    cover: mix(ux.paper, brandColor, 0.30),
+    coverText: theme.foreground,
+    paper: mix(ux.paper, brandColor, 0.07),
     number: mix(brandColor, black, 0.54),
-    line: mix(ux.paper, brandColor, 0.36),
-    fold: mix(ux.paper, brandColor, 0.24),
-    // The logo artwork is light, even for banks with a bright cover.
-    logo: mix(brandColor, black, useWhiteText ? 0.15 : 0.46),
+    line: mix(ux.paper, brandColor, 0.28),
+    fold: mix(ux.paper, brandColor, 0.17),
+    // Darken the logo background to keep the light artwork visible.
+    logo: mix(brandColor, black, logoHasContrast ? 0.15 : 0.46),
   };
 }
 

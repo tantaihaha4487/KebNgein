@@ -91,7 +91,7 @@ describe("renderCollectionNoticeEmail", () => {
       null
     );
     assert.match(result.html, /data-keb-bank-passbook/);
-    assert.match(result.html, /class="keb-passbook-bank"[^>]*bgcolor="#138f2d"/);
+    assert.match(result.html, /class="keb-passbook-bank"[^>]*bgcolor="#b3d7b7"/);
     assert.match(result.html, /<head>[\s\S]*@media[^<]*keb-passbook-bank[\s\S]*<\/head>/);
     assert.match(result.html, /<img src="cid:bank-logo-kbank"/);
     assert.doesNotMatch(result.html, /data:image|cid:promptpay-qr/);
@@ -197,8 +197,8 @@ describe("collection email preview", () => {
       bankName: "ธนาคารไทยพาณิชย์ (SCB)",
     });
     assert.match(preview.html, /data-keb-bank-passbook[\s\S]*<img src="data:image\/png;base64,/);
-    assert.match(preview.html, /class="keb-passbook-bank"[^>]*bgcolor="#4e2e7f"/);
-    assert.match(preview.html, /class="keb-passbook-details"[^>]*bgcolor="#e3dee4"/);
+    assert.match(preview.html, /class="keb-passbook-bank"[^>]*bgcolor="#c4bacf"/);
+    assert.match(preview.html, /class="keb-passbook-details"[^>]*bgcolor="#ebe8ea"/);
     assert.match(preview.html, /123•••7890/);
     assert.doesNotMatch(preview.html, /cid:|1234567890|123-4-56789-0/);
   });
