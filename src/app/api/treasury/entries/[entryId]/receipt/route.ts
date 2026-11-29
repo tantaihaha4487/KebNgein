@@ -8,6 +8,7 @@ import { dbConnect } from "@/lib/db/connect";
 import { TreasuryEntryModel } from "@/lib/db/models";
 import { downloadReceiptFile } from "@/lib/storage/gridfs";
 import { canAccessReceiptForCohort } from "@/lib/auth/cohort-access";
+import { X_ROBOTS_TAG_VALUE } from "@/lib/security/bot-guard";
 
 const RECEIPT_NOT_FOUND = messages.rECEIPTNOTFOUND;
 
@@ -51,6 +52,10 @@ export async function GET(
     return new NextResponse(new Uint8Array(file.buffer), {
       headers: {
         "Content-Type": entry.receiptMimeType ?? file.contentType,
+        "Content-Disposition": "inline",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+        "X-Content-Type-Options": "nosniff",
+        "X-Robots-Tag": X_ROBOTS_TAG_VALUE,
         "Cache-Control": "private, max-age=0, no-store",
       },
     });

@@ -1,4 +1,5 @@
 import type { NextAuthConfig } from "next-auth";
+import { publicUrl } from "@/lib/http/public-url";
 import { PUBLIC_LINK_PREVIEW_IMAGE_PATH } from "@/lib/security/bot-guard";
 
 /**
@@ -67,11 +68,11 @@ export const authConfig = {
               : status === "disabled"
                 ? "/onboarding/disabled"
                 : "/onboarding";
-        return Response.redirect(new URL(destination, request.nextUrl));
+        return Response.redirect(publicUrl(destination, request));
       }
 
       if (pathname.startsWith("/admin") && role !== "admin") {
-        return Response.redirect(new URL("/dashboard", request.nextUrl));
+        return Response.redirect(publicUrl("/dashboard", request));
       }
 
       return true;

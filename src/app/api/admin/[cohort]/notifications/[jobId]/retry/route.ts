@@ -7,6 +7,7 @@ import { NotificationJobModel } from "@/lib/db/models";
 import { retryNotificationJob } from "@/lib/notifications/retry-job";
 import { writeAuditLog } from "@/lib/audit/log";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { publicUrl } from "@/lib/http/public-url";
 
 /** Requirement §20.4/§20.5: admin manually retries a terminally-failed (or setting-cancelled) notification job. */
 export async function POST(request: Request, { params }: { params: Promise<{ cohort: string; jobId: string }> }) {
@@ -31,7 +32,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
   const { jobId } = await params;
 
   const errorRedirect = (error: string) => {
-    const url = new URL(`/admin/${cohortCode}/notifications`, request.url);
+    const url = publicUrl(`/admin/${cohortCode}/notifications`, request);
     url.searchParams.set("error", error);
     return NextResponse.redirect(url, 303);
   };
@@ -56,5 +57,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
     metadata: { type: job.type, recipientEmail: job.recipientEmail },
   });
 
-  return NextResponse.redirect(new URL(`/admin/${cohortCode}/notifications`, request.url), 303);
+  return NextResponse.redirect(publicUrl(`/admin/${cohortCode}/notifications`, request), 303);
 }
