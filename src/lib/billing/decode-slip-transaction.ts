@@ -93,11 +93,17 @@ function scanQrCandidatesInWorker(candidates: QrCandidate[], timeoutMs: number):
 
   return new Promise((resolve, reject) => {
     let settled = false;
-    const worker = new Worker(QR_WORKER_SOURCE, {
-      eval: true,
-      workerData: { candidates, cwd: process.cwd() },
-      transferList: candidates.map((c) => c.pixels),
-    });
+    let worker: Worker;
+    try {
+      worker = new Worker(QR_WORKER_SOURCE, {
+        eval: true,
+        workerData: { candidates, cwd: process.cwd() },
+        transferList: candidates.map((c) => c.pixels),
+      });
+    } catch {
+      reject(new QrScanUnavailableError("QR worker failed to start"));
+      return;
+    }
     const finish = (value: string[] | Error) => {
       if (settled) return;
       settled = true;
@@ -163,34 +169,59 @@ async function buildCornerCropCandidates(image: Buffer): Promise<QrCandidate[]> 
   return candidates;
 }
 
+export type DecodeSlipTransactionDeps = {
+  decodeFullImage: (image: Buffer) => Promise<QrCandidate>;
+  buildCropCandidates: (image: Buffer) => Promise<QrCandidate[]>;
+  scanCandidates: (candidates: QrCandidate[], timeoutMs: number) => Promise<string[]>;
+};
+
+async function decodeFullImageCandidate(image: Buffer): Promise<QrCandidate> {
+  const { data, info } = await sharp(image, { limitInputPixels: SHARP_LIMIT_INPUT_PIXELS })
+    .autoOrient()
+    .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
+    .toColourspace("srgb")
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return toTransferableCandidate(data, info.width, info.height);
+}
+
 /**
  * `null` means the image was read and has no valid bank slip QR. `undefined` means the scan
  * could not run this time; do not persist it, so a later read decodes the slip again.
  */
-export async function decodeSlipTransaction(image: Buffer): Promise<SlipTransaction | null | undefined> {
+export async function decodeSlipTransactionWithDeps(
+  image: Buffer,
+  deps: Partial<DecodeSlipTransactionDeps> = {},
+): Promise<SlipTransaction | null | undefined> {
+  const decodeFullImage = deps.decodeFullImage ?? decodeFullImageCandidate;
+  const buildCropCandidates = deps.buildCropCandidates ?? buildCornerCropCandidates;
+  const scanCandidates = deps.scanCandidates ?? scanQrCandidatesInWorker;
   const deadline = Date.now() + QR_WORKER_TIMEOUT_MS;
+
+  let fullCandidate: QrCandidate;
   try {
-    const { data, info } = await sharp(image, { limitInputPixels: SHARP_LIMIT_INPUT_PIXELS })
-      .autoOrient()
-      .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
-      .toColourspace("srgb")
-      .ensureAlpha()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
-    const fullPayloads = await scanQrCandidatesInWorker(
-      [toTransferableCandidate(data, info.width, info.height)],
-      deadline - Date.now(),
-    );
+    fullCandidate = await decodeFullImage(image);
+  } catch {
+    return null;
+  }
+
+  try {
+    const fullPayloads = await scanCandidates([fullCandidate], deadline - Date.now());
     const fullMatch = findFirstValidSlipTransaction(fullPayloads);
     if (fullMatch) return fullMatch;
 
     // Fallback for tall/HiDPI phone screenshots where the mini-QR in the bottom corners
     // becomes too small or noisy after full-image downscaling.
-    const cropCandidates = await buildCornerCropCandidates(image);
+    const cropCandidates = await buildCropCandidates(image);
     if (cropCandidates.length === 0) return null;
-    const cropPayloads = await scanQrCandidatesInWorker(cropCandidates, deadline - Date.now());
+    const cropPayloads = await scanCandidates(cropCandidates, deadline - Date.now());
     return findFirstValidSlipTransaction(cropPayloads);
-  } catch (error) {
-    return error instanceof QrScanUnavailableError ? undefined : null;
+  } catch {
+    return undefined;
   }
+}
+
+export async function decodeSlipTransaction(image: Buffer): Promise<SlipTransaction | null | undefined> {
+  return decodeSlipTransactionWithDeps(image);
 }

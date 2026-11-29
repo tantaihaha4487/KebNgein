@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import QRCode from "qrcode";
 import sharp from "sharp";
-import { decodeSlipTransaction, parseSlipTransactionQr } from "@/lib/billing/decode-slip-transaction";
+import {
+  decodeSlipTransaction,
+  decodeSlipTransactionWithDeps,
+  parseSlipTransactionQr,
+} from "@/lib/billing/decode-slip-transaction";
 import { compareSlipOcr, slipTransactionKey } from "@/lib/billing/slip-transaction";
 import { parseSlipOcrText } from "@/lib/ocr/parse-slip-text";
 import { makeSlipQrImage, makeSlipQrPayload } from "../setup/slip-qr-fixture";
@@ -138,4 +142,49 @@ test("handles EXIF-rotated portrait slips and returns null when no QR exists", a
     includeQr: false,
   });
   assert.equal(await decodeSlipTransaction(noQrSlip), null);
+});
+
+test("returns undefined (retryable) when crop preparation or fallback worker fails", async () => {
+  const slip = await makePhoneSlipFixture({
+    width: 1080,
+    height: 2400,
+    qrSize: 160,
+    corner: "br",
+    jpegQuality: 65,
+    includeQr: false,
+  });
+
+  // Crop preparation failure after full-image pass must return undefined rather than caching null.
+  assert.equal(
+    await decodeSlipTransactionWithDeps(slip, {
+      buildCropCandidates: async () => {
+        throw new Error("sharp crop failed");
+      },
+    }),
+    undefined
+  );
+
+  // Fallback worker failure/timeout must return undefined rather than caching null.
+  let callCount = 0;
+  assert.equal(
+    await decodeSlipTransactionWithDeps(slip, {
+      scanCandidates: async () => {
+        callCount++;
+        if (callCount === 1) return [];
+        throw new Error("QR worker exited early");
+      },
+    }),
+    undefined
+  );
+  assert.equal(callCount, 2);
+
+  // Full-image worker failure must also return undefined.
+  assert.equal(
+    await decodeSlipTransactionWithDeps(slip, {
+      scanCandidates: async () => {
+        throw new Error("QR worker failed to start");
+      },
+    }),
+    undefined
+  );
 });
