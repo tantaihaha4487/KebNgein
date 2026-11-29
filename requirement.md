@@ -1048,7 +1048,7 @@ Collection notification emails must include:
 - PromptPay QR embedded in HTML email when PromptPay is enabled
 - Login-required payment page link as fallback
 - Payment instructions for the cohort's enabled channels
-- When bank transfer is enabled, show the bank name and any known logo alongside selectable account details in an open passbook. The pages stack on narrow screens. Keep the transfer details readable when images are blocked.
+- When bank transfer is enabled, show the bank name and any known logo alongside selectable account details in an open passbook. Use the known bank's colors with contrasting text and a neutral palette for other banks. The pages stack on narrow screens. Keep the transfer details readable when images are blocked.
 
 Tone:
 

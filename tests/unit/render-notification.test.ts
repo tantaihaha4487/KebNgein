@@ -91,6 +91,7 @@ describe("renderCollectionNoticeEmail", () => {
       null
     );
     assert.match(result.html, /data-keb-bank-passbook/);
+    assert.match(result.html, /class="keb-passbook-bank"[^>]*bgcolor="#138f2d"/);
     assert.match(result.html, /<head>[\s\S]*@media[^<]*keb-passbook-bank[\s\S]*<\/head>/);
     assert.match(result.html, /<img src="cid:bank-logo-kbank"/);
     assert.doesNotMatch(result.html, /data:image|cid:promptpay-qr/);
@@ -144,6 +145,7 @@ describe("renderCollectionNoticeEmail", () => {
     assert.ok(result.html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
     assert.ok(result.html.includes("A &amp; &quot;B&quot;"));
     assert.match(result.html, /data-keb-bank-passbook/);
+    assert.match(result.html, /class="keb-passbook-bank"[^>]*bgcolor="#edf2f7"/);
     assert.equal(result.attachments?.length, 1);
   });
 });
@@ -188,13 +190,15 @@ describe("collection email preview", () => {
     assert.doesNotMatch(noChannels.html, /data-keb-bank-passbook|โอนเข้าบัญชีธนาคาร|ชำระผ่าน PromptPay|<img /);
   });
 
-  test("shows the preset bank logo but masks the number in preview", () => {
+  test("uses the preset bank palette and logo while masking the number in preview", () => {
     const preview = renderCollectionNoticePreview({ subject: "ทดสอบ", body: "{paymentChannels}" }, {
       ...settings,
       promptPayId: "",
-      bankName: "ธนาคารกสิกรไทย (KBANK)",
+      bankName: "ธนาคารไทยพาณิชย์ (SCB)",
     });
     assert.match(preview.html, /data-keb-bank-passbook[\s\S]*<img src="data:image\/png;base64,/);
+    assert.match(preview.html, /class="keb-passbook-bank"[^>]*bgcolor="#4e2e7f"/);
+    assert.match(preview.html, /class="keb-passbook-details"[^>]*bgcolor="#e3dee4"/);
     assert.match(preview.html, /123•••7890/);
     assert.doesNotMatch(preview.html, /cid:|1234567890|123-4-56789-0/);
   });
