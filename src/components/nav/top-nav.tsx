@@ -2,8 +2,9 @@ import { navTopNavMessages as messages } from "@/i18n/messages/th/admin/nav";
 
 import Link from "next/link";
 import type { Session } from "next-auth";
-import { LogOutIcon } from "lucide-react";
+import { ChevronDownIcon, LogOutIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { NavLinks, type NavItem } from "@/components/nav/nav-links";
 import { signOut } from "@/auth";
@@ -16,6 +17,7 @@ export function TopNav({
   mobilePrimaryHref,
   navMobileLayout,
   homeHref = "/dashboard",
+  accountLink,
 }: {
   title: string;
   user: Session["user"];
@@ -24,8 +26,20 @@ export function TopNav({
   mobilePrimaryHref?: string;
   navMobileLayout?: "dropdown" | "links";
   homeHref?: string;
+  accountLink?: { href: string; label: string; menuLabel: string };
 }) {
   const displayName = user.name ?? user.email ?? "";
+  const accountIdentity = (
+    <>
+      <Avatar size="sm">
+        {user.image && <AvatarImage src={user.image} alt={displayName} />}
+        <AvatarFallback>{displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
+      </Avatar>
+      <span className="hidden max-w-40 truncate text-body-sm font-medium text-foreground sm:inline">
+        {displayName}
+      </span>
+    </>
+  );
 
   return (
     <header className="sticky top-0 z-40 flex flex-col border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
@@ -41,15 +55,22 @@ export function TopNav({
           </Link>
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2">
-            <Avatar size="sm">
-              {user.image && <AvatarImage src={user.image} alt={displayName} />}
-              <AvatarFallback>{displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
-            </Avatar>
-            <span className="hidden max-w-40 truncate text-body-sm font-medium text-foreground sm:inline">
-              {displayName}
-            </span>
-          </div>
+          {accountLink ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label={accountLink.menuLabel}
+                render={<Button variant="ghost" size="sm" className="min-h-11 px-2" />}
+              >
+                {accountIdentity}
+                <ChevronDownIcon aria-hidden />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem render={<Link href={accountLink.href} />} className="min-h-11 px-3">
+                  {accountLink.label}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : <div className="flex items-center gap-2">{accountIdentity}</div>}
           <form
             action={async () => {
               "use server";

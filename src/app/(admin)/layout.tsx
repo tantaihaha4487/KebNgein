@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import type { Session } from "next-auth";
 import { signOut } from "@/auth";
+import { ReportCountsProvider } from "@/components/problem-reports/counts-provider";
+import { getReportCounts } from "@/lib/problem-reports/service";
 import { AdminShell } from "@/components/admin-shell/admin-shell";
 import type { CohortSwitcherOption } from "@/components/nav/cohort-switcher";
 import { FormFeedbackToast } from "@/components/providers/form-feedback-toast";
@@ -24,11 +26,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
   await dbConnect();
 
-  const [settings, cohortGroups, memberCohort, pendingUsers] = await Promise.all([
+  const [settings, cohortGroups, memberCohort, pendingUsers, reportCounts] = await Promise.all([
     getSettings(),
     user.isSuperAdmin ? listCohorts({ includeArchived: true }) : Promise.resolve([]),
     user.isGroupAdmin && user.groupId ? getCohortById(user.groupId) : Promise.resolve(null),
     user.isSuperAdmin ? UserModel.countDocuments({ status: "pending" }) : Promise.resolve(0),
+    user.isSuperAdmin ? getReportCounts() : Promise.resolve(null),
   ]);
 
   const cohorts: CohortSwitcherOption[] = cohortGroups.map((cohort) => ({
@@ -49,19 +52,23 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     await signOut({ redirectTo: "/" });
   }
 
+  const shell = (
+    <AdminShell
+      user={user}
+      isSuperAdmin={user.isSuperAdmin}
+      groupAdminCohortCode={memberCohort?.cohortCode ?? null}
+      groupCohort={groupCohort}
+      cohorts={cohorts}
+      pendingUsers={pendingUsers}
+      signOutAction={signOutAction}
+    >
+      {children}
+    </AdminShell>
+  );
+
   return (
     <>
-      <AdminShell
-        user={user}
-        isSuperAdmin={user.isSuperAdmin}
-        groupAdminCohortCode={memberCohort?.cohortCode ?? null}
-        groupCohort={groupCohort}
-        cohorts={cohorts}
-        pendingUsers={pendingUsers}
-        signOutAction={signOutAction}
-      >
-        {children}
-      </AdminShell>
+      {reportCounts ? <ReportCountsProvider initial={reportCounts}>{shell}</ReportCountsProvider> : shell}
       {/* useSearchParams needs a Suspense boundary to keep the layout statically shaped. */}
       <Suspense fallback={null}>
         <FormFeedbackToast />

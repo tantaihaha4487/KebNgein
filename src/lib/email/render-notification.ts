@@ -17,7 +17,8 @@ import type {
   CreditAvailableTemplateData,
 } from "@/lib/notifications/enqueue";
 
-import { escapeHtml, textToHtml, detailRows, amountPanel, emailLayout } from "@/lib/email/html-layout";
+import { escapeHtml, textToHtml, detailRows, amountPanel, slipReasonPanel, emailLayout } from "@/lib/email/html-layout";
+import { emailSpacing as space, emailTheme as theme, emailType as type } from "@/lib/email/visual-theme";
 export { escapeHtml } from "@/lib/email/html-layout";
 
 /**
@@ -83,35 +84,48 @@ export function renderCollectionNoticeEmail(
   };
 
   const rendered = renderEmailTemplate(template.subject, template.body, values);
-  const qrBlock = qrPng
-    ? `<div style="text-align:center;margin:24px 0"><img src="cid:${PROMPTPAY_QR_CID}" alt="${escapeHtml(messages.paymentQrAlt)}" width="240" height="240" style="display:block;width:240px;max-width:100%;height:auto;margin:0 auto" /></div>`
+  const promptPayQr = promptPayId ? qrPng : null;
+  const qrBlock = promptPayQr
+    ? `<div style="text-align:center;margin:${space.lg}px 0"><img src="cid:${PROMPTPAY_QR_CID}" alt="${escapeHtml(messages.paymentQrAlt)}" width="240" height="240" style="display:block;width:240px;max-width:100%;height:auto;margin:0 auto" /></div>`
+    : "";
+  const promptPayRecipientName = settings.promptPayRecipientName?.trim();
+  const promptPayRecipient = promptPayRecipientName
+    ? `<br>${escapeHtml(messages.promptPayRecipientLabel)} <strong>${escapeHtml(promptPayRecipientName)}</strong>`
     : "";
   const promptPayBlock = promptPayId
-    ? `<p style="font-size:14px;margin:16px 0 0">${escapeHtml(messages.payViaPromptPay)} <strong>${escapeHtml(promptPayId)}</strong>${settings.promptPayRecipientName?.trim() ? `<br>${escapeHtml(messages.promptPayRecipientLabel)} <strong>${escapeHtml(settings.promptPayRecipientName.trim())}</strong>` : ""}</p>`
+    ? `<p style="${type.small};margin:${space.lg}px 0 0">${escapeHtml(messages.payViaPromptPay)} <strong>${escapeHtml(promptPayId)}</strong>${promptPayRecipient}</p>`
     : "";
   const bankBlock = hasBank
-    ? `<p style="margin:20px 0 8px;font-weight:600;font-size:14px">${escapeHtml(messages.bankTransferHeading)}</p>${detailRows([
-        [messages.bankNameLabel, settings.bankName!.trim()],
-        [messages.bankAccountNumberLabel, formattedBankNumber],
-        [messages.bankAccountNameLabel, settings.bankAccountName!.trim()],
+    ? `<p style="${type.small};margin:${space.lg}px 0 ${space.sm}px;font-weight:600">${escapeHtml(messages.bankTransferHeading)}</p>${detailRows([
+        [messages.bankNameLabel, values.bankName],
+        [messages.bankAccountNumberLabel, values.bankAccountNumber],
+        [messages.bankAccountNameLabel, values.bankAccountName],
       ])}`
     : "";
   const reminderBlock = promptPayId || hasBank
-    ? `<p style="font-size:14px;margin:16px 0 0;color:#475569">${escapeHtml(messages.transferReminder)}</p>`
+    ? `<p style="${type.small};margin:${space.sm}px 0 0;color:${theme.mutedForeground}">${escapeHtml(messages.transferReminder)}</p>`
     : "";
-  const htmlBody = `<p style="margin:0">${escapeHtml(messages.newCollectionIntro)}</p>${amountPanel(messages.htmlBody, values.netAmountDue)}${detailRows([
-    [messages.htmlBody2, formatMessage(messages.htmlBody3, { originalAmount: `${values.originalAmount}` })],
-    [messages.htmlBody4, formatMessage(messages.htmlBody5, { creditApplied: `${values.creditApplied}` })],
-    [messages.htmlBody6, formatMessage(messages.htmlBody7, { carriedDebt: `${values.carriedDebt}` })],
-    [messages.htmlBody8, values.dueDate],
-  ])}<p style="margin:24px 0 8px;font-weight:600">${escapeHtml(messages.adminDetails)}</p><div style="font-size:14px;color:#475569">${textToHtml(rendered.body)}</div>${qrBlock}${promptPayBlock}${bankBlock}${reminderBlock}`;
+  const duePanel = amountPanel(messages.htmlBody, values.netAmountDue, {
+    kind: "due",
+    due: formatMessage(messages.dueDateLabel, { dueDate: values.dueDate }),
+  });
+  const amountDetails = detailRows([
+    [messages.htmlBody2, formatMessage(messages.htmlBody3, { originalAmount: values.originalAmount }), "money"],
+    [messages.htmlBody4, formatMessage(messages.htmlBody5, { creditApplied: breakdown.creditAppliedSatang > 0 ? `−${values.creditApplied}` : values.creditApplied }), "credit"],
+    [messages.htmlBody6, formatMessage(messages.htmlBody7, { carriedDebt: values.carriedDebt }), "money"],
+  ]);
+  const htmlBody = `<p style="margin:0">${escapeHtml(messages.newCollectionIntro)}</p>
+    ${duePanel}${amountDetails}
+    <p style="margin:${space.lg}px 0 ${space.sm}px;font-weight:600">${escapeHtml(messages.adminDetails)}</p>
+    <div style="${type.small};color:${theme.mutedForeground}">${textToHtml(rendered.body)}</div>
+    ${qrBlock}${promptPayBlock}${bankBlock}${reminderBlock}`;
 
   return {
     subject: rendered.subject,
     text: rendered.body,
-    html: emailLayout({ appName: settings.appDisplayName, preheader: formatMessage(messages.preheader, { collectionTitle: `${data.collectionTitle}`, netAmountDue: `${values.netAmountDue}`, dueDate: `${values.dueDate}` }), eyebrow: messages.eyebrow, title: data.collectionTitle, bodyHtml: htmlBody, actionUrl: data.paymentUrl, actionLabel: messages.actionLabel }),
-    attachments: qrPng
-      ? [{ filename: "promptpay-qr.png", content: qrPng, content_type: "image/png", content_id: PROMPTPAY_QR_CID }]
+    html: emailLayout({ appName: settings.appDisplayName, treatment: "member", preheader: formatMessage(messages.preheader, { collectionTitle: `${data.collectionTitle}`, netAmountDue: `${values.netAmountDue}`, dueDate: `${values.dueDate}` }), eyebrow: messages.eyebrow, title: data.collectionTitle, bodyHtml: htmlBody, actionUrl: data.paymentUrl, actionLabel: messages.actionLabel }),
+    attachments: promptPayQr
+      ? [{ filename: "promptpay-qr.png", content: promptPayQr, content_type: "image/png", content_id: PROMPTPAY_QR_CID }]
       : undefined,
   };
 }
@@ -126,7 +140,7 @@ export function renderPaymentRejectedEmail(data: PaymentRejectedTemplateData): R
   return {
     subject: formatMessage(messages.subject, { collectionTitle: `${data.collectionTitle}` }),
     text,
-    html: emailLayout({ preheader: formatMessage(messages.preheader2, { collectionTitle: `${data.collectionTitle}` }), eyebrow: messages.eyebrow2, title: messages.title, bodyHtml: `<p style="margin:0 0 24px">${escapeHtml(formatMessage(messages.greeting, { memberName: data.memberName }))}</p>${detailRows([[messages.entry, data.collectionTitle], [messages.bodyHtml, data.rejectionReason]])}<p style="margin:24px 0 0">${escapeHtml(messages.rejectedSlipNextStep)}</p>`, actionUrl: data.paymentUrl, actionLabel: messages.actionLabel2 }),
+    html: emailLayout({ preheader: formatMessage(messages.preheader2, { collectionTitle: `${data.collectionTitle}` }), treatment: "slip", title: messages.title, bodyHtml: `<p style="margin:0 0 20px;${type.small};color:${theme.mutedForeground}">${escapeHtml(formatMessage(messages.slipItem, { collectionTitle: data.collectionTitle }))}</p><p style="margin:0">${escapeHtml(formatMessage(messages.greeting, { memberName: data.memberName }))}</p>${slipReasonPanel(messages.slipReason, data.rejectionReason)}`, actionUrl: data.paymentUrl, actionLabel: messages.actionLabel2 }),
   };
 }
 
@@ -146,7 +160,7 @@ export function renderCreditAvailableEmail(data: CreditAvailableTemplateData): R
   return {
     subject: formatMessage(messages.subject2, { balanceSatang: `${formatBaht(data.balanceSatang)}` }),
     text,
-    html: emailLayout({ preheader: formatMessage(messages.preheader3, { balanceSatang: `${formatBaht(data.balanceSatang)}` }), eyebrow: messages.eyebrow3, title: messages.title2, bodyHtml: `<p style="margin:0">${escapeHtml(formatMessage(messages.greeting, { memberName: data.memberName }))}</p>${amountPanel(messages.bodyHtml2, formatBaht(data.balanceSatang))}<p style="margin:0 0 8px;font-weight:600">${escapeHtml(messages.openPaymentsHeading)}</p>${detailRows(data.openPayments.map((p) => [p.collectionTitle, formatMessage(messages.bodyHtml3, { netAmountDueSatang: `${formatBaht(p.netAmountDueSatang)}` })]))}<p style="margin:24px 0 0">${escapeHtml(messages.applyCreditNextStep)}</p>`, actionUrl: data.paymentUrl, actionLabel: messages.actionLabel3 }),
+    html: emailLayout({ preheader: formatMessage(messages.preheader3, { balanceSatang: `${formatBaht(data.balanceSatang)}` }), treatment: "member", title: messages.title2, bodyHtml: `<p style="margin:0">${escapeHtml(formatMessage(messages.greeting, { memberName: data.memberName }))}</p>${amountPanel(messages.bodyHtml2, formatBaht(data.balanceSatang), { kind: "credit" })}<p style="margin:0 0 ${space.sm}px;font-weight:600">${escapeHtml(messages.openPaymentsHeading)}</p>${detailRows(data.openPayments.map((p) => [p.collectionTitle, formatMessage(messages.bodyHtml3, { netAmountDueSatang: formatBaht(p.netAmountDueSatang) }), "money"]), { shaded: true })}<p style="margin:${space.lg}px 0 0">${escapeHtml(messages.applyCreditNextStep)}</p>`, actionUrl: data.paymentUrl, actionLabel: messages.actionLabel3 }),
   };
 }
 
@@ -157,6 +171,6 @@ export function renderAdminSlipSubmittedEmail(data: AdminSlipSubmittedTemplateDa
   return {
     subject: formatMessage(messages.subject3, { collectionTitle: `${data.collectionTitle}` }),
     text,
-    html: emailLayout({ preheader: formatMessage(messages.preheader4, { memberName: `${data.memberName}`, collectionTitle: `${data.collectionTitle}` }), eyebrow: messages.eyebrow4, title: messages.title3, bodyHtml: `${amountPanel(messages.bodyHtml4, formatBaht(data.submittedPaidAmountSatang))}${detailRows([[messages.members, data.memberName], [messages.entry, data.collectionTitle]])}<p style="margin:24px 0 0">${escapeHtml(messages.reviewSlipReminder)}</p>`, actionUrl: data.reviewUrl, actionLabel: messages.actionLabel4 }),
+    html: emailLayout({ preheader: formatMessage(messages.preheader4, { memberName: `${data.memberName}`, collectionTitle: `${data.collectionTitle}` }), eyebrow: messages.eyebrow4, title: messages.title3, bodyHtml: `${amountPanel(messages.bodyHtml4, formatBaht(data.submittedPaidAmountSatang))}${detailRows([[messages.members, data.memberName], [messages.entry, data.collectionTitle]])}<p style="margin:${space.lg}px 0 0">${escapeHtml(messages.reviewSlipReminder)}</p>`, actionUrl: data.reviewUrl, actionLabel: messages.actionLabel4 }),
   };
 }

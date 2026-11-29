@@ -8,14 +8,10 @@ import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/stu
 import { createActiveLinkedMember, deleteMockUser, deleteCollectionsByTitle, setUserBalance } from "./helpers/billing";
 import { randomTestStudentId } from "./helpers/db";
 
-// Exploratory-QA smoke coverage for the flows verified manually against a
-// running dev server (see QA_REPORT.md). Deliberately does not re-cover
-// ground already owned by onboarding.spec.ts / admin-collections.spec.ts /
-// admin-students.spec.ts / admin-settings.spec.ts. Its unique value is the
-// member payment/slip-submission flow and the cross-account slip-privacy
-// boundary, neither of which had prior e2e coverage.
+// Exercises member slip submission, access by owners and admins, and the
+// admin review and export of a collection with an existing payment.
 
-const SLIP_FIXTURE = path.join(__dirname, "..", "..", "public", "icons", "favicon-32.png");
+const SLIP_FIXTURE = path.join(__dirname, "..", "..", "src", "app", "icon.png");
 
 function randomStudentId(): string {
   return randomTestStudentId();
@@ -42,9 +38,7 @@ test.describe("smoke", () => {
       browser,
     }) => {
       test.setTimeout(180_000);
-      // Thai-prefixed title doubles as the regression case for the CSV export
-      // crash (QA_REPORT.md Top Issue #3: Thai characters in the collection
-      // title used to throw when building the Content-Disposition header).
+      // A Thai title exercises the CSV export's Unicode filename.
       const collectionTitle = `ค่ากิจกรรม E2E Smoke ${randomUUID()}`;
       const studentId = randomStudentId();
       const cohortCode = studentId.slice(0, 2);
@@ -219,10 +213,9 @@ test.describe("smoke", () => {
           await crossCohortAdminContext.close();
         }
 
-        // Regression for QA_REPORT.md Top Issue #2: /admin/65/payments used to
-        // 500 as soon as any payment existed, because of an under-projected
-        // Collection query. Log back in as the same admin (replaces the
-        // outsider/member session cookie in this context) and load it.
+        // The review page previously crashed on existing payments when its
+        // collection query omitted a required field. Restore the admin session
+        // and check that the submitted payment appears.
         // The review table only renders at xl; below that it is a card list, so the 390px
         // viewport from the slip-upload checks would leave every `tbody tr` hidden.
         if (projectViewport) await page.setViewportSize(projectViewport);
@@ -236,8 +229,7 @@ test.describe("smoke", () => {
           visibleRecord(page, collectionTitle).filter({ hasText: studentId })
         ).toBeVisible();
 
-        // Regression for QA_REPORT.md Top Issue #3: exporting a Thai-titled
-        // collection's CSV used to 500 building the Content-Disposition header.
+        // The Thai title previously caused the Content-Disposition header to throw.
         expect(collectionId).toBeTruthy();
         const exportResponse = await context.request.get(`/api/admin/${cohortCode}/collections/${collectionId}/export`);
         expect(exportResponse.status()).toBe(200);

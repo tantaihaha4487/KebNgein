@@ -26,7 +26,7 @@ import { deleteSlipFile, uploadSlipFile } from "@/lib/storage/gridfs";
 
 registerTestCohortReservationCleanup();
 
-const SLIP_FIXTURE = path.resolve(__dirname, "../../public/icons/favicon-32.png");
+const SLIP_FIXTURE = path.resolve(__dirname, "../../src/app/icon.png");
 const AMOUNT_SATANG = 10_000;
 const TREASURY_VALIDATION_ERROR = "จำนวนเงินต้องเป็นตัวเลขมากกว่า 0 และมีทศนิยมไม่เกิน 2 ตำแหน่ง";
 

@@ -12,6 +12,7 @@ import { deriveCohortCode } from "@/lib/cohorts";
 import { claimOnboardingStudentRecord } from "@/lib/onboarding/claim-student-record";
 import { writeAuditLog } from "@/lib/audit/log";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { publicUrl } from "@/lib/http/public-url";
 
 function getAdminEmails(): Set<string> {
   return new Set(
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
   const validation = validateStudentId(String(formData.get("studentId") ?? ""));
   if (!validation.valid) {
     const destination = sessionUser.status === "rejected" ? "/onboarding/rejected" : "/onboarding/student-id";
-    const url = new URL(destination, request.url);
+    const url = publicUrl(destination, request);
     url.searchParams.set("error", "invalid");
     return NextResponse.redirect(url, 303);
   }
@@ -57,10 +58,10 @@ export async function POST(request: Request) {
   // Only onboarding/rejected users may (re)submit — active/pending users
   // re-hitting this endpoint (stale tab, replayed form) are just bounced home.
   if (dbUser.status !== "onboarding" && dbUser.status !== "rejected") {
-    return NextResponse.redirect(new URL("/", request.url), 303);
+    return NextResponse.redirect(publicUrl("/", request), 303);
   }
   if (!dbUser.pdpaConsentAt) {
-    return NextResponse.redirect(new URL("/onboarding", request.url), 303);
+    return NextResponse.redirect(publicUrl("/onboarding", request), 303);
   }
 
   const record = await StudentRecordModel.findOne({ studentId: validation.value });
@@ -88,7 +89,7 @@ export async function POST(request: Request) {
     if (!canOnboardIntoCohort(cohort?.status)) {
       dbUser.submittedStudentId = validation.value;
       await dbUser.save();
-      return NextResponse.redirect(new URL("/onboarding/cohort-closed", request.url), 303);
+      return NextResponse.redirect(publicUrl("/onboarding/cohort-closed", request), 303);
     }
     const claimed = await claimOnboardingStudentRecord(outcome.studentRecordId, dbUser._id);
 
@@ -135,7 +136,7 @@ export async function POST(request: Request) {
 
   const destination =
     dbUser.status === "active" ? (dbUser.isSuperAdmin || dbUser.isGroupAdmin ? "/admin" : "/dashboard") : "/onboarding/pending";
-  const destinationUrl = new URL(destination, request.url);
+  const destinationUrl = publicUrl(destination, request);
   if (dbUser.status === "active") {
     destinationUrl.searchParams.set("ok", outcome.outcome === "matched" ? "student-id-linked" : "admin-ready");
   }

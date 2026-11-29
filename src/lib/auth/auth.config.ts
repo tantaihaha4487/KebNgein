@@ -1,4 +1,6 @@
 import type { NextAuthConfig } from "next-auth";
+import { publicUrl } from "@/lib/http/public-url";
+import { PUBLIC_LINK_PREVIEW_IMAGE_PATH } from "@/lib/security/bot-guard";
 
 /**
  * Edge/middleware-safe subset of the Auth.js config: no Mongoose access here.
@@ -39,6 +41,7 @@ export const authConfig = {
 
       const isPublic =
         pathname === "/" ||
+        pathname === PUBLIC_LINK_PREVIEW_IMAGE_PATH ||
         pathname.startsWith("/auth/") ||
         pathname.startsWith("/api/auth/") ||
         pathname.startsWith("/api/cron/");
@@ -65,11 +68,11 @@ export const authConfig = {
               : status === "disabled"
                 ? "/onboarding/disabled"
                 : "/onboarding";
-        return Response.redirect(new URL(destination, request.nextUrl));
+        return Response.redirect(publicUrl(destination, request));
       }
 
       if (pathname.startsWith("/admin") && role !== "admin") {
-        return Response.redirect(new URL("/dashboard", request.nextUrl));
+        return Response.redirect(publicUrl("/dashboard", request));
       }
 
       return true;

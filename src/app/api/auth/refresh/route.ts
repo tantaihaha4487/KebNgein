@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { unstable_update } from "@/auth";
 import { homePathFor } from "@/lib/auth/home-path";
+import { publicUrl } from "@/lib/http/public-url";
 
 /**
  * Server components see fresh claims (the jwt callback re-reads the DB) but cannot
@@ -16,5 +17,5 @@ import { homePathFor } from "@/lib/auth/home-path";
 export async function GET(request: NextRequest) {
   const session = await unstable_update({});
   const destination = session?.user ? homePathFor(session.user) : "/";
-  return NextResponse.redirect(new URL(destination, request.url));
+  return NextResponse.redirect(publicUrl(destination, request));
 }

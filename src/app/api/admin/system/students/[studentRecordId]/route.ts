@@ -7,6 +7,7 @@ import { resolveEffectiveGroupId } from "@/lib/cohorts";
 import { writeAuditLog } from "@/lib/audit/log";
 import { isValidStudentId, normalizeStudentId } from "@/lib/validation/student-id";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { publicUrl } from "@/lib/http/public-url";
 
 /**
  * Requirement §11.2: edit a Student Record. Linked records must not have
@@ -37,7 +38,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ stu
   const studentIdInput = formData.get("studentId");
 
   const errorRedirect = (error: string) => {
-    const url = new URL("/admin/system/students", request.url);
+    const url = publicUrl("/admin/system/students", request);
     url.searchParams.set("error", error);
     return NextResponse.redirect(url, 303);
   };
@@ -99,5 +100,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ stu
     });
   }
 
-  return NextResponse.redirect(new URL("/admin/system/students", request.url), 303);
+  return NextResponse.redirect(publicUrl("/admin/system/students", request), 303);
 }
