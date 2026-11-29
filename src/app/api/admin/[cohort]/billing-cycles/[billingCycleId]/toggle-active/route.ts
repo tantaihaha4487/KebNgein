@@ -6,6 +6,7 @@ import { dbConnect } from "@/lib/db/connect";
 import { BillingCycleModel } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { publicUrl } from "@/lib/http/public-url";
 
 /** Requirement §13.5: pause/resume a billing cycle — always audited. */
 export async function POST(request: Request, { params }: { params: Promise<{ cohort: string; billingCycleId: string }> }) {
@@ -31,7 +32,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
 
   const { billingCycleId } = await params;
   const errorRedirect = (error: string) => {
-    const url = new URL(`/admin/${cohortCode}/collections`, request.url);
+    const url = publicUrl(`/admin/${cohortCode}/collections`, request);
     url.searchParams.set("error", error);
     return NextResponse.redirect(url, 303);
   };
@@ -62,5 +63,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
     metadata: { name: cycle.name },
   });
 
-  return NextResponse.redirect(new URL(`/admin/${cohortCode}/collections`, request.url), 303);
+  return NextResponse.redirect(publicUrl(`/admin/${cohortCode}/collections`, request), 303);
 }

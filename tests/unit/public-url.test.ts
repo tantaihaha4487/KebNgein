@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { afterEach, describe, test } from "node:test";
+import { NextRequest } from "next/server";
+import { authConfig } from "@/lib/auth/auth.config";
 import { publicUrl, resolvePublicOrigin } from "@/lib/http/public-url";
 
 describe("publicUrl / resolvePublicOrigin", () => {
@@ -63,5 +67,97 @@ describe("publicUrl / resolvePublicOrigin", () => {
       });
       assert.equal(resolvePublicOrigin(request), "https://fallback.example.com");
     }
+  });
+
+  test("falls back to safe host header when x-forwarded-host is 0.0.0.0:3000", () => {
+    delete process.env.APP_URL;
+    delete process.env.AUTH_URL;
+    const request = new Request("https://0.0.0.0:3000/api/onboarding/pdpa", {
+      headers: {
+        "x-forwarded-host": "0.0.0.0:3000",
+        "x-forwarded-proto": "https",
+        host: "dssi-kebngein.otamunic.app",
+      },
+    });
+    assert.equal(resolvePublicOrigin(request), "https://dssi-kebngein.otamunic.app");
+  });
+
+  test("middleware authorized callback never redirects to 0.0.0.0 when APP_URL or host header is present", () => {
+    process.env.APP_URL = "https://dssi-kebngein.otamunic.app";
+    const request = new NextRequest("https://0.0.0.0:3000/dashboard", {
+      headers: {
+        host: "dssi-kebngein.otamunic.app",
+        "x-forwarded-proto": "https",
+      },
+    });
+
+    const onboardingRedirect = authConfig.callbacks.authorized({
+      auth: {
+        user: {
+          id: "u1",
+          role: "member",
+          isSuperAdmin: false,
+          isGroupAdmin: false,
+          groupId: null,
+          status: "onboarding",
+          studentRecordId: null,
+        },
+        expires: "2099-01-01T00:00:00.000Z",
+      },
+      request,
+    });
+    assert.ok(onboardingRedirect instanceof Response);
+    assert.equal(
+      onboardingRedirect.headers.get("location"),
+      "https://dssi-kebngein.otamunic.app/onboarding"
+    );
+
+    const nonAdminRedirect = authConfig.callbacks.authorized({
+      auth: {
+        user: {
+          id: "u1",
+          role: "member",
+          isSuperAdmin: false,
+          isGroupAdmin: false,
+          groupId: "g1",
+          status: "active",
+          studentRecordId: "s1",
+        },
+        expires: "2099-01-01T00:00:00.000Z",
+      },
+      request: new NextRequest("https://0.0.0.0:3000/admin", {
+        headers: {
+          host: "dssi-kebngein.otamunic.app",
+          "x-forwarded-proto": "https",
+        },
+      }),
+    });
+    assert.ok(nonAdminRedirect instanceof Response);
+    assert.equal(
+      nonAdminRedirect.headers.get("location"),
+      "https://dssi-kebngein.otamunic.app/dashboard"
+    );
+  });
+
+  test("no route or auth callback builds redirect URLs directly from request.url or request.nextUrl", () => {
+    const srcRoot = path.join(process.cwd(), "src");
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) files.push(full);
+      }
+    };
+    walk(srcRoot);
+
+    const offenders: string[] = [];
+    for (const file of files) {
+      const content = readFileSync(file, "utf8");
+      if (/new URL\(\s*[^,)]+,\s*(?:request\.url|request\.nextUrl)\s*\)/.test(content)) {
+        offenders.push(path.relative(process.cwd(), file));
+      }
+    }
+    assert.deepEqual(offenders, []);
   });
 });

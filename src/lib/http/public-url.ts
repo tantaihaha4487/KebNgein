@@ -28,9 +28,11 @@ export function resolvePublicOrigin(request: Request): string {
 
   const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
   const hostHeader = request.headers.get("host")?.split(",")[0]?.trim();
-  const candidateHost = forwardedHost || hostHeader;
+  const candidateHost = [forwardedHost, hostHeader].find(
+    (h): h is string => Boolean(h && isSafeHostHeader(h))
+  );
 
-  if (candidateHost && isSafeHostHeader(candidateHost)) {
+  if (candidateHost) {
     const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
     const requestProto = (() => {
       try {

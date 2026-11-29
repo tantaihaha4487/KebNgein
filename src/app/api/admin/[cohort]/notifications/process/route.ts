@@ -5,6 +5,7 @@ import { getSettings } from "@/lib/settings/get-settings";
 import { processNotificationQueue } from "@/lib/notifications/process-queue";
 import { writeAuditLog } from "@/lib/audit/log";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { publicUrl } from "@/lib/http/public-url";
 
 /** Manual admin fallback using the exact same logic as the /api/cron/process-notifications route. */
 export async function POST(request: Request, { params }: { params: Promise<{ cohort: string }> }) {
@@ -39,7 +40,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
     metadata: result,
   });
 
-  const url = new URL(`/admin/${cohortCode}/notifications`, request.url);
+  const url = publicUrl(`/admin/${cohortCode}/notifications`, request);
   url.searchParams.set("processed", "1");
   url.searchParams.set("claimed", String(result.claimed));
   url.searchParams.set("sent", String(result.sent));
