@@ -73,7 +73,7 @@ describe("renderCollectionNoticeEmail", () => {
     assert.equal(result.attachments, undefined);
   });
 
-  test("renders bank-account-only collection notice without PromptPay QR or blank PromptPay text", () => {
+  test("renders a bank-only passbook with an inline PNG and no PromptPay QR", async () => {
     const bankTemplate = {
       subject: "เก็บเงิน: {collectionTitle}",
       body: "สวัสดี {memberName}\n{paymentChannels}\n{paymentUrl}",
@@ -90,13 +90,34 @@ describe("renderCollectionNoticeEmail", () => {
       },
       null
     );
-    assert.ok(!result.html.includes("<img"));
+    assert.match(result.html, /data-keb-bank-passbook/);
+    assert.match(result.html, /<head>[\s\S]*@media[^<]*keb-passbook-bank[\s\S]*<\/head>/);
+    assert.match(result.html, /<img src="cid:bank-logo-kbank"/);
+    assert.doesNotMatch(result.html, /data:image|cid:promptpay-qr/);
     assert.ok(!result.html.includes("ชำระผ่าน PromptPay:"));
-    assert.equal(result.attachments, undefined);
+    assert.equal(result.attachments?.length, 1);
+    const [logo] = result.attachments!;
+    assert.equal(logo.content_id, "bank-logo-kbank");
+    assert.equal(logo.content_type, "image/png");
+    const { format, width, height } = await sharp(logo.content).metadata();
+    assert.deepEqual({ format, width, height }, { format: "png", width: 64, height: 64 });
     assert.match(result.text, /โอนเข้าบัญชีธนาคาร: ธนาคารกสิกรไทย \(KBANK\) เลขบัญชี 123-4-56789-0 ชื่อบัญชี บัญชีกลางรุ่น 65/);
     assert.ok(result.html.includes("โอนเข้าบัญชีธนาคาร"));
     assert.ok(result.html.includes("123-4-56789-0"));
     assert.ok(result.html.includes("บัญชีกลางรุ่น 65"));
+  });
+
+  test("embeds both the QR and logo for a notice with both channels", () => {
+    const result = renderCollectionNoticeEmail(template, data, {
+      ...settings,
+      bankName: "ธนาคารกสิกรไทย (KBANK)",
+      bankAccountNumber: "1234567890",
+      bankAccountName: "บัญชีกลางรุ่น 65",
+    }, Buffer.from("qr-png"));
+    assert.deepEqual(result.attachments?.map(({ content_id }) => content_id), [
+      PROMPTPAY_QR_CID,
+      "bank-logo-kbank",
+    ]);
   });
 
   test("renders both PromptPay and bank account channels together and escapes bank fields", () => {
@@ -122,6 +143,8 @@ describe("renderCollectionNoticeEmail", () => {
     assert.ok(!result.html.includes("<script>"));
     assert.ok(result.html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
     assert.ok(result.html.includes("A &amp; &quot;B&quot;"));
+    assert.match(result.html, /data-keb-bank-passbook/);
+    assert.equal(result.attachments?.length, 1);
   });
 });
 
@@ -157,11 +180,23 @@ describe("collection email preview", () => {
   test("keeps bank transfer data when PromptPay is disabled and omits unset channels", () => {
     const editedTemplate = { subject: "ทดสอบ", body: "{paymentChannels}" };
     const bankOnly = renderCollectionNoticePreview(editedTemplate, { ...settings, promptPayId: "" });
+    assert.match(bankOnly.html, /data-keb-bank-passbook/);
     assert.match(bankOnly.html, /โอนเข้าบัญชีธนาคาร/);
     assert.doesNotMatch(bankOnly.html, /081|<img /);
 
     const noChannels = renderCollectionNoticePreview(editedTemplate, { promptPayId: "", appDisplayName: "KebNgein" });
-    assert.doesNotMatch(noChannels.html, /โอนเข้าบัญชีธนาคาร|ชำระผ่าน PromptPay|<img /);
+    assert.doesNotMatch(noChannels.html, /data-keb-bank-passbook|โอนเข้าบัญชีธนาคาร|ชำระผ่าน PromptPay|<img /);
+  });
+
+  test("shows the preset bank logo but masks the number in preview", () => {
+    const preview = renderCollectionNoticePreview({ subject: "ทดสอบ", body: "{paymentChannels}" }, {
+      ...settings,
+      promptPayId: "",
+      bankName: "ธนาคารกสิกรไทย (KBANK)",
+    });
+    assert.match(preview.html, /data-keb-bank-passbook[\s\S]*<img src="data:image\/png;base64,/);
+    assert.match(preview.html, /123•••7890/);
+    assert.doesNotMatch(preview.html, /cid:|1234567890|123-4-56789-0/);
   });
 
   test("the sample QR contains inert demo text", async () => {

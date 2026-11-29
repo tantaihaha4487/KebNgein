@@ -5,40 +5,23 @@ import { Check, ChevronDown, Landmark } from "lucide-react";
 import Image from "next/image";
 
 import { adminSettingsFormMessages as messages } from "@/i18n/messages/th/admin/admin";
-import { validationBankAccountMessages } from "@/i18n/messages/th/errors/validation";
 import { cn } from "@/lib/utils";
-import { OTHER_BANK_OPTION } from "@/lib/validation/bank-account";
+import {
+  OTHER_BANK_OPTION,
+  THAI_BANK_CODES,
+  THAI_BANK_LABELS,
+  THAI_BANK_LOGO_COLORS,
+  type ThaiBankCode,
+} from "@/lib/validation/bank-account";
 
-const bankLabels = validationBankAccountMessages.thaiBanks;
-type BankCode = keyof typeof bankLabels;
-
-const bankColors: Record<BankCode, string> = {
-  kbank: "#138f2d",
-  scb: "#4e2e7f",
-  ktb: "#1ba5e1",
-  bbl: "#1e4598",
-  bay: "#fec43b",
-  ttb: "#0050a8",
-  gsb: "#eb198d",
-  baac: "#4b9b1d",
-  uob: "#0b3979",
-  cimb: "#7e2f36",
-  kk: "#199cc5",
-  tisco: "#12549f",
-  lhb: "#6d6e71",
-  ghb: "#f57d23",
-  ibank: "#184615",
-  tcrb: "#0a4ab3",
-};
-
-type BankOption = { value: string; label: string; code?: BankCode };
+type BankOption = { value: string; label: string; code?: ThaiBankCode };
 
 const placeholder: BankOption = { value: "", label: messages.bankSelectPlaceholder };
 const options: BankOption[] = [
   placeholder,
-  ...(Object.keys(bankLabels) as BankCode[]).map((code) => ({
-    value: bankLabels[code],
-    label: bankLabels[code],
+  ...THAI_BANK_CODES.map((code) => ({
+    value: THAI_BANK_LABELS[code],
+    label: THAI_BANK_LABELS[code],
     code,
   })),
   { value: OTHER_BANK_OPTION, label: messages.bankOtherOption },
@@ -53,7 +36,7 @@ function BankLogo({ option }: { option: BankOption }) {
         "inline-flex size-7 shrink-0 items-center justify-center rounded-md",
         option.value === OTHER_BANK_OPTION && "bg-secondary text-secondary-foreground",
       )}
-      style={option.code ? { backgroundColor: bankColors[option.code] } : undefined}
+      style={option.code ? { backgroundColor: THAI_BANK_LOGO_COLORS[option.code] } : undefined}
     >
       {option.code && (
         <Image

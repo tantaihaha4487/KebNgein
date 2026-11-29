@@ -2,12 +2,12 @@ import { randomInt, randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import { test, expect, type Locator } from "@playwright/test";
 
-async function ensureSwitchChecked(control: Locator): Promise<void> {
+async function setSwitch(control: Locator, checked: boolean): Promise<void> {
   await expect(async () => {
-    if ((await control.getAttribute("aria-checked")) !== "true") {
+    if ((await control.getAttribute("aria-checked")) !== String(checked)) {
       await control.click();
     }
-    await expect(control).toHaveAttribute("aria-checked", "true", { timeout: 1000 });
+    await expect(control).toHaveAttribute("aria-checked", String(checked), { timeout: 1000 });
   }).toPass({ timeout: 15_000 });
 }
 import { loginAs } from "./helpers/login";
@@ -57,7 +57,7 @@ test.describe("admin settings", () => {
     await expect(page.getByRole("switch", { name: "รวมแอดมินในรายการเก็บเงิน" }))
       .toHaveAccessibleDescription("เก็บเงินแอดมินด้วย เฉพาะคนที่เชื่อมรหัสนักศึกษา");
 
-    await ensureSwitchChecked(promptPaySwitch);
+    await setSwitch(promptPaySwitch, true);
     const promptPayInput = page.getByLabel("PromptPay ID");
     await promptPayInput.fill("not-a-valid-id");
     const saveRegion = page.getByRole("region", { name: "การบันทึกการตั้งค่ารุ่น" });
@@ -152,7 +152,7 @@ test.describe("admin settings", () => {
     await page.goto(`/admin/${cohortCode}/settings`);
 
     const promptPaySwitch = page.getByRole("switch", { name: "เปิดรับโอนผ่านพร้อมเพย์ (PromptPay)" });
-    await ensureSwitchChecked(promptPaySwitch);
+    await setSwitch(promptPaySwitch, true);
     const promptPayInput = page.getByLabel("PromptPay ID");
     const qr = page.getByRole("img", { name: /^ตัวอย่าง QR PromptPay/ });
     const savedPromptPayId = (await promptPayInput.inputValue()).replaceAll("-", "");
@@ -268,7 +268,7 @@ test.describe("admin settings", () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(`/admin/${cohortCode}/settings`);
       const promptPaySwitch = page.getByRole("switch", { name: "เปิดรับโอนผ่านพร้อมเพย์ (PromptPay)" });
-      await ensureSwitchChecked(promptPaySwitch);
+      await setSwitch(promptPaySwitch, true);
       await page.getByLabel("PromptPay ID").fill(promptPayId);
       await page.getByLabel("ชื่อผู้รับเงิน (ไม่บังคับ)").fill(`  ${recipientName}  `);
       const saveRegion = page.getByRole("region", { name: "การบันทึกการตั้งค่ารุ่น" });
@@ -431,7 +431,7 @@ test.describe("admin settings", () => {
       await expect(previewFrame.getByText(/−50\.00 บาท/)).toBeVisible();
       await expect(previewFrame.getByText(/ชำระผ่าน PromptPay:|โอนเข้าบัญชีธนาคาร/)).toHaveCount(0);
 
-      await ensureSwitchChecked(bankSwitch);
+      await setSwitch(bankSwitch, true);
       const bankSelect = page.locator("#bankNameSelect");
       await bankSelect.click();
       const list = page.getByRole("listbox");
@@ -477,7 +477,7 @@ test.describe("admin settings", () => {
       await expect(page.getByRole("alert").getByText("ยังไม่ได้ตั้งค่าช่องทางรับเงิน")).toHaveCount(0);
 
       await page.goto(settingsPath);
-      await ensureSwitchChecked(promptPaySwitch);
+      await setSwitch(promptPaySwitch, true);
       await expect(page.getByLabel("PromptPay ID")).toHaveValue(promptPayId);
       await expect(previewFrame.getByText(maskPromptPayId(promptPayId), { exact: true })).toBeVisible();
       await expect(previewFrame.getByRole("img")).toBeVisible();
@@ -489,7 +489,7 @@ test.describe("admin settings", () => {
       await expect(promptPaySwitch).toHaveAttribute("aria-checked", "true");
       await expect(bankSwitch).toHaveAttribute("aria-checked", "true");
 
-      await bankSwitch.click();
+      await setSwitch(bankSwitch, false);
       await saveRegion.getByRole("button", { name: "บันทึกการตั้งค่า" }).click();
       await confirmation.getByRole("button", { name: "ยืนยันบันทึก" }).click();
       await expect(saveRegion.getByRole("status")).toHaveText("บันทึกการตั้งค่าแล้ว");

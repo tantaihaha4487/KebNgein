@@ -18,7 +18,13 @@ test("notification emails remain readable on the project's mobile and desktop si
     subject: "เก็บเงิน: {collectionTitle}",
     body: "สวัสดี {memberName}\nโปรดตรวจรายการ: {paymentUrl}",
   };
-  const settings = { promptPayId: "ทดสอบเท่านั้น", appDisplayName: "KebNgein" };
+  const settings = {
+    promptPayId: "",
+    bankName: "ธนาคารกสิกรไทย (KBANK)",
+    bankAccountNumber: "1234567890",
+    bankAccountName: "บัญชีกลางรุ่นตัวอย่าง",
+    appDisplayName: "KebNgein",
+  };
   const examples = [
     renderCollectionNoticeEmail(
       template,
@@ -63,6 +69,22 @@ test("notification emails remain readable on the project's mobile and desktop si
       await expect(due).toHaveCount(1);
       await expect(page.getByText("−50.00 บาท")).toBeVisible();
       await expect(primaryLink).toContainText("ดูวิธีชำระและส่งสลิป");
+      const passbook = page.locator("[data-keb-bank-passbook]");
+      await expect(passbook.getByText(settings.bankName, { exact: true })).toBeVisible();
+      await expect(passbook.getByText("123-4-56789-0", { exact: true })).toBeVisible();
+      await expect(passbook.getByText(settings.bankAccountName, { exact: true })).toBeVisible();
+      await expect(passbook.locator("img")).toHaveAttribute("src", "cid:bank-logo-kbank");
+      const [identity, details] = await Promise.all([
+        passbook.locator(".keb-passbook-bank").boundingBox(),
+        passbook.locator(".keb-passbook-details").boundingBox(),
+      ]);
+      expect(identity).not.toBeNull();
+      expect(details).not.toBeNull();
+      if (page.viewportSize()!.width <= 480) {
+        expect(details!.y).toBeGreaterThan(identity!.y);
+      } else {
+        expect(details!.x).toBeGreaterThan(identity!.x);
+      }
     } else if (index === 1) {
       await expect(page.getByRole("heading", { name: "ต้องส่งสลิปใหม่" })).toBeVisible();
       await expect(page.getByText(`รายการ: ${collectionTitle}`, { exact: true })).toBeVisible();

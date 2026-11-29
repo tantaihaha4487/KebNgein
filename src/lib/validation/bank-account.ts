@@ -8,7 +8,34 @@ export const BANK_ACCOUNT_NUMBER_MIN_DIGITS = 9;
 export const BANK_ACCOUNT_NUMBER_MAX_DIGITS = 15;
 export const OTHER_BANK_OPTION = "__other__";
 
-export const THAI_BANKS: readonly string[] = Object.values(messages.thaiBanks);
+export const THAI_BANK_LABELS = messages.thaiBanks;
+export type ThaiBankCode = keyof typeof THAI_BANK_LABELS;
+export const THAI_BANK_CODES = Object.keys(THAI_BANK_LABELS) as ThaiBankCode[];
+export const THAI_BANKS: readonly string[] = Object.values(THAI_BANK_LABELS);
+
+export const THAI_BANK_LOGO_COLORS: Record<ThaiBankCode, string> = {
+  kbank: "#138f2d",
+  scb: "#4e2e7f",
+  ktb: "#1ba5e1",
+  bbl: "#1e4598",
+  bay: "#fec43b",
+  ttb: "#0050a8",
+  gsb: "#eb198d",
+  baac: "#4b9b1d",
+  uob: "#0b3979",
+  cimb: "#7e2f36",
+  kk: "#199cc5",
+  tisco: "#12549f",
+  lhb: "#6d6e71",
+  ghb: "#f57d23",
+  ibank: "#184615",
+  tcrb: "#0a4ab3",
+};
+
+export function getThaiBankCode(bankName: string): ThaiBankCode | undefined {
+  const label = bankName.trim();
+  return THAI_BANK_CODES.find((code) => THAI_BANK_LABELS[code] === label);
+}
 
 export type BankAccountSettingsValue = {
   bankName: string;

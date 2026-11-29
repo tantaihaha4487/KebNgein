@@ -91,8 +91,8 @@ function brandLockup(appName: string): string {
   </tr></table>`;
 }
 
-/** Only bodyHtml is pre-rendered markup; each template escapes interpolated text. */
-export function emailLayout(options: { appName?: string; preheader: string; eyebrow?: string; title: string; bodyHtml: string; actionUrl: string; actionLabel: string; treatment?: "member" | "slip"; preview?: boolean }): string {
+/** Templates escape their markup and supply only static CSS through headCss. */
+export function emailLayout(options: { appName?: string; preheader: string; eyebrow?: string; title: string; bodyHtml: string; actionUrl: string; actionLabel: string; treatment?: "member" | "slip"; preview?: boolean; headCss?: string }): string {
   const appName = escapeHtml(options.appName ?? productMessages.shortName);
   const title = escapeHtml(options.title);
   const paper = options.treatment ? ux.paper : theme.background;
@@ -104,6 +104,7 @@ export function emailLayout(options: { appName?: string; preheader: string; eyeb
   const fontFaces = options.preview ? emailPreviewFontFaces() : emailFontFaces(process.env.APP_URL);
   // Outlook desktop ignores this block and uses the inline platform fallback stack.
   const fonts = fontFaces ? `<!--[if !mso]><!--><style>${fontFaces}</style><!--<![endif]-->` : "";
+  const responsiveStyles = options.headCss ? `<style>${options.headCss}</style>` : "";
 
   return `<!doctype html><html lang="${locale}">
   <head>
@@ -112,6 +113,7 @@ export function emailLayout(options: { appName?: string; preheader: string; eyeb
     <meta name="color-scheme" content="light">
     <title>${title}</title>
     ${fonts}
+    ${responsiveStyles}
   </head>
   <body style="margin:0;padding:0;background-color:${paper};color:${theme.foreground};${type.body}">
     <div style="display:none;max-height:0;max-width:0;overflow:hidden;mso-hide:all">${escapeHtml(options.preheader)}</div>
