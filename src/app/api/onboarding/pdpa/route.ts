@@ -4,6 +4,7 @@ import { dbConnect } from "@/lib/db/connect";
 import { UserModel } from "@/lib/db/models";
 import { PDPA_CONSENT_VERSION } from "@/lib/constants";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { publicUrl } from "@/lib/http/public-url";
 
 /** Requirement §10.1-§10.2: PDPA consent must be recorded before student ID entry. */
 export async function POST(request: Request) {
@@ -28,5 +29,5 @@ export async function POST(request: Request) {
     { $set: { pdpaConsentAt: new Date(), pdpaConsentVersion: PDPA_CONSENT_VERSION } }
   );
 
-  return NextResponse.redirect(new URL("/onboarding/student-id", request.url), 303);
+  return NextResponse.redirect(publicUrl("/onboarding/student-id", request), 303);
 }

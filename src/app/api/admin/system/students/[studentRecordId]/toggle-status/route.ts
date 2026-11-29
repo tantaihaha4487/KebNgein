@@ -4,6 +4,7 @@ import { dbConnect } from "@/lib/db/connect";
 import { StudentRecordModel } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { publicUrl } from "@/lib/http/public-url";
 
 /** Requirement §11.5: admins can archive/deactivate (and reactivate) a Student Record. */
 export async function POST(request: Request, { params }: { params: Promise<{ studentRecordId: string }> }) {
@@ -23,7 +24,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ stu
   const { studentRecordId } = await params;
 
   const errorRedirect = (error: string) => {
-    const url = new URL("/admin/system/students", request.url);
+    const url = publicUrl("/admin/system/students", request);
     url.searchParams.set("error", error);
     return NextResponse.redirect(url, 303);
   };
@@ -50,5 +51,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ stu
     metadata: { studentId: record.studentId },
   });
 
-  return NextResponse.redirect(new URL("/admin/system/students", request.url), 303);
+  return NextResponse.redirect(publicUrl("/admin/system/students", request), 303);
 }

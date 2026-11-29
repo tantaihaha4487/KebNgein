@@ -5,6 +5,7 @@ import { dbConnect } from "@/lib/db/connect";
 import { UserModel } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { publicUrl } from "@/lib/http/public-url";
 
 /** Requirement §10.7: admin reject with reason — user sees the reason and can retry. */
 export async function POST(request: Request, { params }: { params: Promise<{ userId: string }> }) {
@@ -28,7 +29,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   const reason = String(formData.get("reason") ?? "").trim();
 
   const errorRedirect = (error: string) => {
-    const url = new URL("/admin/system/pending", request.url);
+    const url = publicUrl("/admin/system/pending", request);
     // Named explicitly: the page's default tab depends on whether the queue is empty.
     url.searchParams.set("tab", "pending");
     url.searchParams.set("error", error);
@@ -60,5 +61,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     metadata: { reason },
   });
 
-  return NextResponse.redirect(new URL("/admin/system/pending", request.url), 303);
+  return NextResponse.redirect(publicUrl("/admin/system/pending", request), 303);
 }

@@ -10,6 +10,7 @@ import { setGroupAdmin } from "@/lib/admin-roles";
 import { CohortServiceError } from "@/lib/cohorts/service-error";
 import { readFormBody } from "@/lib/http/request-body";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { publicUrl } from "@/lib/http/public-url";
 
 /** Super-admin-only Group admin appointment scoped to the cohort in the route. */
 export async function POST(
@@ -59,5 +60,5 @@ export async function POST(
     throw error;
   }
 
-  return NextResponse.redirect(new URL(`/admin/${cohortCode}/members`, request.url), 303);
+  return NextResponse.redirect(publicUrl(`/admin/${cohortCode}/members`, request), 303);
 }
