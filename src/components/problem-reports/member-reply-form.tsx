@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { LockKeyhole, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { problemReportMessages as messages } from "@/i18n/messages/th/common/problem-reports";
 import type { ReportStatus } from "@/lib/problem-reports/contract";
@@ -18,7 +19,8 @@ export function MemberReplyForm({ id, status, replyLimitReached }: {
 
   if (status === "resolved" || replyLimitReached) {
     return (
-      <p className="border-t border-border pt-4 text-subtle-foreground">
+      <p className="flex items-start gap-2 rounded-lg border border-border bg-secondary/40 p-3 text-subtle-foreground">
+        <LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
         {status === "resolved" ? messages.memberReplyClosed : messages.memberReplyLimit}
       </p>
     );
@@ -60,7 +62,7 @@ export function MemberReplyForm({ id, status, replyLimitReached }: {
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-3 border-t border-border pt-4">
+    <form onSubmit={submit} className="grid min-w-0 gap-3 rounded-lg border border-border bg-secondary/25 p-3 sm:p-4">
       <label className="font-medium" htmlFor="member-report-reply">{messages.memberReplyLabel}</label>
       <textarea
         className="w-full rounded-md border border-input bg-background px-3 py-2 outline-none focus-visible:ring-3 focus-visible:ring-ring"
@@ -70,7 +72,7 @@ export function MemberReplyForm({ id, status, replyLimitReached }: {
       <p id="member-report-reply-hint" className="text-subtle-foreground">{messages.memberReplyHint}</p>
       {error && <p role="alert" className="text-destructive">{error}</p>}
       {saved && <p role="status" className="text-success-foreground">{messages.memberReplySent}</p>}
-      <Button className="w-fit" type="submit" disabled={busy}>{busy ? messages.submitting : messages.memberReplySubmit}</Button>
+      <Button className="w-fit" type="submit" disabled={busy}><Send aria-hidden="true" />{busy ? messages.submitting : messages.memberReplySubmit}</Button>
     </form>
   );
 }

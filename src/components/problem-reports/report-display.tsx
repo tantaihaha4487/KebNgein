@@ -1,20 +1,48 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { Archive, Check, CircleCheck, Clock3, Inbox, ListFilter, MessageSquare, Paperclip, ShieldCheck, UserRound } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format-date";
-import { reportReference, type ReportCategory, type ReportStatus } from "@/lib/problem-reports/contract";
+import { reportReference, type ReportCategory, type ReportFilter, type ReportStatus } from "@/lib/problem-reports/contract";
 import { problemReportMessages as messages } from "@/i18n/messages/th/common/problem-reports";
 import { problemReportScreenshotMessages as screenshotMessages } from "@/i18n/messages/th/common/problem-report-screenshots";
 import { reportScreenshotPath } from "@/lib/problem-reports/screenshot-contract";
 
-const statusVariants = {
-  new: "warning", acknowledged: "info", in_progress: "primary-soft", resolved: "success",
+const statusAppearance = {
+  new: { variant: "warning", icon: Inbox },
+  acknowledged: { variant: "primary-soft", icon: ShieldCheck },
+  in_progress: { variant: "info", icon: Clock3 },
+  resolved: { variant: "success", icon: CircleCheck },
 } as const;
 
 export function ReportStatusBadge({ status }: { status: ReportStatus }) {
-  return <Badge variant={statusVariants[status]}>{messages.statuses[status]}</Badge>;
+  const { variant, icon: Icon } = statusAppearance[status];
+  return <Badge variant={variant}><Icon aria-hidden="true" className="size-3 shrink-0" />{messages.statuses[status]}</Badge>;
+}
+
+export function ReportStatusFilterLink({ status, href, selected }: { status: ReportFilter; href: string; selected: boolean }) {
+  const appearance = status === "all" || status === "open" ? null : statusAppearance[status];
+  const Icon = appearance ? appearance.icon : status === "all" ? ListFilter : Archive;
+  const label = status === "all" ? messages.all : status === "open" ? messages.allOpen : messages.statuses[status];
+  return (
+    <Link
+      href={href}
+      aria-current={selected ? "page" : undefined}
+      className={cn(
+        "group flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg border bg-card px-2 py-1.5 text-body-sm outline-none focus-visible:ring-3 focus-visible:ring-ring sm:px-3",
+        selected ? "border-primary font-semibold ring-1 ring-primary" : "border-border hover:border-primary",
+      )}
+    >
+      <Badge variant={appearance?.variant ?? "secondary"} className="h-auto min-w-0 shrink px-2 whitespace-normal sm:px-3">
+        <Icon aria-hidden="true" className="size-3 shrink-0" />
+        {label}
+      </Badge>
+      {selected ? <Check aria-hidden="true" className="ml-auto size-4 shrink-0 text-primary" /> : null}
+    </Link>
+  );
 }
 
 type Row = { id: string; category: ReportCategory; status: ReportStatus; createdAt: Date; cohort?: string; latestReply?: string };
@@ -88,12 +116,13 @@ export function ReportDetail({
           </dl>
           <p className="wrap-anywhere whitespace-pre-wrap rounded-md bg-secondary/40 p-3">{details}</p>
           {hasScreenshot && (
-            <div className="grid gap-2">
+            <section className="grid min-w-0 gap-3 rounded-lg border border-border bg-secondary/30 p-3 sm:p-4">
+              <h3 className="flex items-center gap-2 font-semibold"><Paperclip aria-hidden="true" className="size-4 shrink-0 text-primary" />{screenshotMessages.attachment}</h3>
               {/* Fetch directly with the current session, not through an image optimizer. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={reportScreenshotPath(id)} alt={screenshotMessages.attachment} loading="lazy" className="max-h-80 max-w-full justify-self-start rounded-md border border-border object-contain" />
               <a href={reportScreenshotPath(id)} target="_blank" rel="noreferrer" className={reportLink}>{screenshotMessages.open}</a>
-            </div>
+            </section>
           )}
           {payment || unavailablePayment ? (
             <div>
@@ -104,19 +133,28 @@ export function ReportDetail({
         </CardContent>
       </Card>
       <Card>
-        <CardHeader><CardTitle>{messages.replies}</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="flex items-center gap-2"><MessageSquare aria-hidden="true" className="size-4 shrink-0 text-primary" />{messages.replies}</CardTitle></CardHeader>
         <CardContent className="grid gap-4 text-body-sm">
           {chronologicalReplies.length ? (
             <ol className="grid gap-3">
-              {chronologicalReplies.map((reply, index) => (
-                <li key={index} className="grid gap-1 rounded-md border border-border p-3">
-                  <span className="font-medium">{reply.authorRole === "member" ? messages.memberReplyAuthor : messages.adminName}</span>
-                  <time className="text-caption text-subtle-foreground" dateTime={reply.createdAt.toISOString()}>{formatDateTime(reply.createdAt)}</time>
-                  <p className="wrap-anywhere whitespace-pre-wrap">{reply.text}</p>
-                </li>
-              ))}
+              {chronologicalReplies.map((reply, index) => {
+                const isMember = reply.authorRole === "member";
+                const RoleIcon = isMember ? UserRound : ShieldCheck;
+                return (
+                  <li key={index} className={cn("grid min-w-0 gap-3 rounded-lg border border-border p-3 sm:p-4", isMember ? "bg-secondary/45" : "bg-primary-soft/40")}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 font-semibold">
+                        <RoleIcon aria-hidden="true" className="size-4 shrink-0 text-primary" />
+                        {isMember ? messages.memberReplyAuthor : messages.adminName}
+                      </span>
+                      <time className="text-caption text-subtle-foreground" dateTime={reply.createdAt.toISOString()}>{formatDateTime(reply.createdAt)}</time>
+                    </div>
+                    <p className="wrap-anywhere whitespace-pre-wrap">{reply.text}</p>
+                  </li>
+                );
+              })}
             </ol>
-          ) : <p className="text-subtle-foreground">{messages.noReply}</p>}
+          ) : <p className="rounded-lg border border-dashed border-border bg-secondary/30 p-4 text-subtle-foreground">{messages.noReply}</p>}
           {replyForm}
         </CardContent>
       </Card>
