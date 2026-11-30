@@ -57,6 +57,14 @@ For the first deployment with slip transaction checks, run
 report. It scans the active slip for each paid or pending payment and prints counts and
 historical conflict IDs. Keep the report local for Super admin review.
 
+Normal slip reads and the default backfill skip slips already cached with
+`qrTransaction: null`, so corner-crop QR decoding applies only to new or previously
+unscanned slips by default. When upgrading an existing deployment and you want to
+re-scan previously unreadable active slips, pass `--recheck-null` (first as a dry
+run, then with `--recheck-null --apply` during the paused-write window below).
+Rechecking updates recovered `qrTransaction` fields and fills missing keys on
+unreviewed `paid` payments while leaving existing approvals and manual reviews intact.
+
 Stop old application instances or pause slip uploads and both payment approval routes
 after draining in-flight requests. Run `bun run db:backfill-slip-transactions --apply`
 with the same database configuration, then start the new release and resume reviews.
