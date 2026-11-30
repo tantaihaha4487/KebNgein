@@ -33,6 +33,7 @@ describe("bank account validation and formatting", () => {
     assert.equal(maskBankAccountNumber("1234567890"), "123•••7890");
     assert.equal(maskBankAccountNumber("012-3456-78901"), "012•••••8901");
     assert.equal(maskBankAccountNumber("12345"), "•••••");
+    assert.equal(maskBankAccountNumber("1234567"), "•••••••");
   });
 
   test("accepts completely empty bank account settings as unconfigured", () => {
@@ -120,6 +121,34 @@ describe("bank account validation and formatting", () => {
     });
   });
 
+  test("rejects malformed digits and accepts horizontally formatted account numbers", () => {
+    const settings = { bankName: "KBANK", bankAccountName: "บัญชีรุ่น" };
+    for (const bankAccountNumber of ["1234O567890", "123-4-56789-๐", "1234\n567890", "1234567890#"]) {
+      const result = validateBankAccountSettings({ ...settings, bankAccountNumber });
+      assert.equal(result.valid, false, bankAccountNumber);
+      if (!result.valid) assert.ok(result.fieldErrors.bankAccountNumber);
+    }
+    const formatted = validateBankAccountSettings({ ...settings, bankAccountNumber: "01\u00a023\t4567-8901" });
+    assert.deepEqual(formatted, {
+      valid: true,
+      configured: true,
+      value: { ...settings, bankAccountNumber: "012345678901" },
+    });
+  });
+
+  test("rejects line breaks in bank and account names", () => {
+    const result = validateBankAccountSettings({
+      bankName: "ธนาคาร\nตัวอย่าง",
+      bankAccountNumber: "1234567890",
+      bankAccountName: "บัญชี\u2028ทดสอบ",
+    });
+    assert.equal(result.valid, false);
+    if (!result.valid) {
+      assert.ok(result.fieldErrors.bankName);
+      assert.ok(result.fieldErrors.bankAccountName);
+    }
+  });
+
   test("detects configured channels across PromptPay and bank account", () => {
     assert.equal(hasConfiguredBankAccount({ bankName: "", bankAccountNumber: "", bankAccountName: "" }), false);
     assert.equal(
@@ -141,6 +170,20 @@ describe("bank account validation and formatting", () => {
       }),
       true
     );
+  });
+
+  test("does not advertise invalid or explicitly disabled channels", () => {
+    const settings = {
+      bankName: "KBANK",
+      bankAccountNumber: "1234567890",
+      bankAccountName: "บัญชีรุ่น",
+      promptPayId: "0812345678",
+    };
+    assert.equal(hasConfiguredBankAccount({ ...settings, bankAccountNumber: "1234567890123456" }), false);
+    assert.equal(hasConfiguredBankAccount({ ...settings, bankAccountNumber: "1234O567890" }), false);
+    const disabled = { ...settings, bankTransferEnabled: false, promptPayEnabled: false };
+    assert.equal(hasConfiguredPaymentChannel(disabled), false);
+    assert.doesNotMatch(formatPaymentChannelsText(disabled), /0812345678|123-4-56789-0/);
   });
 
   test("formatPaymentChannelsText handles all 4 states and masking", () => {

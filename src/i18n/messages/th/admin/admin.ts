@@ -341,6 +341,7 @@ export const adminRoleToggleDialogMessages = {
 
 export const adminSettingsFormMessages = {
   errorToast: "บันทึกไม่สำเร็จ",
+  conflictToast: "โหลดการตั้งค่าล่าสุดแล้ว ร่างของคุณยังอยู่ กรุณาตรวจสอบก่อนบันทึกอีกครั้ง",
   successToast: "บันทึกการตั้งค่าเรียบร้อย",
   errorToast2: "บันทึกไม่สำเร็จ กรุณาลองใหม่",
   errorToast3: "กรุณาแก้ไขข้อผิดพลาดก่อนบันทึก",
@@ -363,6 +364,7 @@ export const adminSettingsFormMessages = {
   bankToggleDescription: "แสดงเลขบัญชีธนาคารให้สมาชิกคัดลอกโอน (เหมาะสำหรับรุ่นที่ไม่ได้ผูกพร้อมเพย์หรือใช้บัญชีร่วม)",
   bankStoredWhileOff: "ข้อมูลบัญชีธนาคารยังเก็บไว้ เปิดสวิตช์และบันทึกเพื่อให้สมาชิกใช้ช่องทางนี้",
   bankEnabledEmptyHint: "กรุณากรอกข้อมูลบัญชีธนาคารให้ครบทั้ง 3 ช่อง หรือปิดสวิตช์หากไม่ใช้งาน",
+  paymentDetailsUnavailable: "ข้อมูลที่บันทึกไว้ไม่สมบูรณ์ สมาชิกยังไม่เห็นช่องทางนี้ กรุณาแก้ไขแล้วบันทึกหรือปิดสวิตช์",
   bankNameLabel: "ธนาคาร",
   bankSelectPlaceholder: "— เลือกธนาคาร —",
   bankOtherOption: "อื่นๆ (ระบุชื่อธนาคาร)",

@@ -4,15 +4,13 @@ import { NextResponse } from "next/server";
 import { AuthorizationError, requireSuperAdmin } from "@/lib/auth/session";
 import { previewBatch } from "@/lib/batches/create-batch";
 import { CohortServiceError } from "@/lib/cohorts/service-error";
-import { getCohortSettings, listCohorts } from "@/lib/cohorts";
-import { renderEmailTemplate } from "@/lib/email/template";
+import { getEditableCohortSettings, listCohorts, toEffectiveCohortSettings } from "@/lib/cohorts";
+import { renderCollectionNoticeTemplate } from "@/lib/email/collection-notice-template";
 import { formatDateTime } from "@/lib/format-date";
 import { readJsonBody } from "@/lib/http/request-body";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 import { getSettings } from "@/lib/settings/get-settings";
 import { satangToBaht } from "@/lib/validation/amount";
-import { maskPromptPayId } from "@/lib/validation/promptpay-id";
-import { formatPaymentChannelsText, maskBankAccountNumber } from "@/lib/validation/bank-account";
 import { parseBatchInput } from "../batch-input";
 
 type PreviewPostDependencies = {
@@ -55,10 +53,10 @@ export function createBatchPreviewPostHandler(
       const rows = await Promise.all(preview.cohorts.map(async (row) => {
         const cohort = cohortById.get(row.groupId);
         if (!cohort) throw new CohortServiceError(messages.notFoundError, 404);
-        const cohortSettings = await getCohortSettings(row.groupId);
-        const emailPreview = renderEmailTemplate(
-          cohortSettings.emailTemplateSubject,
-          cohortSettings.emailTemplateBody,
+        const storedSettings = await getEditableCohortSettings(row.groupId);
+        const cohortSettings = toEffectiveCohortSettings(storedSettings);
+        const { subject, text } = renderCollectionNoticeTemplate(
+          { subject: cohortSettings.emailTemplateSubject, body: cohortSettings.emailTemplateBody },
           {
             memberName: messages.memberName,
             amount: amountLabel,
@@ -71,19 +69,12 @@ export function createBatchPreviewPostHandler(
             reason: parsed.value.reason,
             dueDate: formatDateTime(parsed.value.dueDate),
             paymentUrl: messages.paymentUrl,
-            promptPayId: cohortSettings.promptPayId
-              ? maskPromptPayId(cohortSettings.promptPayId)
-              : messages.promptPayId,
-            paymentChannels: formatPaymentChannelsText(cohortSettings, { mask: true, emptyFallback: messages.promptPayId }),
-            bankName: cohortSettings.bankName?.trim() || messages.promptPayId,
-            bankAccountNumber: cohortSettings.bankAccountNumber
-              ? maskBankAccountNumber(cohortSettings.bankAccountNumber)
-              : messages.promptPayId,
-            bankAccountName: cohortSettings.bankAccountName?.trim() || messages.promptPayId,
             appName: systemSettings.appDisplayName,
             cycleName: "",
             studentId: messages.studentId,
-          }
+          },
+          cohortSettings,
+          { preview: true, knownDestinations: [storedSettings] },
         );
 
         return {
@@ -93,7 +84,7 @@ export function createBatchPreviewPostHandler(
             nickname: cohort.nickname,
             status: cohort.status,
           },
-          emailPreview,
+          emailPreview: { subject, body: text },
         };
       }));
 

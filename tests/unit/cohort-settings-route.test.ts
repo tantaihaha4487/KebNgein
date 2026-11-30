@@ -3,8 +3,9 @@ import test, { after, before, beforeEach } from "node:test";
 import mongoose from "mongoose";
 import { createCohortSettingsPost } from "@/app/api/admin/[cohort]/settings/handler";
 import type { requireCohortAdminForRoute } from "@/lib/auth/cohort-route";
-import { AuditLogModel, CohortGroupModel } from "@/lib/db/models";
-import { getCohortSettings } from "@/lib/cohorts";
+import { AuditLogModel, CohortGroupModel, DEFAULT_EMAIL_BODY, LEGACY_DEFAULT_EMAIL_BODIES } from "@/lib/db/models";
+import { getCohortSettings, getEditableCohortSettings } from "@/lib/cohorts";
+import { processCohortSettingsAudits } from "@/lib/cohorts/settings-audit-outbox";
 import { clearCollections, connectTestDb, disconnectTestDb, TEST_GROUP_ID } from "../setup/test-db";
 
 before(connectTestDb);
@@ -25,6 +26,7 @@ function buildGuard(cohortId: mongoose.Types.ObjectId): typeof requireCohortAdmi
 }
 
 const basePayload = {
+  settingsRevision: 0,
   promptPayId: "",
   emailTemplateSubject: "เก็บเงิน: {collectionTitle}",
   emailTemplateBody: "สวัสดี {memberName}\n{paymentChannels}\n{paymentUrl}",
@@ -40,7 +42,7 @@ function postSettings(post: ReturnType<typeof createCohortSettingsPost>, payload
   return post(new Request("http://localhost/api/admin/65/settings", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ settingsRevision: 0, ...payload }),
   }), { params: Promise.resolve({ cohort: "65" }) });
 }
 
@@ -105,7 +107,7 @@ test("settings route rejects partial bank account fields with 400", async () => 
   assert.match(body.error, /เลขบัญชีธนาคาร/);
 });
 
-test("settings route preserves existing bank account settings when omitted by older callers", async () => {
+test("settings route preserves existing bank account settings on a partial save", async () => {
   const cohort = await CohortGroupModel.create({
     _id: TEST_GROUP_ID,
     cohortCode: "65",
@@ -147,13 +149,14 @@ test("legacy payment details remain dormant until enabled, and survive deactivat
     },
   });
   await CohortGroupModel.collection.updateOne({ _id: cohort._id }, {
-    $unset: { "settings.promptPayEnabled": "", "settings.bankTransferEnabled": "" },
+    $unset: { "settings.settingsRevision": "", "settings.promptPayEnabled": "", "settings.bankTransferEnabled": "" },
   });
   const post = createCohortSettingsPost(buildGuard(cohort._id));
 
   const unrelatedSave = await postSettings(post, { adminSlipEmailsEnabled: true, promptPayId: "081-234-5678" });
   assert.equal(unrelatedSave.status, 200);
   const editor = (await unrelatedSave.json()).settings;
+  assert.equal(editor.settingsRevision, 1);
   assert.equal(editor.promptPayEnabled, false);
   assert.equal(editor.bankTransferEnabled, false);
   assert.equal(editor.promptPayId, "0812345678");
@@ -168,13 +171,13 @@ test("legacy payment details remain dormant until enabled, and survive deactivat
     assert.equal(active.bankAccountName, bankAccountNumber ? "บัญชีรุ่น 65" : "");
   };
   await assertVisibleChannels("", "");
-  assert.equal((await postSettings(post, { promptPayEnabled: true })).status, 200);
+  assert.equal((await postSettings(post, { settingsRevision: 1, promptPayEnabled: true })).status, 200);
   await assertVisibleChannels("0812345678", "");
-  assert.equal((await postSettings(post, { bankTransferEnabled: true })).status, 200);
+  assert.equal((await postSettings(post, { settingsRevision: 2, bankTransferEnabled: true })).status, 200);
   await assertVisibleChannels("0812345678", "9876543210");
-  assert.equal((await postSettings(post, { promptPayEnabled: false })).status, 200);
+  assert.equal((await postSettings(post, { settingsRevision: 3, promptPayEnabled: false })).status, 200);
   await assertVisibleChannels("", "9876543210");
-  assert.equal((await postSettings(post, { bankTransferEnabled: false })).status, 200);
+  assert.equal((await postSettings(post, { settingsRevision: 4, bankTransferEnabled: false })).status, 200);
   await assertVisibleChannels("", "");
 
   const saved = await CohortGroupModel.findById(cohort._id).lean();
@@ -204,4 +207,148 @@ test("settings route rejects enabling a channel without valid details", async ()
   assert.equal(saved?.settings.bankTransferEnabled, false);
   assert.equal(saved?.settings.promptPayId, "");
   assert.equal(await AuditLogModel.countDocuments({ groupId: cohort._id }), 0);
+});
+
+test("a stale settings editor cannot restore an old transfer destination or unrelated settings", async () => {
+  const cohort = await CohortGroupModel.create({
+    _id: TEST_GROUP_ID,
+    cohortCode: "65",
+    settings: {
+      bankTransferEnabled: true,
+      bankName: "Custom bank",
+      bankAccountNumber: "1234567890",
+      bankAccountName: "Old holder",
+    },
+  });
+  const first = createCohortSettingsPost(buildGuard(cohort._id));
+  const second = createCohortSettingsPost(buildGuard(cohort._id));
+  const saved = await postSettings(first, { bankAccountNumber: "9876543210", treasuryOpeningBalanceBaht: 250 });
+  assert.equal(saved.status, 200);
+  assert.equal((await saved.json()).settings.settingsRevision, 1);
+
+  const stale = await postSettings(second, {
+    bankTransferEnabled: true,
+    bankName: "Custom bank",
+    bankAccountNumber: "1234567890",
+    bankAccountName: "New holder",
+    treasuryOpeningBalanceBaht: 0,
+  });
+  assert.equal(stale.status, 409);
+  const latest = (await stale.json()).settings;
+  assert.equal(latest.settingsRevision, 1);
+  assert.equal(latest.bankAccountNumber, "9876543210");
+  assert.equal(latest.bankAccountName, "Old holder");
+  assert.equal(latest.treasuryOpeningBalanceBaht, 250);
+  assert.equal(await AuditLogModel.countDocuments({ groupId: cohort._id }), 2);
+
+  const oldClient = await postSettings(second, { settingsRevision: undefined, adminSlipEmailsEnabled: true });
+  assert.equal(oldClient.status, 409);
+  assert.equal((await oldClient.json()).settings.settingsRevision, 1);
+  const next = await postSettings(second, { settingsRevision: 1, bankAccountName: "New holder" });
+  assert.equal(next.status, 200);
+  const final = (await next.json()).settings;
+  assert.equal(final.settingsRevision, 2);
+  assert.equal(final.bankAccountName, "New holder");
+  assert.equal(final.bankAccountNumber, "9876543210");
+  assert.equal(final.treasuryOpeningBalanceBaht, 250);
+});
+
+test("only one concurrent save can commit at a settings revision", async () => {
+  const cohort = await CohortGroupModel.create({ _id: TEST_GROUP_ID, cohortCode: "65" });
+  const post = createCohortSettingsPost(buildGuard(cohort._id));
+  const results = await Promise.all([
+    postSettings(post, { adminSlipEmailsEnabled: true }),
+    postSettings(post, { treasuryOpeningBalanceBaht: 10 }),
+  ]);
+  assert.deepEqual(results.map((result) => result.status).sort(), [200, 409]);
+  const saved = await getEditableCohortSettings(cohort._id);
+  assert.equal(saved.settingsRevision, 1);
+  assert.notEqual(saved.adminSlipEmailsEnabled, saved.treasuryOpeningBalanceSatang === 1000);
+  assert.equal(await AuditLogModel.countDocuments({ groupId: cohort._id, action: "updated" }), 1);
+});
+
+test("a partially delivered settings audit is recovered once after the change commits", async (t) => {
+  const cohort = await CohortGroupModel.create({ _id: TEST_GROUP_ID, cohortCode: "65" });
+  const post = createCohortSettingsPost(buildGuard(cohort._id));
+  const updateOne = AuditLogModel.updateOne.bind(AuditLogModel);
+  const auditFailure = t.mock.method(AuditLogModel, "updateOne", (...args: Parameters<typeof updateOne>) => {
+    const update = args[1];
+    if (update && "$setOnInsert" in update && update.$setOnInsert?.action === "bank_account_changed") {
+      throw new Error("fixture audit delivery failed");
+    }
+    return updateOne(...args);
+  });
+  const response = await postSettings(post, {
+    bankTransferEnabled: true,
+    bankName: "Test Bank",
+    bankAccountNumber: "123-4-56789-0",
+    bankAccountName: "Bank holder 123-4-56789-0",
+  });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).settings.settingsRevision, 1);
+  const withPending = await CohortGroupModel.findById(cohort._id).select("+pendingSettingsAudit").lean();
+  assert.equal(withPending?.settings.bankAccountNumber, "1234567890");
+  const pending = withPending?.pendingSettingsAudit;
+  assert.ok(pending);
+  assert.equal(pending.entries.length, 2);
+  assert.doesNotMatch(JSON.stringify(pending), /1234567890|123-4-56789-0/);
+  assert.equal((await CohortGroupModel.findById(cohort._id).lean())?.pendingSettingsAudit, undefined);
+  assert.equal(await AuditLogModel.countDocuments({ groupId: cohort._id }), 1);
+  assert.equal((await postSettings(post, { settingsRevision: 1, adminSlipEmailsEnabled: true })).status, 503);
+  assert.deepEqual(await processCohortSettingsAudits(), { delivered: 0, deferred: 1 });
+
+  auditFailure.mock.restore();
+  await CohortGroupModel.updateOne(
+    { _id: cohort._id },
+    { $set: { "pendingSettingsAudit.nextAttemptAt": new Date(0) } },
+    { timestamps: false },
+  );
+  assert.deepEqual(await processCohortSettingsAudits(), { delivered: 1, deferred: 0 });
+  assert.deepEqual(await processCohortSettingsAudits(), { delivered: 0, deferred: 0 });
+  const recovered = await CohortGroupModel.findById(cohort._id).select("+pendingSettingsAudit").lean();
+  assert.equal(recovered?.pendingSettingsAudit, undefined);
+  assert.equal(recovered?.settings.settingsRevision, 1);
+  assert.equal(recovered?.settings.adminSlipEmailsEnabled, false);
+  const audits = await AuditLogModel.find({ groupId: cohort._id }).lean();
+  assert.equal(audits.length, 2);
+  assert.deepEqual(audits.map((audit) => String(audit._id)).sort(), pending.entries.map((entry) => String(entry.operationId)).sort());
+  assert.ok(audits.every((audit) => audit.createdAt.getTime() === pending.occurredAt.getTime()));
+  assert.doesNotMatch(JSON.stringify(audits), /1234567890|123-4-56789-0/);
+});
+
+test("changing only the PromptPay recipient records a dedicated audit without a raw ID", async () => {
+  const cohort = await CohortGroupModel.create({
+    _id: TEST_GROUP_ID,
+    cohortCode: "65",
+    settings: { promptPayEnabled: true, promptPayId: "0812345678", promptPayRecipientName: "Old payee" },
+  });
+  const post = createCohortSettingsPost(buildGuard(cohort._id));
+  assert.equal((await postSettings(post, { promptPayRecipientName: "New payee" })).status, 200);
+  const entry = await AuditLogModel.findOne({ groupId: cohort._id, action: "promptpay_recipient_name_changed" }).lean();
+  assert.ok(entry);
+  assert.equal(entry.metadata.previousRecipientName, "Old payee");
+  assert.equal(entry.metadata.nextRecipientName, "New payee");
+  assert.equal(entry.metadata.next, "081•••5678");
+  assert.equal(await AuditLogModel.countDocuments({ groupId: cohort._id, action: "promptpay_id_changed" }), 0);
+});
+
+test("reading a legacy default resolves the current template without writing settings", async () => {
+  const legacy = LEGACY_DEFAULT_EMAIL_BODIES[0];
+  const cohort = await CohortGroupModel.create({
+    _id: TEST_GROUP_ID,
+    cohortCode: "65",
+    settings: { emailTemplateBody: legacy },
+  });
+  assert.equal((await getEditableCohortSettings(cohort._id)).emailTemplateBody, DEFAULT_EMAIL_BODY);
+  assert.equal((await getCohortSettings(cohort._id)).emailTemplateBody, DEFAULT_EMAIL_BODY);
+  const raw = await CohortGroupModel.findById(cohort._id).lean();
+  assert.equal(raw?.settings.emailTemplateBody, legacy);
+  assert.equal(raw.settings.settingsRevision, 0);
+  assert.equal(await AuditLogModel.countDocuments({ groupId: cohort._id }), 0);
+
+  const post = createCohortSettingsPost(buildGuard(cohort._id));
+  const response = await postSettings(post, { emailTemplateBody: "Edited template {paymentUrl}" });
+  assert.equal(response.status, 200);
+  assert.equal((await getEditableCohortSettings(cohort._id)).emailTemplateBody, "Edited template {paymentUrl}");
+  assert.equal(await AuditLogModel.countDocuments({ groupId: cohort._id }), 1);
 });

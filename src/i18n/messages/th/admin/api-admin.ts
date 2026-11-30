@@ -70,6 +70,7 @@ export const apiAdminCohortSettingsRouteMessages = {
   promptPayRequired: "กรุณากรอก PromptPay ID ก่อนเปิดใช้พร้อมเพย์",
   bankAccountRequired: "กรุณากรอกข้อมูลบัญชีธนาคารให้ครบก่อนเปิดใช้การโอนผ่านธนาคาร",
   settingsChanged: "มีการเปลี่ยนการตั้งค่ารุ่นนี้ กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง",
+  settingsAuditPending: "ระบบกำลังบันทึกประวัติการตั้งค่าก่อนหน้า กรุณาลองอีกครั้ง",
 } as const;
 
 export const apiAdminCohortTreasuryEntriesEntryIdVoidRouteMessages = {

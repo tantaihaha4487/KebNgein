@@ -42,32 +42,34 @@ export async function getEditableCohortSettings(groupId: string | Types.ObjectId
   await dbConnect();
   const cohort = await CohortGroupModel.findById(groupId).lean();
   if (!cohort) throw new Error(`Cohort ${String(groupId)} not found`);
-  const settings = cohort.settings;
-  let current = settings;
-  // Upgrade only known untouched legacy email bodies.
-  if (LEGACY_DEFAULT_EMAIL_BODIES.includes(settings.emailTemplateBody ?? "")) {
-    const upgraded = await CohortGroupModel.findOneAndUpdate(
-      { _id: cohort._id, "settings.emailTemplateBody": settings.emailTemplateBody },
-      { $set: { "settings.emailTemplateBody": DEFAULT_EMAIL_BODY } },
-      { returnDocument: "after" }
-    ).lean();
-    current = upgraded?.settings ?? { ...settings, emailTemplateBody: DEFAULT_EMAIL_BODY };
-  }
+  return toEditableCohortSettings(cohort.settings);
+}
+
+export function toEditableCohortSettings(settings: CohortSettingsDoc): CohortSettingsDoc {
+  // Resolve exact legacy defaults on read. A settings reader must not overwrite
+  // a concurrent edit or perform a write outside the audited save path.
   return {
-    ...current,
-    promptPayEnabled: current.promptPayEnabled === true,
-    bankTransferEnabled: current.bankTransferEnabled === true,
+    ...settings,
+    settingsRevision: settings.settingsRevision ?? 0,
+    emailTemplateBody: LEGACY_DEFAULT_EMAIL_BODIES.includes(settings.emailTemplateBody ?? "")
+      ? DEFAULT_EMAIL_BODY
+      : settings.emailTemplateBody,
+    promptPayEnabled: settings.promptPayEnabled === true,
+    bankTransferEnabled: settings.bankTransferEnabled === true,
   };
 }
 
 /** Supplies only enabled payment instructions to members, previews and notices. */
 export async function getCohortSettings(groupId: string | Types.ObjectId): Promise<CohortSettingsDoc> {
-  const settings = await getEditableCohortSettings(groupId);
+  return toEffectiveCohortSettings(await getEditableCohortSettings(groupId));
+}
+
+export function toEffectiveCohortSettings(settings: CohortSettingsDoc): CohortSettingsDoc {
   const promptPay = validatePromptPayId(settings.promptPayId ?? "");
   const recipient = normalizePromptPayRecipientName(settings.promptPayRecipientName ?? "");
   const bank = validateBankAccountSettings(settings);
-  const promptPayEnabled = settings.promptPayEnabled && promptPay.valid && Boolean(promptPay.value) && recipient.valid;
-  const bankTransferEnabled = settings.bankTransferEnabled && bank.valid && bank.configured;
+  const promptPayEnabled = settings.promptPayEnabled === true && promptPay.valid && Boolean(promptPay.value) && recipient.valid;
+  const bankTransferEnabled = settings.bankTransferEnabled === true && bank.valid && bank.configured;
 
   return {
     ...settings,
@@ -86,6 +88,7 @@ export function toCohortSettingsFormValues(settings: CohortSettingsDoc) {
   const defaultUrgentDueBehavior: "today" | "tomorrow" =
     settings.defaultUrgentDueBehavior === "tomorrow" ? "tomorrow" : "today";
   return {
+    settingsRevision: settings.settingsRevision ?? 0,
     promptPayEnabled: settings.promptPayEnabled === true,
     promptPayId: settings.promptPayId ?? "",
     promptPayRecipientName: settings.promptPayRecipientName ?? "",

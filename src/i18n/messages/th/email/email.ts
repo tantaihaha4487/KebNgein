@@ -4,6 +4,7 @@ export const emailRenderNotificationMessages = {
   newCollectionIntro: "มีรายการเก็บเงินใหม่ให้ตรวจสอบ",
   adminDetails: "รายละเอียดจากผู้ดูแล",
   payViaPromptPay: "ชำระผ่าน PromptPay:",
+  unavailableDestination: "ช่องทางนี้ปิดอยู่",
   promptPayRecipientLabel: "ชื่อบัญชี:",
   bankTransferHeading: "โอนเข้าบัญชีธนาคาร",
   bankNameLabel: "ธนาคาร",

@@ -5,11 +5,11 @@ import { NextResponse } from "next/server";
 import { AuthorizationError } from "@/lib/auth/session";
 import { requireCohortAdminForRoute } from "@/lib/auth/cohort-route";
 import { CohortGroupModel, type CohortSettingsDoc } from "@/lib/db/models";
-import { writeAuditLog } from "@/lib/audit/log";
-import { validatePromptPayId, maskPromptPayId } from "@/lib/validation/promptpay-id";
-import { maskBankAccountNumber, validateBankAccountSettings } from "@/lib/validation/bank-account";
+import { validatePromptPayId } from "@/lib/validation/promptpay-id";
+import { validateBankAccountSettings } from "@/lib/validation/bank-account";
 import { validateEmailTemplate, formatEmailTemplateError } from "@/lib/email/template";
-import { getEditableCohortSettings, toCohortSettingsFormValues } from "@/lib/cohorts";
+import { getEditableCohortSettings, toCohortSettingsFormValues, toEditableCohortSettings } from "@/lib/cohorts";
+import { buildSettingsAudit, flushCohortSettingsAudit } from "@/lib/cohorts/settings-audit-outbox";
 import { bahtToSatang, isValidAmountBaht } from "@/lib/validation/amount";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 import { normalizePromptPayRecipientName } from "@/lib/validation/promptpay-recipient-name";
@@ -25,6 +25,7 @@ const SYSTEM_SETTINGS_FIELDS = new Set([
 ]);
 
 const COHORT_SETTINGS_FIELDS = new Set([
+  "settingsRevision",
   "promptPayEnabled",
   "promptPayId",
   "promptPayRecipientName",
@@ -53,6 +54,13 @@ function isTimeOfDay(value: unknown): value is string {
 }
 
 type CohortGuard = typeof requireCohortAdminForRoute;
+
+function settingsConflict(latest: CohortSettingsDoc) {
+  return NextResponse.json({
+    error: messages.settingsChanged,
+    settings: toCohortSettingsFormValues(latest),
+  }, { status: 409 });
+}
 
 /** Cohort settings only. System settings live at /admin/system/settings. */
 export function createCohortSettingsPost(guard: CohortGuard = requireCohortAdminForRoute) {
@@ -90,6 +98,10 @@ export function createCohortSettingsPost(guard: CohortGuard = requireCohortAdmin
     }
     const body = rawBody as Partial<ReturnType<typeof toCohortSettingsFormValues>>;
     if (Object.keys(rawBody).some((key) => !COHORT_SETTINGS_FIELDS.has(key))) {
+      return NextResponse.json({ error: messages.error2 }, { status: 400 });
+    }
+    const revision = body.settingsRevision;
+    if (revision !== undefined && (!Number.isSafeInteger(revision) || revision < 0)) {
       return NextResponse.json({ error: messages.error2 }, { status: 400 });
     }
 
@@ -134,8 +146,14 @@ export function createCohortSettingsPost(guard: CohortGuard = requireCohortAdmin
       );
     }
 
-    const beforeCohort = await getEditableCohortSettings(groupId);
-    const changes: Partial<CohortSettingsDoc> = {};
+    const current = await CohortGroupModel.findById(cohort._id, { settings: 1 })
+      .select("+pendingSettingsAudit").lean();
+    if (!current) throw new Error(`Cohort ${groupId} not found`);
+    const beforeCohort = toEditableCohortSettings(current.settings);
+    if (revision === undefined || revision !== beforeCohort.settingsRevision) {
+      return settingsConflict(beforeCohort);
+    }
+    const changes: Partial<Omit<CohortSettingsDoc, "settingsRevision">> = {};
     const promptPayDetailsSubmitted = body.promptPayId !== undefined || body.promptPayRecipientName !== undefined;
     const promptPayEnabled = body.promptPayEnabled ?? beforeCohort.promptPayEnabled;
     if (promptPayDetailsSubmitted || body.promptPayEnabled !== undefined) {
@@ -200,83 +218,40 @@ export function createCohortSettingsPost(guard: CohortGuard = requireCohortAdmin
     if (body.defaultUrgentDueBehavior !== undefined) changes.defaultUrgentDueBehavior = body.defaultUrgentDueBehavior;
     if (openingBalanceBaht !== undefined) changes.treasuryOpeningBalanceSatang = bahtToSatang(openingBalanceBaht);
 
-    const fields = Object.keys(changes) as (keyof CohortSettingsDoc)[];
-    const changedFields = fields.filter((key) => beforeCohort[key] !== changes[key]);
+    const changedFields = (Object.keys(changes) as (keyof typeof changes)[])
+      .filter((key) => beforeCohort[key] !== changes[key]);
     if (changedFields.length === 0) {
       return NextResponse.json({ ok: true, settings: toCohortSettingsFormValues(beforeCohort) });
     }
 
-    // Match the details we validated or will audit, including when only a channel switch changes.
-    const previousFields = new Set(fields);
-    if (changes.promptPayEnabled !== undefined) {
-      previousFields.add("promptPayId").add("promptPayRecipientName");
+    // Never overwrite a still-undelivered audit batch. The next save or the
+    // notification cron can finish it even after a process restart.
+    if (current.pendingSettingsAudit && !await flushCohortSettingsAudit(cohort._id, current.pendingSettingsAudit)) {
+      return NextResponse.json({ error: messages.settingsAuditPending }, { status: 503 });
     }
-    if (changes.bankTransferEnabled !== undefined) {
-      previousFields.add("bankName").add("bankAccountNumber").add("bankAccountName");
-    }
-    const previous = Object.fromEntries(Array.from(previousFields, (key) => {
-      const value = beforeCohort[key];
-      const wasDisabled = (key === "promptPayEnabled" || key === "bankTransferEnabled") && value === false;
-      return [`settings.${key}`, wasDisabled ? { $ne: true } : value ?? null];
-    }));
+    const pendingSettingsAudit = buildSettingsAudit(admin, beforeCohort, { ...beforeCohort, ...changes }, changedFields);
+    const settingsFields = Object.fromEntries(changedFields.map((key) => [`settings.${key}`, changes[key]]));
     const updated = await CohortGroupModel.findOneAndUpdate(
-      { _id: cohort._id, ...previous },
-      { $set: Object.fromEntries(fields.map((key) => [`settings.${key}`, changes[key]])) },
-      { returnDocument: "after" }
+      {
+        _id: cohort._id,
+        "settings.settingsRevision": revision === 0 ? { $in: [0, null] } : revision,
+        pendingSettingsAudit: { $exists: false },
+      },
+      {
+        $set: {
+          ...settingsFields,
+          "settings.settingsRevision": revision + 1,
+          pendingSettingsAudit,
+        },
+      },
+      { returnDocument: "after", runValidators: true },
     ).lean();
     if (!updated) {
-      return NextResponse.json({ error: messages.settingsChanged }, { status: 409 });
-    }
-    const nextCohort = updated.settings;
-    const auditScope = {
-      actorUserId: admin.id,
-      actorEmail: admin.email ?? "",
-      groupId,
-      category: "settings" as const,
-      entityType: "CohortGroup",
-      entityId: cohort._id,
-    };
-    await writeAuditLog({
-      ...auditScope,
-      action: "updated",
-      metadata: { changedFields },
-    });
-    if (changedFields.includes("promptPayId") || changedFields.includes("promptPayEnabled")) {
-      await writeAuditLog({
-        ...auditScope,
-        action: "promptpay_id_changed",
-        metadata: {
-          previous: maskPromptPayId(beforeCohort.promptPayId ?? ""),
-          next: maskPromptPayId(nextCohort.promptPayId ?? ""),
-          previousEnabled: beforeCohort.promptPayEnabled,
-          nextEnabled: nextCohort.promptPayEnabled === true,
-        },
-      });
-    }
-    if (
-      changedFields.includes("bankTransferEnabled") || changedFields.includes("bankName") ||
-      changedFields.includes("bankAccountNumber") || changedFields.includes("bankAccountName")
-    ) {
-      await writeAuditLog({
-        ...auditScope,
-        action: "bank_account_changed",
-        metadata: {
-          previous: {
-            enabled: beforeCohort.bankTransferEnabled,
-            bankName: beforeCohort.bankName ?? "",
-            bankAccountNumber: maskBankAccountNumber(beforeCohort.bankAccountNumber ?? ""),
-            bankAccountName: beforeCohort.bankAccountName ?? "",
-          },
-          next: {
-            enabled: nextCohort.bankTransferEnabled === true,
-            bankName: nextCohort.bankName ?? "",
-            bankAccountNumber: maskBankAccountNumber(nextCohort.bankAccountNumber ?? ""),
-            bankAccountName: nextCohort.bankAccountName ?? "",
-          },
-        },
-      });
+      return settingsConflict(await getEditableCohortSettings(groupId));
     }
 
-    return NextResponse.json({ ok: true, settings: toCohortSettingsFormValues(nextCohort) });
+    // Return the committed settings even when audit delivery must be retried.
+    await flushCohortSettingsAudit(cohort._id, pendingSettingsAudit);
+    return NextResponse.json({ ok: true, settings: toCohortSettingsFormValues(toEditableCohortSettings(updated.settings)) });
   };
 }

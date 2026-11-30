@@ -159,20 +159,18 @@ export function PromptPayActions({
             <LandmarkIcon className="size-4 shrink-0" aria-hidden />
             {messages.bankNameLabel}
           </dt>
-          <dd className="font-medium text-foreground">{trimmedBankName}</dd>
+          <dd className="min-w-0 wrap-anywhere font-medium text-foreground">{trimmedBankName}</dd>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <dt className="text-subtle-foreground">{messages.bankAccountNumberLabel}</dt>
           <dd className="font-money text-body font-semibold text-foreground">{formattedBankAccountNumber}</dd>
         </div>
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <dt className="text-subtle-foreground">{messages.bankAccountNameLabel}</dt>
-            <dd className="font-medium text-foreground">{trimmedBankAccountName}</dd>
-          </div>
-          <p className="text-caption text-subtle-foreground">{messages.copy3}</p>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <dt className="text-subtle-foreground">{messages.bankAccountNameLabel}</dt>
+          <dd className="min-w-0 wrap-anywhere font-medium text-foreground">{trimmedBankAccountName}</dd>
         </div>
       </dl>
+      <p className="-mt-2 text-caption text-subtle-foreground">{messages.copy3}</p>
       <div className="grid grid-cols-2 gap-2">
         <Button
           type="button"

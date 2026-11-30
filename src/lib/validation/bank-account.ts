@@ -53,7 +53,7 @@ export type BankAccountValidationResult =
   | { valid: true; configured: boolean; value: BankAccountSettingsValue }
   | { valid: false; error: string; fieldErrors: BankAccountFieldErrors };
 
-/** Strips everything except digits — accepts input typed with dashes or spaces. */
+/** Extracts digits for formatting or masking. Validate the original input before saving it. */
 export function normalizeBankAccountNumber(raw: string): string {
   return raw.replace(/[^0-9]/g, "");
 }
@@ -64,9 +64,9 @@ export function normalizeBankAccountNumber(raw: string): string {
  */
 export function maskBankAccountNumber(raw: string): string {
   const value = normalizeBankAccountNumber(raw);
-  if (value.length <= 6) return "•".repeat(value.length);
   const keepStart = 3;
   const keepEnd = 4;
+  if (value.length <= keepStart + keepEnd) return "•".repeat(value.length);
   return `${value.slice(0, keepStart)}${"•".repeat(value.length - keepStart - keepEnd)}${value.slice(value.length - keepEnd)}`;
 }
 
@@ -119,16 +119,19 @@ export function validateBankAccountSettings(input: {
 
   if (!bankName) {
     fieldErrors.bankName = messages.bankNameRequired;
+  } else if (/[\p{Cc}\p{Zl}\p{Zp}]/u.test(bankName)) {
+    fieldErrors.bankName = messages.bankNameFormat;
   } else if (bankName.length > BANK_NAME_MAX_LENGTH) {
     fieldErrors.bankName = formatMessage(messages.bankNameMaxLength, {
       maxLength: `${BANK_NAME_MAX_LENGTH}`,
     });
   }
 
-  if (
+  if (/[^0-9\p{Zs}\t-]/u.test(rawAccountNumber.trim())) {
+    fieldErrors.bankAccountNumber = messages.accountNumberFormat;
+  } else if (
     bankAccountNumber.length < BANK_ACCOUNT_NUMBER_MIN_DIGITS ||
-    bankAccountNumber.length > BANK_ACCOUNT_NUMBER_MAX_DIGITS ||
-    rawAccountNumber.trim() === ""
+    bankAccountNumber.length > BANK_ACCOUNT_NUMBER_MAX_DIGITS
   ) {
     fieldErrors.bankAccountNumber = formatMessage(messages.accountNumberDigits, {
       min: `${BANK_ACCOUNT_NUMBER_MIN_DIGITS}`,
@@ -138,6 +141,8 @@ export function validateBankAccountSettings(input: {
 
   if (!bankAccountName) {
     fieldErrors.bankAccountName = messages.accountNameRequired;
+  } else if (/[\p{Cc}\p{Zl}\p{Zp}]/u.test(bankAccountName)) {
+    fieldErrors.bankAccountName = messages.accountNameFormat;
   } else if (bankAccountName.length > BANK_ACCOUNT_NAME_MAX_LENGTH) {
     fieldErrors.bankAccountName = formatMessage(messages.accountNameMaxLength, {
       maxLength: `${BANK_ACCOUNT_NAME_MAX_LENGTH}`,
@@ -158,30 +163,34 @@ export function validateBankAccountSettings(input: {
 }
 
 export function hasConfiguredBankAccount(settings: {
+  bankTransferEnabled?: boolean;
   bankName?: string | null;
   bankAccountNumber?: string | null;
   bankAccountName?: string | null;
 }): boolean {
-  return Boolean(
-    settings.bankName?.trim() &&
-      normalizeBankAccountNumber(settings.bankAccountNumber ?? "").length >= BANK_ACCOUNT_NUMBER_MIN_DIGITS &&
-      settings.bankAccountName?.trim()
-  );
+  if (settings.bankTransferEnabled === false) return false;
+  const bank = validateBankAccountSettings(settings);
+  return bank.valid && bank.configured;
 }
 
 export function hasConfiguredPaymentChannel(settings: {
+  promptPayEnabled?: boolean;
   promptPayId?: string | null;
+  bankTransferEnabled?: boolean;
   bankName?: string | null;
   bankAccountNumber?: string | null;
   bankAccountName?: string | null;
 }): boolean {
-  return Boolean(settings.promptPayId?.trim()) || hasConfiguredBankAccount(settings);
+  return (settings.promptPayEnabled !== false && Boolean(settings.promptPayId?.trim())) ||
+    hasConfiguredBankAccount(settings);
 }
 
 export function formatPaymentChannelsText(
   settings: {
+    promptPayEnabled?: boolean;
     promptPayId?: string | null;
     promptPayRecipientName?: string | null;
+    bankTransferEnabled?: boolean;
     bankName?: string | null;
     bankAccountNumber?: string | null;
     bankAccountName?: string | null;
@@ -189,7 +198,7 @@ export function formatPaymentChannelsText(
   options?: { mask?: boolean; emptyFallback?: string }
 ): string {
   const lines: string[] = [];
-  const promptPayId = settings.promptPayId?.trim() ?? "";
+  const promptPayId = settings.promptPayEnabled !== false ? settings.promptPayId?.trim() ?? "" : "";
   if (promptPayId) {
     const displayedId = options?.mask ? maskPromptPayId(promptPayId) : promptPayId;
     const recipient = settings.promptPayRecipientName?.trim() ?? "";

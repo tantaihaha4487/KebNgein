@@ -430,6 +430,10 @@ test.describe("admin settings", () => {
       await expect(previewFrame.getByRole("heading", { name: "ค่ากิจกรรมภาควิชา" })).toBeVisible();
       await expect(previewFrame.getByText(/−50\.00 บาท/)).toBeVisible();
       await expect(previewFrame.getByText(/ชำระผ่าน PromptPay:|โอนเข้าบัญชีธนาคาร/)).toHaveCount(0);
+      await page.getByLabel("หัวข้ออีเมล").fill(`แจ้งชำระ ${promptPayId}`);
+      await page.getByLabel("เนื้อหาอีเมล").fill("แจ้งชำระ 123 4 56789 0");
+      await expect(preview).not.toContainText(promptPayId);
+      await expect(previewHtml).not.toHaveAttribute("srcdoc", /123 4 56789 0/);
 
       await setSwitch(bankSwitch, true);
       const bankSelect = page.locator("#bankNameSelect");

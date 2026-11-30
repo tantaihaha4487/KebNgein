@@ -31,11 +31,10 @@ import {
   REQUIRED_PLACEHOLDERS,
   validateEmailTemplate,
 } from "@/lib/email/template";
-import { maskPromptPayId, normalizePromptPayId, validatePromptPayId } from "@/lib/validation/promptpay-id";
+import { maskPromptPayId, validatePromptPayId } from "@/lib/validation/promptpay-id";
 import { normalizePromptPayRecipientName } from "@/lib/validation/promptpay-recipient-name";
 import {
   maskBankAccountNumber,
-  normalizeBankAccountNumber,
   OTHER_BANK_OPTION,
   THAI_BANKS,
   validateBankAccountSettings,
@@ -46,6 +45,7 @@ import { DataPanel } from "@/components/admin-ui/data-panel";
 import { StickyActionBar } from "@/components/admin-ui/sticky-action-bar";
 
 export type SettingsFormValues = {
+  settingsRevision: number;
   promptPayEnabled: boolean;
   promptPayId: string;
   promptPayRecipientName: string;
@@ -63,6 +63,54 @@ export type SettingsFormValues = {
   treasuryOpeningBalanceBaht: number;
 };
 
+const PROMPT_PAY_FIELDS = ["promptPayEnabled", "promptPayId", "promptPayRecipientName"] as const;
+const BANK_FIELDS = ["bankTransferEnabled", "bankName", "bankAccountNumber", "bankAccountName"] as const;
+const OTHER_SETTINGS_FIELDS = [
+  "emailTemplateSubject",
+  "emailTemplateBody",
+  "includeAdminsInCollections",
+  "adminSlipEmailsEnabled",
+  "sendCycleNoticesInstantly",
+  "defaultCycleSendTime",
+  "defaultUrgentDueBehavior",
+  "treasuryOpeningBalanceBaht",
+] as const;
+
+function validatePaymentDetails(values: SettingsFormValues) {
+  const promptPayResult = validatePromptPayId(values.promptPayId);
+  const recipientNameResult = normalizePromptPayRecipientName(values.promptPayRecipientName);
+  const bankResult = validateBankAccountSettings(values);
+  return {
+    promptPayResult,
+    recipientNameResult,
+    bankResult,
+    promptPayConfigured: promptPayResult.valid && promptPayResult.value !== "" && recipientNameResult.valid,
+    bankConfigured: bankResult.valid && bankResult.configured,
+    normalized: {
+      ...values,
+      promptPayId: promptPayResult.valid ? promptPayResult.value : values.promptPayId,
+      promptPayRecipientName: recipientNameResult.valid ? recipientNameResult.value : values.promptPayRecipientName,
+      ...(bankResult.valid && bankResult.value),
+    },
+  };
+}
+
+function editedSettings<K extends keyof SettingsFormValues>(
+  fields: readonly K[],
+  values: SettingsFormValues,
+  savedValues: SettingsFormValues,
+  comparableValues = values,
+  comparableSaved = savedValues,
+): Partial<Pick<SettingsFormValues, K>> {
+  const edits: Partial<Pick<SettingsFormValues, K>> = {};
+  for (const field of fields) {
+    if (values[field] !== savedValues[field] && comparableValues[field] !== comparableSaved[field]) {
+      edits[field] = values[field];
+    }
+  }
+  return edits;
+}
+
 function isPresetBank(bankName: string): boolean {
   return THAI_BANKS.includes(bankName.trim());
 }
@@ -77,77 +125,41 @@ export function SettingsForm({
   appDisplayName: string;
 }) {
   const router = useRouter();
-  const initialRecipientName = normalizePromptPayRecipientName(initial.promptPayRecipientName);
-  const initialBankValidation = validateBankAccountSettings({
-    bankName: initial.bankName,
-    bankAccountNumber: initial.bankAccountNumber,
-    bankAccountName: initial.bankAccountName,
-  });
   const [values, setValues] = useState<SettingsFormValues>(initial);
   const { promptPayEnabled, bankTransferEnabled } = values;
   const [isOtherBankSelected, setIsOtherBankSelected] = useState<boolean>(
     () => Boolean(initial.bankName.trim()) && !isPresetBank(initial.bankName)
   );
-  const [savedValues, setSavedValues] = useState<SettingsFormValues>(() => ({
-    ...initial,
-    promptPayId: normalizePromptPayId(initial.promptPayId),
-    promptPayRecipientName: initialRecipientName.valid
-      ? initialRecipientName.value
-      : initial.promptPayRecipientName,
-    bankName: initialBankValidation.valid ? initialBankValidation.value.bankName : initial.bankName.trim(),
-    bankAccountNumber: initialBankValidation.valid
-      ? initialBankValidation.value.bankAccountNumber
-      : normalizeBankAccountNumber(initial.bankAccountNumber),
-    bankAccountName: initialBankValidation.valid
-      ? initialBankValidation.value.bankAccountName
-      : initial.bankAccountName.trim(),
-  }));
+  const [savedValues, setSavedValues] = useState<SettingsFormValues>(initial);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showSavedFeedback, setShowSavedFeedback] = useState(false);
 
-  const promptPayResult = useMemo(() => validatePromptPayId(values.promptPayId), [values.promptPayId]);
-  const recipientNameResult = normalizePromptPayRecipientName(values.promptPayRecipientName);
-  const promptPaySectionValid = promptPayEnabled
-    ? promptPayResult.valid && promptPayResult.value !== "" && recipientNameResult.valid
-    : true;
-
-  const bankResult = useMemo(
-    () =>
-      validateBankAccountSettings({
-        bankName: values.bankName,
-        bankAccountNumber: values.bankAccountNumber,
-        bankAccountName: values.bankAccountName,
-      }),
-    [values.bankName, values.bankAccountNumber, values.bankAccountName]
-  );
-  const bankSectionValid = bankTransferEnabled ? bankResult.valid && bankResult.configured : true;
+  const { promptPayResult, recipientNameResult, bankResult, promptPayConfigured, bankConfigured, normalized } =
+    validatePaymentDetails(values);
+  const savedPayment = useMemo(() => validatePaymentDetails(savedValues), [savedValues]);
+  const promptPaySectionValid = !promptPayEnabled || promptPayConfigured;
+  const bankSectionValid = !bankTransferEnabled || bankConfigured;
+  const promptPayUnavailable = savedValues.promptPayEnabled && !savedPayment.promptPayConfigured && promptPayEnabled;
+  const bankUnavailable = savedValues.bankTransferEnabled && !savedPayment.bankConfigured && bankTransferEnabled;
+  const bankErrors = bankResult.valid ? undefined : bankResult.fieldErrors;
+  const bankDetailsRequiredId = bankResult.valid && !bankResult.configured ? "bankDetailsRequired" : undefined;
+  const bankNameErrorId = bankErrors?.bankName ? "bankNameError" : undefined;
+  const bankNumberErrorId = bankErrors?.bankAccountNumber ? "bankAccountNumberError" : undefined;
+  const bankAccountNameErrorId = bankErrors?.bankAccountName ? "bankAccountNameError" : undefined;
+  const bankNumberDescriptionId = bankNumberErrorId ?? bankDetailsRequiredId ??
+    (values.bankAccountNumber === "" ? undefined : "bankAccountNumberHint");
   const templateResult = useMemo(
     () => validateEmailTemplate(values.emailTemplateSubject, values.emailTemplateBody),
     [values.emailTemplateSubject, values.emailTemplateBody]
   );
-  const promptPayDetails = {
-    promptPayId: promptPayResult.valid ? promptPayResult.value : values.promptPayId,
-    promptPayRecipientName: recipientNameResult.valid ? recipientNameResult.value : values.promptPayRecipientName,
-  };
-  const bankDetails = bankResult.valid
-    ? bankResult.value
-    : {
-        bankName: values.bankName.trim(),
-        bankAccountNumber: normalizeBankAccountNumber(values.bankAccountNumber),
-        bankAccountName: values.bankAccountName.trim(),
-      };
+  const promptPayChanges = editedSettings(PROMPT_PAY_FIELDS, values, savedValues, normalized, savedPayment.normalized);
+  const bankChanges = editedSettings(BANK_FIELDS, values, savedValues, normalized, savedPayment.normalized);
+  const nonPaymentChanges = editedSettings(OTHER_SETTINGS_FIELDS, values, savedValues);
   const promptPayChanged = promptPayEnabled !== savedValues.promptPayEnabled ||
-    (promptPayEnabled && (
-      promptPayDetails.promptPayId !== savedValues.promptPayId ||
-      promptPayDetails.promptPayRecipientName !== savedValues.promptPayRecipientName
-    ));
+    (promptPayEnabled && Object.keys(promptPayChanges).length > 0);
   const bankAccountChanged = bankTransferEnabled !== savedValues.bankTransferEnabled ||
-    (bankTransferEnabled && (
-      bankDetails.bankName !== savedValues.bankName ||
-      bankDetails.bankAccountNumber !== savedValues.bankAccountNumber ||
-      bankDetails.bankAccountName !== savedValues.bankAccountName
-    ));
+    (bankTransferEnabled && Object.keys(bankChanges).length > 0);
   // The API validates the stored schedule even when notices are sent instantly. Keep the
   // invariant here too, while still letting an admin turn the switch off to repair a hidden
   // invalid value before saving.
@@ -159,22 +171,10 @@ export function SettingsForm({
     templateResult.valid &&
     sendTimeValid &&
     openingBalanceValid;
-  const nonPaymentSettings = {
-    emailTemplateSubject: values.emailTemplateSubject,
-    emailTemplateBody: values.emailTemplateBody,
-    includeAdminsInCollections: values.includeAdminsInCollections,
-    adminSlipEmailsEnabled: values.adminSlipEmailsEnabled,
-    sendCycleNoticesInstantly: values.sendCycleNoticesInstantly,
-    defaultCycleSendTime: values.defaultCycleSendTime,
-    defaultUrgentDueBehavior: values.defaultUrgentDueBehavior,
-    treasuryOpeningBalanceBaht: values.treasuryOpeningBalanceBaht,
-  };
-  const hasChanges = promptPayChanged || bankAccountChanged ||
-    (Object.keys(nonPaymentSettings) as (keyof typeof nonPaymentSettings)[]).some(
-      (key) => nonPaymentSettings[key] !== savedValues[key]
-    );
+  const hasChanges = promptPayChanged || bankAccountChanged || Object.keys(nonPaymentChanges).length > 0;
 
   function set<K extends keyof SettingsFormValues>(key: K, value: SettingsFormValues[K]) {
+    if (saving) return;
     setShowSavedFeedback(false);
     setValues((prev) => ({ ...prev, [key]: value }));
   }
@@ -186,6 +186,7 @@ export function SettingsForm({
   }
 
   function handleBankSelectChange(selected: string) {
+    if (saving) return;
     setShowSavedFeedback(false);
     if (selected === OTHER_BANK_OPTION) {
       setIsOtherBankSelected(true);
@@ -206,12 +207,14 @@ export function SettingsForm({
       : "";
 
   async function submit() {
+    if (saving) return;
     setSaving(true);
     try {
       const payload = {
-        ...nonPaymentSettings,
-        ...(promptPayChanged && { promptPayEnabled, ...(promptPayEnabled && promptPayDetails) }),
-        ...(bankAccountChanged && { bankTransferEnabled, ...(bankTransferEnabled && bankDetails) }),
+        settingsRevision: savedValues.settingsRevision,
+        ...nonPaymentChanges,
+        ...(promptPayChanged && (promptPayEnabled ? promptPayChanges : { promptPayEnabled })),
+        ...(bankAccountChanged && (bankTransferEnabled ? bankChanges : { bankTransferEnabled })),
       };
       const res = await fetch(`/api/admin/${cohortCode}/settings`, {
         method: "POST",
@@ -219,6 +222,17 @@ export function SettingsForm({
         body: JSON.stringify(payload),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string; settings?: SettingsFormValues };
+      if (res.status === 409 && data.settings) {
+        const draft = { ...data.settings, ...nonPaymentChanges, ...promptPayChanges, ...bankChanges };
+        setSavedValues(data.settings);
+        setValues(draft);
+        if (draft.bankName !== values.bankName) {
+          setIsOtherBankSelected(Boolean(draft.bankName) && !isPresetBank(draft.bankName));
+        }
+        setShowSavedFeedback(false);
+        toast.error(messages.conflictToast);
+        return;
+      }
       if (!res.ok || !data.ok || !data.settings) {
         toast.error(data.error ?? messages.errorToast);
         return;
@@ -270,10 +284,13 @@ export function SettingsForm({
                 {!promptPayEnabled && savedValues.promptPayId && (
                   <span className="text-body-sm text-subtle-foreground">{messages.promptPayStoredWhileOff}</span>
                 )}
+                {promptPayUnavailable && (
+                  <span id="promptpay-unavailable" className="text-body-sm text-destructive">{messages.paymentDetailsUnavailable}</span>
+                )}
               </div>
               <Switch
                 aria-labelledby="promptpay-toggle-label"
-                aria-describedby="promptpay-toggle-description"
+                aria-describedby={promptPayUnavailable ? "promptpay-toggle-description promptpay-unavailable" : "promptpay-toggle-description"}
                 checked={promptPayEnabled}
                 onCheckedChange={(enabled) => set("promptPayEnabled", enabled)}
               />
@@ -288,14 +305,15 @@ export function SettingsForm({
                     value={values.promptPayId}
                     onChange={(e) => set("promptPayId", e.target.value)}
                     placeholder={messages.placeholder}
-                    aria-invalid={!promptPayResult.valid}
+                    aria-invalid={!promptPayResult.valid || promptPayResult.value === ""}
+                    aria-describedby="promptpay-id-hint"
                   />
                   {!promptPayResult.valid ? (
-                    <p className="text-body-sm text-destructive">{promptPayResult.error}</p>
+                    <p id="promptpay-id-hint" className="text-body-sm text-destructive">{promptPayResult.error}</p>
                   ) : promptPayResult.value === "" ? (
-                    <p className="text-body-sm text-subtle-foreground">{messages.promptPayEnabledEmptyHint}</p>
+                    <p id="promptpay-id-hint" className="text-body-sm text-subtle-foreground">{messages.promptPayEnabledEmptyHint}</p>
                   ) : (
-                    <p className="text-body-sm text-subtle-foreground">{messages.copy5}{maskPromptPayId(promptPayResult.value)}</p>
+                    <p id="promptpay-id-hint" className="text-body-sm text-subtle-foreground">{messages.copy5}{maskPromptPayId(promptPayResult.value)}</p>
                   )}
                 </div>
                 <div className="flex flex-col gap-2">
@@ -330,10 +348,13 @@ export function SettingsForm({
                 {!bankTransferEnabled && savedValues.bankAccountNumber && (
                   <span className="text-body-sm text-subtle-foreground">{messages.bankStoredWhileOff}</span>
                 )}
+                {bankUnavailable && (
+                  <span id="bank-transfer-unavailable" className="text-body-sm text-destructive">{messages.paymentDetailsUnavailable}</span>
+                )}
               </div>
               <Switch
                 aria-labelledby="bank-transfer-toggle-label"
-                aria-describedby="bank-transfer-toggle-description"
+                aria-describedby={bankUnavailable ? "bank-transfer-toggle-description bank-transfer-unavailable" : "bank-transfer-toggle-description"}
                 checked={bankTransferEnabled}
                 onCheckedChange={(enabled) => set("bankTransferEnabled", enabled)}
               />
@@ -342,12 +363,14 @@ export function SettingsForm({
             {bankTransferEnabled && (
               <div className="flex flex-col gap-4 border-t border-border pt-4">
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor="bankNameSelect">{messages.bankNameLabel}</Label>
+                  <Label id="bankNameLabel" htmlFor="bankNameSelect">{messages.bankNameLabel}</Label>
                   <BankSelect
                     id="bankNameSelect"
+                    labelledBy="bankNameLabel"
+                    describedBy={isOtherBankSelected ? undefined : bankNameErrorId ?? bankDetailsRequiredId}
                     value={bankSelectValue}
                     onValueChange={handleBankSelectChange}
-                    invalid={!bankResult.valid && Boolean(bankResult.fieldErrors.bankName)}
+                    invalid={!isOtherBankSelected && Boolean(bankNameErrorId ?? bankDetailsRequiredId)}
                   />
                   {isOtherBankSelected && (
                     <div className="mt-1 flex flex-col gap-1.5">
@@ -358,12 +381,13 @@ export function SettingsForm({
                         maxLength={100}
                         placeholder={messages.bankNameCustomPlaceholder}
                         onChange={(e) => set("bankName", e.target.value)}
-                        aria-invalid={!bankResult.valid && Boolean(bankResult.fieldErrors.bankName)}
+                        aria-invalid={Boolean(bankNameErrorId ?? bankDetailsRequiredId)}
+                        aria-describedby={bankNameErrorId ?? bankDetailsRequiredId}
                       />
                     </div>
                   )}
-                  {!bankResult.valid && bankResult.fieldErrors.bankName && (
-                    <p className="text-body-sm text-destructive">{bankResult.fieldErrors.bankName}</p>
+                  {bankNameErrorId && (
+                    <p id={bankNameErrorId} className="text-body-sm text-destructive">{bankErrors?.bankName}</p>
                   )}
                 </div>
 
@@ -375,12 +399,13 @@ export function SettingsForm({
                     value={values.bankAccountNumber}
                     placeholder={messages.bankAccountNumberPlaceholder}
                     onChange={(e) => set("bankAccountNumber", e.target.value)}
-                    aria-invalid={!bankResult.valid && Boolean(bankResult.fieldErrors.bankAccountNumber)}
+                    aria-invalid={Boolean(bankNumberErrorId ?? bankDetailsRequiredId)}
+                    aria-describedby={bankNumberDescriptionId}
                   />
-                  {!bankResult.valid && bankResult.fieldErrors.bankAccountNumber ? (
-                    <p className="text-body-sm text-destructive">{bankResult.fieldErrors.bankAccountNumber}</p>
-                  ) : bankDetails.bankAccountNumber === "" ? null : (
-                    <p className="text-body-sm text-subtle-foreground">{messages.copy5}{maskBankAccountNumber(bankDetails.bankAccountNumber)}</p>
+                  {bankNumberErrorId ? (
+                    <p id={bankNumberErrorId} className="text-body-sm text-destructive">{bankErrors?.bankAccountNumber}</p>
+                  ) : values.bankAccountNumber === "" || bankDetailsRequiredId ? null : (
+                    <p id="bankAccountNumberHint" className="text-body-sm text-subtle-foreground">{messages.copy5}{maskBankAccountNumber(values.bankAccountNumber)}</p>
                   )}
                 </div>
 
@@ -392,15 +417,16 @@ export function SettingsForm({
                     maxLength={100}
                     placeholder={messages.bankAccountNamePlaceholder}
                     onChange={(e) => set("bankAccountName", e.target.value)}
-                    aria-invalid={!bankResult.valid && Boolean(bankResult.fieldErrors.bankAccountName)}
+                    aria-invalid={Boolean(bankAccountNameErrorId ?? bankDetailsRequiredId)}
+                    aria-describedby={bankAccountNameErrorId ?? bankDetailsRequiredId}
                   />
-                  {!bankResult.valid && bankResult.fieldErrors.bankAccountName && (
-                    <p className="text-body-sm text-destructive">{bankResult.fieldErrors.bankAccountName}</p>
+                  {bankAccountNameErrorId && (
+                    <p id={bankAccountNameErrorId} className="text-body-sm text-destructive">{bankErrors?.bankAccountName}</p>
                   )}
                 </div>
 
-                {bankResult.valid && !bankResult.configured && (
-                  <p className="text-body-sm text-subtle-foreground">{messages.bankEnabledEmptyHint}</p>
+                {bankDetailsRequiredId && (
+                  <p id={bankDetailsRequiredId} className="text-body-sm text-subtle-foreground">{messages.bankEnabledEmptyHint}</p>
                 )}
               </div>
             )}
@@ -456,12 +482,16 @@ export function SettingsForm({
             subject={values.emailTemplateSubject}
             body={values.emailTemplateBody}
             appDisplayName={appDisplayName}
+            knownDestinations={[
+              { promptPayId: savedValues.promptPayId, bankAccountNumber: savedValues.bankAccountNumber },
+              { promptPayId: values.promptPayId, bankAccountNumber: values.bankAccountNumber },
+            ]}
             settings={{
-              promptPayId: promptPayEnabled && promptPaySectionValid ? promptPayDetails.promptPayId : "",
-              promptPayRecipientName: promptPayEnabled && promptPaySectionValid ? promptPayDetails.promptPayRecipientName : "",
-              bankName: bankTransferEnabled && bankSectionValid ? bankDetails.bankName : "",
-              bankAccountNumber: bankTransferEnabled && bankSectionValid ? bankDetails.bankAccountNumber : "",
-              bankAccountName: bankTransferEnabled && bankSectionValid ? bankDetails.bankAccountName : "",
+              promptPayId: promptPayEnabled && promptPayConfigured ? normalized.promptPayId : "",
+              promptPayRecipientName: promptPayEnabled && promptPayConfigured ? normalized.promptPayRecipientName : "",
+              bankName: bankTransferEnabled && bankConfigured ? normalized.bankName : "",
+              bankAccountNumber: bankTransferEnabled && bankConfigured ? normalized.bankAccountNumber : "",
+              bankAccountName: bankTransferEnabled && bankConfigured ? normalized.bankAccountName : "",
             }}
           />
           <SettingToggle
@@ -539,7 +569,9 @@ export function SettingsForm({
         )}
       </StickyActionBar>
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+      <AlertDialog open={confirmOpen} onOpenChange={(open) => {
+        if (!saving) setConfirmOpen(open);
+      }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
@@ -573,7 +605,7 @@ export function SettingsForm({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{messages.cancel}</AlertDialogCancel>
+            <AlertDialogCancel disabled={saving}>{messages.cancel}</AlertDialogCancel>
             <AlertDialogAction onClick={() => void submit()} disabled={saving}>{messages.confirm2}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

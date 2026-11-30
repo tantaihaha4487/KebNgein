@@ -3,6 +3,7 @@ import { adminSettingsFormMessages as messages } from "@/i18n/messages/th/admin/
 import { productMessages } from "@/i18n/messages/th/common/product";
 import {
   renderCollectionNoticePreview,
+  type CollectionNoticeDestinations,
   type CollectionNoticePaymentChannels,
 } from "@/lib/email/render-notification";
 
@@ -10,14 +11,16 @@ export function CollectionEmailPreview({
   subject,
   body,
   settings,
+  knownDestinations,
   appDisplayName = productMessages.shortName,
 }: {
   subject: string;
   body: string;
   settings: CollectionNoticePaymentChannels;
+  knownDestinations?: readonly CollectionNoticeDestinations[];
   appDisplayName?: string;
 }) {
-  const preview = renderCollectionNoticePreview({ subject, body }, { ...settings, appDisplayName });
+  const preview = renderCollectionNoticePreview({ subject, body }, { ...settings, appDisplayName }, knownDestinations);
 
   return (
     <section

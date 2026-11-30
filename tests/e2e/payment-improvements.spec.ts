@@ -512,23 +512,37 @@ test.describe("payment workflow improvements", () => {
 
       // Bank-account-only view: no QR missing alert, formatted account number, and digits-only copy.
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      const bankViewport = page.viewportSize()!;
+      const longBankName = "ธ".repeat(100);
+      const longHolderName = "W".repeat(100);
       await CohortGroupModel.updateOne(
         { _id: groupId },
         {
           $set: {
             "settings.promptPayEnabled": false,
             "settings.bankTransferEnabled": true,
-            "settings.bankName": "ธนาคารกสิกรไทย (KBANK)",
+            "settings.bankName": longBankName,
             "settings.bankAccountNumber": "1234567890",
-            "settings.bankAccountName": "บัญชีกลางรุ่น 65",
+            "settings.bankAccountName": longHolderName,
           },
         }
       );
+      await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(`/payments/${openPayment._id}`, { waitUntil: "commit" });
       await expect(page.getByText("123-4-56789-0", { exact: true })).toBeVisible();
+      for (const name of [longBankName, longHolderName]) {
+        const field = page.getByText(name, { exact: true });
+        await expect(field).toBeVisible();
+        const box = await field.boundingBox();
+        expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+      }
+      expect(await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+      )).toBeLessThanOrEqual(1);
       await expect(page.getByText("ไม่สามารถสร้าง QR ได้ในขณะนี้")).toHaveCount(0);
       await page.getByRole("button", { name: "คัดลอกเลขบัญชี ธนาคาร" }).click();
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("1234567890");
+      await page.setViewportSize(bankViewport);
 
       // Dual-channel view: PromptPay + Bank tabs switch cleanly.
       await CohortGroupModel.updateOne(

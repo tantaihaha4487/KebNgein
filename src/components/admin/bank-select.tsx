@@ -55,16 +55,21 @@ function BankLogo({ option }: { option: BankOption }) {
 
 export function BankSelect({
   id,
+  labelledBy,
+  describedBy,
   value,
   onValueChange,
   invalid,
 }: {
   id: string;
+  labelledBy: string;
+  describedBy?: string;
   value: string;
   onValueChange: (value: string) => void;
   invalid: boolean;
 }) {
   const selected = options.find((option) => option.value === value) ?? placeholder;
+  const valueId = `${id}-value`;
 
   return (
     <Select.Root
@@ -74,11 +79,13 @@ export function BankSelect({
     >
       <Select.Trigger
         id={id}
+        aria-labelledby={`${labelledBy} ${valueId}`}
+        aria-describedby={describedBy}
         aria-invalid={invalid}
         className="flex h-11 w-full min-w-0 items-center gap-2 rounded-md border border-input bg-card px-3 text-left text-base transition-colors outline-none hover:border-primary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/10 md:text-body-sm"
       >
         {selected.value && <BankLogo option={selected} />}
-        <Select.Value className="min-w-0 flex-1 truncate">{selected.label}</Select.Value>
+        <Select.Value id={valueId} className="min-w-0 flex-1 truncate">{selected.label}</Select.Value>
         <Select.Icon className="shrink-0 text-muted-foreground">
           <ChevronDown aria-hidden="true" className="size-4" />
         </Select.Icon>

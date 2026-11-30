@@ -119,6 +119,83 @@ describe("renderCollectionNoticeEmail", () => {
       PROMPTPAY_QR_CID,
       "bank-logo-kbank",
     ]);
+    assert.equal(result.text.match(/0812345678/g)?.length, 1);
+    assert.equal(result.text.match(/123-4-56789-0/g)?.length, 1);
+  });
+
+  test("omits a disabled legacy field and includes the enabled account in plain text", () => {
+    const bank = {
+      promptPayId: "",
+      bankName: "ธนาคารไทยพาณิชย์ (SCB)",
+      bankAccountNumber: "1234567890",
+      bankAccountName: "บัญชีกลางรุ่น 65",
+      appDisplayName: "KebNgein",
+    };
+    const result = renderCollectionNoticeEmail(template, data, bank, null);
+    assert.doesNotMatch(result.html + result.text, /จ่ายผ่าน PromptPay:/);
+    assert.match(result.text, /ธนาคารไทยพาณิชย์ \(SCB\) เลขบัญชี 123-4-56789-0 ชื่อบัญชี บัญชีกลางรุ่น 65/);
+    assert.equal(result.text.match(/123-4-56789-0/g)?.length, 1);
+    assert.ok(result.text.includes(data.paymentUrl));
+
+    const customized = renderCollectionNoticeEmail(
+      { ...template, body: "เลขที่ใช้ชำระ: {bankAccountNumber}\n{paymentUrl}" }, data, bank, null
+    );
+    assert.equal(customized.text.match(/123-4-56789-0/g)?.length, 1);
+    assert.match(customized.text, /ธนาคารไทยพาณิชย์ \(SCB\)/);
+    assert.match(customized.text, /บัญชีกลางรุ่น 65/);
+
+    const paymentUrl = "https://example.com/payments/a1234567890b000000000000";
+    const numberOnlyInLink = renderCollectionNoticeEmail(
+      { ...template, body: "{paymentUrl}" }, { ...data, paymentUrl }, bank, null
+    );
+    assert.ok(numberOnlyInLink.text.includes(paymentUrl));
+    assert.match(numberOnlyInLink.text, /เลขบัญชี 123-4-56789-0/);
+  });
+
+  test("redacts only known disabled destinations pasted in custom copy", () => {
+    const result = renderCollectionNoticeEmail(
+      {
+        subject: "ติดต่อ 081 234-5678 / 0123 4567-8901",
+        body: "จ่ายผ่าน PromptPay: {promptPayId}\nเก็บข้อความนี้ 9999999999\nธนาคาร 0123 4567-8901\nรหัสอ้างอิง 10812345678 และ 99-081-234-5678\nติดต่อ 081‑234‑5678 และ +66 81-234-5678\n{paymentUrl}",
+      },
+      data,
+      { ...settings, promptPayId: "" },
+      Buffer.from("qr-png"),
+      [{ promptPayId: "0812345678", bankAccountNumber: "012345678901" }],
+    );
+    assert.equal(result.subject, "ติดต่อ ช่องทางนี้ปิดอยู่ / ช่องทางนี้ปิดอยู่");
+    assert.doesNotMatch(result.html + result.text, /081 234-5678|0123 4567-8901|จ่ายผ่าน PromptPay:/);
+    assert.match(result.text, /เก็บข้อความนี้ 9999999999/);
+    assert.match(result.text, /ธนาคาร ช่องทางนี้ปิดอยู่/);
+    assert.match(result.text, /รหัสอ้างอิง 10812345678 และ 99-081-234-5678/);
+    assert.match(result.text, /ติดต่อ ช่องทางนี้ปิดอยู่ และ ช่องทางนี้ปิดอยู่/);
+    assert.ok(result.text.includes(data.paymentUrl));
+    assert.equal(result.attachments, undefined);
+  });
+
+  test("does not leak partial bank settings or leave blank field labels", () => {
+    const result = renderCollectionNoticeEmail(
+      {
+        subject: "โอน {bankName}",
+        body: "รายละเอียด {bankAccountName} โปรดตรวจสอบก่อนโอน\nธนาคาร: {bankName}\n{bankAccountNumber}",
+      },
+      data,
+      { ...settings, promptPayId: "", bankName: "UNCONFIGURED", bankAccountName: "UNCONFIGURED HOLDER" },
+      null,
+    );
+    assert.equal(result.subject, "โอน ช่องทางนี้ปิดอยู่");
+    assert.equal(result.text, "รายละเอียด ช่องทางนี้ปิดอยู่ โปรดตรวจสอบก่อนโอน");
+    assert.doesNotMatch(result.html + result.text, /UNCONFIGURED|data-keb-bank-passbook/);
+    assert.equal(result.attachments, undefined);
+  });
+
+  test("substitutes a cycle name and clears the placeholder when it does not apply", () => {
+    const cycleTemplate = { subject: "แจ้งเตือน {cycleName}", body: "{cycleName}\n{paymentUrl}" };
+    const recurring = renderCollectionNoticeEmail(cycleTemplate, { ...data, cycleName: "รอบประจำเดือน" }, settings, null);
+    assert.equal(recurring.subject, "แจ้งเตือน รอบประจำเดือน");
+    assert.match(recurring.text, /รอบประจำเดือน/);
+    const urgent = renderCollectionNoticeEmail(cycleTemplate, data, settings, null);
+    assert.doesNotMatch(urgent.subject + urgent.text + urgent.html, /\{cycleName\}/);
   });
 
   test("renders both PromptPay and bank account channels together and escapes bank fields", () => {
@@ -188,6 +265,23 @@ describe("collection email preview", () => {
 
     const noChannels = renderCollectionNoticePreview(editedTemplate, { promptPayId: "", appDisplayName: "KebNgein" });
     assert.doesNotMatch(noChannels.html, /data-keb-bank-passbook|โอนเข้าบัญชีธนาคาร|ชำระผ่าน PromptPay|<img /);
+  });
+
+  test("masks saved and draft literal destinations after both switches are off", () => {
+    const preview = renderCollectionNoticePreview(
+      {
+        subject: "รอบ {cycleName} +66 81‑234‑5678",
+        body: "บัญชี 1234 5678-9012\nอันเดิม 987-6-54321-0\nข้อความประกอบ",
+      },
+      { promptPayId: "", appDisplayName: "KebNgein" },
+      [
+        { promptPayId: "0812345678", bankAccountNumber: "9876543210" },
+        { bankAccountNumber: "123456789012" },
+      ],
+    );
+    assert.equal(preview.subject, "รอบ รอบเดือนธันวาคม 081•••5678");
+    assert.match(preview.text, /บัญชี 123•••••9012\nอันเดิม 987•••3210\nข้อความประกอบ/);
+    assert.doesNotMatch(preview.subject + preview.html + preview.text, /\+66 81‑234‑5678|1234 5678-9012|987-6-54321-0|data-keb-bank-passbook|<img /);
   });
 
   test("uses the preset bank palette and logo while masking the number in preview", () => {

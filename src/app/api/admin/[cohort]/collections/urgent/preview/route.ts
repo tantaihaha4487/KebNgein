@@ -7,11 +7,9 @@ import { requireCohortAdminForRoute } from "@/lib/auth/cohort-route";
 import { getEligibleMembers } from "@/lib/billing/collection-snapshot";
 import { validateUrgentCollectionInput } from "@/lib/billing/validate-urgent-collection-input";
 import { getSettings } from "@/lib/settings/get-settings";
-import { getCohortSettings } from "@/lib/cohorts";
-import { renderEmailTemplate } from "@/lib/email/template";
+import { getEditableCohortSettings, toEffectiveCohortSettings } from "@/lib/cohorts";
+import { renderCollectionNoticeTemplate } from "@/lib/email/collection-notice-template";
 import { satangToBaht } from "@/lib/validation/amount";
-import { maskPromptPayId } from "@/lib/validation/promptpay-id";
-import { formatPaymentChannelsText, maskBankAccountNumber } from "@/lib/validation/bank-account";
 import { formatDateTime } from "@/lib/format-date";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 
@@ -45,36 +43,37 @@ export async function POST(request: Request, { params }: { params: Promise<{ coh
     return NextResponse.json({ error: parsed.error }, { status: 400 });
   }
 
-  const [members, cohortSettings, systemSettings] = await Promise.all([
-    getEligibleMembers(groupId), getCohortSettings(groupId), getSettings(),
+  const [members, storedSettings, systemSettings] = await Promise.all([
+    getEligibleMembers(groupId), getEditableCohortSettings(groupId), getSettings(),
   ]);
+  const cohortSettings = toEffectiveCohortSettings(storedSettings);
 
   const amountLabel = satangToBaht(parsed.value.amountSatang).toFixed(2);
-  const emailPreview = renderEmailTemplate(cohortSettings.emailTemplateSubject, cohortSettings.emailTemplateBody, {
-    memberName: messages.memberName,
-    amount: amountLabel,
-    originalAmount: amountLabel,
-    creditApplied: messages.creditApplied,
-    carriedDebt: messages.carriedDebt,
-    balanceApplied: messages.balanceApplied,
-    netAmountDue: messages.balanceApplied,
-    collectionTitle: parsed.value.title,
-    reason: parsed.value.reason,
-    dueDate: formatDateTime(parsed.value.dueDate),
-    paymentUrl: messages.paymentUrl,
-    promptPayId: cohortSettings.promptPayId ? maskPromptPayId(cohortSettings.promptPayId) : messages.promptPayId,
-    paymentChannels: formatPaymentChannelsText(cohortSettings, { mask: true, emptyFallback: messages.promptPayId }),
-    bankName: cohortSettings.bankName?.trim() || messages.promptPayId,
-    bankAccountNumber: cohortSettings.bankAccountNumber ? maskBankAccountNumber(cohortSettings.bankAccountNumber) : messages.promptPayId,
-    bankAccountName: cohortSettings.bankAccountName?.trim() || messages.promptPayId,
-    appName: systemSettings.appDisplayName,
-    cycleName: "",
-    studentId: messages.studentId,
-  });
+  const { subject, text } = renderCollectionNoticeTemplate(
+    { subject: cohortSettings.emailTemplateSubject, body: cohortSettings.emailTemplateBody },
+    {
+      memberName: messages.memberName,
+      amount: amountLabel,
+      originalAmount: amountLabel,
+      creditApplied: messages.creditApplied,
+      carriedDebt: messages.carriedDebt,
+      balanceApplied: messages.balanceApplied,
+      netAmountDue: messages.balanceApplied,
+      collectionTitle: parsed.value.title,
+      reason: parsed.value.reason,
+      dueDate: formatDateTime(parsed.value.dueDate),
+      paymentUrl: messages.paymentUrl,
+      appName: systemSettings.appDisplayName,
+      cycleName: "",
+      studentId: messages.studentId,
+    },
+    cohortSettings,
+    { preview: true, knownDestinations: [storedSettings] },
+  );
 
   return NextResponse.json({
     memberCount: members.length,
     totalAmountSatang: parsed.value.amountSatang * members.length,
-    emailPreview,
+    emailPreview: { subject, body: text },
   });
 }
