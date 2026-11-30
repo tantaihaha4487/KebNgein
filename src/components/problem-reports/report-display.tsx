@@ -87,7 +87,7 @@ export function ReportPagination({ page, hasNext, hrefForPage }: { page: number;
 export function ReportDetail({
   hasScreenshot,
   id, status, details, createdAt, replies, payment, unavailablePayment, reporter, cohort,
-  replyForm,
+  replyForm, viewerRole,
 }: {
   hasScreenshot?: boolean;
   id: string;
@@ -100,6 +100,7 @@ export function ReportDetail({
   reporter?: string | null;
   cohort?: string;
   replyForm?: ReactNode;
+  viewerRole: "member" | "admin";
 }) {
   const chronologicalReplies = [...replies].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   return (
@@ -136,18 +137,24 @@ export function ReportDetail({
         <CardHeader><CardTitle id="report-conversation-title" className="flex items-center gap-2"><MessageSquare aria-hidden="true" className="size-4 shrink-0 text-primary" />{messages.replies}</CardTitle></CardHeader>
         <CardContent className="grid gap-4 text-body-sm">
           {chronologicalReplies.length ? (
-            <ol className="grid gap-3">
+            <ol className="grid min-w-0 gap-3">
               {chronologicalReplies.map((reply, index) => {
                 const isMember = reply.authorRole === "member";
+                const isOwnSide = (isMember ? "member" : "admin") === viewerRole;
                 const RoleIcon = isMember ? UserRound : ShieldCheck;
                 return (
-                  <li key={index} className={cn("grid min-w-0 gap-3 rounded-lg border border-border p-3 sm:p-4", isMember ? "bg-secondary/45" : "bg-primary-soft/40")}>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                  <li key={index} className={cn(
+                    "grid w-fit min-w-0 max-w-[90%] gap-2 rounded-xl border border-border px-3 py-2.5 sm:max-w-[75%] sm:px-4 sm:py-3",
+                    isOwnSide
+                      ? "justify-self-end rounded-br-sm bg-primary-soft/65"
+                      : "justify-self-start rounded-bl-sm bg-secondary/45",
+                  )}>
+                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
                       <Badge variant={isMember ? "secondary" : "primary-soft"} className="max-w-full shrink whitespace-normal font-semibold">
                         <RoleIcon aria-hidden="true" className="shrink-0" />
                         {isMember ? messages.memberReplyAuthor : messages.adminName}
                       </Badge>
-                      <time className="text-caption text-subtle-foreground" dateTime={reply.createdAt.toISOString()}>{formatDateTime(reply.createdAt)}</time>
+                      <time className="wrap-anywhere text-caption text-subtle-foreground" dateTime={reply.createdAt.toISOString()}>{formatDateTime(reply.createdAt)}</time>
                     </div>
                     <p className="wrap-anywhere whitespace-pre-wrap">{reply.text}</p>
                   </li>

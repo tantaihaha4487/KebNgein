@@ -19,6 +19,7 @@ export default async function MyReportDetailPage({ params }: { params: Promise<{
       <Link className={reportLink} href={memberReportsPath}>{messages.backToList}</Link>
       <h1 className="font-heading text-h2">{messages.report}: {messages.categories[report.category]}</h1>
       <ReportDetail
+          viewerRole="member"
         id={reportId}
         status={report.status}
         details={report.details}
