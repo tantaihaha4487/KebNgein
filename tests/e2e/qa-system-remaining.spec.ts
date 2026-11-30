@@ -132,9 +132,9 @@ test.describe("QA: remaining system-admin and student controls", () => {
       const response = page.waitForResponse((request) =>
         request.url().endsWith(`/api/admin/system/admins/super/${uiTarget._id}`) && request.request().method() === "DELETE",
       );
-      await confirmation.getByRole("button", { name: "ลดสิทธิ์แอดมินระบบ", exact: true }).click();
+      await confirmation.getByRole("button", { name: "ลดสิทธิ์ซูเปอร์แอดมิน", exact: true }).click();
       expect((await response).ok()).toBe(true);
-      await expect(page.locator("[data-sonner-toast]").filter({ hasText: "ลดสิทธิ์แอดมินระบบแล้ว" }).last()).toBeVisible();
+      await expect(page.locator("[data-sonner-toast]").filter({ hasText: "ลดสิทธิ์ซูเปอร์แอดมินแล้ว" }).last()).toBeVisible();
       await expect(confirmation).toBeHidden();
       await expect(visibleRecord(page, uiTargetEmail)).toHaveCount(0);
 

@@ -152,7 +152,7 @@ test.describe("QA cohort-admin member balance controls", () => {
       await page.getByRole("button", { name: "คำนวณยอดใหม่" }).click();
       const recomputeDialog = page.getByRole("alertdialog");
       await expect(recomputeDialog.getByRole("heading", { name: `คำนวณยอดของ ${memberName} ใหม่?` })).toBeVisible();
-      await expect(recomputeDialog).toContainText("รวมประวัติยอดคงเหลือทั้งหมด");
+      await expect(recomputeDialog).toContainText("คำนวณจากประวัติยอดคงเหลือทั้งหมด");
       await recomputeDialog.getByRole("button", { name: "ยกเลิก" }).click();
       await expect(recomputeDialog).toBeHidden();
       expect((await UserModel.findById(member._id).lean())?.balanceSatang).toBe(99_900);
@@ -164,7 +164,7 @@ test.describe("QA cohort-admin member balance controls", () => {
         confirmRecomputeDialog.getByRole("button", { name: "ยืนยันคำนวณใหม่" }).click(),
       ]);
       await expect(page).toHaveURL(new RegExp(`/admin/${cohort.cohortCode}/members/${memberId}\\?success=balance-recomputed$`));
-      await expect(page.getByRole("status")).toContainText("คำนวณยอดคงเหลือจากประวัติเรียบร้อยแล้ว");
+      await expect(page.getByRole("status")).toContainText("คำนวณยอดคงเหลือจากประวัติแล้ว");
       await expect(page.getByRole("heading", { name: "เครดิตคงเหลือ 25.50 บาท", exact: true })).toBeVisible();
 
       const recomputedUser = await UserModel.findById(member._id).lean();
@@ -185,7 +185,7 @@ test.describe("QA cohort-admin member balance controls", () => {
 
       await page.goto(memberUrl, { waitUntil: "commit" });
       await expect(page.getByRole("heading", { name: "เครดิตคงเหลือ 25.50 บาท", exact: true })).toBeVisible();
-      await expect(page.getByText("คำนวณยอดคงเหลือจากประวัติเรียบร้อยแล้ว", { exact: true })).toHaveCount(0);
+      await expect(page.getByText("คำนวณยอดคงเหลือจากประวัติแล้ว", { exact: true })).toHaveCount(0);
     } finally {
       await connectE2eDb();
       await MemberBalanceLedgerModel.deleteMany({ groupId });

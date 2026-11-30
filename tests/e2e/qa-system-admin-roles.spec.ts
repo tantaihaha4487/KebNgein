@@ -49,7 +49,7 @@ test.describe("QA: super-admin role management", () => {
       await page.goto("/admin/system/admins", { waitUntil: "commit" });
       await expect(page.getByRole("heading", { name: "จัดการผู้ดูแล", exact: true })).toBeVisible();
 
-      const superTab = page.getByRole("tab", { name: /แอดมินระบบ/ });
+      const superTab = page.getByRole("tab", { name: /ซูเปอร์แอดมิน/ });
       const groupTab = page.getByRole("tab", { name: /แอดมินรุ่น/ });
       await expect(superTab).toBeVisible();
       await expect(groupTab).toBeVisible();
@@ -72,9 +72,9 @@ test.describe("QA: super-admin role management", () => {
       await expect(appointButton).toBeEnabled();
       await appointButton.click();
 
-      await expect(page.locator("[data-sonner-toast]").filter({ hasText: "แต่งตั้งแอดมินระบบแล้ว" }).last()).toBeVisible();
+      await expect(page.locator("[data-sonner-toast]").filter({ hasText: "แต่งตั้งซูเปอร์แอดมินแล้ว" }).last()).toBeVisible();
       const appointedTargetRow = page.locator('tr:visible, article[data-slot="row-card"]:visible').filter({ hasText: targetEmail });
-      await expect(appointedTargetRow.getByText("แต่งตั้งโดยแอดมินระบบ", { exact: true })).toBeVisible();
+      await expect(appointedTargetRow.getByText("แต่งตั้งโดยซูเปอร์แอดมิน", { exact: true })).toBeVisible();
 
       const persisted = await UserModel.findById(target._id, {
         isSuperAdmin: 1,

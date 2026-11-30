@@ -1,6 +1,6 @@
 export const cohortsAcademicYearMessages = {
   error: "ปีการศึกษาต้องเป็น พ.ศ. {{ACADEMIC_YEAR_MIN}}–{{ACADEMIC_YEAR_MAX}}",
-  error2: "ปีการศึกษาถูกเปลี่ยนโดยผู้ดูแลคนอื่นแล้ว กรุณาโหลดข้อมูลใหม่",
+  error2: "ปีการศึกษาถูกเปลี่ยนโดยแอดมินคนอื่นแล้ว กรุณาโหลดข้อมูลใหม่",
 } as const;
 
 export const cohortsLabelMessages = {

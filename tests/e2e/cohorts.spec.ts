@@ -224,7 +224,7 @@ test.describe("multi-cohort authorization and workflows", () => {
         await expect(row.getByRole("button", { name: /แก้ไข|ยกเลิก/ })).toHaveCount(0);
         const detailHref = await row.getByRole("link", { name: title }).getAttribute("href");
         await groupAdminPage.goto(detailHref!);
-        await expect(groupAdminPage.getByText("แก้ไขหรือยกเลิกได้เฉพาะแอดมินระบบ")).toBeVisible();
+        await expect(groupAdminPage.getByText("แก้ไขหรือยกเลิกได้เฉพาะซูเปอร์แอดมิน")).toBeVisible();
         await expect(groupAdminPage.locator("main").getByRole("button", { name: /แก้ไข|ยกเลิก/ })).toHaveCount(0);
       } finally {
         await groupAdminContext.close();
@@ -296,7 +296,7 @@ test.describe("multi-cohort authorization and workflows", () => {
       await dialog.getByLabel("รุ่นปลายทาง").selectOption(cohortB.groupId);
       await dialog.getByRole("button", { name: "ตรวจสอบเงื่อนไข" }).click();
       await expect(dialog.getByText(collectionTitle)).toBeVisible();
-      await expect(dialog.getByText("ยังย้ายไม่ได้ — แก้รายการค้างข้างต้นก่อน")).toBeVisible();
+      await expect(dialog.getByText("ยังย้ายไม่ได้ แก้รายการค้างด้านบนก่อน")).toBeVisible();
       await expect(dialog.getByRole("button", { name: "ยืนยันการย้าย" })).toBeDisabled();
 
       const response = await context.request.post(

@@ -172,7 +172,7 @@ test.describe("QA: system-admin safety constraints", () => {
 
       const response = await context.request.delete(`/api/admin/system/admins/super/${target._id}`);
       expect(response.status()).toBe(409);
-      expect(await response.json()).toEqual({ error: "Super admin จาก ADMIN_EMAILS ต้องนำอีเมลออกจากตัวแปรสภาพแวดล้อม" });
+      expect(await response.json()).toEqual({ error: "ซูเปอร์แอดมินจาก ADMIN_EMAILS ต้องนำอีเมลออกจากตัวแปรสภาพแวดล้อม" });
 
       const persisted = await UserModel.findById(target._id).lean();
       expect(persisted?.isSuperAdmin).toBe(true);
@@ -242,13 +242,13 @@ test.describe("QA: system-admin safety constraints", () => {
         data: { userId: String(unlinked._id), enabled: true },
       });
       expect(unlinkedResponse.status()).toBe(409);
-      expect(await unlinkedResponse.json()).toEqual({ error: "Group admin ต้องเป็นสมาชิกที่ใช้งานอยู่และสังกัดรุ่น" });
+      expect(await unlinkedResponse.json()).toEqual({ error: "แอดมินรุ่นต้องเป็นสมาชิกที่ใช้งานอยู่และสังกัดรุ่น" });
 
       const disabledResponse = await context.request.post("/api/admin/system/admins/groups", {
         data: { userId: String(disabled._id), enabled: true },
       });
       expect(disabledResponse.status()).toBe(409);
-      expect(await disabledResponse.json()).toEqual({ error: "Group admin ต้องมีระเบียนนักศึกษาที่เชื่อมกับรุ่นเดียวกัน" });
+      expect(await disabledResponse.json()).toEqual({ error: "แอดมินรุ่นต้องมีระเบียนนักศึกษาที่เชื่อมกับรุ่นเดียวกัน" });
 
       expect((await UserModel.findById(unlinked._id).lean())?.isGroupAdmin).toBe(false);
       expect((await UserModel.findById(disabled._id).lean())?.isGroupAdmin).toBe(false);

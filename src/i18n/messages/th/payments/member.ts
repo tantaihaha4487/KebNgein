@@ -3,7 +3,7 @@ export const memberSlipUploadFormMessages = {
   message: "ไฟล์ใหญ่เกิน {{SLIP_MAX_SIZE_MB}} MB กรุณาเลือกรูปที่เล็กกว่านี้",
   please: "กรุณาแนบไฟล์สลิป",
   submit: "ส่งสลิปไม่สำเร็จ",
-  successToast: "ส่งสลิปเรียบร้อย รอแอดมินตรวจสอบ",
+  successToast: "ส่งสลิปแล้ว รอแอดมินตรวจสอบ",
   text: "เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
   copy: "ไฟล์สลิป (JPEG, PNG, WebP ไม่เกิน ",
   copy2: " MB)",

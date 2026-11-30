@@ -102,7 +102,7 @@ test.describe("QA: remaining system-admin interactions", () => {
       const cohortSelect = page.getByLabel("เลือกรุ่น");
       await expect(cohortSelect).toBeVisible();
       await cohortSelect.selectOption(cohort.groupId);
-      await expect(page.getByText("ไม่พบสมาชิกที่เปิดใช้งาน", { exact: true })).toBeVisible();
+      await expect(page.getByText("ไม่พบสมาชิกที่ใช้งานอยู่", { exact: true })).toBeVisible();
       await expect(page.getByText(candidateEmail, { exact: true })).toHaveCount(0);
       await expect(page.getByRole("switch")).toHaveCount(0);
     } finally {
