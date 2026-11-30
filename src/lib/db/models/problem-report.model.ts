@@ -22,6 +22,9 @@ const problemReportSchema = new Schema({
   userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
   groupId: { type: Schema.Types.ObjectId, ref: "CohortGroup", required: true },
   paymentId: { type: Schema.Types.ObjectId, ref: "Payment", default: null },
+  hasScreenshot: { type: Boolean, default: false },
+  // One bounded raster fits inside the document and commits atomically with the report.
+  screenshotBytes: { type: Buffer, select: false },
   category: { type: String, enum: REPORT_CATEGORIES, required: true },
   details: { type: String, required: true, maxlength: 2000 },
   status: { type: String, enum: REPORT_STATUSES, default: "new", required: true },

@@ -61,6 +61,10 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; sandbox" }],
       },
       {
+        source: "/api/member/problem-reports/:reportId/screenshot",
+        headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; sandbox" }],
+      },
+      {
         source: "/api/treasury/entries/:entryId/receipt",
         headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; sandbox" }],
       },

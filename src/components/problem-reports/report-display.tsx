@@ -5,6 +5,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format-date";
 import { reportReference, type ReportCategory, type ReportStatus } from "@/lib/problem-reports/contract";
 import { problemReportMessages as messages } from "@/i18n/messages/th/common/problem-reports";
+import { problemReportScreenshotMessages as screenshotMessages } from "@/i18n/messages/th/common/problem-report-screenshots";
+import { reportScreenshotPath } from "@/lib/problem-reports/screenshot-contract";
 
 const statusVariants = {
   new: "warning", acknowledged: "info", in_progress: "primary-soft", resolved: "success",
@@ -54,8 +56,10 @@ export function ReportPagination({ page, hasNext, hrefForPage }: { page: number;
 }
 
 export function ReportDetail({
+  hasScreenshot,
   id, status, details, createdAt, replies, payment, unavailablePayment, reporter, cohort,
 }: {
+  hasScreenshot?: boolean;
   id: string;
   status: ReportStatus;
   details: string;
@@ -79,6 +83,14 @@ export function ReportDetail({
             {cohort && <div><dt className="text-subtle-foreground">{messages.cohort}</dt><dd>{cohort}</dd></div>}
           </dl>
           <p className="wrap-anywhere whitespace-pre-wrap rounded-md bg-secondary/40 p-3">{details}</p>
+          {hasScreenshot && (
+            <div className="grid gap-2">
+              {/* Fetch directly with the current session, not through an image optimizer. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={reportScreenshotPath(id)} alt={screenshotMessages.attachment} loading="lazy" className="max-h-80 max-w-full justify-self-start rounded-md border border-border object-contain" />
+              <a href={reportScreenshotPath(id)} target="_blank" rel="noreferrer" className={reportLink}>{screenshotMessages.open}</a>
+            </div>
+          )}
           {payment || unavailablePayment ? (
             <div>
               <p className="text-subtle-foreground">{messages.payment}</p>

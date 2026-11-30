@@ -34,7 +34,7 @@ export async function listOwnReportPayments(user: Member) {
   });
 }
 
-export async function createMemberReport(user: Member, input: z.infer<typeof createReportInput>) {
+export async function createMemberReport(user: Member, input: z.infer<typeof createReportInput>, screenshotBytes?: Buffer) {
   if (!user.groupId) return null;
   await dbConnect();
   if (input.paymentId) {
@@ -49,6 +49,7 @@ export async function createMemberReport(user: Member, input: z.infer<typeof cre
     paymentId: input.paymentId,
     category: input.category,
     details: input.details,
+    ...(screenshotBytes ? { hasScreenshot: true, screenshotBytes } : {}),
   });
   return String(report._id);
 }

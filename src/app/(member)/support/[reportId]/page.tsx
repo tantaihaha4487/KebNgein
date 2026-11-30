@@ -25,6 +25,7 @@ export default async function MyReportDetailPage({ params }: { params: Promise<{
         replies={report.replies}
         payment={payment ? { title: payment.title, href: `/payments/${payment.id}` } : null}
         unavailablePayment={Boolean(report.paymentId && !payment)}
+        hasScreenshot={report.hasScreenshot}
       />
     </main>
   );
