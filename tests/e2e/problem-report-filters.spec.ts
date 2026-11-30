@@ -107,6 +107,8 @@ test("Super Admin combines cohort and reference filters across pages, then clear
     const resolved = statusNav.getByRole("link", { name: messages.statuses.resolved, exact: true });
     await resolved.focus();
     await expect(resolved).toBeFocused();
+    await expect(resolved).toHaveCSS("outline-style", "solid");
+    await expect(resolved).toHaveCSS("outline-width", "2px");
     await expect(resolved).toHaveCSS("outline-offset", "-4px");
     await resolved.press("Enter");
     await expect(page).toHaveURL((url) =>

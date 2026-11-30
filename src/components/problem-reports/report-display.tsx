@@ -41,7 +41,7 @@ export function ReportStatusFilterLink({ status, href, selected }: { status: Rep
       data-slot="report-status-filter"
       aria-current={selected ? "page" : undefined}
       className={cn(
-        "flex min-h-11 min-w-0 items-center gap-2 rounded-md border px-3 py-2 text-body-sm leading-normal outline-none focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring",
+        "flex min-h-11 min-w-0 items-center gap-2 rounded-md border px-3 py-2 text-body-sm leading-normal outline-none focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-solid focus-visible:outline-ring",
         statusFilterColors[appearance?.variant ?? "secondary"],
         selected ? "border-current font-semibold" : "border-transparent hover:border-current",
       )}
