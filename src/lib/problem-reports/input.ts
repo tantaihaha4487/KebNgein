@@ -10,6 +10,10 @@ export const createReportInput = z.strictObject({
   paymentId: reportId.optional(),
 });
 
+export const memberReplyInput = z.strictObject({
+  reply: z.string().trim().min(1).max(1000),
+});
+
 export const updateReportInput = z.strictObject({
   status: z.enum(REPORT_STATUSES),
   revision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),

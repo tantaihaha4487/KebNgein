@@ -154,7 +154,7 @@ export async function updateSystemReport(
     {
       $set: { status: input.status, pendingAudit },
       $inc: { revision: 1 },
-      ...(input.reply ? { $push: { replies: { actorUserId: actor.id, text: input.reply, createdAt: occurredAt } } } : {}),
+      ...(input.reply ? { $push: { replies: { actorUserId: actor.id, authorRole: "admin", text: input.reply, createdAt: occurredAt } } } : {}),
     },
     { runValidators: true },
   );
