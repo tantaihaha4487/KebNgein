@@ -60,11 +60,11 @@ export const validationBankAccountMessages = {
 
 export const validationRegRosterMessages = {
   message: "ไฟล์ต้องมีขนาดไม่เกิน 5 MB",
-  message2: "ไม่ใช่ไฟล์รายชื่อจาก REG — ใช้ไฟล์ .doc ที่กดไอคอน Word ในหน้ารายชื่อนักศึกษา",
+  message2: "ไม่ใช่ไฟล์รายชื่อจาก REG กรุณาใช้ไฟล์ .doc ที่ได้จากการกดไอคอน Word ในหน้ารายชื่อนักศึกษา",
   notFoundMessage: "ไม่พบตารางรายชื่อ (รหัสประจำตัว, ชื่อ, สถานภาพ) ในไฟล์",
   importMessage: "นำเข้าได้ไม่เกิน 10,000 รายการต่อครั้ง",
   message3: "รหัสนักศึกษาไม่ถูกต้อง: \"{{value}}\"",
-  emptyMessage: "ไม่มีชื่อของรหัส {{studentId}}",
+  emptyMessage: "ไม่พบชื่อของรหัสนักศึกษา {{studentId}}",
   message4: "รหัสนักศึกษาซ้ำกับแถวที่ {{firstSeen}}: {{studentId}}",
   notFoundMessage2: "ไม่พบรายชื่อนักศึกษาในไฟล์",
 } as const;
@@ -72,7 +72,7 @@ export const validationRegRosterMessages = {
 export const validationSlipUploadMessages = {
   error: "ไฟล์ว่างเปล่า",
   error2: "ไฟล์มีขนาดใหญ่เกิน {{maxMb}} MB",
-  pendingError: "รองรับเฉพาะไฟล์รูปภาพ JPEG, PNG, หรือ WebP เท่านั้น",
+  pendingError: "รองรับเฉพาะไฟล์รูปภาพ JPEG, PNG หรือ WebP",
 } as const;
 
 export const validationStudentIdMessages = {

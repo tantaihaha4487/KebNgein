@@ -95,7 +95,7 @@ describe("renderCollectionNoticeEmail", () => {
     assert.match(result.html, /<head>[\s\S]*@media[^<]*keb-passbook-bank[\s\S]*<\/head>/);
     assert.match(result.html, /<img src="cid:bank-logo-kbank"/);
     assert.doesNotMatch(result.html, /data:image|cid:promptpay-qr/);
-    assert.ok(!result.html.includes("ชำระผ่าน PromptPay:"));
+    assert.ok(!result.html.includes("จ่ายผ่าน PromptPay:"));
     assert.equal(result.attachments?.length, 1);
     const [logo] = result.attachments!;
     assert.equal(logo.content_id, "bank-logo-kbank");
@@ -245,8 +245,8 @@ describe("collection email preview", () => {
     const preview = renderCollectionNoticePreview(template, settings);
     assert.match(preview.subject, /ค่ากิจกรรมภาควิชา 123•••7890/);
     assert.match(preview.html, new RegExp(`bgcolor="${emailUxTheme.paper}"`));
-    assert.match(preview.html, /ยอดที่ต้องชำระ/);
-    assert.match(preview.html, /ดูวิธีชำระและส่งสลิป/);
+    assert.match(preview.html, /ยอดที่ต้องจ่าย/);
+    assert.match(preview.html, /ดูวิธีจ่ายและส่งสลิป/);
     assert.match(preview.html, /\/fonts\/noto-sans-thai\.woff2/);
     assert.match(preview.html, /<img src="data:image\/png;base64,/);
     assert.match(preview.html, /081•••5678/);

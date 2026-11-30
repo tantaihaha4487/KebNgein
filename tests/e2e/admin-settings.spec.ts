@@ -47,7 +47,7 @@ test.describe("admin settings", () => {
 
     const switches = page.getByRole("switch");
     await expect(switches).toHaveCount(5);
-    const promptPaySwitch = page.getByRole("switch", { name: "เปิดรับโอนผ่านพร้อมเพย์ (PromptPay)" });
+    const promptPaySwitch = page.getByRole("switch", { name: "เปิดรับโอนผ่าน PromptPay" });
     await expect(promptPaySwitch).toBeVisible();
     await expect(page.getByRole("switch", { name: "เปิดรับโอนผ่านบัญชีธนาคาร" })).toBeVisible();
     await expect(page.getByRole("switch", { name: "แจ้งเตือนแอดมินเมื่อมีการส่งสลิป" }))
@@ -151,7 +151,7 @@ test.describe("admin settings", () => {
     await loginAs(context, { email, name: "E2E Settings QR", isGroupAdmin: true, cohortCode, status: "active" });
     await page.goto(`/admin/${cohortCode}/settings`);
 
-    const promptPaySwitch = page.getByRole("switch", { name: "เปิดรับโอนผ่านพร้อมเพย์ (PromptPay)" });
+    const promptPaySwitch = page.getByRole("switch", { name: "เปิดรับโอนผ่าน PromptPay" });
     await setSwitch(promptPaySwitch, true);
     const promptPayInput = page.getByLabel("PromptPay ID");
     const qr = page.getByRole("img", { name: /^ตัวอย่าง QR PromptPay/ });
@@ -184,7 +184,7 @@ test.describe("admin settings", () => {
     await promptPayInput.fill(formattedPromptPayId);
     await page.getByRole("button", { name: "บันทึกการตั้งค่า" }).click();
     const confirmation = page.getByRole("alertdialog");
-    await expect(confirmation.getByRole("heading", { name: "ยืนยันการตั้งค่าพร้อมเพย์?" })).toBeVisible();
+    await expect(confirmation.getByRole("heading", { name: "ยืนยันการตั้งค่า PromptPay?" })).toBeVisible();
     await confirmation.getByRole("button", { name: "ยืนยันบันทึก" }).click();
     const saveRegion = page.getByRole("region", { name: "การบันทึกการตั้งค่ารุ่น" });
     await expect(saveRegion.getByRole("status")).toHaveText("บันทึกการตั้งค่าแล้ว");
@@ -267,7 +267,7 @@ test.describe("admin settings", () => {
     try {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(`/admin/${cohortCode}/settings`);
-      const promptPaySwitch = page.getByRole("switch", { name: "เปิดรับโอนผ่านพร้อมเพย์ (PromptPay)" });
+      const promptPaySwitch = page.getByRole("switch", { name: "เปิดรับโอนผ่าน PromptPay" });
       await setSwitch(promptPaySwitch, true);
       await page.getByLabel("PromptPay ID").fill(promptPayId);
       await page.getByLabel("ชื่อผู้รับเงิน (ไม่บังคับ)").fill(`  ${recipientName}  `);
@@ -275,7 +275,7 @@ test.describe("admin settings", () => {
       await expect(saveRegion.getByRole("status")).toHaveText("มีการเปลี่ยนแปลงที่ยังไม่บันทึก");
       await saveRegion.getByRole("button", { name: "บันทึกการตั้งค่า" }).click();
       const confirmation = page.getByRole("alertdialog");
-      await expect(confirmation.getByRole("heading", { name: "ยืนยันการตั้งค่าพร้อมเพย์?" })).toBeVisible();
+      await expect(confirmation.getByRole("heading", { name: "ยืนยันการตั้งค่า PromptPay?" })).toBeVisible();
       await confirmation.getByRole("button", { name: "ยืนยันบันทึก" }).click();
       await expect(saveRegion.getByRole("status")).toHaveText("บันทึกการตั้งค่าแล้ว");
       await expect(page.getByLabel("ชื่อผู้รับเงิน (ไม่บังคับ)")).toHaveValue(recipientName);
@@ -318,7 +318,7 @@ test.describe("admin settings", () => {
       await expect(page.getByText("ตรวจสอบชื่อผู้รับเงินให้ตรงกับที่แสดงในแอปธนาคารก่อนยืนยันโอน", { exact: true })).toBeVisible();
       await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
       await page.screenshot({ path: testInfo.outputPath("member-promptpay-recipient-390.png"), fullPage: true, caret: "initial" });
-      await page.getByRole("link", { name: "โอนแล้ว ไปแนบสลิป" }).click();
+      await page.getByRole("link", { name: "โอนแล้ว ไปส่งสลิป" }).click();
       await expect(page.getByText(`ผู้รับเงิน: ${recipientName}`, { exact: true })).toBeHidden();
       await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
       await page.screenshot({ path: testInfo.outputPath("member-promptpay-recipient-qr-collapsed-390.png"), fullPage: true, caret: "initial" });
@@ -397,7 +397,7 @@ test.describe("admin settings", () => {
     const promptPayId = "0812345678";
     const bankAccountName = "บัญชีกลางรุ่นทดสอบ";
     const settingsPath = `/admin/${cohortCode}/settings`;
-    const promptPaySwitch = page.getByRole("switch", { name: "เปิดรับโอนผ่านพร้อมเพย์ (PromptPay)" });
+    const promptPaySwitch = page.getByRole("switch", { name: "เปิดรับโอนผ่าน PromptPay" });
     const bankSwitch = page.getByRole("switch", { name: "เปิดรับโอนผ่านบัญชีธนาคาร" });
     const saveRegion = page.getByRole("region", { name: "การบันทึกการตั้งค่ารุ่น" });
     const confirmation = page.getByRole("alertdialog");
@@ -429,7 +429,7 @@ test.describe("admin settings", () => {
       await expect(page.getByLabel("เลขบัญชีธนาคาร")).toHaveCount(0);
       await expect(previewFrame.getByRole("heading", { name: "ค่ากิจกรรมภาควิชา" })).toBeVisible();
       await expect(previewFrame.getByText(/−50\.00 บาท/)).toBeVisible();
-      await expect(previewFrame.getByText(/ชำระผ่าน PromptPay:|โอนเข้าบัญชีธนาคาร/)).toHaveCount(0);
+      await expect(previewFrame.getByText(/จ่ายผ่าน PromptPay:|โอนเข้าบัญชีธนาคาร/)).toHaveCount(0);
       await page.getByLabel("หัวข้ออีเมล").fill(`แจ้งชำระ ${promptPayId}`);
       await page.getByLabel("เนื้อหาอีเมล").fill("แจ้งชำระ 123 4 56789 0");
       await expect(preview).not.toContainText(promptPayId);
@@ -463,7 +463,7 @@ test.describe("admin settings", () => {
       await expect(customBankName).toHaveCount(0);
       await expect(page.getByLabel("เลขบัญชีธนาคาร")).toHaveValue(accountNumber);
       await expect(previewFrame.getByText("123•••7890", { exact: true })).toBeVisible();
-      await expect(previewFrame.getByText(/ชำระผ่าน PromptPay:/)).toHaveCount(0);
+      await expect(previewFrame.getByText(/จ่ายผ่าน PromptPay:/)).toHaveCount(0);
       await page.getByLabel("หัวข้ออีเมล").fill("หัวข้อทดสอบ {collectionTitle}");
       await page.getByLabel("เนื้อหาอีเมล").fill("เนื้อหาทดสอบ {paymentChannels}");
       await expect(preview.getByText("หัวข้อทดสอบ ค่ากิจกรรมภาควิชา", { exact: true })).toBeVisible();

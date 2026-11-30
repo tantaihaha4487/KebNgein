@@ -315,9 +315,9 @@ test.describe("payment workflow improvements", () => {
         const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect(pageOverflow).toBeLessThanOrEqual(1);
         await expect(page.getByText("จาก 1 รายการ", { exact: true })).toBeVisible();
-        await expect(page.getByText("ยอดต้องชำระจากรายการปัจจุบัน", { exact: true })).toBeVisible();
+        await expect(page.getByText("ยอดที่ต้องจ่ายจากรายการปัจจุบัน", { exact: true })).toBeVisible();
         await expect(page.getByText("หนี้ส่วนตัวที่จะนำไปรวมในรายการถัดไป", { exact: true })).toBeVisible();
-        await expect(page.getByText("รอผลตรวจสอบ").locator("xpath=following-sibling::*[1]")).toContainText("ไม่ต้องชำระซ้ำ");
+        await expect(page.getByText("รอผลตรวจสอบ").locator("xpath=following-sibling::*[1]")).toContainText("ไม่ต้องจ่ายซ้ำ");
         await expect(page.getByRole("heading", { name: /เงินกองกลาง · รุ่น/ })).toBeVisible();
         const fundCta = page.getByRole("link", { name: "ดูรายการกองกลาง" });
         await expect(fundCta).toBeVisible();
@@ -495,7 +495,7 @@ test.describe("payment workflow improvements", () => {
       await saveQrLink.click();
       expect((await qrDownloadPromise).suggestedFilename()).toBe("promptpay-qr.png");
 
-      await page.getByRole("link", { name: "โอนแล้ว ไปแนบสลิป" }).click();
+      await page.getByRole("link", { name: "โอนแล้ว ไปส่งสลิป" }).click();
       await expect(page).toHaveURL(/#slip-upload-step$/);
       await expect(page.locator("#slip-upload-step")).toBeInViewport();
       const uploadCardOffset = await page.locator("#slip-upload-step").evaluate((element) => ({
@@ -508,7 +508,7 @@ test.describe("payment workflow improvements", () => {
       await expect(showPromptPayButton).toBeVisible();
       await showPromptPayButton.click();
       await expect(promptPayQr).toBeVisible();
-      await page.getByRole("link", { name: "โอนแล้ว ไปแนบสลิป" }).click();
+      await page.getByRole("link", { name: "โอนแล้ว ไปส่งสลิป" }).click();
 
       // Bank-account-only view: no QR missing alert, formatted account number, and digits-only copy.
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -550,7 +550,7 @@ test.describe("payment workflow improvements", () => {
         { $set: { "settings.promptPayEnabled": true } }
       );
       await page.goto(`/payments/${openPayment._id}`, { waitUntil: "commit" });
-      await expect(page.getByRole("tab", { name: "พร้อมเพย์ (QR)" })).toBeVisible();
+      await expect(page.getByRole("tab", { name: "PromptPay (QR)" })).toBeVisible();
       const bankTab = page.getByRole("tab", { name: "บัญชีธนาคาร" });
       await expect(bankTab).toBeVisible();
       await bankTab.click();

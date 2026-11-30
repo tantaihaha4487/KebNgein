@@ -151,7 +151,7 @@ test.describe("cohort settings reset and validation", () => {
       });
       await openSettings(page, fixture.cohortCode);
 
-      const promptPaySwitch = page.getByRole("switch", { name: "เปิดรับโอนผ่านพร้อมเพย์ (PromptPay)" });
+      const promptPaySwitch = page.getByRole("switch", { name: "เปิดรับโอนผ่าน PromptPay" });
       await setSwitch(promptPaySwitch, true);
       const promptPay = page.locator("input#promptPayId");
       const recipient = page.getByLabel("ชื่อผู้รับเงิน (ไม่บังคับ)");
@@ -187,7 +187,7 @@ test.describe("cohort settings reset and validation", () => {
       );
       await saveButton.click();
       const confirmation = page.getByRole("alertdialog");
-      await expect(confirmation.getByRole("heading", { name: "ยืนยันการตั้งค่าพร้อมเพย์?" })).toBeVisible();
+      await expect(confirmation.getByRole("heading", { name: "ยืนยันการตั้งค่า PromptPay?" })).toBeVisible();
       await confirmation.getByRole("button", { name: "ยืนยันบันทึก" }).click();
       expect((await saveResponse).ok()).toBe(true);
       await expect(saveRegion.getByRole("status")).toHaveText("บันทึกการตั้งค่าแล้ว");
@@ -280,7 +280,7 @@ test.describe("cohort settings reset and validation", () => {
       });
       await openSettings(page, fixture.cohortCode);
 
-      const promptPaySwitch = page.getByRole("switch", { name: "เปิดรับโอนผ่านพร้อมเพย์ (PromptPay)" });
+      const promptPaySwitch = page.getByRole("switch", { name: "เปิดรับโอนผ่าน PromptPay" });
       const promptPay = page.locator("input#promptPayId");
       const recipient = page.getByLabel("ชื่อผู้รับเงิน (ไม่บังคับ)");
       const subject = page.getByLabel("หัวข้ออีเมล");

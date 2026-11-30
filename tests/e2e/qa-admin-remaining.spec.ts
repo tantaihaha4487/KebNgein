@@ -278,7 +278,7 @@ test.describe("QA remaining cohort-admin interactions", () => {
 
       await page.getByRole("button", { name: "ส่งอีเมลแจ้งเตือนอีกครั้ง" }).click();
       const resendDialog = page.getByRole("alertdialog");
-      await expect(resendDialog).toContainText("ระบบจะเพิ่มแจ้งเตือนรายการเก็บเงินนี้เข้าคิว");
+      await expect(resendDialog).toContainText("ระบบจะเพิ่มอีเมลแจ้งเตือนรายการเก็บเงินนี้เข้าคิว");
       await resendDialog.getByRole("button", { name: "ยกเลิก" }).click();
       await expect(resendDialog).toBeHidden();
 

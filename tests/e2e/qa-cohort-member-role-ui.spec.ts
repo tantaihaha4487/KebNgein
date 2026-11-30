@@ -67,7 +67,7 @@ test.describe("QA: cohort member role and student-record dialogs", () => {
 
       const dialog = page.getByRole("dialog");
       await expect(dialog.getByRole("heading", { name: `เชื่อมรหัสนักศึกษาให้ ${memberName}`, exact: true })).toBeVisible();
-      const recordSelect = dialog.getByLabel("เลือกรหัสนักศึกษาที่ยังว่าง");
+      const recordSelect = dialog.getByLabel("เลือกรหัสนักศึกษาที่ยังไม่ถูกเชื่อม");
       await expect(recordSelect.locator("option:checked")).toContainText(studentId);
       await recordSelect.selectOption(studentRecordId);
       await expect(recordSelect.locator("option:checked")).toContainText(studentId);

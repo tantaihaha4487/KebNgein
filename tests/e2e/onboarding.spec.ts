@@ -51,7 +51,7 @@ test.describe("onboarding", () => {
     await expect(continueButton).toBeInViewport();
     // Continue stays disabled, with the reason beside it, until consent is ticked.
     await expect(continueButton).toBeDisabled();
-    await expect(continueButton).toHaveAccessibleDescription("ติ๊กยินยอมด้านบนก่อน จึงจะกดต่อได้");
+    await expect(continueButton).toHaveAccessibleDescription("เลือกยินยอมด้านบนก่อน จึงจะกดต่อได้");
 
     // The full legal text sits behind a native disclosure that expands inline, so it
     // never clips inside a nested scroll box.
@@ -81,7 +81,7 @@ test.describe("onboarding", () => {
 
     await consentCheckbox.check();
     await expect(continueButton).toBeEnabled();
-    await expect(page.getByText("ติ๊กยินยอมด้านบนก่อน จึงจะกดต่อได้")).toHaveCount(0);
+    await expect(page.getByText("เลือกยินยอมด้านบนก่อน จึงจะกดต่อได้")).toHaveCount(0);
     await page.getByRole("button", { name: "ยินยอมและดำเนินการต่อ" }).click();
     await expect(page).toHaveURL(/\/onboarding\/student-id$/);
     await expect(page.getByText("กรอกรหัสนักศึกษา", { exact: true }).filter({ visible: true })).toBeVisible();

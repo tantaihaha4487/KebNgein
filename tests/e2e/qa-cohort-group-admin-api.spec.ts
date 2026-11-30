@@ -161,7 +161,7 @@ test.describe("QA: cohort-scoped Group-admin API", () => {
         { form: { enabled: "true" } },
       );
       expect(response.status()).toBe(403);
-      expect(await response.json()).toEqual({ error: "ต้องเป็น Super admin เท่านั้น" });
+      expect(await response.json()).toEqual({ error: "ต้องเป็นซูเปอร์แอดมินเท่านั้น" });
 
       const unchanged = await UserModel.findById(target._id).lean();
       expect(unchanged?.isGroupAdmin).toBe(false);
@@ -217,7 +217,7 @@ test.describe("QA: cohort-scoped Group-admin API", () => {
         form: { enabled: "maybe" },
       });
       expect(invalid.status()).toBe(400);
-      expect(await invalid.json()).toEqual({ error: "สถานะ Group admin ไม่ถูกต้อง" });
+      expect(await invalid.json()).toEqual({ error: "สถานะแอดมินรุ่นไม่ถูกต้อง" });
 
       const missing = await context.request.post(
         `/api/admin/${cohort.cohortCode}/members/not-an-object-id/group-admin`,

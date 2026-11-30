@@ -63,12 +63,12 @@ test("notification emails remain readable on the project's mobile and desktop si
     expect((await primaryLink.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     if (index === 0) {
       const due = page.getByText("กำหนดชำระ", { exact: false });
-      const amountCard = page.getByText("ยอดที่ต้องชำระ", { exact: true }).locator("..");
+      const amountCard = page.getByText("ยอดที่ต้องจ่าย", { exact: true }).locator("..");
       await expect(amountCard.getByText("450.00 บาท")).toBeVisible();
       await expect(amountCard.getByText("กำหนดชำระ", { exact: false })).toBeVisible();
       await expect(due).toHaveCount(1);
       await expect(page.getByText("−50.00 บาท")).toBeVisible();
-      await expect(primaryLink).toContainText("ดูวิธีชำระและส่งสลิป");
+      await expect(primaryLink).toContainText("ดูวิธีจ่ายและส่งสลิป");
       const passbook = page.locator("[data-keb-bank-passbook]");
       await expect(passbook.getByText(settings.bankName, { exact: true })).toBeVisible();
       await expect(passbook.getByText("123-4-56789-0", { exact: true })).toBeVisible();
@@ -101,7 +101,7 @@ test("notification emails remain readable on the project's mobile and desktop si
       await expect(credit.getByText("50.00 บาท")).toBeVisible();
       await expect(credit.getByText("450.00 บาท")).toHaveCount(0);
       await expect(page.getByText("450.00 บาท")).toBeVisible();
-      await expect(page.getByText("ระบบจะไม่หักเครดิตให้อัตโนมัติ", { exact: false })).toBeVisible();
+      await expect(page.getByText("ระบบจะไม่ใช้เครดิตกับรายการที่ค้างอยู่ให้อัตโนมัติ", { exact: false })).toBeVisible();
     }
     const overflow = await page.evaluate(() =>
       document.documentElement.scrollWidth - document.documentElement.clientWidth

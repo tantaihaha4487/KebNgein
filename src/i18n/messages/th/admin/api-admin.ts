@@ -8,19 +8,19 @@ export const apiAdminCohortBillingCyclesRunDueRouteMessages = {
 
 export const apiAdminCohortCollectionsCollectionIdCancelPreviewRouteMessages = {
   notFoundError: "ไม่พบรายการเก็บเงิน",
-  error: "รายการข้ามรุ่นนี้ยกเลิกได้เฉพาะ Super admin",
+  error: "รายการข้ามรุ่นนี้ยกเลิกได้เฉพาะซูเปอร์แอดมิน",
 } as const;
 
 export const apiAdminCohortCollectionsCollectionIdCancelRouteMessages = {
   notFoundError: "ไม่พบรายการเก็บเงิน",
-  error: "รายการข้ามรุ่นนี้ยกเลิกได้เฉพาะ Super admin",
+  error: "รายการข้ามรุ่นนี้ยกเลิกได้เฉพาะซูเปอร์แอดมิน",
   pleaseError: "กรุณาระบุเหตุผลและยืนยันตัวอย่างการคืนยอด",
   cancelError: "ยกเลิกรายการยังไม่เสร็จ กรุณาส่งคำขอเดิมซ้ำเพื่อดำเนินการต่อ",
 } as const;
 
 export const apiAdminCohortCollectionsCollectionIdEditPreviewRouteMessages = {
   notFoundError: "ไม่พบรายการเก็บเงิน",
-  error: "รายการข้ามรุ่นนี้แก้ไขได้เฉพาะ Super admin",
+  error: "รายการข้ามรุ่นนี้แก้ไขได้เฉพาะซูเปอร์แอดมิน",
   error2: "รายการเร่งด่วนต้องระบุเหตุผล",
 } as const;
 
@@ -35,13 +35,13 @@ export const apiAdminCohortCollectionsCollectionIdExportRouteMessages = {
 
 export const apiAdminCohortCollectionsCollectionIdRouteMessages = {
   notFoundError: "ไม่พบรายการเก็บเงิน",
-  error: "รายการข้ามรุ่นนี้แก้ไขได้เฉพาะ Super admin",
+  error: "รายการข้ามรุ่นนี้แก้ไขได้เฉพาะซูเปอร์แอดมิน",
   pleaseError: "กรุณาตรวจสอบผลกระทบก่อนบันทึก",
   error2: "รายการเร่งด่วนต้องระบุเหตุผล",
 } as const;
 
 export const apiAdminCohortCollectionsUrgentPreviewRouteMessages = {
-  error: "รุ่นนี้ปิดการใช้งานแล้ว ไม่สามารถสร้างรายการเรียกเงินใหม่ได้",
+  error: "รุ่นนี้ปิดการใช้งานแล้ว ไม่สามารถสร้างรายการเก็บเงินใหม่ได้",
   memberName: "(ชื่อสมาชิกแต่ละคน)",
   creditApplied: "(เครดิตคงเหลือของแต่ละคน)",
   carriedDebt: "(ยอดค้างชำระของแต่ละคน)",
@@ -52,13 +52,13 @@ export const apiAdminCohortCollectionsUrgentPreviewRouteMessages = {
 } as const;
 
 export const apiAdminCohortCollectionsUrgentRouteMessages = {
-  error: "รุ่นนี้ปิดการใช้งานแล้ว ไม่สามารถสร้างรายการเรียกเงินใหม่ได้",
+  error: "รุ่นนี้ปิดการใช้งานแล้ว ไม่สามารถสร้างรายการเก็บเงินใหม่ได้",
 } as const;
 
 export const apiAdminCohortMembersUserIdGroupAdminRouteMessages = {
   notFoundError: "ไม่พบผู้ใช้ในรุ่นนี้",
   notFoundError2: "ไม่พบรุ่นนี้",
-  error: "สถานะ Group admin ไม่ถูกต้อง",
+  error: "สถานะแอดมินรุ่นไม่ถูกต้อง",
 } as const;
 
 export const apiAdminCohortSettingsRouteMessages = {
@@ -67,7 +67,7 @@ export const apiAdminCohortSettingsRouteMessages = {
   error3: "วันครบกำหนดเริ่มต้นไม่ถูกต้อง",
   error4: "เวลาส่งรอบเก็บเงินไม่ถูกต้อง (HH:MM)",
   error5: "ยอดยกมาต้องเป็นตัวเลขตั้งแต่ 0 บาทขึ้นไป และมีทศนิยมไม่เกิน 2 ตำแหน่ง",
-  promptPayRequired: "กรุณากรอก PromptPay ID ก่อนเปิดใช้พร้อมเพย์",
+  promptPayRequired: "กรุณากรอก PromptPay ID ก่อนเปิดใช้ PromptPay",
   bankAccountRequired: "กรุณากรอกข้อมูลบัญชีธนาคารให้ครบก่อนเปิดใช้การโอนผ่านธนาคาร",
   settingsChanged: "มีการเปลี่ยนการตั้งค่ารุ่นนี้ กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง",
   settingsAuditPending: "ระบบกำลังบันทึกประวัติการตั้งค่าก่อนหน้า กรุณาลองอีกครั้ง",
@@ -155,6 +155,6 @@ export const apiAdminSystemStudentsImportRegRouteMessages = {
 export const apiAdminSystemStudentsImportRouteMessages = {
   pleaseMessage: "กรุณาเลือกไฟล์ CSV",
   message: "ไฟล์ CSV ต้องมีขนาดไม่เกิน 2 MB",
-  message2: "ยังไม่มีรุ่น {{cohortCode}} — สร้างรุ่นก่อน",
+  message2: "ยังไม่มีรุ่น {{cohortCode}} กรุณาสร้างรุ่นก่อน",
   message3: "รหัสนักศึกษามีอยู่ในระบบแล้ว: {{studentId}}",
 } as const;
