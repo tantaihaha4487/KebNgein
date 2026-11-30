@@ -30,6 +30,11 @@ const pendingApprovalSchema = new Schema({
   }, { _id: false }), default: null },
 }, { _id: false });
 
+const pendingSlipReviewSchema = new Schema({
+  initialSlipSubmissionId: { type: Schema.Types.ObjectId, required: true },
+  uploadCount: { type: Number, required: true },
+}, { _id: false });
+
 const paymentSchema = new Schema(
   {
     groupId: { type: Schema.Types.ObjectId, ref: "CohortGroup", required: true, index: true },
@@ -56,6 +61,7 @@ const paymentSchema = new Schema(
       ref: "SlipSubmission",
       default: null,
     },
+    pendingSlipReview: { type: pendingSlipReviewSchema, default: null },
     duplicateWarning: {
       imageHash: { type: Boolean, default: false },
       referenceId: { type: Boolean, default: false },

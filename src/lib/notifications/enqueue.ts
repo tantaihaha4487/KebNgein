@@ -174,6 +174,7 @@ export type AdminSlipSubmittedTemplateData = {
   collectionTitle: string;
   submittedPaidAmountSatang: number;
   reviewUrl: string;
+  reviewWindowId?: string; // Absent on notices queued before review windows were tracked.
 };
 
 export type EnqueueAdminSlipSubmittedNoticeInput = {

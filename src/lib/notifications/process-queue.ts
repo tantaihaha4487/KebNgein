@@ -1,5 +1,6 @@
 import { notificationsProcessQueueMessages as messages } from "@/i18n/messages/th/common/notifications";
 
+import { getAdminEmails } from "@/lib/auth/super-admin-sync";
 import { dbConnect } from "@/lib/db/connect";
 import {
   BillingCycleModel,
@@ -7,6 +8,7 @@ import {
   NotificationJobModel,
   NotificationLogModel,
   PaymentModel,
+  SlipSubmissionModel,
   UserModel,
 } from "@/lib/db/models";
 import { getSettings } from "@/lib/settings/get-settings";
@@ -136,7 +138,8 @@ export async function processNotificationQueue({
       continue;
     }
 
-    if (job.type === "admin_slip_submitted" && !settings.adminSlipEmailsEnabled) {
+    const isAdminSlipNotice = job.type === "admin_slip_submitted";
+    if (isAdminSlipNotice && !settings.adminSlipEmailsEnabled) {
       job.status = "cancelled";
       job.leaseExpiresAt = null;
       await job.save();
@@ -147,6 +150,33 @@ export async function processNotificationQueue({
     try {
       let templateData = job.templateData;
       let collectionId = job.collectionId;
+      if (isAdminSlipNotice) {
+        const queuedNotice = templateData as AdminSlipSubmittedTemplateData;
+        const payment = job.paymentId ? await PaymentModel.findOne(
+          { _id: job.paymentId, groupId: job.groupId, status: "pending_review" },
+          { activeSlipSubmissionId: 1, collectionId: 1, pendingSlipReview: 1 },
+        ).lean() : null;
+        const sameReview = !queuedNotice.reviewWindowId ||
+          queuedNotice.reviewWindowId === String(payment?.pendingSlipReview?.initialSlipSubmissionId);
+        const [slip, collection] = sameReview && payment?.activeSlipSubmissionId
+          ? await Promise.all([
+            SlipSubmissionModel.findOne(
+              { _id: payment.activeSlipSubmissionId, paymentId: payment._id, groupId: job.groupId },
+              { submittedPaidAmountSatang: 1 },
+            ).lean(),
+            CollectionModel.exists({ _id: payment.collectionId, groupId: job.groupId, status: { $ne: "cancelled" } }),
+          ])
+          : [null, null];
+        if (!slip || !collection) {
+          job.status = "cancelled";
+          job.leaseExpiresAt = null;
+          job.lastError = messages.slipNoLongerPending;
+          await job.save();
+          result.cancelled++;
+          continue;
+        }
+        templateData = { ...queuedNotice, submittedPaidAmountSatang: slip.submittedPaidAmountSatang };
+      }
       if ((job.type === "collection_notice" || job.type === "manual_resend") && job.paymentId) {
         const payment = await PaymentModel.findOne(
           { _id: job.paymentId, groupId: job.groupId },
@@ -195,13 +225,27 @@ export async function processNotificationQueue({
         storedSettings,
       );
       let recipientEmail = job.recipientEmail;
-      if (job.recipientUserId) {
-        const recipient = await UserModel.findById(job.recipientUserId, { email: 1 }).lean();
+      if (job.recipientUserId || isAdminSlipNotice) {
+        const recipient = job.recipientUserId ? await UserModel.findById(job.recipientUserId, {
+          email: 1,
+          status: 1,
+          isSuperAdmin: 1,
+          superAdminSource: 1,
+          isGroupAdmin: 1,
+          groupId: 1,
+        }).lean() : null;
         const currentEmail = recipient?.email?.trim();
-        if (!currentEmail) {
+        // Environment grants may still be stored when the former admin has
+        // never signed in since their address was removed from ADMIN_EMAILS.
+        const isCurrentSuperAdmin = recipient?.isSuperAdmin && (
+          recipient.superAdminSource !== "env" || Boolean(currentEmail && getAdminEmails().has(currentEmail.toLowerCase()))
+        );
+        const canReviewSlip = recipient?.status === "active" &&
+          (isCurrentSuperAdmin || (recipient.isGroupAdmin && String(recipient.groupId) === String(job.groupId)));
+        if (!currentEmail || (isAdminSlipNotice && !canReviewSlip)) {
           job.status = "cancelled";
           job.leaseExpiresAt = null;
-          job.lastError = "Recipient account is unavailable";
+          job.lastError = isAdminSlipNotice ? messages.slipRecipientUnauthorized : "Recipient account is unavailable";
           await job.save();
           result.cancelled++;
           continue;

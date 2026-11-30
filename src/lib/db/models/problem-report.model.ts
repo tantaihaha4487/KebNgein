@@ -20,6 +20,18 @@ const pendingAuditSchema = new Schema({
   nextAttemptAt: { type: Date, required: true },
 }, { _id: false });
 
+const creationQuotaSchema = new Schema({
+  reportCount: { type: Number, required: true },
+  screenshotBytes: { type: Number, required: true },
+}, { _id: false });
+
+export const PROBLEM_REPORT_QUOTA_KEYS = { userId: 1, "creationQuota.reportCount": 1 } as const;
+export const PROBLEM_REPORT_QUOTA_INDEX = {
+  name: "unique_problem_report_quota_ordinal",
+  unique: true,
+  partialFilterExpression: { "creationQuota.reportCount": { $exists: true } },
+};
+
 const problemReportSchema = new Schema({
   userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
   groupId: { type: Schema.Types.ObjectId, ref: "CohortGroup", required: true },
@@ -27,6 +39,7 @@ const problemReportSchema = new Schema({
   hasScreenshot: { type: Boolean, default: false },
   // One bounded raster fits inside the document and commits atomically with the report.
   screenshotBytes: { type: Buffer, select: false },
+  creationQuota: { type: creationQuotaSchema, select: false },
   category: { type: String, enum: REPORT_CATEGORIES, required: true },
   details: { type: String, required: true, maxlength: 2000 },
   status: { type: String, enum: REPORT_STATUSES, default: "new", required: true },
@@ -36,6 +49,7 @@ const problemReportSchema = new Schema({
 }, { timestamps: true });
 
 problemReportSchema.index({ userId: 1, createdAt: -1, _id: -1 });
+problemReportSchema.index(PROBLEM_REPORT_QUOTA_KEYS, PROBLEM_REPORT_QUOTA_INDEX);
 problemReportSchema.index({ status: 1, createdAt: -1, _id: -1 });
 problemReportSchema.index({ groupId: 1, createdAt: -1, _id: -1 });
 problemReportSchema.index({ createdAt: -1, _id: -1 });

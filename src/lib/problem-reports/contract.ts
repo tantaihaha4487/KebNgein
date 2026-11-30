@@ -4,6 +4,7 @@ export const REPORT_STATUSES = [...REPORT_OPEN_STATUSES, "resolved"] as const;
 export const REPORT_FILTERS = ["all", "open", ...REPORT_STATUSES] as const;
 export const REPORTS_PER_PAGE = 25;
 export const REPORT_REPLY_LIMIT = 100;
+export const REPORT_LIFETIME_LIMIT = 50;
 
 export type ReportCategory = (typeof REPORT_CATEGORIES)[number];
 export type ReportStatus = (typeof REPORT_STATUSES)[number];
