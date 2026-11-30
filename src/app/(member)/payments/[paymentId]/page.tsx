@@ -236,6 +236,9 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
                 <PromptPayActions
                   promptPayId={settings.promptPayId ?? null}
                   promptPayRecipientName={settings.promptPayRecipientName ?? null}
+                  bankName={settings.bankName ?? null}
+                  bankAccountNumber={settings.bankAccountNumber ?? null}
+                  bankAccountName={settings.bankAccountName ?? null}
                   amountSatang={payment.netAmountDueSatang}
                   qrDataUrl={qrDataUrl}
                 />

@@ -1,9 +1,18 @@
 import { emailRenderNotificationMessages as messages } from "@/i18n/messages/th/email/email";
 import { formatMessage } from "@/i18n/format-message";
 
-import { renderEmailTemplate } from "@/lib/email/template";
+import { SAMPLE_PLACEHOLDER_VALUES } from "@/lib/email/template";
+import {
+  renderCollectionNoticeTemplate,
+  type CollectionNoticeDestinations,
+  type CollectionNoticePaymentChannels,
+} from "@/lib/email/collection-notice-template";
+import { BANK_LOGO_PNG_BASE64 } from "@/lib/email/bank-logo-png";
+import { BANK_PASSBOOK_RESPONSIVE_CSS, renderBankPassbook } from "@/lib/email/bank-passbook";
+import { COLLECTION_EMAIL_SAMPLE_QR } from "@/lib/email/preview-qr";
 import { splitBalanceApplied } from "@/lib/billing/balance-breakdown";
 import { formatBaht } from "@/lib/validation/amount";
+import { getThaiBankCode, hasConfiguredBankAccount, THAI_BANK_LOGO_COLORS } from "@/lib/validation/bank-account";
 import { formatDateTime } from "@/lib/format-date";
 import type {
   CollectionNoticeTemplateData,
@@ -15,6 +24,7 @@ import type {
 import { escapeHtml, textToHtml, detailRows, amountPanel, slipReasonPanel, emailLayout } from "@/lib/email/html-layout";
 import { emailSpacing as space, emailTheme as theme, emailType as type } from "@/lib/email/visual-theme";
 export { escapeHtml } from "@/lib/email/html-layout";
+export type { CollectionNoticeDestinations, CollectionNoticePaymentChannels } from "@/lib/email/collection-notice-template";
 
 /**
  * Content-ID of the inline PromptPay QR attachment. Mail clients (Gmail, Outlook, Apple Mail)
@@ -37,13 +47,94 @@ export type EmailAttachment = {
 
 export type RenderedEmail = { subject: string; html: string; text: string; attachments?: EmailAttachment[] };
 
+type CollectionNoticeTemplate = { subject: string; body: string };
+
+type CollectionNoticeSettings = CollectionNoticePaymentChannels & { appDisplayName: string };
+type CollectionNoticePresentation = {
+  showPromptPayQr: boolean;
+  preview?: boolean;
+  bankLogo?: { src: string; background: string };
+  knownDestinations?: readonly CollectionNoticeDestinations[];
+};
+
+function getCollectionBankLogo(settings: CollectionNoticePaymentChannels) {
+  if (!hasConfiguredBankAccount(settings)) return undefined;
+  const code = getThaiBankCode(settings.bankName ?? "");
+  if (!code) return undefined;
+  return {
+    contentId: `bank-logo-${code}`,
+    background: THAI_BANK_LOGO_COLORS[code],
+    png: BANK_LOGO_PNG_BASE64[code],
+  };
+}
+
+const previewSample: CollectionNoticeTemplateData = {
+  memberName: SAMPLE_PLACEHOLDER_VALUES.memberName,
+  collectionTitle: SAMPLE_PLACEHOLDER_VALUES.collectionTitle,
+  cycleName: SAMPLE_PLACEHOLDER_VALUES.cycleName,
+  reason: SAMPLE_PLACEHOLDER_VALUES.reason,
+  dueDate: "2026-12-31T10:00:00.000Z",
+  originalAmountSatang: 50000,
+  balanceAppliedSatang: 5000,
+  netAmountDueSatang: 45000,
+  studentId: SAMPLE_PLACEHOLDER_VALUES.studentId,
+  paymentUrl: SAMPLE_PLACEHOLDER_VALUES.paymentUrl,
+};
+
 /** Requirement §19.2/§19.4: renders the admin-editable global template for a collection notice, with the PromptPay QR embedded inline. */
 export function renderCollectionNoticeEmail(
-  template: { subject: string; body: string },
+  template: CollectionNoticeTemplate,
   data: CollectionNoticeTemplateData,
-  settings: { promptPayId: string; appDisplayName: string },
-  qrPng: Buffer | null
+  settings: CollectionNoticeSettings,
+  qrPng: Buffer | null,
+  knownDestinations?: readonly CollectionNoticeDestinations[],
 ): RenderedEmail {
+  const promptPayQr = settings.promptPayEnabled !== false && settings.promptPayId.trim() ? qrPng : null;
+  const bankLogo = getCollectionBankLogo(settings);
+  const attachments: EmailAttachment[] = [];
+  if (promptPayQr) {
+    attachments.push({ filename: "promptpay-qr.png", content: promptPayQr, content_type: "image/png", content_id: PROMPTPAY_QR_CID });
+  }
+  if (bankLogo) {
+    attachments.push({
+      filename: `${bankLogo.contentId}.png`,
+      content: Buffer.from(bankLogo.png, "base64"),
+      content_type: "image/png",
+      content_id: bankLogo.contentId,
+    });
+  }
+
+  return {
+    ...renderCollectionNotice(template, data, settings, {
+      showPromptPayQr: Boolean(promptPayQr),
+      bankLogo: bankLogo && { src: `cid:${bankLogo.contentId}`, background: bankLogo.background },
+      knownDestinations,
+    }),
+    attachments: attachments.length > 0 ? attachments : undefined,
+  };
+}
+
+/** Render a collection notice with demo data, masked identifiers and an inert sample QR. */
+export function renderCollectionNoticePreview(
+  template: CollectionNoticeTemplate,
+  settings: CollectionNoticeSettings,
+  knownDestinations?: readonly CollectionNoticeDestinations[],
+): Omit<RenderedEmail, "attachments"> {
+  const bankLogo = getCollectionBankLogo(settings);
+  return renderCollectionNotice(template, previewSample, settings, {
+    showPromptPayQr: settings.promptPayEnabled !== false && Boolean(settings.promptPayId.trim()),
+    preview: true,
+    bankLogo: bankLogo && { src: `data:image/png;base64,${bankLogo.png}`, background: bankLogo.background },
+    knownDestinations,
+  });
+}
+
+function renderCollectionNotice(
+  template: CollectionNoticeTemplate,
+  data: CollectionNoticeTemplateData,
+  settings: CollectionNoticeSettings,
+  { showPromptPayQr, preview = false, bankLogo, knownDestinations }: CollectionNoticePresentation,
+): Omit<RenderedEmail, "attachments"> {
   const breakdown = splitBalanceApplied(data.balanceAppliedSatang);
   const values: Record<string, string> = {
     memberName: data.memberName,
@@ -57,28 +148,72 @@ export function renderCollectionNoticeEmail(
     reason: data.reason,
     dueDate: formatDateTime(new Date(data.dueDate)),
     paymentUrl: data.paymentUrl,
-    promptPayId: settings.promptPayId,
     appName: settings.appDisplayName,
+    cycleName: data.cycleName ?? "",
     studentId: data.studentId,
   };
 
-  const rendered = renderEmailTemplate(template.subject, template.body, values);
-  const qrBlock = qrPng
-    ? `<div style="text-align:center;margin:${space.lg}px 0"><img src="cid:${PROMPTPAY_QR_CID}" alt="${escapeHtml(messages.paymentQrAlt)}" width="240" height="240" style="display:block;width:240px;max-width:100%;height:auto;margin:0 auto" /></div>`
+  const rendered = renderCollectionNoticeTemplate(template, values, settings, { preview, knownDestinations });
+  const { promptPayId, bankName, bankAccountNumber, bankAccountName } = rendered.channels;
+  const hasBank = Boolean(bankAccountNumber);
+  const qrSrc = preview ? COLLECTION_EMAIL_SAMPLE_QR : `cid:${PROMPTPAY_QR_CID}`;
+  const qrAlt = preview ? messages.examplePaymentQrAlt : messages.paymentQrAlt;
+  const qrBlock = showPromptPayQr
+    ? `<div style="text-align:center;margin:${space.lg}px 0"><img src="${qrSrc}" alt="${escapeHtml(qrAlt)}" width="240" height="240" style="display:block;width:240px;max-width:100%;height:auto;margin:0 auto" /></div>`
     : "";
-  const htmlBody = `<p style="margin:0">${escapeHtml(messages.newCollectionIntro)}</p>${amountPanel(messages.htmlBody, values.netAmountDue, { kind: "due", due: formatMessage(messages.dueDateLabel, { dueDate: values.dueDate }) })}${detailRows([
+  const promptPayRecipientName = settings.promptPayRecipientName?.trim();
+  const promptPayRecipient = promptPayRecipientName
+    ? `<br>${escapeHtml(messages.promptPayRecipientLabel)} <strong>${escapeHtml(promptPayRecipientName)}</strong>`
+    : "";
+  const promptPayBlock = promptPayId
+    ? `<p style="${type.small};margin:${space.lg}px 0 0">${escapeHtml(messages.payViaPromptPay)} <strong>${escapeHtml(promptPayId)}</strong>${promptPayRecipient}</p>`
+    : "";
+  const bankBlock = hasBank
+    ? renderBankPassbook({
+        bankName,
+        accountNumber: bankAccountNumber,
+        accountName: bankAccountName,
+        logoSrc: bankLogo?.src,
+        logoBackground: bankLogo?.background,
+      })
+    : "";
+  const reminderBlock = promptPayId || hasBank
+    ? `<p style="${type.small};margin:${space.sm}px 0 0;color:${theme.mutedForeground}">${escapeHtml(messages.transferReminder)}</p>`
+    : "";
+  const duePanel = amountPanel(messages.htmlBody, values.netAmountDue, {
+    kind: "due",
+    due: formatMessage(messages.dueDateLabel, { dueDate: values.dueDate }),
+  });
+  const amountDetails = detailRows([
     [messages.htmlBody2, formatMessage(messages.htmlBody3, { originalAmount: values.originalAmount }), "money"],
     [messages.htmlBody4, formatMessage(messages.htmlBody5, { creditApplied: breakdown.creditAppliedSatang > 0 ? `−${values.creditApplied}` : values.creditApplied }), "credit"],
     [messages.htmlBody6, formatMessage(messages.htmlBody7, { carriedDebt: values.carriedDebt }), "money"],
-  ])}<p style="margin:${space.lg}px 0 ${space.sm}px;font-weight:600">${escapeHtml(messages.adminDetails)}</p><div style="${type.small};color:${theme.mutedForeground}">${textToHtml(rendered.body)}</div>${qrBlock}<p style="${type.small};margin:${space.lg}px 0 0">${escapeHtml(messages.payViaPromptPay)} <strong>${escapeHtml(settings.promptPayId)}</strong><br>${escapeHtml(messages.transferReminder)}</p>`;
+  ]);
+  const htmlBody = `<p style="margin:0">${escapeHtml(messages.newCollectionIntro)}</p>
+    ${duePanel}${amountDetails}
+    <p style="margin:${space.lg}px 0 ${space.sm}px;font-weight:600">${escapeHtml(messages.adminDetails)}</p>
+    <div style="${type.small};color:${theme.mutedForeground}">${textToHtml(rendered.body)}</div>
+    ${qrBlock}${promptPayBlock}${bankBlock}${reminderBlock}`;
 
   return {
     subject: rendered.subject,
-    text: rendered.body,
-    html: emailLayout({ appName: settings.appDisplayName, treatment: "member", preheader: formatMessage(messages.preheader, { collectionTitle: `${data.collectionTitle}`, netAmountDue: `${values.netAmountDue}`, dueDate: `${values.dueDate}` }), eyebrow: messages.eyebrow, title: data.collectionTitle, bodyHtml: htmlBody, actionUrl: data.paymentUrl, actionLabel: messages.actionLabel }),
-    attachments: qrPng
-      ? [{ filename: "promptpay-qr.png", content: qrPng, content_type: "image/png", content_id: PROMPTPAY_QR_CID }]
-      : undefined,
+    text: rendered.text,
+    html: emailLayout({
+      appName: settings.appDisplayName,
+      treatment: "member",
+      preheader: formatMessage(messages.preheader, {
+        collectionTitle: data.collectionTitle,
+        netAmountDue: values.netAmountDue,
+        dueDate: values.dueDate,
+      }),
+      eyebrow: messages.eyebrow,
+      title: data.collectionTitle,
+      bodyHtml: htmlBody,
+      actionUrl: data.paymentUrl,
+      actionLabel: messages.actionLabel,
+      preview,
+      headCss: hasBank ? BANK_PASSBOOK_RESPONSIVE_CSS : undefined,
+    }),
   };
 }
 

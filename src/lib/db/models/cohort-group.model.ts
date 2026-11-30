@@ -9,6 +9,7 @@ export const DEFAULT_EMAIL_BODY = messages.defaultBody;
 
 /** Previously shipped defaults are upgraded only when the stored body matches exactly. */
 export const LEGACY_DEFAULT_EMAIL_BODIES: readonly string[] = [
+  "สวัสดี {memberName}\n\nมีรายการเก็บเงินใหม่: {collectionTitle}\n\nยอดเรียกเก็บรอบนี้: {originalAmount} บาท\nใช้เครดิต: {creditApplied} บาท\nยอดค้างจากรอบก่อน: {carriedDebt} บาท\nยอดที่ต้องจ่าย: {netAmountDue} บาท\n\nกำหนดจ่ายภายใน: {dueDate}\nเหตุผล: {reason}\n\nจ่ายผ่าน PromptPay: {promptPayId}\nเปิดหน้าจ่ายเงินและอัปโหลดสลิปได้ที่: {paymentUrl}\n\nจ่ายแล้วอย่าลืมอัปโหลดสลิปในระบบนะ\nขอบคุณมาก",
   `สวัสดี {memberName}
 
 มีรายการเก็บเงินใหม่: {collectionTitle}
@@ -45,8 +46,14 @@ export const LEGACY_DEFAULT_EMAIL_BODIES: readonly string[] = [
 
 const cohortSettingsSchema = new Schema(
   {
+    settingsRevision: { type: Number, default: 0 },
+    promptPayEnabled: { type: Boolean, default: false },
     promptPayId: { type: String, default: "" },
     promptPayRecipientName: { type: String, default: "", trim: true, maxlength: 100 },
+    bankTransferEnabled: { type: Boolean, default: false },
+    bankName: { type: String, default: "", trim: true, maxlength: 100 },
+    bankAccountNumber: { type: String, default: "" },
+    bankAccountName: { type: String, default: "", trim: true, maxlength: 100 },
     emailTemplateSubject: { type: String, default: DEFAULT_EMAIL_SUBJECT },
     emailTemplateBody: { type: String, default: DEFAULT_EMAIL_BODY },
     includeAdminsInCollections: { type: Boolean, default: true },
@@ -60,6 +67,21 @@ const cohortSettingsSchema = new Schema(
   },
   { _id: false }
 );
+
+const settingsAuditEntrySchema = new Schema({
+  operationId: { type: Schema.Types.ObjectId, required: true },
+  action: { type: String, required: true },
+  metadata: { type: Schema.Types.Mixed, required: true },
+}, { _id: false });
+
+const pendingSettingsAuditSchema = new Schema({
+  batchId: { type: Schema.Types.ObjectId, required: true },
+  actorUserId: { type: Schema.Types.ObjectId, required: true },
+  actorEmail: { type: String, default: "" },
+  occurredAt: { type: Date, required: true },
+  nextAttemptAt: { type: Date, required: true },
+  entries: { type: [settingsAuditEntrySchema], required: true },
+}, { _id: false });
 
 const cohortGroupSchema = new Schema(
   {
@@ -75,8 +97,14 @@ const cohortGroupSchema = new Schema(
     archivedAt: { type: Date, default: null },
     archivedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
     settings: { type: cohortSettingsSchema, default: () => ({}) },
+    pendingSettingsAudit: { type: pendingSettingsAuditSchema, select: false, default: undefined },
   },
   { timestamps: true }
+);
+
+cohortGroupSchema.index(
+  { "pendingSettingsAudit.nextAttemptAt": 1, _id: 1 },
+  { partialFilterExpression: { "pendingSettingsAudit.nextAttemptAt": { $exists: true } } },
 );
 
 export type CohortSettingsDoc = InferSchemaType<typeof cohortSettingsSchema>;

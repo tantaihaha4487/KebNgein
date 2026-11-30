@@ -54,9 +54,9 @@ export function validatePromptPayId(
  */
 export function maskPromptPayId(raw: string): string {
   const value = normalizePromptPayId(raw);
-  if (value.length <= 6) return "•".repeat(value.length);
   const keepStart = 3;
   const keepEnd = 4;
+  if (value.length <= keepStart + keepEnd) return "•".repeat(value.length);
   const masked = "•".repeat(value.length - keepStart - keepEnd);
   return `${value.slice(0, keepStart)}${masked}${value.slice(value.length - keepEnd)}`;
 }

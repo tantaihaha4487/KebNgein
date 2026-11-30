@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAuthorizedCronRequest } from "@/lib/auth/cron-auth";
+import { processCohortSettingsAudits } from "@/lib/cohorts/settings-audit-outbox";
 import { processNotificationQueue } from "@/lib/notifications/process-queue";
 import { processProblemReportAudits } from "@/lib/problem-reports/audit-outbox";
 
@@ -9,16 +10,20 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const [notifications, audits] = await Promise.allSettled([
+  const [notifications, audits, settingsAudits] = await Promise.allSettled([
     processNotificationQueue(),
     processProblemReportAudits(),
+    processCohortSettingsAudits(),
   ]);
   const reportAudits = audits.status === "fulfilled" ? audits.value : { failed: true };
+  const cohortSettingsAudits = settingsAudits.status === "fulfilled" ? settingsAudits.value : { failed: true };
   if (audits.status === "rejected") console.error("Problem report audit batch could not be processed");
   else if (audits.value.deferred) console.warn("Problem report audits deferred", audits.value.deferred);
+  if (settingsAudits.status === "rejected") console.error("Cohort settings audit batch could not be processed");
+  else if (settingsAudits.value.deferred) console.warn("Cohort settings audits deferred", settingsAudits.value.deferred);
   if (notifications.status === "rejected") {
     console.error("Notification batch could not be processed");
-    return NextResponse.json({ failed: true, reportAudits }, { status: 500 });
+    return NextResponse.json({ failed: true, reportAudits, cohortSettingsAudits }, { status: 500 });
   }
-  return NextResponse.json({ ...notifications.value, reportAudits });
+  return NextResponse.json({ ...notifications.value, reportAudits, cohortSettingsAudits });
 }

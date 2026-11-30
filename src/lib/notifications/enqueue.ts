@@ -6,6 +6,7 @@ import { isDuplicateKeyError } from "@/lib/db/duplicate-key-error";
 export type CollectionNoticeTemplateData = {
   memberName: string;
   collectionTitle: string;
+  cycleName?: string;
   reason: string;
   dueDate: string; // ISO string — formatted to Asia/Bangkok at send time (Phase 7).
   originalAmountSatang: number;

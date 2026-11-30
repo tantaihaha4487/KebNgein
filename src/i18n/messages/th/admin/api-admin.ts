@@ -67,6 +67,10 @@ export const apiAdminCohortSettingsRouteMessages = {
   error3: "วันครบกำหนดเริ่มต้นไม่ถูกต้อง",
   error4: "เวลาส่งรอบเก็บเงินไม่ถูกต้อง (HH:MM)",
   error5: "ยอดยกมาต้องเป็นตัวเลขตั้งแต่ 0 บาทขึ้นไป และมีทศนิยมไม่เกิน 2 ตำแหน่ง",
+  promptPayRequired: "กรุณากรอก PromptPay ID ก่อนเปิดใช้พร้อมเพย์",
+  bankAccountRequired: "กรุณากรอกข้อมูลบัญชีธนาคารให้ครบก่อนเปิดใช้การโอนผ่านธนาคาร",
+  settingsChanged: "มีการเปลี่ยนการตั้งค่ารุ่นนี้ กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง",
+  settingsAuditPending: "ระบบกำลังบันทึกประวัติการตั้งค่าก่อนหน้า กรุณาลองอีกครั้ง",
 } as const;
 
 export const apiAdminCohortTreasuryEntriesEntryIdVoidRouteMessages = {

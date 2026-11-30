@@ -3,12 +3,15 @@ import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import {
   AppSettingsModel,
+  BillingCycleModel,
+  CohortGroupModel,
   CollectionModel,
   NotificationJobModel,
   NotificationLogModel,
   PaymentModel,
   UserModel,
 } from "@/lib/db/models";
+import type { SendEmailInput } from "@/lib/email/resend-client";
 import { processNotificationQueue } from "@/lib/notifications/process-queue";
 import { createDeadline } from "@/lib/runtime/deadline";
 import {
@@ -27,6 +30,7 @@ describe("processNotificationQueue leases and live payment data", () => {
   beforeEach(async () => {
     await clearCollections(
       "appsettings",
+      "billingcycles",
       "notificationjobs",
       "notificationlogs",
       "collections",
@@ -258,5 +262,51 @@ describe("processNotificationQueue leases and live payment data", () => {
     assert.equal(result.sent, 1);
     assert.equal(recipient, currentEmail);
     assert.equal((await NotificationJobModel.findById(job._id).lean())?.recipientEmail, currentEmail);
+  });
+
+  test("uses a live cycle name and current enabled destinations for a legacy queued notice", async () => {
+    const { job, payment } = await makeCollectionNotice("unpaid");
+    const cycle = await BillingCycleModel.create({
+      groupId: TEST_GROUP_ID,
+      name: "รอบประจำเดือน",
+      collectionTitleTemplate: "ค่ากิจกรรม",
+      amountSatang: 10000,
+      intervalDays: 30,
+      startDate: now,
+      nextRunAt: now,
+      createdBy: payment.userId,
+    });
+    await CollectionModel.updateOne(
+      { _id: payment.collectionId, groupId: TEST_GROUP_ID },
+      { $set: { type: "recurring", billingCycleId: cycle._id } },
+    );
+    await NotificationJobModel.updateOne({ _id: job._id }, { $unset: { collectionId: 1 } });
+    await CohortGroupModel.updateOne({ _id: TEST_GROUP_ID }, {
+      $set: {
+        "settings.emailTemplateSubject": "แจ้ง {cycleName} 081 234-5678",
+        "settings.emailTemplateBody": "จ่ายผ่าน PromptPay: {promptPayId}\nเลขเดิม 081-234-5678\n{paymentUrl}",
+        "settings.promptPayId": "0812345678",
+        "settings.promptPayEnabled": false,
+        "settings.bankTransferEnabled": true,
+        "settings.bankName": "ธนาคารไทยพาณิชย์ (SCB)",
+        "settings.bankAccountNumber": "1234567890",
+        "settings.bankAccountName": "บัญชีกลางรุ่น 65",
+      },
+    });
+    const sent: SendEmailInput[] = [];
+    const result = await processNotificationQueue({
+      send: async (input) => {
+        sent.push(input);
+        return { providerMessageId: "cycle-and-bank-settings" };
+      },
+      now: () => now,
+    });
+
+    assert.equal(result.sent, 1);
+    assert.equal(sent[0].subject, "แจ้ง รอบประจำเดือน ช่องทางนี้ปิดอยู่");
+    assert.doesNotMatch(sent[0].html + sent[0].text, /081-234-5678|0812345678|จ่ายผ่าน PromptPay:/);
+    assert.match(sent[0].text, /123-4-56789-0/);
+    assert.match(sent[0].text, /https:\/\/example\.test\/payments\/1/);
+    assert.deepEqual(sent[0].attachments?.map(({ content_id }) => content_id), ["bank-logo-scb"]);
   });
 });

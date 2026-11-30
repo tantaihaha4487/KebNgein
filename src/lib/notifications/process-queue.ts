@@ -2,13 +2,15 @@ import { notificationsProcessQueueMessages as messages } from "@/i18n/messages/t
 
 import { dbConnect } from "@/lib/db/connect";
 import {
+  BillingCycleModel,
+  CollectionModel,
   NotificationJobModel,
   NotificationLogModel,
   PaymentModel,
   UserModel,
 } from "@/lib/db/models";
 import { getSettings } from "@/lib/settings/get-settings";
-import { getCohortSettings } from "@/lib/cohorts";
+import { getEditableCohortSettings, toEffectiveCohortSettings } from "@/lib/cohorts";
 import { sendEmail } from "@/lib/email/resend-client";
 import {
   renderAdminSlipSubmittedEmail,
@@ -16,6 +18,8 @@ import {
   renderManualResendEmail,
   renderCreditAvailableEmail,
   renderPaymentRejectedEmail,
+  type CollectionNoticeDestinations,
+  type CollectionNoticePaymentChannels,
 } from "@/lib/email/render-notification";
 import { generatePromptPayQrBuffer } from "@/lib/qr/promptpay";
 import type {
@@ -114,7 +118,8 @@ export async function processNotificationQueue({
     );
     if (!job) break;
     result.claimed++;
-    const settings = await getCohortSettings(job.groupId);
+    const storedSettings = await getEditableCohortSettings(job.groupId);
+    const settings = toEffectiveCohortSettings(storedSettings);
 
     if (job.attempts > job.maxAttempts) {
       job.status = "failed";
@@ -141,10 +146,11 @@ export async function processNotificationQueue({
 
     try {
       let templateData = job.templateData;
+      let collectionId = job.collectionId;
       if ((job.type === "collection_notice" || job.type === "manual_resend") && job.paymentId) {
         const payment = await PaymentModel.findOne(
           { _id: job.paymentId, groupId: job.groupId },
-          { status: 1, netAmountDueSatang: 1, groupId: 1 }
+          { status: 1, netAmountDueSatang: 1, groupId: 1, collectionId: 1 }
         ).lean();
         if (
           job.type === "collection_notice" &&
@@ -158,6 +164,7 @@ export async function processNotificationQueue({
           continue;
         }
         if (payment) {
+          collectionId ??= payment.collectionId;
           templateData = {
             ...(job.templateData as CollectionNoticeTemplateData),
             netAmountDueSatang: payment.netAmountDueSatang,
@@ -165,7 +172,28 @@ export async function processNotificationQueue({
         }
       }
 
-      const email = await renderJobEmail(job.type, templateData, { ...settings, appDisplayName: systemSettings.appDisplayName });
+      if (
+        (job.type === "collection_notice" || job.type === "manual_resend") &&
+        collectionId &&
+        (settings.emailTemplateSubject?.includes("{cycleName}") || settings.emailTemplateBody?.includes("{cycleName}"))
+      ) {
+        const collection = await CollectionModel.findOne(
+          { _id: collectionId, groupId: job.groupId, type: "recurring" }, { billingCycleId: 1 }
+        ).lean();
+        if (collection?.billingCycleId) {
+          const cycle = await BillingCycleModel.findOne(
+            { _id: collection.billingCycleId, groupId: job.groupId }, { name: 1 }
+          ).lean();
+          templateData = { ...(templateData as CollectionNoticeTemplateData), cycleName: cycle?.name ?? "" };
+        }
+      }
+
+      const email = await renderJobEmail(
+        job.type,
+        templateData,
+        { ...settings, appDisplayName: systemSettings.appDisplayName },
+        storedSettings,
+      );
       let recipientEmail = job.recipientEmail;
       if (job.recipientUserId) {
         const recipient = await UserModel.findById(job.recipientUserId, { email: 1 }).lean();
@@ -223,7 +251,12 @@ export async function processNotificationQueue({
 async function renderJobEmail(
   type: string,
   templateData: unknown,
-  settings: { promptPayId: string; appDisplayName: string; emailTemplateSubject: string; emailTemplateBody: string }
+  settings: CollectionNoticePaymentChannels & {
+    appDisplayName: string;
+    emailTemplateSubject: string;
+    emailTemplateBody: string;
+  },
+  storedDestinations: CollectionNoticeDestinations,
 ) {
   switch (type) {
     case "collection_notice":
@@ -237,7 +270,8 @@ async function renderJobEmail(
         { subject: settings.emailTemplateSubject, body: settings.emailTemplateBody },
         data,
         settings,
-        qrPng
+        qrPng,
+        [storedDestinations],
       );
     }
     case "payment_rejected":

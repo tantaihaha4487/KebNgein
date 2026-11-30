@@ -30,6 +30,7 @@ import { AdminPageHeader } from "@/components/admin-ui/page-header";
 import { StatStrip } from "@/components/admin-ui/stat-strip";
 import { WorkQueue } from "@/components/admin-ui/work-queue";
 import { formatCohortLabel } from "@/lib/cohorts/label";
+import { hasConfiguredPaymentChannel } from "@/lib/validation/bank-account";
 import { getSettings } from "@/lib/settings/get-settings";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { TriangleAlertIcon } from "lucide-react";
@@ -144,13 +145,13 @@ export default async function AdminDashboardPage({
         )}
       />
 
-      {!cohortSettings.promptPayId && (
+      {!hasConfiguredPaymentChannel(cohortSettings) && (
         <Alert className="border-warning/40 bg-warning/[0.08]">
           <TriangleAlertIcon className="text-warning-foreground" aria-hidden />
           <div className="flex min-w-0 flex-col gap-1">
             <AlertTitle className="text-warning-foreground">{messages.copy}</AlertTitle>
             <AlertDescription>{messages.copy2}{" "}
-              <Link className="font-medium text-warning-foreground underline-offset-4 hover:underline" href={`${cohortPath}/settings#promptPayId`}>{messages.copy3}</Link>
+              <Link className="font-medium text-warning-foreground underline-offset-4 hover:underline" href={`${cohortPath}/settings#settings-promptpay`}>{messages.copy3}</Link>
             </AlertDescription>
           </div>
         </Alert>

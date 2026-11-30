@@ -1,8 +1,15 @@
 export const emailRenderNotificationMessages = {
   paymentQrAlt: "คิวอาร์โค้ดสำหรับชำระผ่าน PromptPay",
+  examplePaymentQrAlt: "ตัวอย่างคิวอาร์โค้ด PromptPay ใช้ชำระเงินไม่ได้",
   newCollectionIntro: "มีรายการเก็บเงินใหม่ให้ตรวจสอบ",
   adminDetails: "รายละเอียดจากผู้ดูแล",
   payViaPromptPay: "ชำระผ่าน PromptPay:",
+  unavailableDestination: "ช่องทางนี้ปิดอยู่",
+  promptPayRecipientLabel: "ชื่อบัญชี:",
+  bankTransferHeading: "โอนเข้าบัญชีธนาคาร",
+  bankNameLabel: "ธนาคาร",
+  bankAccountNumberLabel: "เลขบัญชี",
+  bankAccountNameLabel: "ชื่อบัญชี",
   transferReminder: "ตรวจสอบชื่อผู้รับและยอดเงินก่อนยืนยันการโอน แล้วอัปโหลดสลิปในระบบด้วย",
   openPaymentsHeading: "รายการที่ยังค้างชำระ",
   applyCreditNextStep: "สำหรับรายการที่ค้างอยู่ ระบบจะไม่หักเครดิตให้อัตโนมัติ เลือกใช้ได้ในหน้ารายการ",
@@ -51,6 +58,9 @@ export const emailTemplateMessages = {
   collectionTitle: "ค่ากิจกรรมภาควิชา",
   reason: "ค่าจัดกิจกรรมรับน้อง",
   cycleName: "รอบเดือนธันวาคม",
+  bankName: "ธนาคารกสิกรไทย (KBANK)",
+  bankAccountName: "บัญชีกลางรุ่น 65",
+  paymentChannels: "จ่ายผ่าน PromptPay: 081-xxx-x789\nโอนเข้าบัญชีธนาคาร: ธนาคารกสิกรไทย (KBANK) เลขบัญชี 123-4-56789-0 ชื่อบัญชี บัญชีกลางรุ่น 65",
 } as const;
 
 export const emailHtmlLayoutMessages = {

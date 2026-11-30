@@ -54,5 +54,6 @@ describe("PromptPay ID validation", () => {
 
   test("maskPromptPayId fully masks very short input", () => {
     assert.equal(maskPromptPayId("12345"), "•••••");
+    assert.equal(maskPromptPayId("1234567"), "•••••••");
   });
 });
