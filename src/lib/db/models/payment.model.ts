@@ -33,6 +33,8 @@ const pendingApprovalSchema = new Schema({
 const pendingSlipReviewSchema = new Schema({
   initialSlipSubmissionId: { type: Schema.Types.ObjectId, required: true },
   uploadCount: { type: Number, required: true },
+  // Undefined for pending windows that predate durable notice retries.
+  adminNoticeQueued: Boolean,
 }, { _id: false });
 
 const paymentSchema = new Schema(

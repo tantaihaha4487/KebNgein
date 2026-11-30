@@ -159,3 +159,70 @@ test("reading a slip does not hold a collection lease and a changed payment is r
   assert.equal(await SlipSubmissionModel.countDocuments({ groupId: TEST_GROUP_ID, paymentId: payment._id }), 0);
   assert.equal(await mongoose.connection.db!.collection("slips.files").countDocuments(), 0);
 });
+
+test("a later replacement recovers partial notice enqueue without changing delivered jobs", async (t) => {
+  const { payment, submit } = await fixture();
+  const secondAdmin = await UserModel.create({
+    googleId: "slip-route-second-admin",
+    email: "slip-route-second-admin@ubu.ac.th",
+    name: "Second group admin",
+    groupId: TEST_GROUP_ID,
+    status: "active",
+    isGroupAdmin: true,
+  });
+  const updateJob = NotificationJobModel.updateOne;
+  const fault = t.mock.method(NotificationJobModel, "updateOne", (...args: Parameters<typeof updateJob>) => {
+    const filter = args[0] as { recipientUserId?: mongoose.Types.ObjectId };
+    if (String(filter.recipientUserId) === String(secondAdmin._id)) {
+      throw new Error("fixture notice write interrupted");
+    }
+    return updateJob.call(NotificationJobModel, ...args);
+  });
+  await assert.rejects(submit(), /fixture notice write interrupted/);
+  fault.mock.restore();
+
+  const paymentScope = { _id: payment._id, groupId: TEST_GROUP_ID };
+  const interrupted = await PaymentModel.findOne(paymentScope).lean();
+  assert.equal(interrupted?.status, "pending_review");
+  assert.equal(interrupted?.pendingSlipReview?.adminNoticeQueued, false);
+  const jobScope = { groupId: TEST_GROUP_ID, paymentId: payment._id, type: "admin_slip_submitted" as const };
+  const partial = await NotificationJobModel.find(jobScope).lean();
+  assert.equal(partial.length, 1);
+  await NotificationJobModel.updateOne({ ...jobScope, _id: partial[0]._id }, {
+    $set: { status: "sent", attempts: 1, providerMessageId: "fixture-delivery" },
+  });
+  const delivered = await NotificationJobModel.findOne({ ...jobScope, _id: partial[0]._id }).lean();
+
+  assert.equal((await submit()).status, 200);
+  const recovered = await PaymentModel.findOne(paymentScope).lean();
+  assert.equal(recovered?.pendingSlipReview?.uploadCount, 2);
+  assert.equal(recovered?.pendingSlipReview?.adminNoticeQueued, true);
+  const jobs = await NotificationJobModel.find(jobScope).sort({ recipientEmail: 1 }).lean();
+  assert.deepEqual(jobs.map((job) => job.recipientEmail), [
+    "slip-route-admin@ubu.ac.th",
+    "slip-route-second-admin@ubu.ac.th",
+  ]);
+  assert.deepEqual(jobs[0], delivered);
+  assert.equal(jobs[1].status, "queued");
+  assert.equal(jobs[1].templateData.reviewWindowId, String(interrupted?.pendingSlipReview?.initialSlipSubmissionId));
+
+  assert.equal((await submit()).status, 200);
+  assert.equal(await NotificationJobModel.countDocuments(jobScope), 2);
+  assert.equal((await PaymentModel.findOne(paymentScope).lean())?.pendingSlipReview?.adminNoticeQueued, true);
+});
+
+test("a legacy pending review does not enqueue notices when the member replaces its slip", async () => {
+  const { payment, submit } = await fixture();
+  assert.equal((await submit()).status, 200);
+  const paymentScope = { _id: payment._id, groupId: TEST_GROUP_ID };
+  await PaymentModel.updateOne(paymentScope, { $unset: { pendingSlipReview: 1 } });
+  const jobScope = { groupId: TEST_GROUP_ID, paymentId: payment._id, type: "admin_slip_submitted" as const };
+  const original = await NotificationJobModel.find(jobScope).lean();
+  assert.equal(original.length, 1);
+
+  assert.equal((await submit()).status, 200);
+  const row = await PaymentModel.findOne(paymentScope).lean();
+  assert.equal(row?.pendingSlipReview?.uploadCount, 2);
+  assert.equal(row?.pendingSlipReview?.adminNoticeQueued, undefined);
+  assert.deepEqual(await NotificationJobModel.find(jobScope).lean(), original);
+});

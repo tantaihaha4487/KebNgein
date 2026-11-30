@@ -128,6 +128,17 @@ export function createMemberSlipPost(authorize: typeof requireActiveMember = req
       ? payment.pendingSlipReview?.initialSlipSubmissionId ?? previousActiveSlipSubmissionId ?? slipSubmissionId
       : slipSubmissionId;
     const submittedPaidAmountSatang = bahtToSatang(paidAmountBaht);
+    // A replacement advances the count without overwriting a concurrent
+    // queue completion for the same review round.
+    const reviewUpdate = isReplacement && payment.pendingSlipReview
+      ? { "pendingSlipReview.uploadCount": uploadCount + 1 }
+      : {
+        pendingSlipReview: {
+          initialSlipSubmissionId,
+          uploadCount: uploadCount + 1,
+          ...(isReplacement ? {} : { adminNoticeQueued: false }),
+        },
+      };
     const paymentFilter = {
       ...paymentScope,
       collectionId: payment.collectionId,
@@ -200,7 +211,7 @@ export function createMemberSlipPost(authorize: typeof requireActiveMember = req
         $set: {
           activeSlipSubmissionId: slipSubmissionId,
           status: "pending_review",
-          pendingSlipReview: { initialSlipSubmissionId, uploadCount: uploadCount + 1 },
+          ...reviewUpdate,
           duplicateWarning,
           rejectionReason: null,
           reviewedBy: null,
@@ -240,7 +251,16 @@ export function createMemberSlipPost(authorize: typeof requireActiveMember = req
       },
     });
 
-    if (!isReplacement) {
+    const incompleteReviewNotice = {
+      ...paymentScope,
+      status: "pending_review" as const,
+      "pendingSlipReview.initialSlipSubmissionId": initialSlipSubmissionId,
+      "pendingSlipReview.adminNoticeQueued": false,
+    };
+    if (
+      (!isReplacement || payment.pendingSlipReview?.adminNoticeQueued === false) &&
+      await PaymentModel.exists(incompleteReviewNotice)
+    ) {
       const cohort = await getCohortById(payment.groupId);
       const appUrl = process.env.APP_URL ?? "";
       await enqueueAdminSlipSubmittedNotice({
@@ -254,6 +274,9 @@ export function createMemberSlipPost(authorize: typeof requireActiveMember = req
           reviewUrl: `${appUrl}${cohort ? `/admin/${cohort.cohortCode}/payments/${payment._id}` : "/admin"}`,
           reviewWindowId: String(initialSlipSubmissionId),
         },
+      });
+      await PaymentModel.updateOne(incompleteReviewNotice, {
+        $set: { "pendingSlipReview.adminNoticeQueued": true },
       });
     }
 

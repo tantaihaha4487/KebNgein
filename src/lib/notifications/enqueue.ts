@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import mongoose, { type Types } from "mongoose";
 import { dbConnect } from "@/lib/db/connect";
 import { NotificationJobModel, UserModel } from "@/lib/db/models";
@@ -201,18 +202,48 @@ export async function enqueueAdminSlipSubmittedNotice(input: EnqueueAdminSlipSub
   if (admins.length === 0) {
     admins = await UserModel.find({ isSuperAdmin: true, status: "active" }, { email: 1 }).lean();
   }
-  await Promise.all(
-    admins.map((admin) =>
-      NotificationJobModel.create({
-        groupId: input.groupId,
-        type: "admin_slip_submitted",
-        recipientEmail: admin.email,
-        recipientUserId: admin._id,
-        collectionId: input.collectionId,
-        paymentId: input.paymentId,
-        templateData: input.templateData,
-        scheduledFor: new Date(),
-      })
-    )
-  );
+  const outcomes = await Promise.allSettled(admins.map(async (admin) => {
+    const now = new Date();
+    const row = {
+      groupId: input.groupId,
+      type: "admin_slip_submitted" as const,
+      recipientEmail: admin.email,
+      recipientUserId: admin._id,
+      collectionId: input.collectionId,
+      paymentId: input.paymentId,
+      templateData: input.templateData,
+      scheduledFor: now,
+    };
+    const reviewWindowId = input.templateData.reviewWindowId;
+    if (!reviewWindowId) {
+      await NotificationJobModel.create(row);
+      return;
+    }
+
+    // The mandatory MongoDB _id index also protects installations with autoIndex disabled.
+    // Only the initial insert can set delivery state or replace the saved recipient.
+    const key = JSON.stringify([
+      "admin-slip-submitted", String(row.groupId), String(row.paymentId), reviewWindowId, String(admin._id),
+    ]);
+    const id = new mongoose.Types.ObjectId(createHash("sha256").update(key).digest("hex").slice(0, 24));
+    const filter = {
+      _id: id,
+      groupId: row.groupId,
+      paymentId: row.paymentId,
+      recipientUserId: row.recipientUserId,
+      type: row.type,
+      "templateData.reviewWindowId": reviewWindowId,
+    };
+    try {
+      await NotificationJobModel.updateOne(
+        filter,
+        { $setOnInsert: { ...row, createdAt: now, updatedAt: now } },
+        { upsert: true, timestamps: false },
+      );
+    } catch (error) {
+      if (!isDuplicateKeyError(error) || !await NotificationJobModel.exists(filter)) throw error;
+    }
+  }));
+  const failed = outcomes.find((outcome) => outcome.status === "rejected");
+  if (failed) throw failed.reason;
 }
