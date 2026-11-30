@@ -452,14 +452,15 @@ test.describe("admin settings", () => {
       const other = list.getByRole("option", { name: "อื่นๆ (ระบุชื่อธนาคาร)" });
       await expect(other.locator("svg").first()).toBeAttached();
       await other.click();
-      await page.getByLabel("ระบุชื่อธนาคาร").fill("สหกรณ์ทดสอบ");
+      const customBankName = page.getByRole("textbox", { name: "ระบุชื่อธนาคาร", exact: true });
+      await customBankName.fill("สหกรณ์ทดสอบ");
 
       await bankSelect.focus();
       await page.keyboard.press("Enter");
       const kbank = list.getByRole("option", { name: bankName, exact: true });
       await expect(kbank.locator("img")).toBeAttached();
       await kbank.click();
-      await expect(page.getByLabel("ระบุชื่อธนาคาร")).toHaveCount(0);
+      await expect(customBankName).toHaveCount(0);
       await expect(page.getByLabel("เลขบัญชีธนาคาร")).toHaveValue(accountNumber);
       await expect(previewFrame.getByText("123•••7890", { exact: true })).toBeVisible();
       await expect(previewFrame.getByText(/ชำระผ่าน PromptPay:/)).toHaveCount(0);

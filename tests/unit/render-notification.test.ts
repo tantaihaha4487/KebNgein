@@ -284,6 +284,16 @@ describe("collection email preview", () => {
     assert.doesNotMatch(preview.subject + preview.html + preview.text, /\+66 81‑234‑5678|1234 5678-9012|987-6-54321-0|data-keb-bank-passbook|<img /);
   });
 
+  test("ignores pasted drafts longer than any supported destination", () => {
+    const preview = renderCollectionNoticePreview(
+      { subject: "ทดสอบ", body: "ข้อความประกอบ" },
+      { promptPayId: "", appDisplayName: "KebNgein" },
+      [{ promptPayId: "0".repeat(100_000), bankAccountNumber: "9".repeat(100_000) }],
+    );
+    assert.equal(preview.subject, "ทดสอบ");
+    assert.equal(preview.text, "ข้อความประกอบ");
+  });
+
   test("uses the preset bank palette and logo while masking the number in preview", () => {
     const preview = renderCollectionNoticePreview({ subject: "ทดสอบ", body: "{paymentChannels}" }, {
       ...settings,

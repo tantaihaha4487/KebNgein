@@ -1,6 +1,7 @@
 import { emailRenderNotificationMessages as messages } from "@/i18n/messages/th/email/email";
 import { renderEmailTemplate } from "@/lib/email/template";
 import {
+  BANK_ACCOUNT_NUMBER_MAX_DIGITS,
   formatBankAccountNumber,
   formatPaymentChannelsText,
   hasConfiguredBankAccount,
@@ -55,16 +56,17 @@ function protectLiteralDestinations(
   const sources = [settings, ...knownDestinations];
   const protectedNumbers = new Map<string, string>();
   for (const source of sources) {
-    // A partial draft such as a single digit can also be ordinary template copy.
+    // A partial draft can be ordinary copy. A paste longer than the supported
+    // destination formats also must not generate an unbounded regular expression.
     const promptPay = normalizePromptPayId(source.promptPayId ?? "");
     const bank = normalizeBankAccountNumber(source.bankAccountNumber ?? "");
-    if ((preview || !hasPromptPay) && promptPay.length >= 7) {
+    if ((preview || !hasPromptPay) && promptPay.length >= 7 && promptPay.length <= 13) {
       const replacement = preview ? maskPromptPayId(promptPay) : messages.unavailableDestination;
       for (const number of promptPayNumberVariants(promptPay)) {
         protectedNumbers.set(number, replacement);
       }
     }
-    if ((preview || !hasBank) && bank.length >= 7) {
+    if ((preview || !hasBank) && bank.length >= 7 && bank.length <= BANK_ACCOUNT_NUMBER_MAX_DIGITS) {
       protectedNumbers.set(bank, preview ? maskBankAccountNumber(bank) : messages.unavailableDestination);
     }
   }
