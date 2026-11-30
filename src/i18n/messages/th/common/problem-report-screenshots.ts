@@ -10,6 +10,6 @@ export const problemReportScreenshotMessages = {
   hint: `แนบได้ 1 ภาพ ไฟล์ PNG, JPEG หรือ WebP ไม่เกิน ${REPORT_SCREENSHOT_MAX_MB} MB`,
   privacy: "ก่อนส่ง โปรดปิดข้อมูลส่วนตัวและข้อมูลการเงินที่ไม่จำเป็น เช่น เลขบัญชี สลิป หรือรหัสผ่าน",
   tooLarge: `ภาพต้องมีขนาดไม่เกิน ${REPORT_SCREENSHOT_MAX_MB} MB`,
-  invalid: "เปิดไฟล์ภาพนี้ไม่ได้ กรุณาเลือกภาพ PNG, JPEG หรือ WebP ใหม่",
+  encodedTooLarge: "ภาพหลังแปลงยังใหญ่เกินกำหนด ลองย่อหรือตัดภาพแล้วแนบใหม่ หรือเอาภาพออกแล้วส่งเรื่องได้เลย",
+  invalid: "ใช้ภาพนี้ไม่ได้ ลองย่อภาพหรือเลือกไฟล์ PNG, JPEG หรือ WebP ใหม่",
 } as const;
-

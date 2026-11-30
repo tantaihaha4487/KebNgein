@@ -8,23 +8,29 @@ import type { z } from "zod";
 // Leave room for the text fields, filename and multipart separators.
 const MAX_MULTIPART_BYTES = REPORT_SCREENSHOT_MAX_BYTES + 16 * 1024;
 const MAX_SCREENSHOT_PIXELS = 16_777_216;
-type ScreenshotError = "invalidNew" | "tooLarge" | "invalid";
+const FALLBACK_WEBP_QUALITY = 90;
+type ImageError = "tooLarge" | "encodedTooLarge" | "invalid";
+type ScreenshotError = "invalidNew" | ImageError;
 type NewReportInput = { input: z.infer<typeof createReportInput>; screenshotBytes?: Buffer };
 type NewReportResult = NewReportInput | { error: ScreenshotError };
 
-export async function normalizeReportScreenshot(bytes: Buffer): Promise<Buffer | { error: "tooLarge" | "invalid" }> {
+export async function normalizeReportScreenshot(bytes: Buffer): Promise<Buffer | { error: ImageError }> {
   if (!bytes.length) return { error: "invalid" };
   if (bytes.length > REPORT_SCREENSHOT_MAX_BYTES) return { error: "tooLarge" };
   try {
     const detected = await fileTypeFromBuffer(bytes);
     if (!REPORT_SCREENSHOT_MIME_TYPES.some((type) => type === detected?.mime)) return { error: "invalid" };
 
-    // Decode and re-encode a single raster; do not retain source metadata.
-    const encoded = await sharp(bytes, { failOn: "warning", limitInputPixels: MAX_SCREENSHOT_PIXELS })
-      .rotate()
-      .webp({ lossless: true })
-      .toBuffer();
-    return encoded.length <= REPORT_SCREENSHOT_MAX_BYTES ? encoded : { error: "tooLarge" };
+    // Re-encode a single raster without retaining source metadata. Keep
+    // lossless for text in screenshots whenever the stored file fits.
+    const image = sharp(bytes, { failOn: "warning", limitInputPixels: MAX_SCREENSHOT_PIXELS }).rotate();
+    const lossless = await image.clone().webp({ lossless: true }).toBuffer();
+    if (lossless.length <= REPORT_SCREENSHOT_MAX_BYTES) return lossless;
+
+    // A small JPEG can expand substantially in lossless WebP. Try once at
+    // high quality without reducing resolution or relaxing either size cap.
+    const fallback = await image.webp({ quality: FALLBACK_WEBP_QUALITY, smartSubsample: true }).toBuffer();
+    return fallback.length <= REPORT_SCREENSHOT_MAX_BYTES ? fallback : { error: "encodedTooLarge" };
   } catch {
     return { error: "invalid" };
   }
@@ -83,4 +89,3 @@ export async function readNewReport(request: Request): Promise<NewReportResult> 
   const screenshotBytes = await normalizeReportScreenshot(Buffer.from(await image.arrayBuffer()));
   return Buffer.isBuffer(screenshotBytes) ? { input: input.data, screenshotBytes } : screenshotBytes;
 }
-

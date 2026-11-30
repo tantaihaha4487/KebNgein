@@ -21,7 +21,8 @@ export async function POST(request: Request) {
   const input = await readNewReport(request);
   if ("error" in input) {
     const error = input.error === "invalidNew" ? messages.invalidNew : screenshotMessages[input.error];
-    return Response.json({ error }, { status: input.error === "tooLarge" ? 413 : 400 });
+    const tooLarge = input.error === "tooLarge" || input.error === "encodedTooLarge";
+    return Response.json({ error }, { status: tooLarge ? 413 : 400 });
   }
 
   const id = await createMemberReport(user, input.input, input.screenshotBytes);
