@@ -28,7 +28,7 @@ export default async function SystemReportsPage({ searchParams }: { searchParams
       <AdminPageHeader scope={{ kind: "system" }} title={messages.adminTitle} description={messages.adminIntro} />
       <div className="grid min-w-0 gap-4 rounded-lg border border-border bg-card p-3 sm:p-5">
         <h2 className="text-body-sm font-semibold">{messages.filter}</h2>
-        <nav aria-label={messages.filter} className="grid min-w-0 gap-2 min-[360px]:grid-cols-2 sm:flex sm:flex-wrap">
+        <nav aria-label={messages.filter} className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           {REPORT_FILTERS.map((status) => (
             <ReportStatusFilterLink key={status} status={status} href={systemReportQueueHref({ ...filters, status })} selected={status === filters.status} />
           ))}

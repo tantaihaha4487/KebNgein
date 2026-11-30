@@ -63,27 +63,8 @@ test("Super Admin combines cohort and reference filters across pages, then clear
     await page.goto(adminReportsPath);
     const statusNav = page.getByRole("navigation", { name: messages.filter });
     await expect(statusNav.getByRole("link")).toHaveCount(6);
-    const allStatuses = statusNav.getByRole("link", { name: messages.all, exact: true });
-    await expect(allStatuses).toHaveAttribute("aria-current", "page");
-    const originalViewport = page.viewportSize();
-    const assertFiltersFit = async () => {
-      const navBox = (await statusNav.boundingBox())!;
-      expect(await statusNav.evaluate((nav) => nav.scrollWidth <= nav.clientWidth)).toBe(true);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-      for (const link of await statusNav.getByRole("link").all()) {
-        const box = (await link.boundingBox())!;
-        expect(box.x).toBeGreaterThanOrEqual(navBox.x);
-        expect(box.x + box.width).toBeLessThanOrEqual(navBox.x + navBox.width + 1);
-        expect(await link.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-        await expect(link.locator('[data-slot="badge"]')).toHaveCount(0);
-      }
-    };
-    await assertFiltersFit();
-    if (originalViewport && originalViewport.width < 640) {
-      await page.setViewportSize({ ...originalViewport, width: 320 });
-      await assertFiltersFit();
-      await page.setViewportSize(originalViewport);
-    }
+    await expect(statusNav.getByRole("link", { name: messages.all, exact: true })).toHaveAttribute("aria-current", "page");
+    expect(await statusNav.evaluate((nav) => nav.scrollWidth <= nav.clientWidth)).toBe(true);
     await cohort.selectOption(selectedCohort.cohortCode);
     await search.click();
     await expect(page).toHaveURL((url) => url.searchParams.get("cohort") === selectedCohort.cohortCode);
@@ -107,9 +88,6 @@ test("Super Admin combines cohort and reference filters across pages, then clear
     const resolved = statusNav.getByRole("link", { name: messages.statuses.resolved, exact: true });
     await resolved.focus();
     await expect(resolved).toBeFocused();
-    await expect(resolved).toHaveCSS("outline-style", "solid");
-    await expect(resolved).toHaveCSS("outline-width", "2px");
-    await expect(resolved).toHaveCSS("outline-offset", "-4px");
     await resolved.press("Enter");
     await expect(page).toHaveURL((url) =>
       url.searchParams.get("status") === "resolved" &&

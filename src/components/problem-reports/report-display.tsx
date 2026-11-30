@@ -18,14 +18,6 @@ const statusAppearance = {
   resolved: { variant: "success", icon: CircleCheck },
 } as const;
 
-const statusFilterColors = {
-  warning: "bg-warning/15 text-warning-foreground hover:bg-warning/25",
-  "primary-soft": "bg-primary-soft text-primary-soft-foreground hover:bg-primary-soft/80",
-  info: "bg-info/12 text-info-foreground hover:bg-info/20",
-  success: "bg-success/12 text-success-foreground hover:bg-success/20",
-  secondary: "bg-secondary text-secondary-foreground hover:bg-muted",
-} as const;
-
 export function ReportStatusBadge({ status }: { status: ReportStatus }) {
   const { variant, icon: Icon } = statusAppearance[status];
   return <Badge variant={variant}><Icon aria-hidden="true" className="size-3 shrink-0" />{messages.statuses[status]}</Badge>;
@@ -38,17 +30,17 @@ export function ReportStatusFilterLink({ status, href, selected }: { status: Rep
   return (
     <Link
       href={href}
-      data-slot="report-status-filter"
       aria-current={selected ? "page" : undefined}
       className={cn(
-        "flex min-h-11 min-w-0 items-center gap-2 rounded-md border px-3 py-2 text-body-sm leading-normal outline-none focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-solid focus-visible:outline-ring",
-        statusFilterColors[appearance?.variant ?? "secondary"],
-        selected ? "border-current font-semibold" : "border-transparent hover:border-current",
+        "group flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg border bg-card px-2 py-1.5 text-body-sm outline-none focus-visible:ring-3 focus-visible:ring-ring sm:px-3",
+        selected ? "border-primary font-semibold ring-1 ring-primary" : "border-border hover:border-primary",
       )}
     >
-      <Icon aria-hidden="true" className="size-4 shrink-0" />
-      <span className="min-w-0 flex-1 wrap-anywhere">{label}</span>
-      <Check aria-hidden="true" className={cn("size-4 shrink-0", !selected && "invisible")} />
+      <Badge variant={appearance?.variant ?? "secondary"} className="h-auto min-w-0 shrink px-2 whitespace-normal sm:px-3">
+        <Icon aria-hidden="true" className="size-3 shrink-0" />
+        {label}
+      </Badge>
+      {selected ? <Check aria-hidden="true" className="ml-auto size-4 shrink-0 text-primary" /> : null}
     </Link>
   );
 }
@@ -144,23 +136,18 @@ export function ReportDetail({
         <CardHeader><CardTitle className="flex items-center gap-2"><MessageSquare aria-hidden="true" className="size-4 shrink-0 text-primary" />{messages.replies}</CardTitle></CardHeader>
         <CardContent className="grid gap-4 text-body-sm">
           {chronologicalReplies.length ? (
-            <ol className="grid min-w-0 gap-3">
+            <ol className="grid gap-3">
               {chronologicalReplies.map((reply, index) => {
                 const isMember = reply.authorRole === "member";
                 const RoleIcon = isMember ? UserRound : ShieldCheck;
                 return (
-                  <li key={index} className={cn(
-                    "grid w-fit min-w-0 max-w-[90%] gap-2 rounded-xl border border-border px-3 py-2.5 sm:max-w-[78%] sm:px-4 sm:py-3",
-                    isMember
-                      ? "justify-self-start rounded-tl-sm bg-secondary text-secondary-foreground"
-                      : "justify-self-end rounded-tr-sm bg-primary-soft text-primary-soft-foreground",
-                  )}>
-                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                      <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold">
-                        <RoleIcon aria-hidden="true" className="size-4 shrink-0" />
+                  <li key={index} className={cn("grid min-w-0 gap-3 rounded-lg border border-border p-3 sm:p-4", isMember ? "bg-secondary/45" : "bg-primary-soft/40")}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 font-semibold">
+                        <RoleIcon aria-hidden="true" className="size-4 shrink-0 text-primary" />
                         {isMember ? messages.memberReplyAuthor : messages.adminName}
                       </span>
-                      <time className="wrap-anywhere text-caption" dateTime={reply.createdAt.toISOString()}>{formatDateTime(reply.createdAt)}</time>
+                      <time className="text-caption text-subtle-foreground" dateTime={reply.createdAt.toISOString()}>{formatDateTime(reply.createdAt)}</time>
                     </div>
                     <p className="wrap-anywhere whitespace-pre-wrap">{reply.text}</p>
                   </li>

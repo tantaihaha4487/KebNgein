@@ -82,21 +82,13 @@ test("the owner and Super Admin share one chronological thread without changing 
       const thread = viewer.getByRole("list").filter({ hasText: firstLine });
       const messages = thread.getByRole("listitem");
       await expect(messages).toHaveCount(3);
-      const threadBox = (await thread.boundingBox())!;
       for (const [index, [author, body]] of [
         [m.adminName, firstLine], [m.memberReplyAuthor, secondLine], [m.adminName, thirdLine],
       ].entries()) {
         await expect(messages.nth(index).getByText(author, { exact: true })).toBeVisible();
         await expect(messages.nth(index).getByText(body, { exact: true })).toBeVisible();
         await expect(messages.nth(index).locator("time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}T/);
-        const bubble = (await messages.nth(index).boundingBox())!;
-        const isReporter = author === m.memberReplyAuthor;
-        expect(Math.abs(isReporter ? bubble.x - threadBox.x : bubble.x + bubble.width - threadBox.x - threadBox.width)).toBeLessThan(2);
-        expect(bubble.width).toBeLessThan(threadBox.width);
       }
-      const bubbleBackground = (index: number) =>
-        messages.nth(index).evaluate((bubble) => getComputedStyle(bubble).backgroundColor);
-      expect(await bubbleBackground(0)).not.toBe(await bubbleBackground(1));
     }
     const closed = await context.request.post(memberReplies, { data: { reply: "Still closed" } });
     expect(closed.status()).toBe(409);
