@@ -27,6 +27,7 @@ export default async function MyReportDetailPage({ params }: { params: Promise<{
         replyForm={<MemberReplyForm id={reportId} status={report.status} replyLimitReached={report.replies.length >= REPORT_REPLY_LIMIT} />}
         payment={payment ? { title: payment.title, href: `/payments/${payment.id}` } : null}
         unavailablePayment={Boolean(report.paymentId && !payment)}
+        hasScreenshot={report.hasScreenshot}
       />
     </main>
   );

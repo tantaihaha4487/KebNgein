@@ -33,6 +33,7 @@ export default async function SystemReportDetailPage({ params }: { params: Promi
         unavailablePayment={Boolean(report.paymentId && (!payment || !cohort))}
         reporter={reporter?.name ?? reporter?.email}
         cohort={cohort?.cohortCode}
+        hasScreenshot={report.hasScreenshot}
       />
       <Card>
         <CardContent className="pt-6"><ModerateReportForm id={reportId} status={report.status} revision={report.revision} replyLimitReached={report.replies.length >= REPORT_REPLY_LIMIT} /></CardContent>

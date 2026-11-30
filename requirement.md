@@ -2108,6 +2108,11 @@ Every settings change is audited with the cohort it applies to, or as system-lev
   account menu, create a report with category and details, and follow its
   reference number, status, and replies. A payment detail page links to the
   form with that payment and the payment category preselected.
+- When creating a report, the member may preview, remove, or attach one PNG,
+  JPEG, or WebP screenshot up to 3 MB. Warn against including bank or personal
+  data. The server validates the image and re-encodes it as lossless WebP or,
+  if needed to fit the same 3 MB storage limit, high-quality WebP. Only the
+  active owner and active Super admins can open the private image.
 - A report can link only a payment belonging to that member in their current
   cohort. Members can keep reading their own report history after a cohort
   move, but cannot use it to access a payment from their old cohort. Report
