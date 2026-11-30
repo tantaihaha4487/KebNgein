@@ -6,6 +6,7 @@ import {
   decodeSlipTransaction,
   decodeSlipTransactionWithDeps,
   parseSlipTransactionQr,
+  scanQrCandidatesInWorker,
 } from "@/lib/billing/decode-slip-transaction";
 import { compareSlipOcr, slipTransactionKey } from "@/lib/billing/slip-transaction";
 import { parseSlipOcrText } from "@/lib/ocr/parse-slip-text";
@@ -114,6 +115,33 @@ test("ignores promotional URL QR codes elsewhere on the slip and finds the bank 
   });
 
   assert.deepEqual(await decodeSlipTransaction(slip), transaction);
+});
+
+test("the crop worker returns decoded QR text from every candidate", async () => {
+  const payload = makeSlipQrPayload(transaction.bankCode, transaction.referenceId);
+  const other = "https://example.com/receipt-info";
+  const makeCandidate = async (text: string) => {
+    const png = await QRCode.toBuffer(text, { width: 220, margin: 3 });
+    const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    return { pixels: Uint8Array.from(data).buffer, width: info.width, height: info.height };
+  };
+  const candidates = await Promise.all([makeCandidate(payload), makeCandidate(other)]);
+  assert.deepEqual(await scanQrCandidatesInWorker(candidates, 10_000), [payload, other]);
+});
+
+test("uses a later crop when the first decoded QR is rejected by validation", async () => {
+  const payload = makeSlipQrPayload(transaction.bankCode, transaction.referenceId);
+  const rejected = "not-a-slip";
+  assert.equal(parseSlipTransactionQr(rejected), null);
+  const candidate = () => ({ pixels: new ArrayBuffer(4), width: 1, height: 1 });
+  let scans = 0;
+  const result = await decodeSlipTransactionWithDeps(Buffer.alloc(0), {
+    decodeFullImage: async () => candidate(),
+    buildCropCandidates: async () => [candidate(), candidate()],
+    scanCandidates: async () => (++scans === 1 ? [] : [rejected, payload]),
+  });
+  assert.equal(scans, 2);
+  assert.deepEqual(result, transaction);
 });
 
 test("handles EXIF-rotated portrait slips and returns null when no QR exists", async () => {

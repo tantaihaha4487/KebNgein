@@ -61,14 +61,7 @@ const jsQR = require(require.resolve("jsqr", { paths: [workerData.cwd] }));
 const found = [];
 for (const candidate of workerData.candidates) {
   const result = jsQR(new Uint8ClampedArray(candidate.pixels), candidate.width, candidate.height);
-  if (result && result.data) {
-    found.push(result.data);
-    // Stop early only when the decoded text looks like a Thai bank slip mini-QR;
-    // promotional URL QRs elsewhere on the slip must not short-circuit remaining crops.
-    if (/^00\\d{2}0006000001.*5102TH.*9104[0-9a-f]{4}$/i.test(result.data)) {
-      break;
-    }
-  }
+  if (result && result.data) found.push(result.data);
 }
 parentPort.postMessage(found);
 `;
@@ -87,7 +80,8 @@ function toTransferableCandidate(data: Buffer, width: number, height: number): Q
 // Resolves to decoded QR strings (or empty when none found). Rejects when the scan itself
 // could not run (worker error or timeout), so callers can retry later instead of recording
 // the slip as unreadable.
-function scanQrCandidatesInWorker(candidates: QrCandidate[], timeoutMs: number): Promise<string[]> {
+// Scan every crop; only the caller can tell whether decoded text is a valid slip.
+export function scanQrCandidatesInWorker(candidates: QrCandidate[], timeoutMs: number): Promise<string[]> {
   if (candidates.length === 0) return Promise.resolve([]);
   if (timeoutMs <= 0) return Promise.reject(new QrScanUnavailableError("QR scan timed out"));
 
