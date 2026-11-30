@@ -3,6 +3,8 @@ import { REPORT_CATEGORIES, REPORT_STATUSES } from "@/lib/problem-reports/contra
 
 const replySchema = new Schema({
   actorUserId: { type: Schema.Types.ObjectId, required: true },
+  // Missing on older replies, which were all written by Super Admins.
+  authorRole: { type: String, enum: ["member", "admin"] as const },
   text: { type: String, required: true, maxlength: 1000 },
   createdAt: { type: Date, required: true },
 }, { _id: false });

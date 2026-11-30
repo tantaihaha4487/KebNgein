@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -55,17 +56,20 @@ export function ReportPagination({ page, hasNext, hrefForPage }: { page: number;
 
 export function ReportDetail({
   id, status, details, createdAt, replies, payment, unavailablePayment, reporter, cohort,
+  replyForm,
 }: {
   id: string;
   status: ReportStatus;
   details: string;
   createdAt: Date;
-  replies: { text: string; createdAt: Date }[];
+  replies: { text: string; createdAt: Date; authorRole?: "member" | "admin" | null }[];
   payment: { href: string; title: string } | null;
   unavailablePayment?: boolean;
   reporter?: string | null;
   cohort?: string;
+  replyForm?: ReactNode;
 }) {
+  const chronologicalReplies = [...replies].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   return (
     <>
       <Card>
@@ -89,18 +93,19 @@ export function ReportDetail({
       </Card>
       <Card>
         <CardHeader><CardTitle>{messages.replies}</CardTitle></CardHeader>
-        <CardContent className="text-body-sm">
-          {replies.length ? (
+        <CardContent className="grid gap-4 text-body-sm">
+          {chronologicalReplies.length ? (
             <ol className="grid gap-3">
-              {replies.map((reply, index) => (
+              {chronologicalReplies.map((reply, index) => (
                 <li key={index} className="grid gap-1 rounded-md border border-border p-3">
-                  <span className="font-medium">{messages.adminName}</span>
+                  <span className="font-medium">{reply.authorRole === "member" ? messages.memberReplyAuthor : messages.adminName}</span>
                   <time className="text-caption text-subtle-foreground" dateTime={reply.createdAt.toISOString()}>{formatDateTime(reply.createdAt)}</time>
                   <p className="wrap-anywhere whitespace-pre-wrap">{reply.text}</p>
                 </li>
               ))}
             </ol>
           ) : <p className="text-subtle-foreground">{messages.noReply}</p>}
+          {replyForm}
         </CardContent>
       </Card>
     </>

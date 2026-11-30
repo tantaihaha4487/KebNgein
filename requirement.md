@@ -2118,6 +2118,12 @@ Every settings change is audited with the cohort it applies to, or as system-lev
   reply to the reporter from the detail page, with audit metadata recording
   the action but not copying the private reply text. Concurrent edits use a
   document revision to prevent an older form from overwriting a newer action.
+- The active owner can add plain-text replies to their own new, acknowledged,
+  or in-progress report. Resolved reports stay readable but do not accept
+  member replies. A reply never changes the status or creates a new report.
+  Both views show the same chronological thread, labeling the sender and time.
+  Other members cannot see the thread or add replies. The existing 100-reply
+  cap applies to the whole thread.
 - The system navigation shows the new-report count. The overview shows total
   open reports and each open status (new, acknowledged, in progress), with
   links to the filtered queue. Resolved reports stay in history, not in open
