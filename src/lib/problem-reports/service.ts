@@ -3,14 +3,15 @@ import { Types } from "mongoose";
 import type { Session } from "next-auth";
 import type { z } from "zod";
 import { dbConnect } from "@/lib/db/connect";
-import { CollectionModel, PaymentModel } from "@/lib/db/models";
+import { CohortGroupModel, CollectionModel, PaymentModel } from "@/lib/db/models";
 import { ProblemReportModel } from "@/lib/db/models/problem-report.model";
 import { flushProblemReportAudit } from "./audit-outbox";
 import {
   REPORT_OPEN_STATUSES, REPORT_REPLY_LIMIT, REPORTS_PER_PAGE,
-  type ReportFilter, type ReportStatus, type ReportCounts,
+  type ReportStatus, type ReportCounts,
 } from "./contract";
 import { reportId, type createReportInput, type updateReportInput } from "./input";
+import { reportIdFromReference, type SystemReportFilters } from "./system-filters";
 
 type Member = Pick<Session["user"], "id" | "groupId">;
 
@@ -72,10 +73,22 @@ export function listMemberReports(user: Member, page: number) {
   return listReports({ userId: user.id }, page);
 }
 
-export function listSystemReports(filter: ReportFilter, page: number) {
-  return listReports(filter === "all" ? {} : {
-    status: filter === "open" ? { $in: REPORT_OPEN_STATUSES } : filter,
+export async function listSystemReports(filters: SystemReportFilters, page: number) {
+  await dbConnect();
+  // Include archived cohorts so their historical reports can still be found.
+  const cohorts = await CohortGroupModel.find({}, { cohortCode: 1, nickname: 1 }).sort({ cohortCode: 1 }).lean();
+  const groupId = cohorts.find((cohort) => cohort.cohortCode === filters.cohort)?._id;
+  const id = reportIdFromReference(filters.reference);
+  if ((filters.cohort && !groupId) || (filters.reference && !id)) {
+    return { rows: [], hasNext: false, cohorts };
+  }
+  const { status } = filters;
+  const result = await listReports({
+    ...(status !== "all" ? { status: status === "open" ? { $in: REPORT_OPEN_STATUSES } : status } : {}),
+    ...(groupId ? { groupId } : {}),
+    ...(id ? { _id: id } : {}),
   }, page);
+  return { ...result, cohorts };
 }
 
 export async function getMemberReport(user: Member, id: string) {

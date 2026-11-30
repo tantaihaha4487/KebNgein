@@ -2123,3 +2123,7 @@ Every settings change is audited with the cohort it applies to, or as system-lev
   links to the filtered queue. Resolved reports stay in history, not in open
   counts. Alerts are in-app only in this release; no email or third-party
   notification is sent.
+- The system queue filters by cohort (including archived cohorts) and searches
+  by the full report reference (optionally without the `KN-` prefix). Both
+  constraints apply on the server before pagination and combine with status.
+  Clearing the filters returns to the full queue.
