@@ -26,7 +26,7 @@ export const problemReportMessages = {
   paymentShortcut: "มีปัญหากับรายการนี้?",
   submit: "ส่งเรื่อง",
   submitting: "กำลังบันทึก…",
-  replies: "ประวัติคำตอบ",
+  replies: "การสนทนา",
   noReply: "ยังไม่มีคำตอบจากซูเปอร์แอดมิน",
   adminName: "ซูเปอร์แอดมิน",
   memberReplyAuthor: "สมาชิกผู้แจ้ง",

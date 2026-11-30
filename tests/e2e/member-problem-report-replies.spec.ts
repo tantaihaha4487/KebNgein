@@ -79,13 +79,16 @@ test("the owner and Super Admin share one chronological thread without changing 
     await expect(page.getByText(m.memberReplyClosed, { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: m.memberReplySubmit })).toHaveCount(0);
     for (const viewer of [page, adminPage]) {
-      const thread = viewer.getByRole("list").filter({ hasText: firstLine });
+      const thread = viewer.getByRole("region", { name: m.replies }).getByRole("list");
       const messages = thread.getByRole("listitem");
       await expect(messages).toHaveCount(3);
       for (const [index, [author, body]] of [
         [m.adminName, firstLine], [m.memberReplyAuthor, secondLine], [m.adminName, thirdLine],
       ].entries()) {
-        await expect(messages.nth(index).getByText(author, { exact: true })).toBeVisible();
+        const roleBadge = messages.nth(index).locator('[data-slot="badge"]');
+        await expect(roleBadge).toBeVisible();
+        await expect(roleBadge).toHaveText(author);
+        await expect(roleBadge).toHaveAttribute("data-variant", author === m.memberReplyAuthor ? "secondary" : "primary-soft");
         await expect(messages.nth(index).getByText(body, { exact: true })).toBeVisible();
         await expect(messages.nth(index).locator("time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}T/);
       }

@@ -132,8 +132,8 @@ export function ReportDetail({
           ) : null}
         </CardContent>
       </Card>
-      <Card>
-        <CardHeader><CardTitle className="flex items-center gap-2"><MessageSquare aria-hidden="true" className="size-4 shrink-0 text-primary" />{messages.replies}</CardTitle></CardHeader>
+      <Card role="region" aria-labelledby="report-conversation-title">
+        <CardHeader><CardTitle id="report-conversation-title" className="flex items-center gap-2"><MessageSquare aria-hidden="true" className="size-4 shrink-0 text-primary" />{messages.replies}</CardTitle></CardHeader>
         <CardContent className="grid gap-4 text-body-sm">
           {chronologicalReplies.length ? (
             <ol className="grid gap-3">
@@ -143,10 +143,10 @@ export function ReportDetail({
                 return (
                   <li key={index} className={cn("grid min-w-0 gap-3 rounded-lg border border-border p-3 sm:p-4", isMember ? "bg-secondary/45" : "bg-primary-soft/40")}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-2 font-semibold">
-                        <RoleIcon aria-hidden="true" className="size-4 shrink-0 text-primary" />
+                      <Badge variant={isMember ? "secondary" : "primary-soft"} className="max-w-full shrink whitespace-normal font-semibold">
+                        <RoleIcon aria-hidden="true" className="shrink-0" />
                         {isMember ? messages.memberReplyAuthor : messages.adminName}
-                      </span>
+                      </Badge>
                       <time className="text-caption text-subtle-foreground" dateTime={reply.createdAt.toISOString()}>{formatDateTime(reply.createdAt)}</time>
                     </div>
                     <p className="wrap-anywhere whitespace-pre-wrap">{reply.text}</p>
