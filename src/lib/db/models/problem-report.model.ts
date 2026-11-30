@@ -32,6 +32,7 @@ const problemReportSchema = new Schema({
 
 problemReportSchema.index({ userId: 1, createdAt: -1, _id: -1 });
 problemReportSchema.index({ status: 1, createdAt: -1, _id: -1 });
+problemReportSchema.index({ groupId: 1, createdAt: -1, _id: -1 });
 problemReportSchema.index({ createdAt: -1, _id: -1 });
 
 problemReportSchema.index(
