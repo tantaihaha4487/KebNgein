@@ -22,6 +22,7 @@ import {
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteMockUser } from "./helpers/billing";
 import { AuditLogModel, CohortGroupModel, CollectionModel, PaymentModel, UserModel } from "@/lib/db/models";
+import { adminSettingsFormMessages } from "@/i18n/messages/th/admin/admin";
 import { THAI_BANKS } from "@/lib/validation/bank-account";
 import { maskPromptPayId } from "@/lib/validation/promptpay-id";
 
@@ -55,7 +56,7 @@ test.describe("admin settings", () => {
     await expect(page.getByRole("switch", { name: "ส่งอีเมลรอบเก็บเงินอัตโนมัติทันที" }))
       .toHaveAccessibleDescription("มีผลกับรายการจากรอบเก็บเงินเท่านั้น รายการด่วนส่งทันทีเสมอ");
     await expect(page.getByRole("switch", { name: "รวมแอดมินในรายการเก็บเงิน" }))
-      .toHaveAccessibleDescription("เก็บเงินแอดมินด้วย เฉพาะคนที่เชื่อมรหัสนักศึกษา");
+      .toHaveAccessibleDescription(adminSettingsFormMessages.description3);
 
     await setSwitch(promptPaySwitch, true);
     const promptPayInput = page.getByLabel("PromptPay ID");
