@@ -44,11 +44,13 @@ test.describe("admin student records", () => {
 
       await search.getByRole("searchbox").fill(targetStudentId);
       await search.getByRole("button", { name: "ค้นหา" }).click();
-      await expect(page.locator('[data-slot="row-card"]').filter({ hasText: targetStudentId })).toBeVisible();
-      await expect(page.locator('[data-slot="row-card"]')).toHaveCount(1);
-      await page.getByRole("link", { name: "ล้างคำค้น" }).click();
+      const roster = page.getByRole("region", { name: /^รายชื่อนักศึกษา/ });
+      const cards = roster.getByRole("article");
+      await expect(cards.filter({ hasText: targetStudentId })).toBeVisible();
+      await expect(cards).toHaveCount(1);
+      await search.getByRole("link", { name: "ล้างคำค้น" }).click();
       await expect(page).toHaveURL(new RegExp(`/admin/${cohortCode}/students$`));
-      await expect(page.locator('[data-slot="row-card"]')).toHaveCount(8);
+      await expect(cards).toHaveCount(8);
     } finally {
       for (const studentId of studentIds) await deleteStudentRecord(studentId);
       await deleteMockUser(adminEmail);
@@ -101,11 +103,13 @@ test.describe("admin student records", () => {
       await expect(visibleRecord(page, linkedStudentId)).toBeVisible();
 
       await searchFor(`no-student-${randomUUID()}`);
-      await expect(page.getByText("ไม่พบรายชื่อนักศึกษาที่ตรงกับคำค้น", { exact: true })).toBeVisible();
-      await page.getByRole("link", { name: "ล้างตัวกรอง" }).last().click();
+      const roster = page.getByRole("region", { name: /^รายชื่อนักศึกษา/ });
+      const emptyState = roster.locator('[data-slot="empty-state"]:visible');
+      await expect(emptyState.getByText("ไม่พบรายชื่อนักศึกษาที่ตรงกับคำค้น", { exact: true })).toBeVisible();
+      await emptyState.getByRole("link", { name: "ล้างตัวกรอง" }).click();
       await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBeNull();
-      await expect(page.getByRole("search").getByRole("searchbox")).toHaveValue("");
-      await expect(page.locator('tbody tr:visible, [data-slot="row-card"]:visible').first()).toBeVisible();
+      await expect(roster.getByRole("searchbox")).toHaveValue("");
+      await expect(roster.locator('tbody tr:visible, [data-slot="row-card"]:visible').first()).toBeVisible();
       await searchFor(studentId);
       await expect(visibleRecord(page, studentId)).toBeVisible();
     } finally {
