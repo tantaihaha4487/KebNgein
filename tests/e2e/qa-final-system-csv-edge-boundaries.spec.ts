@@ -5,6 +5,7 @@ import { CSV_IMPORT_MAX_BYTES } from "@/lib/validation/csv-import";
 import { connectE2eDb, randomTestStudentId } from "./helpers/db";
 import { deleteMockUser } from "./helpers/billing";
 import { loginAs } from "./helpers/login";
+import { clickUntilVisible } from "./helpers/ui";
 
 test.describe("QA: final system CSV edge boundaries", () => {
   test("SYS-05: reports an empty CSV file with row feedback and imports no record", async ({ page, context }) => {
@@ -19,9 +20,8 @@ test.describe("QA: final system CSV edge boundaries", () => {
         status: "active",
       });
       await page.goto("/admin/system/students", { waitUntil: "commit" });
-      await page.getByRole("button", { name: "นำเข้า CSV", exact: true }).click();
-
       const dialog = page.getByRole("dialog");
+      await clickUntilVisible(page.getByRole("button", { name: "นำเข้า CSV", exact: true }), dialog);
       await expect(dialog.getByRole("heading", { name: "นำเข้ารายชื่อนักศึกษาจาก CSV", exact: true })).toBeVisible();
       await dialog.locator("#csv-file").setInputFiles({
         name: "empty.csv",
@@ -59,9 +59,8 @@ test.describe("QA: final system CSV edge boundaries", () => {
         status: "active",
       });
       await page.goto("/admin/system/students", { waitUntil: "commit" });
-      await page.getByRole("button", { name: "นำเข้า CSV", exact: true }).click();
-
       const dialog = page.getByRole("dialog");
+      await clickUntilVisible(page.getByRole("button", { name: "นำเข้า CSV", exact: true }), dialog);
       await expect(dialog.getByRole("heading", { name: "นำเข้ารายชื่อนักศึกษาจาก CSV", exact: true })).toBeVisible();
       await dialog.locator("#csv-file").setInputFiles({
         name: "oversized.csv",

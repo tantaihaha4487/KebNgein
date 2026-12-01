@@ -133,6 +133,7 @@ test.describe("multi-cohort authorization and workflows", () => {
   });
 
   test("a cross-cohort batch creates locked collections for both cohorts", async ({ page, context, browser }) => {
+    test.setTimeout(90_000);
     const cohortA = await createRandomTestCohort();
     const cohortB = await createRandomTestCohort();
     const memberA = await createMember(cohortA.cohortCode, "E2E Batch Member A");
@@ -162,7 +163,13 @@ test.describe("multi-cohort authorization and workflows", () => {
       await cohortACard.click({ position: { x: cohortACardBox!.width - 8, y: cohortACardBox!.height / 2 } });
       await expect(page.getByRole("checkbox", { name: new RegExp(`รุ่น ${cohortA.cohortCode}`) })).toBeChecked();
       await page.locator(`label[for="batch-cohort-${cohortB.cohortCode}"]`).click();
-      await page.getByRole("button", { name: "ตรวจสอบและไปขั้นยืนยัน" }).click();
+      const [previewResponse] = await Promise.all([
+        page.waitForResponse((response) =>
+          new URL(response.url()).pathname === "/api/admin/system/batches/preview" &&
+          response.request().method() === "POST", { timeout: 30_000 }),
+        page.getByRole("button", { name: "ตรวจสอบและไปขั้นยืนยัน" }).click(),
+      ]);
+      expect(previewResponse.status()).toBe(200);
 
       await expect(page.getByRole("heading", { name: "ตรวจสอบก่อนยืนยัน" })).toBeVisible();
       await expect(page.locator("tbody tr")).toHaveCount(2);

@@ -1,3 +1,4 @@
+import { processSlipUploadEffects } from "@/lib/billing/slip-upload-outbox";
 import { NextResponse } from "next/server";
 import { isAuthorizedCronRequest } from "@/lib/auth/cron-auth";
 import { processCohortSettingsAudits } from "@/lib/cohorts/settings-audit-outbox";
@@ -10,10 +11,11 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const [notifications, audits, settingsAudits] = await Promise.allSettled([
+  const [notifications, audits, settingsAudits, slipEffects] = await Promise.allSettled([
     processNotificationQueue(),
     processProblemReportAudits(),
     processCohortSettingsAudits(),
+    processSlipUploadEffects(),
   ]);
   const reportAudits = audits.status === "fulfilled" ? audits.value : { failed: true };
   const cohortSettingsAudits = settingsAudits.status === "fulfilled" ? settingsAudits.value : { failed: true };
@@ -21,9 +23,12 @@ export async function GET(request: Request) {
   else if (audits.value.deferred) console.warn("Problem report audits deferred", audits.value.deferred);
   if (settingsAudits.status === "rejected") console.error("Cohort settings audit batch could not be processed");
   else if (settingsAudits.value.deferred) console.warn("Cohort settings audits deferred", settingsAudits.value.deferred);
+  const slipUploadEffects = slipEffects.status === "fulfilled" ? slipEffects.value : { failed: true };
+  if (slipEffects.status === "rejected") console.error("Slip upload effects could not be processed");
+  else if (slipEffects.value.deferred) console.warn("Slip upload effects deferred", slipEffects.value.deferred);
   if (notifications.status === "rejected") {
     console.error("Notification batch could not be processed");
-    return NextResponse.json({ failed: true, reportAudits, cohortSettingsAudits }, { status: 500 });
+    return NextResponse.json({ failed: true, reportAudits, cohortSettingsAudits, slipUploadEffects }, { status: 500 });
   }
-  return NextResponse.json({ ...notifications.value, reportAudits, cohortSettingsAudits });
+  return NextResponse.json({ ...notifications.value, reportAudits, cohortSettingsAudits, slipUploadEffects });
 }

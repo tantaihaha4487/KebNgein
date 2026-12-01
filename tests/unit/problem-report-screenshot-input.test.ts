@@ -43,6 +43,19 @@ test("new report multipart decodes and saves a sanitized static WebP", async () 
   assert.equal(metadata.exif, undefined);
 });
 
+test("an exhausted attachment budget skips image decoding and still accepts text", async () => {
+  const withImage = formFor(Uint8Array.from(Buffer.from("unreadable fixture")));
+  assert.deepEqual(
+    await readNewReport(new Request(endpoint, { method: "POST", body: withImage }), 0),
+    { error: "screenshotQuota" },
+  );
+  withImage.delete("screenshot");
+  assert.deepEqual(
+    await readNewReport(new Request(endpoint, { method: "POST", body: withImage }), 0),
+    { input: { category: "other", details: "รายละเอียด", paymentId: undefined } },
+  );
+});
+
 test("a JPEG below the upload limit still fits when lossless WebP would expand", async () => {
   const width = 1600;
   const height = 1200;
@@ -86,11 +99,32 @@ test("screenshot validation rejects unsupported and unreadable images", async ()
 });
 
 test("multipart reader enforces request bytes without Content-Length and bounds the file itself", async () => {
-  const enormous = new Request(endpoint, {
+  const encoded = new Request(endpoint, {
     method: "POST", body: formFor(new Uint8Array(REPORT_SCREENSHOT_MAX_BYTES + 32 * 1024)),
   });
+  const bytes = new Uint8Array(await encoded.arrayBuffer());
+  let offset = 0;
+  let cancelled = false;
+  // A controllable upload stream avoids the Node FormData adapter's
+  // in-flight enqueue error when a consumer cancels an oversized body.
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (offset === bytes.length) {
+        controller.close();
+        return;
+      }
+      const end = Math.min(offset + 64 * 1024, bytes.length);
+      controller.enqueue(bytes.subarray(offset, end));
+      offset = end;
+    },
+    cancel() { cancelled = true; },
+  });
+  const enormous = new Request(endpoint, {
+    method: "POST", body, duplex: "half", headers: encoded.headers,
+  } as RequestInit);
   assert.equal(enormous.headers.has("Content-Length"), false);
   assert.deepEqual(await readNewReport(enormous), { error: "tooLarge" });
+  assert.equal(cancelled, true);
   const oversizedFile = new Request(endpoint, {
     method: "POST", body: formFor(new Uint8Array(REPORT_SCREENSHOT_MAX_BYTES + 1)),
   });

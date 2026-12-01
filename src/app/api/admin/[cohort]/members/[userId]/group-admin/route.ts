@@ -3,8 +3,6 @@ import { apiAdminCohortMembersUserIdGroupAdminRouteMessages as messages } from "
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { AuthorizationError, requireSuperAdmin } from "@/lib/auth/session";
-import { dbConnect } from "@/lib/db/connect";
-import { UserModel } from "@/lib/db/models";
 import { getCohortByCode } from "@/lib/cohorts";
 import { setGroupAdmin } from "@/lib/admin-roles";
 import { CohortServiceError } from "@/lib/cohorts/service-error";
@@ -44,15 +42,11 @@ export async function POST(
     return NextResponse.json({ error: messages.error }, { status: 400 });
   }
 
-  await dbConnect();
-  const target = await UserModel.findOne({ _id: userId, groupId: cohort._id }, { _id: 1 }).lean();
-  if (!target) return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
-
   try {
     await setGroupAdmin(userId, enabledValue === "true", {
       id: admin.id,
       email: admin.email ?? "",
-    });
+    }, cohort._id);
   } catch (error) {
     if (error instanceof CohortServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.status });

@@ -3,17 +3,52 @@ import { Types } from "mongoose";
 import type { Session } from "next-auth";
 import type { z } from "zod";
 import { dbConnect } from "@/lib/db/connect";
+import { isDuplicateKeyError } from "@/lib/db/duplicate-key-error";
 import { CohortGroupModel, CollectionModel, PaymentModel } from "@/lib/db/models";
-import { ProblemReportModel } from "@/lib/db/models/problem-report.model";
+import {
+  ProblemReportModel,
+} from "@/lib/db/models/problem-report.model";
 import { flushProblemReportAudit } from "./audit-outbox";
 import {
-  REPORT_OPEN_STATUSES, REPORT_REPLY_LIMIT, REPORTS_PER_PAGE,
+  REPORT_LIFETIME_LIMIT, REPORT_OPEN_STATUSES, REPORT_REPLY_LIMIT, REPORTS_PER_PAGE,
   type ReportStatus, type ReportCounts,
 } from "./contract";
 import { reportId, type createReportInput, type updateReportInput } from "./input";
+import { REPORT_SCREENSHOT_LIFETIME_MAX_BYTES } from "./screenshot-contract";
+import { verifyProblemReportQuotaIndex } from "./quota-index";
 import { reportIdFromReference, type SystemReportFilters } from "./system-filters";
 
 type Member = Pick<Session["user"], "id" | "groupId">;
+type MemberReportUsage = { reportCount: number; screenshotBytes: number };
+type CreateMemberReportResult =
+  | { id: string }
+  | { error: "reportQuota" | "screenshotQuota" | "noPaymentAvailable" | "reportUnavailable" };
+
+let quotaIndexReady: Promise<void> | undefined;
+
+export async function getMemberReportUsage(userId: string): Promise<MemberReportUsage> {
+  await dbConnect();
+  // The latest numbered report contains the cumulative usage after its insert.
+  const latest = await ProblemReportModel.findOne(
+    { userId, "creationQuota.reportCount": { $exists: true } },
+    { _id: 0, creationQuota: 1 },
+  ).sort({ "creationQuota.reportCount": -1 }).lean();
+  if (latest?.creationQuota) return latest.creationQuota;
+
+  // Include existing history on the first numbered insert, including closed
+  // reports and reports created before a cohort move.
+  const [existing] = await ProblemReportModel.aggregate<MemberReportUsage>([
+    { $match: { userId: new Types.ObjectId(userId), creationQuota: { $exists: false } } },
+    {
+      $group: {
+        _id: null,
+        reportCount: { $sum: 1 },
+        screenshotBytes: { $sum: { $binarySize: { $ifNull: ["$screenshotBytes", null] } } },
+      },
+    },
+  ]);
+  return existing ?? { reportCount: 0, screenshotBytes: 0 };
+}
 
 async function getPaymentTitle(collectionId: Types.ObjectId, groupId: string | Types.ObjectId) {
   const collection = await CollectionModel.findOne({ _id: collectionId, groupId }, { title: 1 }).lean();
@@ -35,24 +70,58 @@ export async function listOwnReportPayments(user: Member) {
   });
 }
 
-export async function createMemberReport(user: Member, input: z.infer<typeof createReportInput>, screenshotBytes?: Buffer) {
-  if (!user.groupId) return null;
+export async function createMemberReport(
+  user: Member,
+  input: z.infer<typeof createReportInput>,
+  screenshotBytes?: Buffer,
+): Promise<CreateMemberReportResult> {
+  if (!user.groupId) return { error: "noPaymentAvailable" };
   await dbConnect();
   if (input.paymentId) {
     const linkedPayment = await PaymentModel.exists({
       _id: input.paymentId, groupId: user.groupId, userId: user.id,
     });
-    if (!linkedPayment) return null;
+    if (!linkedPayment) return { error: "noPaymentAvailable" };
   }
-  const report = await ProblemReportModel.create({
-    userId: user.id,
-    groupId: user.groupId,
-    paymentId: input.paymentId,
-    category: input.category,
-    details: input.details,
-    ...(screenshotBytes ? { hasScreenshot: true, screenshotBytes } : {}),
+  // The required unique index is provisioned before deploy. Never write an
+  // unguarded quota ordinal or require index creation from the request.
+  quotaIndexReady ??= verifyProblemReportQuotaIndex().catch((error) => {
+    quotaIndexReady = undefined;
+    throw error;
   });
-  return String(report._id);
+  try {
+    await quotaIndexReady;
+  } catch {
+    console.error("Problem report quota index missing or unverified");
+    return { error: "reportUnavailable" };
+  }
+
+  // A unique ordinal makes the report and its budget update one insert.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const usage = await getMemberReportUsage(user.id);
+    const reportCount = usage.reportCount + 1;
+    const attachmentBytes = usage.screenshotBytes + (screenshotBytes?.byteLength ?? 0);
+    if (reportCount > REPORT_LIFETIME_LIMIT) return { error: "reportQuota" };
+    if (screenshotBytes && attachmentBytes > REPORT_SCREENSHOT_LIFETIME_MAX_BYTES) {
+      return { error: "screenshotQuota" };
+    }
+    try {
+      const report = await ProblemReportModel.create({
+        userId: user.id,
+        groupId: user.groupId,
+        paymentId: input.paymentId,
+        category: input.category,
+        details: input.details,
+        ...(screenshotBytes ? { hasScreenshot: true, screenshotBytes } : {}),
+        creationQuota: { reportCount, screenshotBytes: attachmentBytes },
+      });
+      return { id: String(report._id) };
+    } catch (error) {
+      const duplicate = error as { keyPattern?: Record<string, number> };
+      if (!isDuplicateKeyError(error) || duplicate.keyPattern?.["creationQuota.reportCount"] !== 1) throw error;
+    }
+  }
+  return { error: "reportUnavailable" };
 }
 
 const listFields = {

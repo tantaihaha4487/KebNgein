@@ -444,7 +444,7 @@ test.describe("admin members search", () => {
       await expect(visibleRecord(page, memberEmail)).toBeVisible();
 
       await searchFor(`no-member-${randomUUID()}`);
-      await expect(page.getByText("ไม่พบสมาชิกที่ตรงกับคำค้น", { exact: true })).toBeVisible();
+      await expect(page.getByText("ไม่พบสมาชิกที่ตรงกับคำค้น", { exact: true }).filter({ visible: true })).toBeVisible();
       await page.getByRole("search").getByRole("link", { name: "ล้างคำค้น" }).click();
       await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBeNull();
       await expect(visibleRecord(page, memberEmail)).toBeVisible();

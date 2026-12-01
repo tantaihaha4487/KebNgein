@@ -78,9 +78,13 @@ test.describe("QA cohort-admin member balance controls", () => {
       adjustDialog = page.getByRole("dialog");
       await adjustDialog.getByLabel("จำนวนเงิน (฿)").fill("10");
       await adjustDialog.getByLabel("เหตุผล").fill("   ");
-      await adjustDialog.getByRole("button", { name: "ยืนยันปรับยอด" }).click();
-      await expect(page).toHaveURL(new RegExp(`/admin/${cohort.cohortCode}/members/${memberId}\\?error=reason-required$`));
-      await expect(page.getByRole("alert").filter({ hasText: "กรุณาระบุเหตุผล" })).toContainText("กรุณาระบุเหตุผล");
+      const reasonRequiredUrl = new URL(memberUrl, page.url());
+      reasonRequiredUrl.searchParams.set("error", "reason-required");
+      await Promise.all([
+        page.waitForURL(reasonRequiredUrl.toString(), { waitUntil: "load" }),
+        adjustDialog.getByRole("button", { name: "ยืนยันปรับยอด" }).click(),
+      ]);
+      await expect(page.getByRole("alert").filter({ hasText: "กรุณาระบุเหตุผล" })).toBeVisible();
 
       const invalidUser = await UserModel.findById(member._id).lean();
       expect(invalidUser?.balanceSatang).toBe(0);

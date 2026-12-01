@@ -789,7 +789,9 @@ Rules:
 - Store slip data with Mongo-backed storage
 - Rejected payments can be resubmitted
 - One active slip submission is reviewed at a time
-- Previous submissions must be kept in history
+- A payment in review accepts up to five successful uploads in that review round, including the initial slip.
+  An admin rejection allows the member to start a new round.
+- Previous submissions and their files remain in the payment history, including after the upload limit is reached.
 
 ### 16.5 OCR assistance
 
@@ -822,7 +824,8 @@ The app should detect possible duplicate slips by:
 Image hashes and client OCR are advisory within the cohort. Slip submission and replacement
 remain available. At upload, read the Thai bank verification QR on the server and validate
 its format and checksum. Use the exact sending bank code and transaction reference, retaining
-case and leading zeroes. Show the reference and whether OCR agrees on the review page.
+case and leading zeroes. Show the reference, whether OCR agrees, and exact duplicate signals on the
+authorized admin review page. A successful member upload confirms receipt without disclosing the duplicate signals.
 
 ## 17. Payment Review Requirements
 
@@ -916,7 +919,14 @@ Member review emails:
 
 Admin review emails:
 
-- Admins receive email when a member submits a slip
+- Queue one admin notice per recipient when a slip starts a review round. Replacements within
+  the round update the active slip. After the slip and its retry record commit, acknowledge
+  receipt even if a history, audit, or notice write is delayed. The scheduler retries those
+  writes without a replacement upload, and missing notice jobs are restored without resetting
+  already-delivered jobs. A queued notice uses the latest submitted amount in its round and
+  is cancelled when the round is no longer pending.
+- Deliver the notice only if the queued recipient is still an active Super admin or an active
+  Group admin of that cohort when the email is sent.
 - Default setting: enabled
 - Recipients: the cohort's Group admins, or Super admins when the cohort has none (§35.13)
 - Setting can disable admin slip-submission emails
@@ -1947,6 +1957,8 @@ Group admin rules:
 - A Group admin may view their own cohort's Student Records read-only.
 - A Group admin cannot see any data belonging to another cohort.
 - Moving a Group admin to another cohort (35.8) or deactivating them removes their Group admin role.
+- Super admins can remove an existing Group-admin role when the linked roster record is disabled.
+  The roster eligibility check applies when granting a role.
 
 ### 35.5 Settings split
 
@@ -2113,6 +2125,9 @@ Every settings change is audited with the cohort it applies to, or as system-lev
   data. The server validates the image and re-encodes it as lossless WebP or,
   if needed to fit the same 3 MB storage limit, high-quality WebP. Only the
   active owner and active Super admins can open the private image.
+- Each member account can create up to 50 reports and store up to 15 MiB of normalized
+  screenshots across its report history, including resolved reports and reports from past cohorts.
+  When the attachment budget is exhausted, text-only reports are still available within the report limit.
 - A report can link only a payment belonging to that member in their current
   cohort. Members can keep reading their own report history after a cohort
   move, but cannot use it to access a payment from their old cohort. Report

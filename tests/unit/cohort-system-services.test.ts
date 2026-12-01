@@ -23,6 +23,7 @@ import { previewAcademicYearChange, setAcademicYear } from "@/lib/cohorts/academ
 import {
   appointSuperAdmin,
   demoteSuperAdmin,
+  listGroupAdminMembers,
   listGroupAdmins,
   listSuperAdmins,
   setGroupAdmin,
@@ -33,6 +34,7 @@ import { getTreasurySummary } from "@/lib/treasury/summary";
 import { CohortServiceError } from "@/lib/cohorts/service-error";
 import type { ServiceActor } from "@/lib/cohorts/service-types";
 import { systemServiceError } from "@/app/api/admin/system/route-helpers";
+import { reconcileEnvironmentSuperAdmin } from "@/lib/auth/super-admin-sync";
 import { clearCollections, connectTestDb, disconnectTestDb, TEST_GROUP_ID } from "../setup/test-db";
 
 before(async () => {
@@ -247,6 +249,46 @@ test("concurrent demotions cannot remove both of the last two UI Super admins", 
   assert.ok(await UserModel.countDocuments({ status: "active", isSuperAdmin: true, superAdminSource: { $in: ["env", "ui"] } }) >= 1);
 });
 
+test("environment reconciliation mirrors current addresses and handles legacy role fields", async () => {
+  const user = await makeUser();
+  await UserModel.collection.updateOne(
+    { _id: user._id },
+    { $unset: { isSuperAdmin: "", superAdminSource: "" } },
+  );
+  const legacy = await UserModel.findById(user._id).orFail().lean();
+  const granted = await reconcileEnvironmentSuperAdmin(legacy, new Set([user.email]));
+  assert.ok(granted);
+  assert.equal(granted.isSuperAdmin, true);
+  assert.equal(granted.superAdminSource, "env");
+
+  const unlisted = await reconcileEnvironmentSuperAdmin(granted, new Set());
+  assert.equal(unlisted?.isSuperAdmin, false);
+  assert.equal(unlisted?.superAdminSource, null);
+});
+
+test("environment reconciliation respects newer UI role decisions and profile addresses", async () => {
+  const administrator = await makeUser({ superAdmin: true, source: "ui" });
+  const target = await makeUser();
+  const beforeAppointment = await UserModel.findById(target._id).orFail().lean();
+
+  await appointSuperAdmin(String(target._id), actor(administrator));
+  const appointed = await reconcileEnvironmentSuperAdmin(beforeAppointment, new Set([target.email]));
+  assert.equal(appointed?.superAdminSource, "ui");
+
+  assert.ok(appointed);
+  await demoteSuperAdmin(String(target._id), actor(administrator));
+  await reconcileEnvironmentSuperAdmin(appointed, new Set());
+  const demoted = await UserModel.findById(target._id).orFail().lean();
+  assert.equal(demoted.isSuperAdmin, false);
+  assert.equal(demoted.superAdminSource, null);
+
+  await UserModel.updateOne({ _id: target._id }, { $set: { email: "updated-address@ubu.ac.th" } });
+  const renamed = await reconcileEnvironmentSuperAdmin(demoted, new Set([target.email]));
+  assert.equal(renamed?.email, "updated-address@ubu.ac.th");
+  assert.equal(renamed?.isSuperAdmin, false);
+  assert.equal(renamed?.superAdminSource, null);
+});
+
 test("Group admins must be active members and archived cohorts can retain reviewers", async () => {
   const archived = await makeCohort("66", "archived");
   const { user } = await makeMember(archived._id, { studentCode: "66" });
@@ -258,6 +300,32 @@ test("Group admins must be active members and archived cohorts can retain review
 
   const pending = await makeUser({ active: false, groupId: archived._id, studentRecordId: new mongoose.Types.ObjectId() });
   await assert.rejects(setGroupAdmin(String(pending._id), true, actor(admin)), CohortServiceError);
+});
+
+test("disabled roster entries remain visible for Group admin removal and cannot receive a new grant", async () => {
+  const archived = await makeCohort("66", "archived");
+  const other = await makeCohort("67");
+  const { record, user } = await makeMember(archived._id, { studentCode: "66", groupAdmin: true });
+  const admin = await makeUser({ superAdmin: true, source: "ui" });
+  const userId = String(user._id);
+  await StudentRecordModel.updateOne({ _id: record._id, groupId: archived._id }, { $set: { status: "disabled" } });
+
+  const [listed] = await listGroupAdminMembers(String(archived._id));
+  assert.equal(listed.id, userId);
+  assert.equal(listed.isGroupAdmin, true);
+  assert.equal(listed.canAppoint, false);
+  assert.equal(listed.student?.status, "disabled");
+  assert.deepEqual(await listGroupAdminMembers(String(other._id)), []);
+  await assert.rejects(
+    setGroupAdmin(userId, false, actor(admin), other._id),
+    (error: unknown) => error instanceof CohortServiceError && error.status === 404,
+  );
+  await setGroupAdmin(userId, false, actor(admin), archived._id);
+  await setGroupAdmin(userId, false, actor(admin), archived._id);
+  assert.equal((await UserModel.findById(userId).orFail().lean()).isGroupAdmin, false);
+  assert.equal(await AuditLogModel.countDocuments({ action: "group_admin_removed", entityId: user._id, groupId: archived._id }), 1);
+  assert.deepEqual(await listGroupAdminMembers(String(archived._id)), []);
+  await assert.rejects(setGroupAdmin(userId, true, actor(admin), archived._id), CohortServiceError);
 });
 
 test("student move preview blocks balance and open payments; a successful move clears Group admin", async () => {

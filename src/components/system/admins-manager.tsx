@@ -21,12 +21,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { UserStatusBadge } from "@/components/ui/status-badge";
+import { StudentRecordStatusBadge, UserStatusBadge } from "@/components/ui/status-badge";
 
 export type SuperAdminRow = { id: string; name: string; email: string; status: "active" | "disabled" | "pending" | "onboarding" | "rejected"; superAdminSource: "env" | "ui" | null };
 export type AdminCohort = { id: string; cohortCode: string; nickname: string | null; status: "active" | "archived" };
 type SearchUser = { id: string; name: string; email: string; emailVerified: boolean };
-type GroupMember = { id: string; name: string; email: string; isGroupAdmin: boolean; student: { studentId: string; fullName: string; status: string } | null };
+type GroupMember = { id: string; name: string; email: string; isGroupAdmin: boolean; canAppoint: boolean; student: { studentId: string; fullName: string; status: string } | null };
 
 export function AdminsManager({ superAdmins, cohorts, currentUserId }: { superAdmins: SuperAdminRow[]; cohorts: AdminCohort[]; currentUserId: string }) {
   const router = useRouter();
@@ -91,7 +91,9 @@ export function AdminsManager({ superAdmins, cohorts, currentUserId }: { superAd
       toast.success(success);
       onSuccess?.();
       if (url.includes("/admins/super")) router.refresh();
-      else setMembers((rows) => rows.map((member) => member.id === body?.userId ? { ...member, isGroupAdmin: Boolean(body?.enabled) } : member));
+      else setMembers((rows) => rows
+        .map((member) => member.id === body?.userId ? { ...member, isGroupAdmin: Boolean(body?.enabled) } : member)
+        .filter((member) => member.isGroupAdmin || member.canAppoint));
       setMatches((rows) => rows.filter((user) => user.id !== body?.targetUserId));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : messages.error2);
@@ -164,8 +166,33 @@ export function AdminsManager({ superAdmins, cohorts, currentUserId }: { superAd
             : loadedCohortId !== selectedCohort ? <GroupMembersSkeleton />
               : members.length === 0 ? <div className="p-4 sm:p-6"><EmptyState icon={UsersIcon} title={messages.notFoundTitle} /></div>
                 : <>
-                  <div className="hidden @4xl/page:block"><Table><TableHeader><TableRow><TableHead>{messages.members}</TableHead><TableHead>{messages.studentId}</TableHead><TableHead>{messages.title4}</TableHead><TableHead className="text-right">{messages.copy8}</TableHead></TableRow></TableHeader><TableBody>{members.map((member) => <TableRow key={member.id}><TableCell><span className="block font-medium">{member.name}</span><span className="text-caption text-subtle-foreground">{member.email}</span></TableCell><TableCell className="font-mono text-body-sm">{member.student?.studentId ?? "—"}</TableCell><TableCell>{member.isGroupAdmin ? <Badge variant="secondary">{messages.title4}</Badge> : <Badge variant="outline">{messages.members}</Badge>}</TableCell><TableCell className="text-right"><GroupRoleSwitch member={member} disabled={Boolean(busyUser)} onChange={changeGroupAdmin} /></TableCell></TableRow>)}</TableBody></Table></div>
-                  <RowCardList className="@4xl/page:hidden">{members.map((member) => <RowCard key={member.id} title={member.name} subtitle={<div className="flex flex-col gap-1"><span>{member.email}</span><span className="font-mono text-body-sm text-foreground">{member.student?.studentId ?? "—"}</span></div>} status={member.isGroupAdmin ? <Badge variant="secondary">{messages.title4}</Badge> : <Badge variant="outline">{messages.members}</Badge>}><GroupRoleSwitch member={member} disabled={Boolean(busyUser)} onChange={changeGroupAdmin} /></RowCard>)}</RowCardList>
+                  <div className="hidden @4xl/page:block">
+                    <Table>
+                      <TableHeader><TableRow><TableHead>{messages.members}</TableHead><TableHead>{messages.studentId}</TableHead><TableHead>{messages.title4}</TableHead><TableHead className="text-right">{messages.copy8}</TableHead></TableRow></TableHeader>
+                      <TableBody>
+                        {members.map((member) => (
+                          <TableRow key={member.id}>
+                            <TableCell><span className="block font-medium">{member.name}</span><span className="text-caption text-subtle-foreground">{member.email}</span></TableCell>
+                            <TableCell><GroupStudentRecord student={member.student} /></TableCell>
+                            <TableCell>{member.isGroupAdmin ? <Badge variant="secondary">{messages.title4}</Badge> : <Badge variant="outline">{messages.members}</Badge>}</TableCell>
+                            <TableCell className="text-right"><GroupRoleSwitch member={member} disabled={Boolean(busyUser)} onChange={changeGroupAdmin} /></TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                  <RowCardList className="@4xl/page:hidden">
+                    {members.map((member) => (
+                      <RowCard
+                        key={member.id}
+                        title={member.name}
+                        subtitle={<div className="flex flex-col gap-1"><span>{member.email}</span><GroupStudentRecord student={member.student} /></div>}
+                        status={member.isGroupAdmin ? <Badge variant="secondary">{messages.title4}</Badge> : <Badge variant="outline">{messages.members}</Badge>}
+                      >
+                        <GroupRoleSwitch member={member} disabled={Boolean(busyUser)} onChange={changeGroupAdmin} />
+                      </RowCard>
+                    ))}
+                  </RowCardList>
                 </>}
         </DataPanel>
       </TabsContent>
@@ -203,6 +230,15 @@ function SourceBadge({ source }: { source: SuperAdminRow["superAdminSource"] }) 
 
 function GroupRoleSwitch({ member, disabled, onChange }: { member: GroupMember; disabled: boolean; onChange: (member: GroupMember, enabled: boolean) => void }) {
   return <div className="flex min-h-11 items-center justify-between gap-3 sm:justify-end"><Label htmlFor={`group-admin-${member.id}`} className="text-body-sm">{member.isGroupAdmin ? messages.text5 : messages.copy7}</Label><Switch id={`group-admin-${member.id}`} checked={member.isGroupAdmin} disabled={disabled} onCheckedChange={(enabled) => onChange(member, enabled)} aria-label={formatMessage(messages.ariaLabel2, { value: `${member.isGroupAdmin ? messages.ariaLabel : messages.copy7}`, name: `${member.name}` })} /></div>;
+}
+
+function GroupStudentRecord({ student }: { student: GroupMember["student"] }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="font-mono text-body-sm text-foreground">{student?.studentId ?? "—"}</span>
+      {student?.status === "disabled" && <StudentRecordStatusBadge status={student.status} />}
+    </div>
+  );
 }
 
 function GroupMembersSkeleton() {
