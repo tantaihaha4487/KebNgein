@@ -920,9 +920,11 @@ Member review emails:
 Admin review emails:
 
 - Queue one admin notice per recipient when a slip starts a review round. Replacements within
-  the round update the active slip. If notice creation was interrupted, a replacement can retry
-  missing jobs for the same round and recipient. A queued notice uses the latest submitted amount
-  in its round and is cancelled when the round is no longer pending.
+  the round update the active slip. After the slip and its retry record commit, acknowledge
+  receipt even if a history, audit, or notice write is delayed. The scheduler retries those
+  writes without a replacement upload, and missing notice jobs are restored without resetting
+  already-delivered jobs. A queued notice uses the latest submitted amount in its round and
+  is cancelled when the round is no longer pending.
 - Deliver the notice only if the queued recipient is still an active Super admin or an active
   Group admin of that cohort when the email is sent.
 - Default setting: enabled

@@ -6,8 +6,6 @@ import { dbConnect } from "@/lib/db/connect";
 import { isDuplicateKeyError } from "@/lib/db/duplicate-key-error";
 import { CohortGroupModel, CollectionModel, PaymentModel } from "@/lib/db/models";
 import {
-  PROBLEM_REPORT_QUOTA_INDEX,
-  PROBLEM_REPORT_QUOTA_KEYS,
   ProblemReportModel,
 } from "@/lib/db/models/problem-report.model";
 import { flushProblemReportAudit } from "./audit-outbox";
@@ -17,15 +15,16 @@ import {
 } from "./contract";
 import { reportId, type createReportInput, type updateReportInput } from "./input";
 import { REPORT_SCREENSHOT_LIFETIME_MAX_BYTES } from "./screenshot-contract";
+import { verifyProblemReportQuotaIndex } from "./quota-index";
 import { reportIdFromReference, type SystemReportFilters } from "./system-filters";
 
 type Member = Pick<Session["user"], "id" | "groupId">;
 type MemberReportUsage = { reportCount: number; screenshotBytes: number };
 type CreateMemberReportResult =
   | { id: string }
-  | { error: "reportQuota" | "screenshotQuota" | "noPaymentAvailable" };
+  | { error: "reportQuota" | "screenshotQuota" | "noPaymentAvailable" | "reportUnavailable" };
 
-let quotaIndexReady: Promise<string> | undefined;
+let quotaIndexReady: Promise<void> | undefined;
 
 export async function getMemberReportUsage(userId: string): Promise<MemberReportUsage> {
   await dbConnect();
@@ -84,19 +83,21 @@ export async function createMemberReport(
     });
     if (!linkedPayment) return { error: "noPaymentAvailable" };
   }
-  // This index is the write guard even when automatic index creation is off.
-  quotaIndexReady ??= ProblemReportModel.collection.createIndex(
-    PROBLEM_REPORT_QUOTA_KEYS,
-    PROBLEM_REPORT_QUOTA_INDEX,
-  ).catch((error) => {
+  // The required unique index is provisioned before deploy. Never write an
+  // unguarded quota ordinal or require index creation from the request.
+  quotaIndexReady ??= verifyProblemReportQuotaIndex().catch((error) => {
     quotaIndexReady = undefined;
     throw error;
   });
-  await quotaIndexReady;
+  try {
+    await quotaIndexReady;
+  } catch {
+    console.error("Problem report quota index missing or unverified");
+    return { error: "reportUnavailable" };
+  }
 
   // A unique ordinal makes the report and its budget update one insert.
-  // Requests starting from the same usage cannot both commit at that ordinal.
-  for (;;) {
+  for (let attempt = 0; attempt < 5; attempt++) {
     const usage = await getMemberReportUsage(user.id);
     const reportCount = usage.reportCount + 1;
     const attachmentBytes = usage.screenshotBytes + (screenshotBytes?.byteLength ?? 0);
@@ -120,6 +121,7 @@ export async function createMemberReport(
       if (!isDuplicateKeyError(error) || duplicate.keyPattern?.["creationQuota.reportCount"] !== 1) throw error;
     }
   }
+  return { error: "reportUnavailable" };
 }
 
 const listFields = {

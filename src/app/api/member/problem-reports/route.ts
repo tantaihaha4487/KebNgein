@@ -36,7 +36,7 @@ export async function POST(request: Request) {
 
   const result = await createMemberReport(user, input.input, input.screenshotBytes);
   if ("error" in result) {
-    const status = result.error === "noPaymentAvailable" ? 404 : 429;
+    const status = result.error === "noPaymentAvailable" ? 404 : result.error === "reportUnavailable" ? 503 : 429;
     return Response.json({ error: messages[result.error] }, { status });
   }
   return Response.json(result, { status: 201 });

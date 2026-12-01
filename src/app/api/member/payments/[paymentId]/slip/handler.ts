@@ -13,9 +13,7 @@ import { validateSlipFile } from "@/lib/validation/slip-upload";
 import { detectDuplicateSlip } from "@/lib/validation/duplicate-slip";
 import { decodeSlipTransaction } from "@/lib/billing/decode-slip-transaction";
 import { isValidPositiveAmountBaht, bahtToSatang } from "@/lib/validation/amount";
-import { writeAuditLog } from "@/lib/audit/log";
-import { enqueueAdminSlipSubmittedNotice } from "@/lib/notifications/enqueue";
-import { getCohortById } from "@/lib/cohorts";
+import { flushSlipUploadEffects } from "@/lib/billing/slip-upload-outbox";
 import { SLIP_MAX_SIZE_BYTES, SLIP_MAX_SIZE_MB } from "@/lib/constants";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 import { acquireCollectionMutationLock, releaseCollectionMutationLock, renewCollectionMutationLock } from "@/lib/billing/collection-mutation-lock";
@@ -46,7 +44,7 @@ export function createMemberSlipPost(authorize: typeof requireActiveMember = req
 
     await dbConnect();
     const paymentScope = { _id: paymentId, groupId, userId: user.id };
-    const payment = await PaymentModel.findOne(paymentScope).lean();
+    const payment = await PaymentModel.findOne(paymentScope).select("+pendingSlipUploadEffects").lean();
     if (!payment) {
       return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
     }
@@ -70,6 +68,9 @@ export function createMemberSlipPost(authorize: typeof requireActiveMember = req
       return NextResponse.json({ error: messages.error2 }, { status: 400 });
     }
 
+    if (payment.pendingSlipUploadEffects && !await flushSlipUploadEffects(payment, payment.pendingSlipUploadEffects)) {
+      return NextResponse.json({ error: messages.loadingError }, { status: 409 });
+    }
     const uploadCount = getSlipReviewUploadCount(payment);
     if (uploadCount >= MAX_SLIP_UPLOADS_PER_REVIEW) {
       return NextResponse.json({ error: messages.reviewUploadLimit }, { status: 409 });
@@ -145,6 +146,7 @@ export function createMemberSlipPost(authorize: typeof requireActiveMember = req
       status: payment.status,
       balanceInitializationPending: { $ne: true },
       activeSlipSubmissionId: previousActiveSlipSubmissionId,
+      pendingSlipUploadEffects: { $exists: false },
       ...paymentRevisionFilter(payment.mutationRevision ?? 0),
     };
     const conflict = () => NextResponse.json(
@@ -156,6 +158,20 @@ export function createMemberSlipPost(authorize: typeof requireActiveMember = req
     const collectionScope = { collectionId: payment.collectionId, groupId };
     const lock = await acquireCollectionMutationLock({ ...collectionScope, mode: "payment" });
     if (!lock.ok) return NextResponse.json({ error: lock.error }, { status: lock.status });
+
+    const occurredAt = new Date();
+    const pendingEffects = {
+      slipId: slipSubmissionId,
+      previousSlipId: previousActiveSlipSubmissionId ?? null,
+      reviewWindowId: initialSlipSubmissionId,
+      isReplacement,
+      actorEmail: user.email ?? "",
+      memberName: user.name ?? "",
+      amountSatang: submittedPaidAmountSatang,
+      duplicateWarning,
+      occurredAt,
+      nextAttemptAt: occurredAt,
+    };
 
     try {
       // The lease protects the collection state. Recheck ownership and payment
@@ -210,6 +226,7 @@ export function createMemberSlipPost(authorize: typeof requireActiveMember = req
         $inc: { mutationRevision: 1 },
         $set: {
           activeSlipSubmissionId: slipSubmissionId,
+          pendingSlipUploadEffects: pendingEffects,
           status: "pending_review",
           ...reviewUpdate,
           duplicateWarning,
@@ -224,62 +241,14 @@ export function createMemberSlipPost(authorize: typeof requireActiveMember = req
         return conflict();
       }
     } finally {
-      await releaseCollectionMutationLock({ ...collectionScope, token: lock.token });
-    }
-
-    if (previousActiveSlipSubmissionId) {
-      await SlipSubmissionModel.findOneAndUpdate(
-        { _id: previousActiveSlipSubmissionId, paymentId: payment._id, groupId: payment.groupId },
-        { $set: { supersededAt: new Date(), supersededBy: slipSubmissionId } },
-        { returnDocument: "after" }
-      );
-    }
-
-    await writeAuditLog({
-      actorUserId: user.id,
-      actorEmail: user.email ?? "",
-      groupId: payment.groupId,
-      category: "payment",
-      action: isReplacement ? "slip_replaced" : "slip_submitted",
-      entityType: "Payment",
-      entityId: payment._id,
-      metadata: {
-        slipSubmissionId: String(slipSubmissionId),
-        submittedPaidAmountSatang,
-        duplicateWarning,
-        replacedSlipSubmissionId: previousActiveSlipSubmissionId ? String(previousActiveSlipSubmissionId) : null,
-      },
-    });
-
-    const incompleteReviewNotice = {
-      ...paymentScope,
-      status: "pending_review" as const,
-      "pendingSlipReview.initialSlipSubmissionId": initialSlipSubmissionId,
-      "pendingSlipReview.adminNoticeQueued": false,
-    };
-    if (
-      (!isReplacement || payment.pendingSlipReview?.adminNoticeQueued === false) &&
-      await PaymentModel.exists(incompleteReviewNotice)
-    ) {
-      const cohort = await getCohortById(payment.groupId);
-      const appUrl = process.env.APP_URL ?? "";
-      await enqueueAdminSlipSubmittedNotice({
-        groupId: payment.groupId,
-        paymentId: payment._id,
-        collectionId: payment.collectionId,
-        templateData: {
-          memberName: user.name ?? "",
-          collectionTitle: collection.title,
-          submittedPaidAmountSatang,
-          reviewUrl: `${appUrl}${cohort ? `/admin/${cohort.cohortCode}/payments/${payment._id}` : "/admin"}`,
-          reviewWindowId: String(initialSlipSubmissionId),
-        },
-      });
-      await PaymentModel.updateOne(incompleteReviewNotice, {
-        $set: { "pendingSlipReview.adminNoticeQueued": true },
+      await releaseCollectionMutationLock({ ...collectionScope, token: lock.token }).catch(() => {
+        console.warn("Slip upload payment lease could not be released; it will expire");
       });
     }
 
+    // The active slip and its effects committed together. Retry side effects in the
+    // scheduler if they could not be delivered here; never ask members to resubmit.
+    await flushSlipUploadEffects(payment, pendingEffects);
     return NextResponse.json({ ok: true, slipSubmissionId: String(slipSubmissionId) });
   };
 }

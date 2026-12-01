@@ -4,7 +4,8 @@ import test, { after, before, beforeEach } from "node:test";
 import mongoose from "mongoose";
 import { createMemberSlipPost } from "@/app/api/member/payments/[paymentId]/slip/handler";
 import { apiMemberPaymentsPaymentIdSlipRouteMessages as messages } from "@/i18n/messages/th/payments/api-member";
-import { CollectionModel, NotificationJobModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
+import { processSlipUploadEffects } from "@/lib/billing/slip-upload-outbox";
+import { AuditLogModel, CollectionModel, NotificationJobModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
 import { downloadSlipFile } from "@/lib/storage/gridfs";
 import { MAX_SLIP_UPLOADS_PER_REVIEW } from "@/lib/validation/slip-review-limit";
 import { clearCollections, connectTestDb, disconnectTestDb, TEST_GROUP_ID } from "../setup/test-db";
@@ -160,7 +161,7 @@ test("reading a slip does not hold a collection lease and a changed payment is r
   assert.equal(await mongoose.connection.db!.collection("slips.files").countDocuments(), 0);
 });
 
-test("a later replacement recovers partial notice enqueue without changing delivered jobs", async (t) => {
+test("the scheduler recovers partial notice enqueue without a replacement or duplicate notification", async (t) => {
   const { payment, submit } = await fixture();
   const secondAdmin = await UserModel.create({
     googleId: "slip-route-second-admin",
@@ -178,7 +179,7 @@ test("a later replacement recovers partial notice enqueue without changing deliv
     }
     return updateJob.call(NotificationJobModel, ...args);
   });
-  await assert.rejects(submit(), /fixture notice write interrupted/);
+  assert.equal((await submit()).status, 200);
   fault.mock.restore();
 
   const paymentScope = { _id: payment._id, groupId: TEST_GROUP_ID };
@@ -193,9 +194,9 @@ test("a later replacement recovers partial notice enqueue without changing deliv
   });
   const delivered = await NotificationJobModel.findOne({ ...jobScope, _id: partial[0]._id }).lean();
 
-  assert.equal((await submit()).status, 200);
+  assert.deepEqual(await processSlipUploadEffects(new Date(Date.now() + 10 * 60_000)), { delivered: 1, deferred: 0 });
   const recovered = await PaymentModel.findOne(paymentScope).lean();
-  assert.equal(recovered?.pendingSlipReview?.uploadCount, 2);
+  assert.equal(recovered?.pendingSlipReview?.uploadCount, 1);
   assert.equal(recovered?.pendingSlipReview?.adminNoticeQueued, true);
   const jobs = await NotificationJobModel.find(jobScope).sort({ recipientEmail: 1 }).lean();
   assert.deepEqual(jobs.map((job) => job.recipientEmail), [
@@ -209,6 +210,29 @@ test("a later replacement recovers partial notice enqueue without changing deliv
   assert.equal((await submit()).status, 200);
   assert.equal(await NotificationJobModel.countDocuments(jobScope), 2);
   assert.equal((await PaymentModel.findOne(paymentScope).lean())?.pendingSlipReview?.adminNoticeQueued, true);
+});
+
+test("a failed audit write does not fail a committed replacement and retry keeps one audit per slip", async (t) => {
+  const { payment, submit } = await fixture();
+  const first = await (await submit()).json();
+  const fault = t.mock.method(AuditLogModel, "updateOne", () => {
+    throw new Error("fixture audit write interrupted");
+  });
+  const response = await submit();
+  fault.mock.restore();
+  assert.equal(response.status, 200);
+  const replacement = await response.json();
+  const paymentScope = { _id: payment._id, groupId: TEST_GROUP_ID };
+  const pending = await PaymentModel.findOne(paymentScope).select("+pendingSlipUploadEffects").lean();
+  assert.equal(String(pending?.activeSlipSubmissionId), replacement.slipSubmissionId);
+  assert.equal(pending?.pendingSlipReview?.uploadCount, 2);
+  assert.ok(pending?.pendingSlipUploadEffects);
+  const later = new Date(Date.now() + 10 * 60_000);
+  assert.deepEqual(await processSlipUploadEffects(later), { delivered: 1, deferred: 0 });
+  assert.deepEqual(await processSlipUploadEffects(later), { delivered: 0, deferred: 0 });
+  assert.equal(await AuditLogModel.countDocuments({ _id: replacement.slipSubmissionId }), 1);
+  const previous = await SlipSubmissionModel.findOne({ _id: first.slipSubmissionId, groupId: TEST_GROUP_ID }).lean();
+  assert.equal(String(previous?.supersededBy), replacement.slipSubmissionId);
 });
 
 test("a legacy pending review does not enqueue notices when the member replaces its slip", async () => {
