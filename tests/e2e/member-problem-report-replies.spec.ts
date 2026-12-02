@@ -79,15 +79,25 @@ test("the owner and Super Admin share one chronological thread without changing 
     await expect(page.getByText(m.memberReplyClosed, { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: m.memberReplySubmit })).toHaveCount(0);
     for (const viewer of [page, adminPage]) {
-      const thread = viewer.getByRole("list").filter({ hasText: firstLine });
+      const thread = viewer.getByRole("region", { name: m.replies }).getByRole("list");
       const messages = thread.getByRole("listitem");
       await expect(messages).toHaveCount(3);
+      const threadBox = (await thread.boundingBox())!;
       for (const [index, [author, body]] of [
         [m.adminName, firstLine], [m.memberReplyAuthor, secondLine], [m.adminName, thirdLine],
       ].entries()) {
-        await expect(messages.nth(index).getByText(author, { exact: true })).toBeVisible();
+        const roleBadge = messages.nth(index).locator('[data-slot="badge"]');
+        await expect(roleBadge).toBeVisible();
+        await expect(roleBadge).toHaveText(author);
+        await expect(roleBadge).toHaveAttribute("data-variant", author === m.memberReplyAuthor ? "secondary" : "primary-soft");
         await expect(messages.nth(index).getByText(body, { exact: true })).toBeVisible();
         await expect(messages.nth(index).locator("time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}T/);
+        const bubble = (await messages.nth(index).boundingBox())!;
+        const onRight = (author === m.memberReplyAuthor) === (viewer === page);
+        expect(bubble.width).toBeLessThan(threadBox.width);
+        const inset = onRight ? threadBox.x + threadBox.width - bubble.x - bubble.width : bubble.x - threadBox.x;
+        expect(Math.abs(inset)).toBeLessThan(2);
+        expect(await messages.nth(index).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       }
     }
     const closed = await context.request.post(memberReplies, { data: { reply: "Still closed" } });

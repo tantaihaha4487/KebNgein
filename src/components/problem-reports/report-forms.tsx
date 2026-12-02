@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { ImageIcon, ShieldAlert, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { problemReportMessages as messages } from "@/i18n/messages/th/common/problem-reports";
 import { problemReportScreenshotMessages as screenshotMessages } from "@/i18n/messages/th/common/problem-report-screenshots";
@@ -111,11 +112,14 @@ export function NewReportForm({
         <textarea className={fieldClass} id="support-report-details" name="details" rows={5} required maxLength={2000} aria-describedby="report-details-hint" />
         <span className="font-normal text-subtle-foreground" id="report-details-hint">{messages.detailHint}</span>
       </div>
-      <div className={labelClass}>
-        <label htmlFor="support-report-screenshot">{screenshotMessages.field}</label>
+      <div className="grid min-w-0 gap-3 rounded-lg border border-border bg-secondary/25 p-3 text-body-sm sm:p-4">
+        <label htmlFor="support-report-screenshot" className="flex items-center gap-2 font-semibold">
+          <ImageIcon aria-hidden="true" className="size-4 shrink-0 text-primary" />
+          {screenshotMessages.field}
+        </label>
         <input
           ref={screenshotInput}
-          className={fieldClass}
+          className={`${fieldClass} min-h-11 min-w-0 overflow-hidden file:mr-2 file:rounded-md file:border-0 file:bg-primary-soft file:px-2 file:py-1 file:font-medium file:text-primary-soft-foreground`}
           id="support-report-screenshot"
           name="screenshot"
           type="file"
@@ -126,16 +130,22 @@ export function NewReportForm({
           onChange={(event) => chooseScreenshot(event.target.files?.[0])}
         />
         <span className="font-normal text-subtle-foreground" id="report-screenshot-hint">{screenshotMessages.hint}</span>
-        <span className="font-normal text-subtle-foreground" id="report-screenshot-privacy">{screenshotMessages.privacy}</span>
+        <p className="flex items-start gap-2 rounded-md border border-border bg-card p-3 text-subtle-foreground" id="report-screenshot-privacy">
+          <ShieldAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+          {screenshotMessages.privacy}
+        </p>
         {screenshotError && <p id="report-screenshot-error" role="alert" className="text-destructive">{screenshotError}</p>}
         {screenshot && (
-          // Keep the temporary browser URL local; there is no server-side image optimizer here.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={screenshot.url} alt={screenshotMessages.preview} className="max-h-64 max-w-full self-start rounded-md border border-border object-contain" />
+          <figure className="grid min-w-0 gap-2 rounded-lg border border-border bg-card p-3">
+            {/* Keep the temporary object URL local, not in the image optimizer. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={screenshot.url} alt={screenshotMessages.preview} className="max-h-64 max-w-full justify-self-start rounded-md object-contain" />
+            <figcaption className="wrap-anywhere text-caption text-subtle-foreground">{screenshot.file.name}</figcaption>
+          </figure>
         )}
         {(screenshot || screenshotError) && (
           <Button type="button" variant="outline" className="w-fit" disabled={busy} onClick={removeScreenshot}>
-            {screenshot ? screenshotMessages.remove : screenshotMessages.dismiss}
+            <X aria-hidden="true" />{screenshot ? screenshotMessages.remove : screenshotMessages.dismiss}
           </Button>
         )}
       </div>

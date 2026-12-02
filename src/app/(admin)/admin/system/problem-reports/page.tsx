@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { RotateCcw, Search } from "lucide-react";
 import { AdminPage } from "@/components/admin-ui/admin-page";
 import { AdminPageHeader } from "@/components/admin-ui/page-header";
-import { ReportList, ReportPagination } from "@/components/problem-reports/report-display";
+import { ReportList, ReportPagination, ReportStatusFilterLink } from "@/components/problem-reports/report-display";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { problemReportFilterMessages as filterMessages } from "@/i18n/messages/th/common/problem-report-filters";
@@ -25,24 +26,18 @@ export default async function SystemReportsPage({ searchParams }: { searchParams
   return (
     <AdminPage>
       <AdminPageHeader scope={{ kind: "system" }} title={messages.adminTitle} description={messages.adminIntro} />
-      <div className="grid gap-4">
-        <nav aria-label={messages.filter} className="flex flex-wrap gap-2">
+      <div className="grid min-w-0 gap-4 rounded-lg border border-border bg-card p-3 sm:p-5">
+        <h2 className="text-body-sm font-semibold">{messages.filter}</h2>
+        <nav aria-label={messages.filter} className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           {REPORT_FILTERS.map((status) => (
-            <Link
-              key={status}
-              href={systemReportQueueHref({ ...filters, status })}
-              aria-current={status === filters.status ? "page" : undefined}
-              className={buttonVariants({ variant: status === filters.status ? "default" : "outline", size: "sm", className: "min-h-11" })}
-            >
-              {status === "all" ? messages.all : status === "open" ? messages.allOpen : messages.statuses[status]}
-            </Link>
+            <ReportStatusFilterLink key={status} status={status} href={systemReportQueueHref({ ...filters, status })} selected={status === filters.status} />
           ))}
         </nav>
         <form
           key={systemReportQueueHref(filters, page)}
           action={adminReportsPath}
           method="get"
-          className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 lg:flex-row lg:items-end"
+          className="grid min-w-0 gap-3 border-t border-border pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto] lg:items-end"
         >
           <input type="hidden" name="status" value={filters.status} />
           <div className={fieldGroup}>
@@ -51,7 +46,7 @@ export default async function SystemReportsPage({ searchParams }: { searchParams
               id="report-filter-cohort"
               name="cohort"
               defaultValue={filters.cohort}
-              className="min-h-11 rounded-md border border-input bg-background px-3 text-body-sm font-normal outline-none focus-visible:ring-3 focus-visible:ring-ring"
+              className="h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-body-sm font-normal outline-none focus-visible:ring-3 focus-visible:ring-ring"
             >
               <option value="">{filterMessages.allCohorts}</option>
               {filters.cohort && !cohorts.some((cohort) => cohort.cohortCode === filters.cohort) && (
@@ -64,7 +59,7 @@ export default async function SystemReportsPage({ searchParams }: { searchParams
               ))}
             </select>
           </div>
-          <div className={`${fieldGroup} lg:flex-1`}>
+          <div className={fieldGroup}>
             <label htmlFor="report-filter-reference">{filterMessages.reference}</label>
             <Input
               id="report-filter-reference"
@@ -75,12 +70,12 @@ export default async function SystemReportsPage({ searchParams }: { searchParams
               maxLength={REPORT_REFERENCE_SEARCH_MAX_LENGTH}
               autoComplete="off"
               spellCheck={false}
-              className="font-mono font-normal"
+              className="h-11 min-w-0 font-mono font-normal"
             />
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button type="submit">{filterMessages.apply}</Button>
-            {hasFilters && <Link href={adminReportsPath} className={buttonVariants({ variant: "outline" })}>{filterMessages.reset}</Link>}
+            <Button type="submit"><Search aria-hidden="true" />{filterMessages.apply}</Button>
+            {hasFilters && <Link href={adminReportsPath} className={buttonVariants({ variant: "outline" })}><RotateCcw aria-hidden="true" />{filterMessages.reset}</Link>}
           </div>
         </form>
       </div>

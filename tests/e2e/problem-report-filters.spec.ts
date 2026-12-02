@@ -29,7 +29,7 @@ test("Super Admin combines cohort and reference filters across pages, then clear
   const search = page.getByRole("button", { name: filterMessages.apply, exact: true });
   const previousPage = page.getByRole("link", { name: messages.pageBack });
   const nextPage = page.getByRole("link", { name: messages.pageNext });
-  const noResults = page.getByText(filterMessages.noResults, { exact: true }).filter({ visible: true });
+  const noResults = page.locator("#main-content").getByText(filterMessages.noResults, { exact: true }).filter({ visible: true });
 
   try {
     await setTestCohortStatus(selectedCohort.cohortCode, "archived");
@@ -61,6 +61,10 @@ test("Super Admin combines cohort and reference filters across pages, then clear
     ]);
 
     await page.goto(adminReportsPath);
+    const statusNav = page.getByRole("navigation", { name: messages.filter });
+    await expect(statusNav.getByRole("link")).toHaveCount(6);
+    await expect(statusNav.getByRole("link", { name: messages.all, exact: true })).toHaveAttribute("aria-current", "page");
+    expect(await statusNav.evaluate((nav) => nav.scrollWidth <= nav.clientWidth)).toBe(true);
     await cohort.selectOption(selectedCohort.cohortCode);
     await search.click();
     await expect(page).toHaveURL((url) => url.searchParams.get("cohort") === selectedCohort.cohortCode);
@@ -81,14 +85,18 @@ test("Super Admin combines cohort and reference filters across pages, then clear
     await expect(linkFor(otherId)).toHaveCount(0);
     await expect(nextPage).toHaveCount(0);
 
-    await page.getByRole("link", { name: messages.statuses.resolved, exact: true }).click();
+    const resolved = statusNav.getByRole("link", { name: messages.statuses.resolved, exact: true });
+    await resolved.focus();
+    await expect(resolved).toBeFocused();
+    await resolved.press("Enter");
     await expect(page).toHaveURL((url) =>
       url.searchParams.get("status") === "resolved" &&
       url.searchParams.get("cohort") === selectedCohort.cohortCode &&
       url.searchParams.get("reference") === targetReference.toLowerCase() &&
       !url.searchParams.has("page"));
+    await expect(resolved).toHaveAttribute("aria-current", "page");
     await expect(noResults).toBeVisible();
-    await page.getByRole("link", { name: messages.all, exact: true }).click();
+    await statusNav.getByRole("link", { name: messages.all, exact: true }).click();
     await expect(linkFor(targetId)).toBeVisible();
 
     await cohort.selectOption(otherCohort.cohortCode);
