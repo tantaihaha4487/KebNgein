@@ -29,7 +29,7 @@ test("Super Admin combines cohort and reference filters across pages, then clear
   const search = page.getByRole("button", { name: filterMessages.apply, exact: true });
   const previousPage = page.getByRole("link", { name: messages.pageBack });
   const nextPage = page.getByRole("link", { name: messages.pageNext });
-  const noResults = page.locator("#main-content").getByText(filterMessages.noResults, { exact: true });
+  const noResults = page.locator("#main-content").getByText(filterMessages.noResults, { exact: true }).filter({ visible: true });
 
   try {
     await setTestCohortStatus(selectedCohort.cohortCode, "archived");

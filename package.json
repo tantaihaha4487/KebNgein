@@ -16,6 +16,7 @@
     "db:seed": "node --env-file=.env --import tsx scripts/seed-dev.ts",
     "db:seed-demo": "node --env-file=.env --import tsx scripts/seed-demo.ts",
     "db:backfill-slip-transactions": "node --env-file=.env --import tsx scripts/backfill-slip-transactions.ts",
+    "db:report-quota-index": "node --import tsx scripts/ensure-report-quota-index.ts",
     "db:reconcile-collections": "node --env-file=.env --import tsx scripts/reconcile-collections.ts",
     "db:recompute-balances": "node --env-file=.env --import tsx scripts/recompute-balances.ts"
   },

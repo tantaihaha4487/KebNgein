@@ -10,7 +10,7 @@ const MAX_MULTIPART_BYTES = REPORT_SCREENSHOT_MAX_BYTES + 16 * 1024;
 const MAX_SCREENSHOT_PIXELS = 16_777_216;
 const FALLBACK_WEBP_QUALITY = 90;
 type ImageError = "tooLarge" | "encodedTooLarge" | "invalid";
-type ScreenshotError = "invalidNew" | ImageError;
+type ScreenshotError = "invalidNew" | "screenshotQuota" | ImageError;
 type NewReportInput = { input: z.infer<typeof createReportInput>; screenshotBytes?: Buffer };
 type NewReportResult = NewReportInput | { error: ScreenshotError };
 
@@ -62,7 +62,10 @@ async function readScreenshotForm(request: Request, contentType: string): Promis
   }
 }
 
-export async function readNewReport(request: Request): Promise<NewReportResult> {
+export async function readNewReport(
+  request: Request,
+  remainingScreenshotBytes = REPORT_SCREENSHOT_MAX_BYTES,
+): Promise<NewReportResult> {
   const contentType = request.headers.get("content-type") ?? "";
   if (!/^multipart\/form-data(?:\s*;|$)/i.test(contentType)) {
     const input = createReportInput.safeParse(await readReportJson(request));
@@ -86,6 +89,9 @@ export async function readNewReport(request: Request): Promise<NewReportResult> 
   const input = createReportInput.safeParse({ ...fields, paymentId: fields.paymentId || undefined });
   if (!input.success) return { error: "invalidNew" };
   if (!image) return { input: input.data };
+  if (remainingScreenshotBytes <= 0) return { error: "screenshotQuota" };
   const screenshotBytes = await normalizeReportScreenshot(Buffer.from(await image.arrayBuffer()));
-  return Buffer.isBuffer(screenshotBytes) ? { input: input.data, screenshotBytes } : screenshotBytes;
+  if (!Buffer.isBuffer(screenshotBytes)) return screenshotBytes;
+  if (screenshotBytes.byteLength > remainingScreenshotBytes) return { error: "screenshotQuota" };
+  return { input: input.data, screenshotBytes };
 }

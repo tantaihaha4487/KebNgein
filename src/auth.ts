@@ -7,16 +7,7 @@ import { UserModel } from "@/lib/db/models";
 import { UBU_EMAIL_DOMAIN } from "@/lib/constants";
 import { validateUbuGoogleSignIn } from "@/lib/auth/validate-ubu-email";
 import { classifySignInFailure } from "@/lib/auth/sign-in-failure";
-import { syncSuperAdminFlags } from "@/lib/auth/super-admin-sync";
-
-function getAdminEmails(): Set<string> {
-  return new Set(
-    (process.env.ADMIN_EMAILS ?? "")
-      .split(",")
-      .map((e) => e.trim().toLowerCase())
-      .filter(Boolean)
-  );
-}
+import { getAdminEmails, reconcileEnvironmentSuperAdmin } from "@/lib/auth/super-admin-sync";
 
 export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
   ...authConfig,
@@ -59,16 +50,14 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
       // their email was wrong. Returning a redirect string keeps the real reason.
       try {
         await dbConnect();
-        const adminEmails = getAdminEmails();
-
         // Prefer the Google subject as the durable identity, but adopt an
         // unclaimed legacy row by its already-verified email. This is needed
         // when a local database was created by the earlier prototype, which
         // stored email/role/status but did not have googleId yet. A row that
         // already belongs to another Google subject remains a hard conflict.
         const [userByEmail, userByGoogleId] = await Promise.all([
-          UserModel.findOne({ email }).select("_id googleId isSuperAdmin superAdminSource").lean(),
-          UserModel.findOne({ googleId: account.providerAccountId }).select("_id email isSuperAdmin superAdminSource").lean(),
+          UserModel.findOne({ email }).select("_id googleId").lean(),
+          UserModel.findOne({ googleId: account.providerAccountId }).select("_id").lean(),
         ]);
 
         if (
@@ -103,11 +92,8 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
             }
           : { googleId: account.providerAccountId };
 
-        const existingUserFlags = existingUser ?? { isSuperAdmin: false, superAdminSource: null };
-        const flags = syncSuperAdminFlags(email, {
-          isSuperAdmin: Boolean(existingUserFlags.isSuperAdmin),
-          superAdminSource: existingUserFlags.superAdminSource ?? null,
-        }, adminEmails);
+        // Role updates belong to role management and the conditional env sync
+        // in jwt(). A profile refresh must never overwrite a UI role change.
         const updatedUser = await UserModel.findOneAndUpdate(
           userFilter,
           {
@@ -118,7 +104,6 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
               name: googleProfile.name,
               image: googleProfile.picture,
               lastLoginAt: new Date(),
-              ...flags,
             },
             $setOnInsert: {
               status: "onboarding",
@@ -153,18 +138,12 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
       if (!account && !token.uid) return token;
 
       await dbConnect();
-      let dbUser = await UserModel.findOne(
+      const storedUser = await UserModel.findOne(
         account ? { googleId: account.providerAccountId } : { _id: token.uid }
       ).lean();
+      const dbUser = storedUser && await reconcileEnvironmentSuperAdmin(storedUser, getAdminEmails());
 
       if (dbUser) {
-        const flags = syncSuperAdminFlags(dbUser.email, {
-          isSuperAdmin: dbUser.isSuperAdmin,
-          superAdminSource: dbUser.superAdminSource ?? null,
-        }, getAdminEmails());
-        if (flags.isSuperAdmin !== dbUser.isSuperAdmin || flags.superAdminSource !== dbUser.superAdminSource) {
-          dbUser = await UserModel.findByIdAndUpdate(dbUser._id, { $set: flags }, { returnDocument: "after" }).lean() ?? dbUser;
-        }
         token.uid = String(dbUser._id);
         token.isSuperAdmin = Boolean(dbUser.isSuperAdmin);
         token.isGroupAdmin = Boolean(dbUser.isGroupAdmin);

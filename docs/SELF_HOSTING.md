@@ -52,6 +52,22 @@ Persist MongoDB data, including both GridFS buckets: `slips` and `receipts`. Bac
 the database and verify a restore before relying on it for real collections. Keep
 database access private to the application/server network.
 
+### Problem report quota index
+
+Before switching to the release that enforces the lifetime report quota, drain
+and stop old instances that can still create reports. Use the target database
+with a deployment role permitted to create indexes and run
+`bun run db:report-quota-index --apply`. Then use the same database with the app
+role to run `bun run db:report-quota-index`, a read-only check that requires
+`listIndexes` access. The member request does not create the index; it returns
+a temporary-unavailable response instead of making an unguarded insert if it
+cannot verify the index. Do not drop or modify the quota index while app
+instances are serving requests. The existing notification scheduler also
+retries outstanding slip upload effects, including when email sending is disabled.
+
+
+### Slip transaction checks
+
 For the first deployment with slip transaction checks, run
 `bun run db:backfill-slip-transactions` against the intended database for a read-only
 report. It scans the active slip for each paid or pending payment and prints counts and

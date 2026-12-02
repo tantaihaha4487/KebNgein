@@ -9,6 +9,7 @@ import {
   NotificationJobModel,
   NotificationLogModel,
   PaymentModel,
+  SlipSubmissionModel,
   UserModel,
 } from "@/lib/db/models";
 import type { SendEmailInput } from "@/lib/email/resend-client";
@@ -263,6 +264,131 @@ describe("processNotificationQueue leases and live payment data", () => {
     assert.equal(recipient, currentEmail);
     assert.equal((await NotificationJobModel.findById(job._id).lean())?.recipientEmail, currentEmail);
   });
+
+  async function makeAdminSlipNotice({ supersededReview = false } = {}) {
+    const { job, payment } = await makeCollectionNotice("unpaid");
+    const initialSlipSubmissionId = new mongoose.Types.ObjectId();
+    const currentSlip = await SlipSubmissionModel.create({
+      groupId: payment.groupId,
+      paymentId: payment._id,
+      userId: payment.userId,
+      gridfsFileId: new mongoose.Types.ObjectId(),
+      fileHash: "synthetic-slip-for-notification",
+      mimeType: "image/png",
+      fileSize: 16,
+      submittedPaidAmountSatang: 4250,
+    });
+    await PaymentModel.updateOne({ _id: payment._id }, {
+      $set: {
+        status: "pending_review",
+        activeSlipSubmissionId: currentSlip._id,
+        pendingSlipReview: { initialSlipSubmissionId, uploadCount: 2 },
+      },
+    });
+    await CohortGroupModel.updateOne({ _id: TEST_GROUP_ID }, {
+      $set: { "settings.adminSlipEmailsEnabled": true },
+    });
+    job.type = "admin_slip_submitted";
+    job.templateData = {
+      memberName: "สมาชิก",
+      collectionTitle: "ค่ากิจกรรม",
+      submittedPaidAmountSatang: 10000,
+      reviewUrl: "https://example.test/admin/65/payments/1",
+      reviewWindowId: String(supersededReview ? new mongoose.Types.ObjectId() : initialSlipSubmissionId),
+    };
+    await job.save();
+    return { job, recipientId: payment.userId };
+  }
+
+  test("sends to a current cohort admin using the latest active slip amount", async () => {
+    const { recipientId } = await makeAdminSlipNotice();
+    const currentEmail = "cohort-admin@ubu.ac.th";
+    await UserModel.updateOne({ _id: recipientId }, {
+      $set: { isGroupAdmin: true, email: currentEmail },
+    });
+    const sent: SendEmailInput[] = [];
+    const result = await processNotificationQueue({
+      send: async (input) => {
+        sent.push(input);
+        return { providerMessageId: "latest-slip-notice" };
+      },
+      now: () => now,
+    });
+    assert.equal(result.sent, 1);
+    assert.equal(sent[0]?.to, currentEmail);
+    assert.match(sent[0]?.text ?? "", /42\.50/);
+    assert.doesNotMatch(sent[0]?.text ?? "", /100\.00/);
+  });
+
+  test("allows an active Super admin to receive a legacy slip notice", async () => {
+    const { job, recipientId } = await makeAdminSlipNotice();
+    await UserModel.updateOne({ _id: recipientId }, {
+      $set: { isSuperAdmin: true, superAdminSource: "ui", groupId: null },
+    });
+    await NotificationJobModel.updateOne({ _id: job._id }, { $unset: { "templateData.reviewWindowId": 1 } });
+    const result = await processNotificationQueue({ send, now: () => now });
+    assert.equal(result.sent, 1);
+  });
+
+  test("honors the current environment grant without waiting for a login", async (t) => {
+    const { recipientId } = await makeAdminSlipNotice();
+    const email = "env-admin@ubu.ac.th";
+    const previous = process.env.ADMIN_EMAILS;
+    t.after(() => {
+      if (previous === undefined) delete process.env.ADMIN_EMAILS;
+      else process.env.ADMIN_EMAILS = previous;
+    });
+    process.env.ADMIN_EMAILS = email;
+    await UserModel.updateOne({ _id: recipientId }, {
+      $set: { isSuperAdmin: true, superAdminSource: "env", groupId: null, email },
+    });
+    const result = await processNotificationQueue({ send, now: () => now });
+    assert.equal(result.sent, 1);
+  });
+
+  for (const scenario of ["demoted", "moved", "disabled", "unbound", "env-removed", "superseded", "cancelled-collection"] as const) {
+    test(`cancels a queued admin slip notice when ${scenario}`, async (t) => {
+      const { job, recipientId } = await makeAdminSlipNotice({ supersededReview: scenario === "superseded" });
+      await UserModel.updateOne({ _id: recipientId }, {
+        $set: {
+          isGroupAdmin: scenario !== "demoted",
+          groupId: scenario === "moved" ? new mongoose.Types.ObjectId() : TEST_GROUP_ID,
+          status: scenario === "disabled" ? "disabled" : "active",
+        },
+      });
+      if (scenario === "unbound") {
+        await NotificationJobModel.updateOne({ _id: job._id }, { $set: { recipientUserId: null } });
+      }
+      if (scenario === "env-removed") {
+        const previous = process.env.ADMIN_EMAILS;
+        t.after(() => {
+          if (previous === undefined) delete process.env.ADMIN_EMAILS;
+          else process.env.ADMIN_EMAILS = previous;
+        });
+        process.env.ADMIN_EMAILS = "";
+        await UserModel.updateOne({ _id: recipientId }, {
+          $set: { isGroupAdmin: false, isSuperAdmin: true, superAdminSource: "env" },
+        });
+      }
+      if (scenario === "cancelled-collection") {
+        await CollectionModel.updateOne({ _id: job.collectionId }, { $set: { status: "cancelled" } });
+      }
+
+      let sends = 0;
+      const result = await processNotificationQueue({
+        send: async () => {
+          sends++;
+          return { providerMessageId: "unexpected-send" };
+        },
+        now: () => now,
+      });
+      assert.equal(sends, 0);
+      assert.equal(result.cancelled, 1);
+      const fresh = await NotificationJobModel.findById(job._id).lean();
+      assert.equal(fresh?.status, "cancelled");
+      assert.equal(fresh?.leaseExpiresAt, null);
+    });
+  }
 
   test("uses a live cycle name and current enabled destinations for a legacy queued notice", async () => {
     const { job, payment } = await makeCollectionNotice("unpaid");

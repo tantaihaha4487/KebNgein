@@ -2,9 +2,7 @@ import { apiAdminSystemAdminsGroupsRouteMessages as messages } from "@/i18n/mess
 
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
-import { setGroupAdmin } from "@/lib/admin-roles";
-import { dbConnect } from "@/lib/db/connect";
-import { StudentRecordModel, UserModel } from "@/lib/db/models";
+import { listGroupAdminMembers, setGroupAdmin } from "@/lib/admin-roles";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 import { readJsonBody } from "@/lib/http/request-body";
 import { authorizeSystemSuperAdmin, systemServiceError } from "../../route-helpers";
@@ -16,18 +14,7 @@ export async function GET(request: Request) {
   if (response) return response;
   const groupId = new URL(request.url).searchParams.get("groupId") ?? "";
   if (!mongoose.isValidObjectId(groupId)) return NextResponse.json({ error: messages.notFoundError }, { status: 404 });
-  await dbConnect();
-  const users = await UserModel.find({ groupId, status: "active", studentRecordId: { $ne: null } })
-    .select("name email isGroupAdmin studentRecordId groupId")
-    .populate({ path: "studentRecordId", model: StudentRecordModel, select: "studentId fullName status" })
-    .sort({ name: 1, email: 1 }).lean();
-  return NextResponse.json({ members: users.map((user) => {
-    const student = user.studentRecordId as unknown as { studentId: string; fullName: string; status: string } | null;
-    return {
-      id: String(user._id), name: user.name, email: user.email, isGroupAdmin: Boolean(user.isGroupAdmin),
-      student: student ? { studentId: student.studentId, fullName: student.fullName, status: student.status } : null,
-    };
-  }).filter((member) => member.student?.status !== "disabled") });
+  return NextResponse.json({ members: await listGroupAdminMembers(groupId) });
 }
 
 export async function POST(request: Request) {

@@ -48,6 +48,8 @@ async function seedEligibleMember(fullName: string): Promise<{ email: string; st
 
 test.describe("admin billing cycle CRUD", () => {
   test("admin can create, edit, pause, and resume a billing cycle", async ({ page, context }, testInfo) => {
+    // The first form submission can compile the billing API and collection page in next dev.
+    test.setTimeout(90_000);
     const cohortCode = randomTestCohortCode();
     await loginAsAdmin(context, cohortCode);
     const name = `E2E Cycle ${randomUUID()}`;

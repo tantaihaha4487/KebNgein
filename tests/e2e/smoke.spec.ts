@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
+import { memberDashboardPageMessages } from "@/i18n/messages/th/member/app";
 import { loginAs } from "./helpers/login";
 import { clickUntilVisible, visibleRecord } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
@@ -92,7 +93,7 @@ test.describe("smoke", () => {
         await loginAs(context, { email: memberEmail, name: "E2E Smoke Payer", status: "active", cohortCode });
         await page.goto("/dashboard");
         const paymentLink = page.getByRole("link", { name: new RegExp(collectionTitle) });
-        await expect(paymentLink).toContainText("ชำระเงิน");
+        await expect(paymentLink).toContainText(memberDashboardPageMessages.text8);
         await expect(page.getByText("ยอดที่ต้องจ่ายจากรายการปัจจุบัน", { exact: true })).toBeVisible();
         await expect(page.getByText("หนี้ส่วนตัวที่จะนำไปรวมในรายการถัดไป", { exact: true })).toBeVisible();
         await paymentLink.click();
