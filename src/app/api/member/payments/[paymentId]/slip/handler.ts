@@ -11,16 +11,26 @@ import { CollectionModel, PaymentModel, SlipSubmissionModel, UserModel } from "@
 import { deleteSlipFile, uploadSlipFile } from "@/lib/storage/gridfs";
 import { validateSlipFile } from "@/lib/validation/slip-upload";
 import { detectDuplicateSlip } from "@/lib/validation/duplicate-slip";
-import { decodeSlipTransaction } from "@/lib/billing/decode-slip-transaction";
+import { decodeSlipQr } from "@/lib/billing/decode-slip-transaction";
 import { isValidPositiveAmountBaht, bahtToSatang } from "@/lib/validation/amount";
 import { flushSlipUploadEffects } from "@/lib/billing/slip-upload-outbox";
+import { getCohortById } from "@/lib/cohorts";
+import { getSettings } from "@/lib/settings/get-settings";
+import { verifySlipExternally } from "@/lib/slip-verification/verify-slip";
 import { SLIP_MAX_SIZE_BYTES, SLIP_MAX_SIZE_MB } from "@/lib/constants";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 import { acquireCollectionMutationLock, releaseCollectionMutationLock, renewCollectionMutationLock } from "@/lib/billing/collection-mutation-lock";
 import { getSlipReviewUploadCount, MAX_SLIP_UPLOADS_PER_REVIEW } from "@/lib/validation/slip-review-limit";
 
+export type MemberSlipPostDeps = {
+  fetchImpl?: typeof fetch;
+};
+
 /** Member upload boundary for §16.4–16.6. */
-export function createMemberSlipPost(authorize: typeof requireActiveMember = requireActiveMember) {
+export function createMemberSlipPost(
+  authorize: typeof requireActiveMember = requireActiveMember,
+  deps: MemberSlipPostDeps = {},
+) {
   return async function post(request: Request, { params }: { params: Promise<{ paymentId: string }> }) {
     const crossSite = rejectCrossSiteRequest(request);
     if (crossSite) return crossSite;
@@ -117,10 +127,11 @@ export function createMemberSlipPost(authorize: typeof requireActiveMember = req
       return NextResponse.json({ error: validation.error }, { status: 400 });
     }
 
-    const [qrTransaction, duplicateWarning] = await Promise.all([
-      decodeSlipTransaction(buffer),
+    const [decodedQr, duplicateWarning] = await Promise.all([
+      decodeSlipQr(buffer),
       detectDuplicateSlip(groupId, validation.fileHash, ocrReferenceId),
     ]);
+    const qrTransaction = decodedQr ? decodedQr.transaction : decodedQr;
 
     const isReplacement = payment.status === "pending_review";
     const previousActiveSlipSubmissionId = payment.activeSlipSubmissionId;
@@ -249,6 +260,32 @@ export function createMemberSlipPost(authorize: typeof requireActiveMember = req
     // The active slip and its effects committed together. Retry side effects in the
     // scheduler if they could not be delivered here; never ask members to resubmit.
     await flushSlipUploadEffects(payment, pendingEffects);
+
+    // Advisory-only external slip verification runs post-commit and always fails open
+    // so an external API outage, timeout, or quota limit never blocks slip submission.
+    try {
+      const settings = await getSettings();
+      if (settings.slipVerification?.provider && settings.slipVerification.provider !== "none") {
+        const cohort = await getCohortById(payment.groupId);
+        const externalVerification = await verifySlipExternally({
+          settings: settings.slipVerification,
+          rawQrPayload: decodedQr?.rawPayload ?? null,
+          qrTransaction: decodedQr?.transaction ?? null,
+          expectedAmountSatang: payment.netAmountDueSatang,
+          cohortSettings: cohort?.settings,
+          deps: deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : undefined,
+        });
+        if (externalVerification) {
+          await SlipSubmissionModel.updateOne(
+            { _id: slipSubmissionId, groupId: payment.groupId },
+            { $set: { externalVerification } },
+          );
+        }
+      }
+    } catch {
+      // Never block or fail member slip submission due to external API errors.
+    }
+
     return NextResponse.json({ ok: true, slipSubmissionId: String(slipSubmissionId) });
   };
 }

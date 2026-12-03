@@ -142,6 +142,28 @@ export const apiAdminSystemSettingsRouteMessages = {
   emptyError: "ไม่มีการตั้งค่าที่ต้องการบันทึก",
 } as const;
 
+export const apiAdminSystemSlipVerificationRouteMessages = {
+  invalidInput: "ข้อมูลการตั้งค่าตรวจสลิปไม่ถูกต้อง",
+  invalidProvider: "ผู้ให้บริการตรวจสลิปไม่ถูกต้อง",
+  invalidTimeout: "ค่า Timeout ต้องอยู่ระหว่าง 2,000–10,000 มิลลิวินาที",
+  encryptionKeyMissing: "ยังไม่ได้ตั้งค่า SLIP_API_ENCRYPTION_KEY (อย่างน้อย 32 ตัวอักษร) ใน environment ของเซิร์ฟเวอร์ จึงยังไม่สามารถบันทึกคีย์หรือเปิดใช้งานได้",
+  branchIdRequired: "กรุณากรอก Branch ID ของ SlipOK",
+  apiKeyRequired: "กรุณากรอก API Key / Access Token สำหรับผู้ให้บริการที่เลือก",
+  invalidAuthHeader: "ชื่อ Header สำหรับยืนยันตัวตนไม่ถูกต้อง",
+  ssrfInvalidUrl: "Custom Endpoint URL ไม่ถูกต้อง",
+  ssrfHttpsRequired: "Custom Endpoint ต้องใช้ HTTPS เท่านั้น",
+  ssrfCredentialsForbidden: "ไม่อนุญาตให้ใส่ชื่อผู้ใช้หรือรหัสผ่านใน URL",
+  ssrfForbiddenHost: "ไม่อนุญาตให้เชื่อมต่อไปยัง localhost หรือโฮสต์ภายในระบบ",
+  ssrfPrivateIp: "ไม่อนุญาตให้เชื่อมต่อไปยัง IP ส่วนตัวหรือ IP ภายในเครือข่าย (SSRF Guard)",
+  ssrfDnsFailed: "ไม่สามารถแปลงชื่อโดเมนของ Custom Endpoint ได้",
+  testProviderDisabled: "กรุณาเลือกผู้ให้บริการก่อนทดสอบการเชื่อมต่อ",
+  testSuccess: "เชื่อมต่อผู้ให้บริการสำเร็จ",
+  testTimeout: "การทดสอบการเชื่อมต่อหมดเวลา (Timeout)",
+  testRedirectBlocked: "ปลายทางตอบกลับเป็น Redirect ซึ่งระบบไม่อนุญาตเพื่อความปลอดภัย",
+  testFailedHttp: "การเชื่อมต่อล้มเหลว (HTTP {{statusCode}})",
+  testFailedNetwork: "ไม่สามารถเชื่อมต่อปลายทางได้ กรุณาตรวจสอบ URL หรือเครือข่าย",
+} as const;
+
 export const apiAdminSystemStudentsStudentRecordIdMoveRouteMessages = {
   pleaseError: "กรุณาเลือกรุ่นปลายทาง",
 } as const;

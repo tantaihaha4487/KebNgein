@@ -32,3 +32,9 @@ export const apiAdminCohortPaymentsBulkApproveRouteMessages = {
   error5: "ยอดไม่ตรงหรือสงสัยว่าสลิปซ้ำ กรุณาตรวจสอบรายการนี้ด้วยตนเอง",
   error6: "รายการนี้เพิ่งถูกยกเลิกหรืออัปเดต กรุณารีเฟรชหน้า",
 } as const;
+
+export const apiAdminCohortPaymentsPaymentIdVerifySlipRouteMessages = {
+  notFoundError: "ไม่พบรายการชำระเงินหรือสลิปที่ใช้งานอยู่",
+  providerDisabled: "ยังไม่ได้เปิดใช้งานบริการตรวจสลิปภายนอกใน System Settings",
+  fileUnavailable: "ไม่พบไฟล์สลิปในระบบจัดเก็บ",
+} as const;

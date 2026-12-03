@@ -88,6 +88,9 @@ export const adminBulkApproveBarMessages = {
   copy10: "ระบบจะบันทึกยอดที่สมาชิกแจ้งเป็นยอดชำระ และปิดรายการเหล่านี้ว่าได้รับเงินแล้ว",
   copy11: "กลับไปตรวจสอบ",
   approve: "อนุมัติ ",
+  apiMatchBadge: "API ตรง",
+  apiMismatchBadge: "API ไม่ตรง",
+  apiUnavailableBadge: "API ตรวจไม่ได้",
 } as const;
 
 export const adminCollectionEditCancelControlsMessages = {

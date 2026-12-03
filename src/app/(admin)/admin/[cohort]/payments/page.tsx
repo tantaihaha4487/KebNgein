@@ -12,6 +12,7 @@ import { isOverdue } from "@/lib/billing/overdue";
 import { compareSlipOcr, slipTransactionKey } from "@/lib/billing/slip-transaction";
 import { findReferencesUsedWithOtherBank, findUsedSlipTransactionKeys, readSlipQrTransaction } from "@/lib/billing/slip-transaction-store";
 import type { PaymentStatus } from "@/lib/constants";
+import type { ExternalVerificationStatus } from "@/lib/slip-verification/types";
 import { AdminPage } from "@/components/admin-ui/admin-page";
 import { AdminPageHeader } from "@/components/admin-ui/page-header";
 import { getSettings } from "@/lib/settings/get-settings";
@@ -88,7 +89,7 @@ export default async function AdminPaymentsPage({
   const activeSlipIds = payments.map((p) => p.activeSlipSubmissionId).filter((id): id is NonNullable<typeof id> => !!id);
   const activeSlips = await SlipSubmissionModel.find(
     { _id: { $in: activeSlipIds }, groupId },
-    { groupId: 1, paymentId: 1, submittedPaidAmountSatang: 1, qrTransaction: 1, ocrExtractedReferenceId: 1, gridfsFileId: 1, fileSize: 1 }
+    { groupId: 1, paymentId: 1, submittedPaidAmountSatang: 1, qrTransaction: 1, ocrExtractedReferenceId: 1, gridfsFileId: 1, fileSize: 1, "externalVerification.status": 1 }
   ).lean();
   const activeSlipById = new Map(activeSlips.map((slip) => [String(slip._id), slip]));
   // Pending slips from before QR reading (normally filled by the backfill) are decoded and
@@ -146,6 +147,8 @@ export default async function AdminPaymentsPage({
       hasMismatch,
       hasDuplicate: Boolean(hasDuplicate),
       transactionNotice,
+      externalVerificationStatus:
+        (activeSlip?.externalVerification?.status as ExternalVerificationStatus | undefined) ?? null,
     };
   });
 
