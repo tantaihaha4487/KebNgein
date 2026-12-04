@@ -14,6 +14,8 @@ const slipVerificationSchema = new Schema(
     provider: { type: String, enum: EXTERNAL_SLIP_PROVIDERS, default: "none" },
     encryptedApiKey: { type: String, default: null },
     apiKeyMask: { type: String, default: null },
+    credentialProvider: { type: String, enum: EXTERNAL_SLIP_PROVIDERS, default: null },
+    credentialOrigin: { type: String, default: null },
     slipOkBranchId: { type: String, default: "" },
     customEndpointUrl: { type: String, default: "" },
     customAuthHeaderName: { type: String, default: "Authorization" },

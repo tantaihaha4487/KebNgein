@@ -6,11 +6,19 @@ export const EXTERNAL_SLIP_PROVIDERS = [
   "custom",
 ] as const;
 
+export const SUPPORTED_ACTIVE_SLIP_PROVIDERS = [
+  "slipok",
+  "easyslip",
+  "thunder",
+] as const;
+
 export type ExternalSlipProvider = (typeof EXTERNAL_SLIP_PROVIDERS)[number];
 export type ActiveExternalSlipProvider = Exclude<ExternalSlipProvider, "none">;
 
 export const EXTERNAL_VERIFICATION_STATUSES = [
+  "pending",
   "verified_match",
+  "verified_inconclusive",
   "verified_mismatch",
   "qr_unreadable",
   "api_error",
@@ -50,6 +58,7 @@ export type PublicSlipVerificationSettings = {
   provider: ExternalSlipProvider;
   hasApiKey: boolean;
   apiKeyMask: string | null;
+  credentialProvider: ExternalSlipProvider | null;
   slipOkBranchId: string;
   customEndpointUrl: string;
   customAuthHeaderName: string;

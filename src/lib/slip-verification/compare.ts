@@ -135,8 +135,12 @@ export function compareVerifiedReceiver(
 export function deriveVerificationStatus(
   amountMatch: FieldMatchStatus,
   receiverMatch: FieldMatchStatus,
-): "verified_match" | "verified_mismatch" {
-  return amountMatch === "mismatch" || receiverMatch === "mismatch"
-    ? "verified_mismatch"
-    : "verified_match";
+): "verified_match" | "verified_inconclusive" | "verified_mismatch" {
+  if (amountMatch === "mismatch" || receiverMatch === "mismatch") {
+    return "verified_mismatch";
+  }
+  if (amountMatch === "match" && receiverMatch === "match") {
+    return "verified_match";
+  }
+  return "verified_inconclusive";
 }

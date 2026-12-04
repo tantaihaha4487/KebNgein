@@ -28,14 +28,22 @@ export function SlipVerificationSettings({ initial }: { initial: PublicSlipVerif
   const [apiKey, setApiKey] = useState("");
   const [clearApiKey, setClearApiKey] = useState(false);
   const [slipOkBranchId, setSlipOkBranchId] = useState(initial.slipOkBranchId);
-  const [customEndpointUrl, setCustomEndpointUrl] = useState(initial.customEndpointUrl);
-  const [customAuthHeaderName, setCustomAuthHeaderName] = useState(initial.customAuthHeaderName || "Authorization");
   const [timeoutMs, setTimeoutMs] = useState(String(initial.timeoutMs || SLIP_VERIFICATION_TIMEOUT_DEFAULT_MS));
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
 
-  const keyMissingForAction = !saved.encryptionKeyConfigured && (provider !== "none" || apiKey.trim() !== "");
+  const savedCredProvider = saved.credentialProvider ?? (saved.hasApiKey ? saved.provider : null);
+  const sameProviderAsSaved =
+    saved.hasApiKey && provider !== "none" && provider !== "custom" && provider === savedCredProvider;
+  const switchedProviderNeedsKey =
+    saved.hasApiKey && provider !== "none" && provider !== "custom" && provider !== savedCredProvider;
+  const missingKeyForActiveProvider =
+    provider !== "none" && provider !== "custom" && !sameProviderAsSaved && apiKey.trim() === "";
+
+  const keyMissingForAction =
+    provider === "custom" ||
+    (!saved.encryptionKeyConfigured && (provider !== "none" || apiKey.trim() !== ""));
 
   async function handleSave() {
     setSaving(true);
@@ -48,10 +56,8 @@ export function SlipVerificationSettings({ initial }: { initial: PublicSlipVerif
         body: JSON.stringify({
           provider,
           ...(apiKey.trim() !== "" ? { apiKey: apiKey.trim() } : {}),
-          clearApiKey,
+          clearApiKey: sameProviderAsSaved ? clearApiKey : false,
           slipOkBranchId: slipOkBranchId.trim(),
-          customEndpointUrl: customEndpointUrl.trim(),
-          customAuthHeaderName: customAuthHeaderName.trim() || "Authorization",
           timeoutMs: Number.isInteger(parsedTimeout) ? parsedTimeout : SLIP_VERIFICATION_TIMEOUT_DEFAULT_MS,
         }),
       });
@@ -65,8 +71,6 @@ export function SlipVerificationSettings({ initial }: { initial: PublicSlipVerif
       setSaved(data.settings);
       setProvider(data.settings.provider);
       setSlipOkBranchId(data.settings.slipOkBranchId);
-      setCustomEndpointUrl(data.settings.customEndpointUrl);
-      setCustomAuthHeaderName(data.settings.customAuthHeaderName);
       setTimeoutMs(String(data.settings.timeoutMs));
       setApiKey("");
       setClearApiKey(false);
@@ -90,10 +94,8 @@ export function SlipVerificationSettings({ initial }: { initial: PublicSlipVerif
         body: JSON.stringify({
           provider,
           ...(apiKey.trim() !== "" ? { apiKey: apiKey.trim() } : {}),
-          clearApiKey,
+          clearApiKey: sameProviderAsSaved ? clearApiKey : false,
           slipOkBranchId: slipOkBranchId.trim(),
-          customEndpointUrl: customEndpointUrl.trim(),
-          customAuthHeaderName: customAuthHeaderName.trim() || "Authorization",
           timeoutMs: Number.isInteger(parsedTimeout) ? parsedTimeout : SLIP_VERIFICATION_TIMEOUT_DEFAULT_MS,
         }),
       });
@@ -106,7 +108,7 @@ export function SlipVerificationSettings({ initial }: { initial: PublicSlipVerif
         toast.error(message);
         return;
       }
-      const message = data?.message ?? (data?.ok ? messages.testError : messages.testError);
+      const message = data?.message ?? messages.testError;
       setTestResult({ ok: Boolean(data?.ok), message });
       if (data?.ok) {
         toast.success(message);
@@ -151,7 +153,7 @@ export function SlipVerificationSettings({ initial }: { initial: PublicSlipVerif
             <Button
               type="button"
               variant="outline"
-              disabled={saving || testing || provider === "none"}
+              disabled={saving || testing || provider === "none" || provider === "custom" || missingKeyForActiveProvider}
               onClick={() => void handleTest()}
             >
               {testing ? <Loader2Icon className="animate-spin" aria-hidden /> : <WifiIcon aria-hidden />}
@@ -159,7 +161,7 @@ export function SlipVerificationSettings({ initial }: { initial: PublicSlipVerif
             </Button>
             <Button
               type="button"
-              disabled={saving || testing || keyMissingForAction}
+              disabled={saving || testing || keyMissingForAction || missingKeyForActiveProvider}
               onClick={() => void handleSave()}
             >
               {saving && <Loader2Icon className="animate-spin" aria-hidden />}
@@ -186,6 +188,7 @@ export function SlipVerificationSettings({ initial }: { initial: PublicSlipVerif
 
       <SettingRow
         label={messages.providerLabel}
+        description={messages.customDisabledNotice}
         htmlFor="slip-verification-provider"
         layout="stacked"
         control={
@@ -194,6 +197,7 @@ export function SlipVerificationSettings({ initial }: { initial: PublicSlipVerif
             value={provider}
             onChange={(event) => {
               setProvider(event.target.value as ExternalSlipProvider);
+              setClearApiKey(false);
               setTestResult(null);
             }}
             className="h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-body-sm text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
@@ -202,7 +206,9 @@ export function SlipVerificationSettings({ initial }: { initial: PublicSlipVerif
             <option value="slipok">{messages.providerSlipOk}</option>
             <option value="easyslip">{messages.providerEasySlip}</option>
             <option value="thunder">{messages.providerThunder}</option>
-            <option value="custom">{messages.providerCustom}</option>
+            <option value="custom" disabled>
+              {messages.providerCustom}
+            </option>
           </select>
         }
       />
@@ -225,53 +231,18 @@ export function SlipVerificationSettings({ initial }: { initial: PublicSlipVerif
         />
       )}
 
-      {provider === "custom" && (
-        <>
-          <SettingRow
-            label={messages.customUrlLabel}
-            description={messages.customUrlHint}
-            htmlFor="slip-verification-custom-url"
-            layout="stacked"
-            className="border-t border-border"
-            control={
-              <Input
-                id="slip-verification-custom-url"
-                type="url"
-                value={customEndpointUrl}
-                onChange={(event) => setCustomEndpointUrl(event.target.value)}
-                maxLength={500}
-                placeholder={messages.customUrlPlaceholder}
-              />
-            }
-          />
-          <SettingRow
-            label={messages.customAuthHeaderLabel}
-            htmlFor="slip-verification-custom-header"
-            layout="stacked"
-            className="border-t border-border"
-            control={
-              <Input
-                id="slip-verification-custom-header"
-                value={customAuthHeaderName}
-                onChange={(event) => setCustomAuthHeaderName(event.target.value)}
-                maxLength={64}
-                placeholder={messages.customAuthHeaderPlaceholder}
-              />
-            }
-          />
-        </>
-      )}
-
-      {provider !== "none" && (
+      {provider !== "none" && provider !== "custom" && (
         <>
           <SettingRow
             label={
               <span className="flex flex-wrap items-center gap-2">
                 <span>{messages.apiKeyLabel}</span>
-                {saved.hasApiKey && saved.apiKeyMask ? (
+                {sameProviderAsSaved && saved.apiKeyMask ? (
                   <Badge variant="success">
                     {formatMessage(messages.apiKeyConfiguredBadge, { mask: saved.apiKeyMask })}
                   </Badge>
+                ) : switchedProviderNeedsKey ? (
+                  <Badge variant="warning">{messages.apiKeyMustReenterBadge}</Badge>
                 ) : (
                   <Badge variant="outline">{messages.apiKeyNotSetBadge}</Badge>
                 )}
@@ -291,9 +262,9 @@ export function SlipVerificationSettings({ initial }: { initial: PublicSlipVerif
                     setApiKey(event.target.value);
                     if (event.target.value.trim() !== "") setClearApiKey(false);
                   }}
-                  placeholder={saved.hasApiKey ? messages.apiKeyPlaceholderReplace : messages.apiKeyPlaceholderNew}
+                  placeholder={sameProviderAsSaved ? messages.apiKeyPlaceholderReplace : messages.apiKeyPlaceholderNew}
                 />
-                {saved.hasApiKey && (
+                {sameProviderAsSaved && (
                   <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-caption text-subtle-foreground">
                     <Checkbox
                       checked={clearApiKey}

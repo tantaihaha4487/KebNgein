@@ -10,14 +10,13 @@ import { dbConnect } from "@/lib/db/connect";
 import { PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 import { getSettings } from "@/lib/settings/get-settings";
-import { validateExternalEndpointUrl, type SsrfLookupFn } from "@/lib/slip-verification/ssrf-guard";
+import { SUPPORTED_ACTIVE_SLIP_PROVIDERS } from "@/lib/slip-verification/types";
 import { verifySlipExternally } from "@/lib/slip-verification/verify-slip";
 import { downloadSlipFile } from "@/lib/storage/gridfs";
 
 export type VerifySlipRouteDeps = {
   authorize?: typeof requireCohortAdminForRoute;
   fetchImpl?: typeof fetch;
-  lookup?: SsrfLookupFn;
 };
 
 export function createAdminVerifySlipPost(deps: VerifySlipRouteDeps = {}) {
@@ -65,7 +64,7 @@ export function createAdminVerifySlipPost(deps: VerifySlipRouteDeps = {}) {
 
     const settings = await getSettings();
     const provider = settings.slipVerification?.provider ?? "none";
-    if (provider === "none") {
+    if (!(SUPPORTED_ACTIVE_SLIP_PROVIDERS as readonly string[]).includes(provider)) {
       return NextResponse.json({ error: messages.providerDisabled }, { status: 400 });
     }
 
@@ -84,12 +83,7 @@ export function createAdminVerifySlipPost(deps: VerifySlipRouteDeps = {}) {
       qrTransaction: decodedQr?.transaction ?? activeSlip.qrTransaction ?? null,
       expectedAmountSatang: payment.netAmountDueSatang,
       cohortSettings,
-      deps: {
-        fetchImpl: deps.fetchImpl,
-        validateUrl: deps.lookup
-          ? (rawUrl) => validateExternalEndpointUrl(rawUrl, { lookup: deps.lookup })
-          : undefined,
-      },
+      deps: deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : undefined,
     });
 
     if (!externalVerification) {
@@ -105,6 +99,7 @@ export function createAdminVerifySlipPost(deps: VerifySlipRouteDeps = {}) {
             ? { qrTransaction: decodedQr ? decodedQr.transaction : null }
             : {}),
         },
+        $unset: { pendingExternalVerification: 1 },
       },
     );
 

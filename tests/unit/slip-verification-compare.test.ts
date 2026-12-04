@@ -60,11 +60,32 @@ test("compareVerifiedReceiver matches masked PromptPay/bank accounts and normali
 
   // Unavailable when neither account nor name can be compared
   assert.equal(compareVerifiedReceiver({}, {}), "unavailable");
+  assert.equal(
+    compareVerifiedReceiver(
+      { receiverAccount: null, receiverName: null },
+      { promptPayId: "0812345678", promptPayRecipientName: "สมชาย ใจดี" },
+    ),
+    "unavailable",
+  );
+  assert.equal(
+    compareVerifiedReceiver(
+      { receiverAccount: "xxx-xxx-5678", receiverName: "นาย สมชาย ใจดี" },
+      { promptPayId: "", promptPayRecipientName: "" },
+    ),
+    "unavailable",
+  );
 });
 
-test("deriveVerificationStatus flags verified_mismatch when either field mismatches", () => {
+test("deriveVerificationStatus requires evidence on both checks for verified_match, preserves mismatches, and yields verified_inconclusive when missing evidence", () => {
   assert.equal(deriveVerificationStatus("match", "match"), "verified_match");
-  assert.equal(deriveVerificationStatus("match", "unavailable"), "verified_match");
+
+  assert.equal(deriveVerificationStatus("match", "unavailable"), "verified_inconclusive");
+  assert.equal(deriveVerificationStatus("unavailable", "match"), "verified_inconclusive");
+  assert.equal(deriveVerificationStatus("unavailable", "unavailable"), "verified_inconclusive");
+
   assert.equal(deriveVerificationStatus("mismatch", "match"), "verified_mismatch");
   assert.equal(deriveVerificationStatus("match", "mismatch"), "verified_mismatch");
+  assert.equal(deriveVerificationStatus("mismatch", "unavailable"), "verified_mismatch");
+  assert.equal(deriveVerificationStatus("unavailable", "mismatch"), "verified_mismatch");
+  assert.equal(deriveVerificationStatus("mismatch", "mismatch"), "verified_mismatch");
 });

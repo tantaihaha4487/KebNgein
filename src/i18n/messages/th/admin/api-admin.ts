@@ -149,6 +149,8 @@ export const apiAdminSystemSlipVerificationRouteMessages = {
   encryptionKeyMissing: "ยังไม่ได้ตั้งค่า SLIP_API_ENCRYPTION_KEY (อย่างน้อย 32 ตัวอักษร) ใน environment ของเซิร์ฟเวอร์ จึงยังไม่สามารถบันทึกคีย์หรือเปิดใช้งานได้",
   branchIdRequired: "กรุณากรอก Branch ID ของ SlipOK",
   apiKeyRequired: "กรุณากรอก API Key / Access Token สำหรับผู้ให้บริการที่เลือก",
+  apiKeyRequiredForNewProvider: "กรุณากรอก API Key ใหม่เมื่อเปลี่ยนผู้ให้บริการ (ระบบไม่อนุญาตให้ใช้คีย์เดิมข้ามผู้ให้บริการ)",
+  customDisabled: "Custom Endpoint ถูกปิดใช้งานชั่วคราวจนกว่าจะมีระบบบังคับปลายทางขาออกครบถ้วน",
   invalidAuthHeader: "ชื่อ Header สำหรับยืนยันตัวตนไม่ถูกต้อง",
   ssrfInvalidUrl: "Custom Endpoint URL ไม่ถูกต้อง",
   ssrfHttpsRequired: "Custom Endpoint ต้องใช้ HTTPS เท่านั้น",

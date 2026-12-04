@@ -14,22 +14,19 @@ import { detectDuplicateSlip } from "@/lib/validation/duplicate-slip";
 import { decodeSlipQr } from "@/lib/billing/decode-slip-transaction";
 import { isValidPositiveAmountBaht, bahtToSatang } from "@/lib/validation/amount";
 import { flushSlipUploadEffects } from "@/lib/billing/slip-upload-outbox";
-import { getCohortById } from "@/lib/cohorts";
 import { getSettings } from "@/lib/settings/get-settings";
-import { verifySlipExternally } from "@/lib/slip-verification/verify-slip";
+import {
+  SUPPORTED_ACTIVE_SLIP_PROVIDERS,
+  type ActiveExternalSlipProvider,
+} from "@/lib/slip-verification/types";
 import { SLIP_MAX_SIZE_BYTES, SLIP_MAX_SIZE_MB } from "@/lib/constants";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 import { acquireCollectionMutationLock, releaseCollectionMutationLock, renewCollectionMutationLock } from "@/lib/billing/collection-mutation-lock";
 import { getSlipReviewUploadCount, MAX_SLIP_UPLOADS_PER_REVIEW } from "@/lib/validation/slip-review-limit";
 
-export type MemberSlipPostDeps = {
-  fetchImpl?: typeof fetch;
-};
-
 /** Member upload boundary for §16.4–16.6. */
 export function createMemberSlipPost(
   authorize: typeof requireActiveMember = requireActiveMember,
-  deps: MemberSlipPostDeps = {},
 ) {
   return async function post(request: Request, { params }: { params: Promise<{ paymentId: string }> }) {
     const crossSite = rejectCrossSiteRequest(request);
@@ -127,11 +124,18 @@ export function createMemberSlipPost(
       return NextResponse.json({ error: validation.error }, { status: 400 });
     }
 
-    const [decodedQr, duplicateWarning] = await Promise.all([
+    const [decodedQr, duplicateWarning, settings] = await Promise.all([
       decodeSlipQr(buffer),
       detectDuplicateSlip(groupId, validation.fileHash, ocrReferenceId),
+      getSettings().catch(() => null),
     ]);
     const qrTransaction = decodedQr ? decodedQr.transaction : decodedQr;
+    const rawProvider = settings?.slipVerification?.provider;
+    const enabledProvider =
+      typeof rawProvider === "string" &&
+      (SUPPORTED_ACTIVE_SLIP_PROVIDERS as readonly string[]).includes(rawProvider)
+        ? (rawProvider as ActiveExternalSlipProvider)
+        : null;
 
     const isReplacement = payment.status === "pending_review";
     const previousActiveSlipSubmissionId = payment.activeSlipSubmissionId;
@@ -201,6 +205,53 @@ export function createMemberSlipPost(
           deleteSlipFile(gridfsFileId),
         ]);
       };
+      const initialExternalVerification = enabledProvider
+        ? decodedQr?.rawPayload
+          ? {
+              externalVerification: {
+                provider: enabledProvider,
+                status: "pending" as const,
+                checkedAt: occurredAt,
+                verifiedAmountSatang: null,
+                receiverName: null,
+                receiverAccount: null,
+                senderName: null,
+                sendingBank: null,
+                receivingBank: null,
+                transRef: null,
+                transDateTime: null,
+                amountMatch: "unavailable" as const,
+                receiverMatch: "unavailable" as const,
+                errorCode: null,
+                errorMessage: null,
+              },
+              pendingExternalVerification: {
+                enqueuedAt: occurredAt,
+                nextAttemptAt: occurredAt,
+                leaseUntil: null,
+                attempts: 0,
+              },
+            }
+          : {
+              externalVerification: {
+                provider: enabledProvider,
+                status: "qr_unreadable" as const,
+                checkedAt: occurredAt,
+                verifiedAmountSatang: null,
+                receiverName: null,
+                receiverAccount: null,
+                senderName: null,
+                sendingBank: null,
+                receivingBank: null,
+                transRef: null,
+                transDateTime: null,
+                amountMatch: "unavailable" as const,
+                receiverMatch: "unavailable" as const,
+                errorCode: "qr_unreadable",
+                errorMessage: "Could not decode QR payload from slip image",
+              },
+            }
+        : {};
       try {
         await SlipSubmissionModel.create({
           _id: slipSubmissionId,
@@ -219,6 +270,7 @@ export function createMemberSlipPost(
           ocrExtractedReferenceId: ocrReferenceId,
           ocrExtractedReceiverText: ocrReceiverText,
           qrTransaction,
+          ...initialExternalVerification,
         });
       } catch (error) {
         await discardUnattached();
@@ -259,33 +311,9 @@ export function createMemberSlipPost(
 
     // The active slip and its effects committed together. Retry side effects in the
     // scheduler if they could not be delivered here; never ask members to resubmit.
+    // External slip verification is queued on the slip document and processed in the
+    // background scheduler (or on manual admin reverify), never delaying upload response.
     await flushSlipUploadEffects(payment, pendingEffects);
-
-    // Advisory-only external slip verification runs post-commit and always fails open
-    // so an external API outage, timeout, or quota limit never blocks slip submission.
-    try {
-      const settings = await getSettings();
-      if (settings.slipVerification?.provider && settings.slipVerification.provider !== "none") {
-        const cohort = await getCohortById(payment.groupId);
-        const externalVerification = await verifySlipExternally({
-          settings: settings.slipVerification,
-          rawQrPayload: decodedQr?.rawPayload ?? null,
-          qrTransaction: decodedQr?.transaction ?? null,
-          expectedAmountSatang: payment.netAmountDueSatang,
-          cohortSettings: cohort?.settings,
-          deps: deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : undefined,
-        });
-        if (externalVerification) {
-          await SlipSubmissionModel.updateOne(
-            { _id: slipSubmissionId, groupId: payment.groupId },
-            { $set: { externalVerification } },
-          );
-        }
-      }
-    } catch {
-      // Never block or fail member slip submission due to external API errors.
-    }
-
     return NextResponse.json({ ok: true, slipSubmissionId: String(slipSubmissionId) });
   };
 }

@@ -1,7 +1,13 @@
 import type { SlipTransaction } from "@/lib/billing/slip-transaction";
-import { compareVerifiedAmount, compareVerifiedReceiver, deriveVerificationStatus, type ExpectedReceiverSettings } from "./compare";
+import {
+  compareVerifiedAmount,
+  compareVerifiedReceiver,
+  deriveVerificationStatus,
+  type ExpectedReceiverSettings,
+} from "./compare";
 import { decryptSlipApiSecret } from "./crypto";
 import { callExternalSlipProvider, type ProviderDeps } from "./providers";
+import { canReuseSavedCredential } from "./settings-helpers";
 import {
   EXTERNAL_SLIP_PROVIDERS,
   type ActiveExternalSlipProvider,
@@ -12,6 +18,8 @@ import {
 export type StoredSlipVerificationConfig = {
   provider?: string | null;
   encryptedApiKey?: string | null;
+  credentialProvider?: string | null;
+  credentialOrigin?: string | null;
   slipOkBranchId?: string | null;
   customEndpointUrl?: string | null;
   customAuthHeaderName?: string | null;
@@ -72,6 +80,15 @@ export async function verifySlipExternally(input: {
   }
 
   const provider = providerRaw;
+  if (provider === "custom") {
+    return buildFailedResult(
+      provider,
+      "api_error",
+      "custom_disabled",
+      "Custom endpoint is temporarily disabled",
+    );
+  }
+
   if (!input.rawQrPayload) {
     return buildFailedResult(
       provider,
@@ -81,25 +98,34 @@ export async function verifySlipExternally(input: {
     );
   }
 
-  let apiKey = "";
   const encryptedApiKey = input.settings?.encryptedApiKey;
-  if (encryptedApiKey) {
-    try {
-      apiKey = decryptSlipApiSecret(encryptedApiKey);
-    } catch {
-      return buildFailedResult(
-        provider,
-        "api_error",
-        "secret_unavailable",
-        "External API secret could not be decrypted",
-      );
-    }
-  } else if (provider !== "custom") {
+  if (!encryptedApiKey) {
     return buildFailedResult(
       provider,
       "api_error",
       "missing_api_key",
       "External API key is not configured",
+    );
+  }
+
+  if (!canReuseSavedCredential(input.settings, provider, input.settings?.customEndpointUrl)) {
+    return buildFailedResult(
+      provider,
+      "api_error",
+      "credential_scope_mismatch",
+      "External API key does not match the configured provider",
+    );
+  }
+
+  let apiKey = "";
+  try {
+    apiKey = decryptSlipApiSecret(encryptedApiKey);
+  } catch {
+    return buildFailedResult(
+      provider,
+      "api_error",
+      "secret_unavailable",
+      "External API secret could not be decrypted",
     );
   }
 

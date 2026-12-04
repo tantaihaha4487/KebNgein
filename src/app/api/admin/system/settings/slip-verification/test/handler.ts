@@ -9,8 +9,8 @@ import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 import { getSettings } from "@/lib/settings/get-settings";
 import { decryptSlipApiSecret } from "@/lib/slip-verification/crypto";
 import { testExternalSlipProvider } from "@/lib/slip-verification/providers";
-import { mapSsrfCodeToThaiMessage } from "@/lib/slip-verification/settings-helpers";
-import { validateExternalEndpointUrl, type SsrfLookupFn } from "@/lib/slip-verification/ssrf-guard";
+import { canReuseSavedCredential, mapSsrfCodeToThaiMessage } from "@/lib/slip-verification/settings-helpers";
+import type { SsrfLookupFn } from "@/lib/slip-verification/ssrf-guard";
 import {
   EXTERNAL_SLIP_PROVIDERS,
   SLIP_VERIFICATION_TIMEOUT_DEFAULT_MS,
@@ -34,6 +34,8 @@ function mapTestFailureMessage(errorCode?: string, statusCode?: number): string 
       return messages.testRedirectBlocked;
     case "missing_branch_id":
       return messages.branchIdRequired;
+    case "custom_disabled":
+      return messages.customDisabled;
     case "https_required":
     case "credentials_forbidden":
     case "forbidden_host":
@@ -76,6 +78,9 @@ export function createSlipVerificationTestPost(deps: SlipVerificationTestDeps = 
     if (provider === "none") {
       return NextResponse.json({ error: messages.testProviderDisabled }, { status: 400 });
     }
+    if (provider === "custom") {
+      return NextResponse.json({ error: messages.customDisabled }, { status: 400 });
+    }
 
     const slipOkBranchId =
       typeof body.slipOkBranchId === "string"
@@ -103,6 +108,9 @@ export function createSlipVerificationTestPost(deps: SlipVerificationTestDeps = 
     let apiKey = draftApiKey;
 
     if (!apiKey && !clearApiKey && savedCfg?.encryptedApiKey) {
+      if (!canReuseSavedCredential(savedCfg, provider, customEndpointUrl)) {
+        return NextResponse.json({ error: messages.apiKeyRequiredForNewProvider }, { status: 400 });
+      }
       try {
         apiKey = decryptSlipApiSecret(savedCfg.encryptedApiKey);
       } catch {
@@ -113,14 +121,8 @@ export function createSlipVerificationTestPost(deps: SlipVerificationTestDeps = 
     if (provider === "slipok" && !slipOkBranchId) {
       return NextResponse.json({ error: messages.branchIdRequired }, { status: 400 });
     }
-    if (provider !== "custom" && !apiKey) {
+    if (!apiKey) {
       return NextResponse.json({ error: messages.apiKeyRequired }, { status: 400 });
-    }
-    if (provider === "custom") {
-      const ssrf = await validateExternalEndpointUrl(customEndpointUrl, { lookup: deps.lookup });
-      if (!ssrf.ok) {
-        return NextResponse.json({ error: mapSsrfCodeToThaiMessage(ssrf.code) }, { status: 400 });
-      }
     }
 
     const result = await testExternalSlipProvider(
@@ -134,7 +136,6 @@ export function createSlipVerificationTestPost(deps: SlipVerificationTestDeps = 
       },
       {
         fetchImpl: deps.fetchImpl,
-        validateUrl: (rawUrl) => validateExternalEndpointUrl(rawUrl, { lookup: deps.lookup }),
       },
     );
 

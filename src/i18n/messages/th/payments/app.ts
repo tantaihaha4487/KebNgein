@@ -67,7 +67,9 @@ export const adminAdminCohortPaymentsPaymentIdPageMessages = {
   extTransTimeLabel: "เวลาโอน (API)",
   extErrorLabel: "หมายเหตุจากระบบ",
   extNotCheckedYet: "ยังไม่มีผลตรวจจาก API ภายนอกสำหรับสลิปนี้",
+  extStatusPending: "กำลังรอตรวจผ่าน API",
   extStatusVerifiedMatch: "ตรงกับรายการ",
+  extStatusVerifiedInconclusive: "ตรวจได้บางส่วน (ต้องตรวจมือ)",
   extStatusVerifiedMismatch: "ข้อมูลไม่ตรง",
   extStatusQrUnreadable: "อ่าน QR ไม่ได้ (ตรวจมือ)",
   extStatusTimeout: "API หมดเวลา (ตรวจมือ)",
@@ -78,7 +80,7 @@ export const adminAdminCohortPaymentsPaymentIdPageMessages = {
   extMismatchBadge: "ไม่ตรง",
   extUnavailableBadge: "เทียบไม่ได้",
   extProviderSlipOk: "SlipOK",
-  extProviderEasySlip: "EasySlip",
+  extProviderEasySlip: "EasySlip (API v2)",
   extProviderThunder: "Thunder",
   extProviderCustom: "Custom Endpoint",
 } as const;

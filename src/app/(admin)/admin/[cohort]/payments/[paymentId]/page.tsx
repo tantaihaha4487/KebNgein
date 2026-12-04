@@ -459,8 +459,12 @@ function formatExternalProvider(provider: ActiveExternalSlipProvider): string {
 
 function ExternalStatusBadge({ status }: { status: ExternalVerificationStatus }) {
   switch (status) {
+    case "pending":
+      return <Badge variant="info">{messages.extStatusPending}</Badge>;
     case "verified_match":
       return <Badge variant="success">{messages.extStatusVerifiedMatch}</Badge>;
+    case "verified_inconclusive":
+      return <Badge variant="warning">{messages.extStatusVerifiedInconclusive}</Badge>;
     case "verified_mismatch":
       return <Badge variant="destructive">{messages.extStatusVerifiedMismatch}</Badge>;
     case "qr_unreadable":

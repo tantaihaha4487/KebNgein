@@ -1,6 +1,5 @@
 import { bahtToSatang, isValidAmountBaht } from "@/lib/validation/amount";
 import type { SlipTransaction } from "@/lib/billing/slip-transaction";
-import { validateExternalEndpointUrl, type SsrfValidationResult } from "./ssrf-guard";
 import {
   SLIP_VERIFICATION_TIMEOUT_DEFAULT_MS,
   SLIP_VERIFICATION_TIMEOUT_MAX_MS,
@@ -10,6 +9,20 @@ import {
 } from "./types";
 
 const MAX_RESPONSE_BYTES = 262_144;
+
+/**
+ * Documented provider endpoints:
+ * - SlipOK: https://api.slipok.com/api/line/apikey/{branchId}
+ * - EasySlip API v2 (https://document.easyslip.com/en/guide/getting-started):
+ *   verify via POST https://api.easyslip.com/v2/verify/bank
+ *   info/connection test via GET https://api.easyslip.com/v2/info
+ * - Thunder: GET https://api.thunder.in.th/v1/verify & GET https://api.thunder.in.th/v1/me
+ */
+export const EASYSLIP_API_VERSION = "v2" as const;
+export const EASYSLIP_VERIFY_URL = "https://api.easyslip.com/v2/verify/bank";
+export const EASYSLIP_INFO_URL = "https://api.easyslip.com/v2/info";
+export const THUNDER_VERIFY_URL = "https://api.thunder.in.th/v1/verify";
+export const THUNDER_ME_URL = "https://api.thunder.in.th/v1/me";
 
 export type ProviderAdapterConfig = {
   provider: ActiveExternalSlipProvider;
@@ -22,7 +35,6 @@ export type ProviderAdapterConfig = {
 
 export type ProviderDeps = {
   fetchImpl?: typeof fetch;
-  validateUrl?: (rawUrl: string) => Promise<SsrfValidationResult>;
 };
 
 export type NormalizedProviderSlipData = {
@@ -170,7 +182,68 @@ function parseSlipOkSuccess(payload: Record<string, unknown>): ProviderVerifyRes
   };
 }
 
-function parseEasySlipOrThunderSuccess(payload: Record<string, unknown>, apiKey: string): ProviderVerifyResult {
+function extractStandardSlipFields(slipObj: Record<string, unknown>, fallbackAmount?: unknown): NormalizedProviderSlipData {
+  const amountObj = asRecord(slipObj.amount);
+  const verifiedAmountSatang =
+    amountObj !== null
+      ? readAmountSatangFromBaht(amountObj.amount)
+      : readAmountSatangFromBaht(slipObj.amount ?? fallbackAmount);
+
+  const sender = asRecord(slipObj.sender);
+  const senderAccount = asRecord(sender?.account);
+  const senderNameObj = asRecord(senderAccount?.name);
+  const senderBank = asRecord(sender?.bank);
+
+  const receiver = asRecord(slipObj.receiver);
+  const receiverAccount = asRecord(receiver?.account);
+  const receiverNameObj = asRecord(receiverAccount?.name);
+  const receiverBankObj = asRecord(receiverAccount?.bank);
+  const receiverProxyObj = asRecord(receiverAccount?.proxy);
+  const receiverBank = asRecord(receiver?.bank);
+
+  return {
+    verifiedAmountSatang,
+    receiverName:
+      readString(receiverNameObj?.th) ??
+      readString(receiverNameObj?.en) ??
+      readString(receiverAccount?.name),
+    receiverAccount:
+      readString(receiverBankObj?.account) ??
+      readString(receiverProxyObj?.account),
+    senderName:
+      readString(senderNameObj?.th) ??
+      readString(senderNameObj?.en) ??
+      readString(senderAccount?.name),
+    sendingBank: readString(senderBank?.short, 64) ?? readString(senderBank?.name, 64),
+    receivingBank: readString(receiverBank?.short, 64) ?? readString(receiverBank?.name, 64),
+    transRef: readString(slipObj.transRef, 100),
+    transDateTime: readDate(slipObj.date),
+  };
+}
+
+function parseEasySlipV2Success(payload: Record<string, unknown>, apiKey: string): ProviderVerifyResult {
+  const data = asRecord(payload.data);
+  if (payload.success === false || !data) {
+    const msg = sanitizeErrorMessage(payload.message ?? payload.error, apiKey);
+    const code = String(payload.code ?? "easyslip_error").slice(0, 64);
+    if (/quota|credit|limit/i.test(msg)) {
+      return { ok: false, failureStatus: "quota_exceeded", errorCode: code, errorMessage: msg };
+    }
+    if (/not\s*found/i.test(msg)) {
+      return { ok: false, failureStatus: "not_found", errorCode: code, errorMessage: msg };
+    }
+    return { ok: false, failureStatus: "api_error", errorCode: code, errorMessage: msg };
+  }
+
+  const rawSlip = asRecord(data.rawSlip) ?? data;
+  const extracted = extractStandardSlipFields(rawSlip, data.amountInSlip);
+  if (extracted.verifiedAmountSatang === null && data.amountInSlip !== undefined) {
+    extracted.verifiedAmountSatang = readAmountSatangFromBaht(data.amountInSlip);
+  }
+  return { ok: true, data: extracted };
+}
+
+function parseThunderSuccess(payload: Record<string, unknown>, apiKey: string): ProviderVerifyResult {
   const data = asRecord(payload.data);
   if (!data) {
     return {
@@ -180,107 +253,27 @@ function parseEasySlipOrThunderSuccess(payload: Record<string, unknown>, apiKey:
       errorMessage: sanitizeErrorMessage(payload.message ?? payload.error, apiKey),
     };
   }
-
-  const amountObj = asRecord(data.amount);
-  const verifiedAmountSatang =
-    amountObj !== null
-      ? readAmountSatangFromBaht(amountObj.amount)
-      : readAmountSatangFromBaht(data.amount);
-
-  const sender = asRecord(data.sender);
-  const senderAccount = asRecord(sender?.account);
-  const senderNameObj = asRecord(senderAccount?.name);
-  const senderBank = asRecord(sender?.bank);
-
-  const receiver = asRecord(data.receiver);
-  const receiverAccount = asRecord(receiver?.account);
-  const receiverNameObj = asRecord(receiverAccount?.name);
-  const receiverBankObj = asRecord(receiverAccount?.bank);
-  const receiverProxyObj = asRecord(receiverAccount?.proxy);
-  const receiverBank = asRecord(receiver?.bank);
-
-  return {
-    ok: true,
-    data: {
-      verifiedAmountSatang,
-      receiverName:
-        readString(receiverNameObj?.th) ??
-        readString(receiverNameObj?.en) ??
-        readString(receiverAccount?.name),
-      receiverAccount:
-        readString(receiverBankObj?.account) ??
-        readString(receiverProxyObj?.account),
-      senderName:
-        readString(senderNameObj?.th) ??
-        readString(senderNameObj?.en) ??
-        readString(senderAccount?.name),
-      sendingBank: readString(senderBank?.short, 64) ?? readString(senderBank?.name, 64),
-      receivingBank: readString(receiverBank?.short, 64) ?? readString(receiverBank?.name, 64),
-      transRef: readString(data.transRef, 100),
-      transDateTime: readDate(data.date),
-    },
-  };
-}
-
-function parseCustomSuccess(payload: Record<string, unknown>, apiKey: string): ProviderVerifyResult {
-  if (payload.verified === false) {
-    return {
-      ok: false,
-      failureStatus: "not_found",
-      errorCode: "not_verified",
-      errorMessage: sanitizeErrorMessage(payload.error ?? payload.message ?? "Slip not verified", apiKey),
-    };
-  }
-
-  let verifiedAmountSatang: number | null = null;
-  if (typeof payload.amountSatang === "number" && Number.isSafeInteger(payload.amountSatang)) {
-    verifiedAmountSatang = payload.amountSatang;
-  } else {
-    verifiedAmountSatang = readAmountSatangFromBaht(payload.amountBaht ?? payload.amount);
-  }
-
-  return {
-    ok: true,
-    data: {
-      verifiedAmountSatang,
-      receiverName: readString(payload.receiverName),
-      receiverAccount: readString(payload.receiverAccount),
-      senderName: readString(payload.senderName),
-      sendingBank: readString(payload.sendingBank, 64),
-      receivingBank: readString(payload.receivingBank, 64),
-      transRef: readString(payload.transRef, 100),
-      transDateTime: readDate(payload.transDateTime),
-    },
-  };
-}
-
-function buildCustomAuthHeaders(
-  headerNameRaw: string | undefined,
-  apiKey: string,
-): Record<string, string> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  const trimmedKey = apiKey.trim();
-  if (!trimmedKey) return headers;
-
-  const headerName = (headerNameRaw ?? "Authorization").trim() || "Authorization";
-  if (headerName.toLowerCase() === "authorization" && !/^bearer\s+/i.test(trimmedKey)) {
-    headers[headerName] = `Bearer ${trimmedKey}`;
-  } else {
-    headers[headerName] = trimmedKey;
-  }
-  return headers;
+  return { ok: true, data: extractStandardSlipFields(data) };
 }
 
 export async function callExternalSlipProvider(
   config: ProviderAdapterConfig,
   qrPayload: string,
-  qrTransaction: SlipTransaction | null,
+  _qrTransaction: SlipTransaction | null,
   deps: ProviderDeps = {},
 ): Promise<ProviderVerifyResult> {
   const fetchImpl = deps.fetchImpl ?? fetch;
-  const validateUrl = deps.validateUrl ?? validateExternalEndpointUrl;
   const timeoutMs = clampTimeoutMs(config.timeoutMs);
   const signal = AbortSignal.timeout(timeoutMs);
+
+  if (config.provider === "custom") {
+    return {
+      ok: false,
+      failureStatus: "api_error",
+      errorCode: "custom_disabled",
+      errorMessage: "Custom endpoint is temporarily disabled",
+    };
+  }
 
   try {
     let response: Response;
@@ -307,37 +300,23 @@ export async function callExternalSlipProvider(
           signal,
         },
       );
-    } else if (config.provider === "easyslip" || config.provider === "thunder") {
-      const baseUrl =
-        config.provider === "easyslip"
-          ? "https://developer.easyslip.com/api/v1/verify"
-          : "https://api.thunder.in.th/v1/verify";
-      response = await fetchImpl(`${baseUrl}?payload=${encodeURIComponent(qrPayload)}`, {
-        method: "GET",
+    } else if (config.provider === "easyslip") {
+      response = await fetchImpl(EASYSLIP_VERIFY_URL, {
+        method: "POST",
         headers: {
+          "Content-Type": "application/json",
           Authorization: `Bearer ${config.apiKey}`,
         },
+        body: JSON.stringify({ payload: qrPayload }),
         redirect: "manual",
         signal,
       });
     } else {
-      const ssrf = await validateUrl(config.customEndpointUrl ?? "");
-      if (!ssrf.ok) {
-        return {
-          ok: false,
-          failureStatus: "api_error",
-          errorCode: ssrf.code,
-          errorMessage: ssrf.message,
-        };
-      }
-      response = await fetchImpl(ssrf.url.toString(), {
-        method: "POST",
-        headers: buildCustomAuthHeaders(config.customAuthHeaderName, config.apiKey),
-        body: JSON.stringify({
-          qrPayload,
-          bankCode: qrTransaction?.bankCode ?? null,
-          referenceId: qrTransaction?.referenceId ?? null,
-        }),
+      response = await fetchImpl(`${THUNDER_VERIFY_URL}?payload=${encodeURIComponent(qrPayload)}`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${config.apiKey}`,
+        },
         redirect: "manual",
         signal,
       });
@@ -378,10 +357,10 @@ export async function callExternalSlipProvider(
     if (config.provider === "slipok") {
       return parseSlipOkSuccess(bodyRecord);
     }
-    if (config.provider === "easyslip" || config.provider === "thunder") {
-      return parseEasySlipOrThunderSuccess(bodyRecord, config.apiKey);
+    if (config.provider === "easyslip") {
+      return parseEasySlipV2Success(bodyRecord, config.apiKey);
     }
-    return parseCustomSuccess(bodyRecord, config.apiKey);
+    return parseThunderSuccess(bodyRecord, config.apiKey);
   } catch (error) {
     if (isTimeoutError(error)) {
       return {
@@ -408,9 +387,12 @@ export async function testExternalSlipProvider(
   deps: ProviderDeps = {},
 ): Promise<ProviderTestResult> {
   const fetchImpl = deps.fetchImpl ?? fetch;
-  const validateUrl = deps.validateUrl ?? validateExternalEndpointUrl;
   const timeoutMs = clampTimeoutMs(config.timeoutMs);
   const signal = AbortSignal.timeout(timeoutMs);
+
+  if (config.provider === "custom") {
+    return { ok: false, errorCode: "custom_disabled" };
+  }
 
   try {
     let response: Response;
@@ -427,28 +409,16 @@ export async function testExternalSlipProvider(
         },
       );
     } else if (config.provider === "easyslip") {
-      response = await fetchImpl("https://developer.easyslip.com/api/v1/me", {
-        method: "GET",
-        headers: { Authorization: `Bearer ${config.apiKey}` },
-        redirect: "manual",
-        signal,
-      });
-    } else if (config.provider === "thunder") {
-      response = await fetchImpl("https://api.thunder.in.th/v1/me", {
+      response = await fetchImpl(EASYSLIP_INFO_URL, {
         method: "GET",
         headers: { Authorization: `Bearer ${config.apiKey}` },
         redirect: "manual",
         signal,
       });
     } else {
-      const ssrf = await validateUrl(config.customEndpointUrl ?? "");
-      if (!ssrf.ok) {
-        return { ok: false, errorCode: ssrf.code };
-      }
-      response = await fetchImpl(ssrf.url.toString(), {
-        method: "POST",
-        headers: buildCustomAuthHeaders(config.customAuthHeaderName, config.apiKey),
-        body: JSON.stringify({ test: true }),
+      response = await fetchImpl(THUNDER_ME_URL, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${config.apiKey}` },
         redirect: "manual",
         signal,
       });

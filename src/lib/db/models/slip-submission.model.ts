@@ -35,6 +35,16 @@ const externalVerificationSchema = new Schema(
   { _id: false }
 );
 
+const pendingExternalVerificationSchema = new Schema(
+  {
+    enqueuedAt: { type: Date, required: true },
+    nextAttemptAt: { type: Date, required: true },
+    leaseUntil: { type: Date, default: null },
+    attempts: { type: Number, default: 0 },
+  },
+  { _id: false }
+);
+
 const slipSubmissionSchema = new Schema(
   {
     groupId: { type: Schema.Types.ObjectId, ref: "CohortGroup", required: true, index: true },
@@ -53,6 +63,7 @@ const slipSubmissionSchema = new Schema(
     ocrExtractedReceiverText: { type: String, default: null },
     qrTransaction: { type: qrTransactionSchema, default: undefined },
     externalVerification: { type: externalVerificationSchema, default: undefined },
+    pendingExternalVerification: { type: pendingExternalVerificationSchema, select: false, default: undefined },
     supersededAt: { type: Date, default: null },
     supersededBy: { type: Schema.Types.ObjectId, ref: "SlipSubmission", default: null },
     adminCorrectedFields: {
@@ -62,6 +73,11 @@ const slipSubmissionSchema = new Schema(
     },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
+);
+
+slipSubmissionSchema.index(
+  { "pendingExternalVerification.nextAttemptAt": 1, _id: 1 },
+  { partialFilterExpression: { "pendingExternalVerification.nextAttemptAt": { $exists: true } } },
 );
 
 export type SlipSubmissionDoc = InferSchemaType<typeof slipSubmissionSchema>;

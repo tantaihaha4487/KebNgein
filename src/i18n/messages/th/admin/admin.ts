@@ -89,6 +89,8 @@ export const adminBulkApproveBarMessages = {
   copy11: "กลับไปตรวจสอบ",
   approve: "อนุมัติ ",
   apiMatchBadge: "API ตรง",
+  apiInconclusiveBadge: "API ไม่ครบ",
+  apiPendingBadge: "รอตรวจ API",
   apiMismatchBadge: "API ไม่ตรง",
   apiUnavailableBadge: "API ตรวจไม่ได้",
 } as const;

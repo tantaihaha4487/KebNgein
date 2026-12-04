@@ -14,10 +14,12 @@ import {
   maskSlipApiSecret,
 } from "@/lib/slip-verification/crypto";
 import {
-  mapSsrfCodeToThaiMessage,
+  canReuseSavedCredential,
+  extractUrlOrigin,
+  resolveSavedCredentialProvider,
   toPublicSlipVerificationSettings,
 } from "@/lib/slip-verification/settings-helpers";
-import { validateExternalEndpointUrl, type SsrfLookupFn } from "@/lib/slip-verification/ssrf-guard";
+import type { SsrfLookupFn } from "@/lib/slip-verification/ssrf-guard";
 import {
   EXTERNAL_SLIP_PROVIDERS,
   SLIP_VERIFICATION_TIMEOUT_DEFAULT_MS,
@@ -65,6 +67,11 @@ export function createSlipVerificationSettingsPatch(deps: SlipVerificationSettin
     }
     const provider = providerRaw as ExternalSlipProvider;
 
+    // Keep Custom disabled until outbound destination enforcement is in place.
+    if (provider === "custom") {
+      return NextResponse.json({ error: messages.customDisabled }, { status: 400 });
+    }
+
     const timeoutRaw =
       body.timeoutMs === undefined ? SLIP_VERIFICATION_TIMEOUT_DEFAULT_MS : body.timeoutMs;
     if (
@@ -108,33 +115,44 @@ export function createSlipVerificationSettingsPatch(deps: SlipVerificationSettin
       return NextResponse.json({ error: messages.branchIdRequired }, { status: 400 });
     }
 
-    if (provider === "custom") {
-      const ssrf = await validateExternalEndpointUrl(customEndpointUrl, { lookup: deps.lookup });
-      if (!ssrf.ok) {
-        return NextResponse.json({ error: mapSsrfCodeToThaiMessage(ssrf.code) }, { status: 400 });
-      }
-    }
-
     await dbConnect();
     const before = await getSettings();
     const prev = before.slipVerification;
 
     let encryptedApiKey: string | null = prev?.encryptedApiKey ?? null;
     let apiKeyMask: string | null = prev?.apiKeyMask ?? null;
+    let credentialProvider: ExternalSlipProvider | null = resolveSavedCredentialProvider(prev);
+    let credentialOrigin: string | null = prev?.credentialOrigin ?? extractUrlOrigin(prev?.customEndpointUrl);
     let apiKeyUpdated = false;
     let apiKeyCleared = false;
 
     if (clearApiKey && apiKeyInput === "") {
       encryptedApiKey = null;
       apiKeyMask = null;
+      credentialProvider = null;
+      credentialOrigin = null;
       apiKeyCleared = Boolean(prev?.encryptedApiKey);
     } else if (apiKeyInput !== "") {
       encryptedApiKey = encryptSlipApiSecret(apiKeyInput);
       apiKeyMask = maskSlipApiSecret(apiKeyInput);
+      credentialProvider = provider === "none" ? null : provider;
+      credentialOrigin = null;
       apiKeyUpdated = true;
+    } else if (provider !== "none") {
+      // Never reuse a credential saved for a different provider or custom origin.
+      if (!canReuseSavedCredential(prev, provider, customEndpointUrl)) {
+        return NextResponse.json(
+          {
+            error: prev?.encryptedApiKey
+              ? messages.apiKeyRequiredForNewProvider
+              : messages.apiKeyRequired,
+          },
+          { status: 400 },
+        );
+      }
     }
 
-    if (provider !== "none" && provider !== "custom" && !encryptedApiKey) {
+    if (provider !== "none" && !encryptedApiKey) {
       return NextResponse.json({ error: messages.apiKeyRequired }, { status: 400 });
     }
 
@@ -142,6 +160,8 @@ export function createSlipVerificationSettingsPatch(deps: SlipVerificationSettin
       provider,
       encryptedApiKey,
       apiKeyMask,
+      credentialProvider,
+      credentialOrigin,
       slipOkBranchId,
       customEndpointUrl,
       customAuthHeaderName,

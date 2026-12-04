@@ -45,8 +45,14 @@ export type BulkPaymentRow = {
 
 function ExternalVerificationMiniBadge({ status }: { status?: ExternalVerificationStatus | null }) {
   if (!status) return null;
+  if (status === "pending") {
+    return <Badge variant="info">{messages.apiPendingBadge}</Badge>;
+  }
   if (status === "verified_match") {
     return <Badge variant="success">{messages.apiMatchBadge}</Badge>;
+  }
+  if (status === "verified_inconclusive") {
+    return <Badge variant="warning">{messages.apiInconclusiveBadge}</Badge>;
   }
   if (status === "verified_mismatch" || status === "not_found") {
     return <Badge variant="destructive">{messages.apiMismatchBadge}</Badge>;

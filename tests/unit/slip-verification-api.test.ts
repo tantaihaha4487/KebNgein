@@ -19,6 +19,7 @@ import {
   SlipSubmissionModel,
   UserModel,
 } from "@/lib/db/models";
+import { processPendingExternalVerifications } from "@/lib/slip-verification/process-queue";
 import { makeSlipQrImage } from "../setup/slip-qr-fixture";
 import { clearCollections, connectTestDb, disconnectTestDb, TEST_GROUP_ID } from "../setup/test-db";
 
@@ -83,7 +84,7 @@ test("non-Super-Admin is rejected with 403 on GET, PATCH, and test POST", async 
   assert.equal(res3.status, 403);
 });
 
-test("PATCH fails closed without SLIP_API_ENCRYPTION_KEY, encrypts secrets when set, blocks SSRF, and never leaks secrets", async (t) => {
+test("PATCH & test POST reject custom endpoint, scope credentials to provider, require fresh key on switch, and never leak secrets", async (t) => {
   const prev = process.env.SLIP_API_ENCRYPTION_KEY;
   delete process.env.SLIP_API_ENCRYPTION_KEY;
   t.after(() => {
@@ -91,10 +92,15 @@ test("PATCH fails closed without SLIP_API_ENCRYPTION_KEY, encrypts secrets when 
     else process.env.SLIP_API_ENCRYPTION_KEY = prev;
   });
 
+  let testFetchCalled = false;
   const get = createSlipVerificationSettingsGet({ authorize: superAdmin });
-  const patch = createSlipVerificationSettingsPatch({
+  const patch = createSlipVerificationSettingsPatch({ authorize: superAdmin });
+  const testPost = createSlipVerificationTestPost({
     authorize: superAdmin,
-    lookup: async () => [{ address: "93.184.216.34" }],
+    fetchImpl: async () => {
+      testFetchCalled = true;
+      return Response.json({ success: true });
+    },
   });
 
   const missingKeyRes = await patch(
@@ -112,21 +118,35 @@ test("PATCH fails closed without SLIP_API_ENCRYPTION_KEY, encrypts secrets when 
 
   process.env.SLIP_API_ENCRYPTION_KEY = ENCRYPTION_KEY;
 
-  // SSRF URL must be rejected
-  const ssrfRes = await patch(
+  // Custom provider must be disabled on both PATCH and POST /test
+  const customPatchRes = await patch(
     new Request("http://localhost/api/admin/system/settings/slip-verification", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         provider: "custom",
-        customEndpointUrl: "http://169.254.169.254/latest/meta-data",
+        customEndpointUrl: "https://verify.example.com/slip",
         timeoutMs: 5000,
       }),
     }),
   );
-  assert.equal(ssrfRes.status, 400);
+  assert.equal(customPatchRes.status, 400);
 
-  // Valid save encrypts key and masks response
+  const customTestRes = await testPost(
+    new Request("http://localhost/api/admin/system/settings/slip-verification/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        provider: "custom",
+        customEndpointUrl: "https://verify.example.com/slip",
+        apiKey: "some-key-1234",
+      }),
+    }),
+  );
+  assert.equal(customTestRes.status, 400);
+  assert.equal(testFetchCalled, false);
+
+  // Save valid EasySlip key
   const saveRes = await patch(
     new Request("http://localhost/api/admin/system/settings/slip-verification", {
       method: "PATCH",
@@ -140,12 +160,50 @@ test("PATCH fails closed without SLIP_API_ENCRYPTION_KEY, encrypts secrets when 
   );
   assert.equal(saveRes.status, 200);
   const saveBody = (await saveRes.json()) as {
-    settings: { provider: string; hasApiKey: boolean; apiKeyMask: string; encryptedApiKey?: string };
+    settings: {
+      provider: string;
+      hasApiKey: boolean;
+      apiKeyMask: string;
+      credentialProvider: string;
+      encryptedApiKey?: string;
+    };
   };
   assert.equal(saveBody.settings.provider, "easyslip");
   assert.equal(saveBody.settings.hasApiKey, true);
   assert.equal(saveBody.settings.apiKeyMask, "••••7788");
+  assert.equal(saveBody.settings.credentialProvider, "easyslip");
   assert.equal(saveBody.settings.encryptedApiKey, undefined);
+
+  // Switching provider without a fresh key must fail on BOTH Test and Save and never hit fetch
+  const switchTestRes = await testPost(
+    new Request("http://localhost/api/admin/system/settings/slip-verification/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ provider: "thunder", timeoutMs: 5000 }),
+    }),
+  );
+  assert.equal(switchTestRes.status, 400);
+  assert.equal(testFetchCalled, false);
+
+  const switchPatchRes = await patch(
+    new Request("http://localhost/api/admin/system/settings/slip-verification", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ provider: "slipok", slipOkBranchId: "12345", timeoutMs: 5000 }),
+    }),
+  );
+  assert.equal(switchPatchRes.status, 400);
+
+  // Testing same provider without re-entering key reuses scoped credential safely
+  const sameProviderTestRes = await testPost(
+    new Request("http://localhost/api/admin/system/settings/slip-verification/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ provider: "easyslip", timeoutMs: 5000 }),
+    }),
+  );
+  assert.equal(sameProviderTestRes.status, 200);
+  assert.equal(testFetchCalled, true);
 
   const dbDoc = await AppSettingsModel.findById(APP_SETTINGS_ID).lean();
   assert.ok(dbDoc?.slipVerification?.encryptedApiKey);
@@ -162,7 +220,7 @@ test("PATCH fails closed without SLIP_API_ENCRYPTION_KEY, encrypts secrets when 
   assert.equal(JSON.stringify(audit).includes("easyslip-secret-token-7788"), false);
 });
 
-test("member slip upload fails open on external API timeout and admin can re-verify later", async (t) => {
+test("member slip upload returns immediately without calling external API; background worker processes queue with retry and manual reverify clears queue", async (t) => {
   const prev = process.env.SLIP_API_ENCRYPTION_KEY;
   process.env.SLIP_API_ENCRYPTION_KEY = ENCRYPTION_KEY;
   t.after(() => {
@@ -225,44 +283,102 @@ test("member slip upload fails open on external API timeout and admin can re-ver
   form.set("file", new File([new Uint8Array(qrPng)], "slip.png", { type: "image/png" }));
   form.set("paidAmountBaht", "100");
 
-  const memberPost = createMemberSlipPost(
-    async () => ({
-      id: String(member._id),
-      email: member.email,
-      name: member.name,
-      groupId: String(TEST_GROUP_ID),
-      role: "member",
-      isGroupAdmin: false,
-      isSuperAdmin: false,
-      status: "active",
-      studentRecordId: String(studentRecordId),
-    }),
-    {
+  // Even if global fetch hangs forever, member upload must NOT invoke it or wait on it
+  const originalFetch = globalThis.fetch;
+  let globalFetchCalledDuringUpload = false;
+  globalThis.fetch = (async () => {
+    globalFetchCalledDuringUpload = true;
+    throw new Error("Upload must not wait on or call external fetch");
+  }) as typeof fetch;
+
+  const memberPost = createMemberSlipPost(async () => ({
+    id: String(member._id),
+    email: member.email,
+    name: member.name,
+    groupId: String(TEST_GROUP_ID),
+    role: "member",
+    isGroupAdmin: false,
+    isSuperAdmin: false,
+    status: "active",
+    studentRecordId: String(studentRecordId),
+  }));
+
+  let uploadRes: Response;
+  try {
+    uploadRes = await memberPost(
+      new Request(`http://localhost/api/member/payments/${payment._id}/slip`, {
+        method: "POST",
+        body: form,
+      }),
+      { params: Promise.resolve({ paymentId: String(payment._id) }) },
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  assert.equal(uploadRes.status, 200);
+  assert.equal(globalFetchCalledDuringUpload, false);
+
+  const updatedPayment = await PaymentModel.findById(payment._id).lean();
+  assert.equal(updatedPayment?.status, "pending_review");
+
+  const queuedSlip = await SlipSubmissionModel.findById(updatedPayment?.activeSlipSubmissionId)
+    .select("+pendingExternalVerification")
+    .lean();
+  assert.equal(queuedSlip?.externalVerification?.status, "pending");
+  assert.ok(queuedSlip?.pendingExternalVerification?.nextAttemptAt);
+
+  // 1. Background job sees transient timeout -> records timeout + defers with backoff
+  const t1 = new Date(Date.now() + 1000);
+  const deferredRun = await processPendingExternalVerifications({
+    now: t1,
+    deps: {
       fetchImpl: async () => {
         const err = new Error("Timed out");
         err.name = "TimeoutError";
         throw err;
       },
     },
-  );
+  });
+  assert.deepEqual(deferredRun, { processed: 0, deferred: 1, skipped: 0 });
 
-  const uploadRes = await memberPost(
-    new Request(`http://localhost/api/member/payments/${payment._id}/slip`, {
-      method: "POST",
-      body: form,
-    }),
-    { params: Promise.resolve({ paymentId: String(payment._id) }) },
-  );
+  const afterTimeout = await SlipSubmissionModel.findById(queuedSlip?._id)
+    .select("+pendingExternalVerification")
+    .lean();
+  assert.equal(afterTimeout?.externalVerification?.status, "timeout");
+  assert.ok(afterTimeout?.pendingExternalVerification);
 
-  // Must fail open and still put payment into pending_review
-  assert.equal(uploadRes.status, 200);
-  const updatedPayment = await PaymentModel.findById(payment._id).lean();
-  assert.equal(updatedPayment?.status, "pending_review");
+  // 2. Background job succeeds once due -> settles verified_match and clears outbox, keeping Payment pending_review
+  const t2 = new Date(t1.getTime() + 5 * 60_000);
+  const successRun = await processPendingExternalVerifications({
+    now: t2,
+    deps: {
+      fetchImpl: async () =>
+        Response.json({
+          success: true,
+          data: {
+            amountInSlip: 100,
+            rawSlip: {
+              transRef: "000A1bC45aBC6789",
+              date: "2026-12-03T08:00:00+07:00",
+              amount: { amount: 100 },
+              receiver: {
+                account: { name: { th: "สมชาย ใจดี" }, proxy: { account: "xxx-xxx-5678" } },
+              },
+            },
+          },
+        }),
+    },
+  });
+  assert.deepEqual(successRun, { processed: 1, deferred: 0, skipped: 0 });
 
-  const initialSlip = await SlipSubmissionModel.findById(updatedPayment?.activeSlipSubmissionId).lean();
-  assert.equal(initialSlip?.externalVerification?.status, "timeout");
+  const settledSlip = await SlipSubmissionModel.findById(queuedSlip?._id)
+    .select("+pendingExternalVerification")
+    .lean();
+  assert.equal(settledSlip?.externalVerification?.status, "verified_match");
+  assert.equal(settledSlip?.pendingExternalVerification, undefined);
 
-  // Admin re-verifies after API recovers; Payment.status must still stay pending_review (advisory-only)
+  // 3. Manual admin reverify keeps Payment.status pending_review (advisory-only)
   const cohortDoc = await CohortGroupModel.findById(TEST_GROUP_ID).lean();
   const reverify = createAdminVerifySlipPost({
     authorize: async () => ({
@@ -283,13 +399,14 @@ test("member slip upload fails open on external API timeout and admin can re-ver
     }),
     fetchImpl: async () =>
       Response.json({
-        status: 200,
+        success: true,
         data: {
-          transRef: "000A1bC45aBC6789",
-          date: "2026-12-03T08:00:00+07:00",
-          amount: { amount: 100 },
-          receiver: {
-            account: { name: { th: "สมชาย ใจดี" }, proxy: { account: "xxx-xxx-5678" } },
+          amountInSlip: 100,
+          rawSlip: {
+            transRef: "000A1bC45aBC6789",
+            date: "2026-12-03T08:00:00+07:00",
+            amount: { amount: 100 },
+            // Omit receiver -> must become verified_inconclusive, never green
           },
         },
       }),
@@ -301,10 +418,75 @@ test("member slip upload fails open on external API timeout and admin can re-ver
   );
   assert.equal(reverifyRes.status, 200);
 
-  const reverifiedSlip = await SlipSubmissionModel.findById(initialSlip?._id).lean();
-  assert.equal(reverifiedSlip?.externalVerification?.status, "verified_match");
-  assert.equal(reverifiedSlip?.externalVerification?.verifiedAmountSatang, 10_000);
+  const reverifiedSlip = await SlipSubmissionModel.findById(queuedSlip?._id).lean();
+  assert.equal(reverifiedSlip?.externalVerification?.status, "verified_inconclusive");
 
   const paymentAfterReverify = await PaymentModel.findById(payment._id).lean();
   assert.equal(paymentAfterReverify?.status, "pending_review");
+});
+
+test("background worker skips superseded slips without calling external API", async (t) => {
+  const prev = process.env.SLIP_API_ENCRYPTION_KEY;
+  process.env.SLIP_API_ENCRYPTION_KEY = ENCRYPTION_KEY;
+  t.after(() => {
+    if (prev === undefined) delete process.env.SLIP_API_ENCRYPTION_KEY;
+    else process.env.SLIP_API_ENCRYPTION_KEY = prev;
+  });
+
+  const patch = createSlipVerificationSettingsPatch({ authorize: superAdmin });
+  await patch(
+    new Request("http://localhost/api/admin/system/settings/slip-verification", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        provider: "easyslip",
+        apiKey: "easyslip-secret-token-1234",
+        timeoutMs: 5000,
+      }),
+    }),
+  );
+
+  const now = new Date();
+  const supersededSlip = await SlipSubmissionModel.create({
+    groupId: TEST_GROUP_ID,
+    paymentId: new mongoose.Types.ObjectId(),
+    userId: new mongoose.Types.ObjectId(),
+    gridfsFileId: new mongoose.Types.ObjectId(),
+    fileHash: "abc",
+    mimeType: "image/png",
+    fileSize: 100,
+    submittedPaidAmountSatang: 10_000,
+    supersededAt: now,
+    externalVerification: {
+      provider: "easyslip",
+      status: "pending",
+      checkedAt: now,
+      amountMatch: "unavailable",
+      receiverMatch: "unavailable",
+    },
+    pendingExternalVerification: {
+      enqueuedAt: now,
+      nextAttemptAt: now,
+      leaseUntil: null,
+      attempts: 0,
+    },
+  });
+
+  let apiCalled = false;
+  const run = await processPendingExternalVerifications({
+    now: new Date(now.getTime() + 1000),
+    deps: {
+      fetchImpl: async () => {
+        apiCalled = true;
+        return Response.json({});
+      },
+    },
+  });
+  assert.deepEqual(run, { processed: 0, deferred: 0, skipped: 1 });
+  assert.equal(apiCalled, false);
+
+  const updated = await SlipSubmissionModel.findById(supersededSlip._id)
+    .select("+pendingExternalVerification")
+    .lean();
+  assert.equal(updated?.pendingExternalVerification, undefined);
 });
