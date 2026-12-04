@@ -40,6 +40,7 @@ const pendingExternalVerificationSchema = new Schema(
     enqueuedAt: { type: Date, required: true },
     nextAttemptAt: { type: Date, required: true },
     leaseUntil: { type: Date, default: null },
+    claimToken: { type: String, default: null },
     attempts: { type: Number, default: 0 },
   },
   { _id: false }
@@ -63,6 +64,7 @@ const slipSubmissionSchema = new Schema(
     ocrExtractedReceiverText: { type: String, default: null },
     qrTransaction: { type: qrTransactionSchema, default: undefined },
     externalVerification: { type: externalVerificationSchema, default: undefined },
+    externalVerificationEnqueuedAt: { type: Date, default: null },
     pendingExternalVerification: { type: pendingExternalVerificationSchema, select: false, default: undefined },
     supersededAt: { type: Date, default: null },
     supersededBy: { type: Schema.Types.ObjectId, ref: "SlipSubmission", default: null },

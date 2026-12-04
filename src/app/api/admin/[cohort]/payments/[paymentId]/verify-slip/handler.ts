@@ -95,6 +95,7 @@ export function createAdminVerifySlipPost(deps: VerifySlipRouteDeps = {}) {
       {
         $set: {
           externalVerification,
+          externalVerificationEnqueuedAt: activeSlip.externalVerificationEnqueuedAt ?? new Date(),
           ...(activeSlip.qrTransaction === undefined && decodedQr !== undefined
             ? { qrTransaction: decodedQr ? decodedQr.transaction : null }
             : {}),

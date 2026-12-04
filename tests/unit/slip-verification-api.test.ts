@@ -19,7 +19,12 @@ import {
   SlipSubmissionModel,
   UserModel,
 } from "@/lib/db/models";
-import { processPendingExternalVerifications } from "@/lib/slip-verification/process-queue";
+import { flushSlipUploadEffects } from "@/lib/billing/slip-upload-outbox";
+import {
+  EXTERNAL_VERIFY_LEASE_MS,
+  processPendingExternalVerifications,
+} from "@/lib/slip-verification/process-queue";
+import { uploadSlipFile } from "@/lib/storage/gridfs";
 import { makeSlipQrImage } from "../setup/slip-qr-fixture";
 import { clearCollections, connectTestDb, disconnectTestDb, TEST_GROUP_ID } from "../setup/test-db";
 
@@ -489,4 +494,481 @@ test("background worker skips superseded slips without calling external API", as
     .select("+pendingExternalVerification")
     .lean();
   assert.equal(updated?.pendingExternalVerification, undefined);
+});
+
+async function setupPendingSlipFixture() {
+  await CohortGroupModel.updateOne(
+    { _id: TEST_GROUP_ID },
+    {
+      $set: {
+        "settings.promptPayId": "0812345678",
+        "settings.promptPayRecipientName": "สมชาย ใจดี",
+      },
+    },
+  );
+  const patch = createSlipVerificationSettingsPatch({ authorize: superAdmin });
+  await patch(
+    new Request("http://localhost/api/admin/system/settings/slip-verification", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        provider: "easyslip",
+        apiKey: "easyslip-secret-token-1234",
+        timeoutMs: 5000,
+      }),
+    }),
+  );
+
+  const studentRecordId = new mongoose.Types.ObjectId();
+  const member = await UserModel.create({
+    googleId: `member-${studentRecordId}`,
+    email: `member-${studentRecordId}@ubu.ac.th`,
+    name: "สมชาย ทดสอบ",
+    groupId: TEST_GROUP_ID,
+    status: "active",
+    studentRecordId,
+  });
+  const collection = await CollectionModel.create({
+    groupId: TEST_GROUP_ID,
+    type: "urgent",
+    title: "Concurrency fixture",
+    amountPerMemberSatang: 10_000,
+    dueDate: new Date(),
+    status: "active",
+  });
+  const qrPng = await makeSlipQrImage("004", "000A1bC45aBC6789");
+  const gridfsFileId = await uploadSlipFile(qrPng, "slip.png", "image/png");
+  const now = new Date();
+  const paymentId = new mongoose.Types.ObjectId();
+  const slip = await SlipSubmissionModel.create({
+    groupId: TEST_GROUP_ID,
+    paymentId,
+    userId: member._id,
+    gridfsFileId,
+    fileHash: `hash-${paymentId}`,
+    mimeType: "image/png",
+    fileSize: qrPng.byteLength,
+    submittedPaidAmountSatang: 10_000,
+    qrTransaction: { bankCode: "004", referenceId: "000A1bC45aBC6789" },
+    externalVerification: {
+      provider: "easyslip",
+      status: "pending",
+      checkedAt: now,
+      amountMatch: "unavailable",
+      receiverMatch: "unavailable",
+    },
+    externalVerificationEnqueuedAt: now,
+    pendingExternalVerification: {
+      enqueuedAt: now,
+      nextAttemptAt: now,
+      leaseUntil: null,
+      claimToken: null,
+      attempts: 0,
+    },
+  });
+  const payment = await PaymentModel.create({
+    _id: paymentId,
+    groupId: TEST_GROUP_ID,
+    collectionId: collection._id,
+    userId: member._id,
+    studentRecordId,
+    originalAmountSatang: 10_000,
+    netAmountDueSatang: 10_000,
+    status: "pending_review",
+    activeSlipSubmissionId: slip._id,
+  });
+  const cohortDoc = await CohortGroupModel.findById(TEST_GROUP_ID).lean();
+  return { payment, slip, cohortDoc: cohortDoc!, member, collection, now, qrPng };
+}
+
+function makeDeferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
+
+test("queue/manual overlap preserves manual reverify result across stale terminal and retry writes", async (t) => {
+  const prev = process.env.SLIP_API_ENCRYPTION_KEY;
+  process.env.SLIP_API_ENCRYPTION_KEY = ENCRYPTION_KEY;
+  t.after(() => {
+    if (prev === undefined) delete process.env.SLIP_API_ENCRYPTION_KEY;
+    else process.env.SLIP_API_ENCRYPTION_KEY = prev;
+  });
+
+  // Case A: manual reverify wins while worker is in-flight, stale worker returns conflicting verified_mismatch
+  {
+    const { payment, slip, cohortDoc, now } = await setupPendingSlipFixture();
+    const entered = makeDeferred();
+    const release = makeDeferred();
+
+    const workerPromise = processPendingExternalVerifications({
+      now: new Date(now.getTime() + 1000),
+      deps: {
+        fetchImpl: async () => {
+          entered.resolve();
+          await release.promise;
+          return Response.json({
+            success: true,
+            data: {
+              amountInSlip: 999,
+              rawSlip: { transRef: "STALE-MISMATCH", amount: { amount: 999 } },
+            },
+          });
+        },
+      },
+    });
+
+    await entered.promise;
+
+    const reverify = createAdminVerifySlipPost({
+      authorize: async () => ({
+        user: {
+          id: String(new mongoose.Types.ObjectId()),
+          email: "admin@ubu.ac.th",
+          name: "Cohort Admin",
+          groupId: String(TEST_GROUP_ID),
+          role: "admin",
+          isGroupAdmin: true,
+          isSuperAdmin: false,
+          status: "active",
+          studentRecordId: String(new mongoose.Types.ObjectId()),
+        },
+        cohort: cohortDoc,
+        cohortCode: cohortDoc.cohortCode,
+        groupId: String(TEST_GROUP_ID),
+      }),
+      fetchImpl: async () =>
+        Response.json({
+          success: true,
+          data: {
+            amountInSlip: 100,
+            rawSlip: {
+              transRef: "MANUAL-MATCH",
+              date: "2026-12-03T08:00:00+07:00",
+              amount: { amount: 100 },
+              receiver: {
+                account: { name: { th: "สมชาย ใจดี" }, proxy: { account: "xxx-xxx-5678" } },
+              },
+            },
+          },
+        }),
+    });
+
+    const manualRes = await reverify(
+      new Request(`http://localhost/api/admin/65/payments/${payment._id}/verify-slip`, { method: "POST" }),
+      { params: Promise.resolve({ cohort: "65", paymentId: String(payment._id) }) },
+    );
+    assert.equal(manualRes.status, 200);
+
+    release.resolve();
+    const workerSummary = await workerPromise;
+    assert.deepEqual(workerSummary, { processed: 0, deferred: 0, skipped: 0 });
+
+    const finalSlip = await SlipSubmissionModel.findById(slip._id)
+      .select("+pendingExternalVerification")
+      .lean();
+    assert.equal(finalSlip?.externalVerification?.status, "verified_match");
+    assert.equal(finalSlip?.externalVerification?.transRef, "MANUAL-MATCH");
+    assert.equal(finalSlip?.pendingExternalVerification, undefined);
+  }
+
+  // Case B: manual reverify wins while worker is in-flight, stale worker hits TimeoutError (retry branch)
+  // Must NOT overwrite manual result and must NOT recreate pendingExternalVerification
+  await clearCollections("appsettings", "auditlogs", "collections", "payments", "slipsubmissions", "users");
+  {
+    const { payment, slip, cohortDoc, now } = await setupPendingSlipFixture();
+    const entered = makeDeferred();
+    const release = makeDeferred();
+
+    const workerPromise = processPendingExternalVerifications({
+      now: new Date(now.getTime() + 1000),
+      deps: {
+        fetchImpl: async () => {
+          entered.resolve();
+          await release.promise;
+          const err = new Error("Timed out");
+          err.name = "TimeoutError";
+          throw err;
+        },
+      },
+    });
+
+    await entered.promise;
+
+    const reverify = createAdminVerifySlipPost({
+      authorize: async () => ({
+        user: {
+          id: String(new mongoose.Types.ObjectId()),
+          email: "admin@ubu.ac.th",
+          name: "Cohort Admin",
+          groupId: String(TEST_GROUP_ID),
+          role: "admin",
+          isGroupAdmin: true,
+          isSuperAdmin: false,
+          status: "active",
+          studentRecordId: String(new mongoose.Types.ObjectId()),
+        },
+        cohort: cohortDoc,
+        cohortCode: cohortDoc.cohortCode,
+        groupId: String(TEST_GROUP_ID),
+      }),
+      fetchImpl: async () =>
+        Response.json({
+          success: true,
+          data: {
+            amountInSlip: 100,
+            rawSlip: {
+              transRef: "MANUAL-WINS-RETRY",
+              date: "2026-12-03T08:00:00+07:00",
+              amount: { amount: 100 },
+              receiver: {
+                account: { name: { th: "สมชาย ใจดี" }, proxy: { account: "xxx-xxx-5678" } },
+              },
+            },
+          },
+        }),
+    });
+
+    const manualRes = await reverify(
+      new Request(`http://localhost/api/admin/65/payments/${payment._id}/verify-slip`, { method: "POST" }),
+      { params: Promise.resolve({ cohort: "65", paymentId: String(payment._id) }) },
+    );
+    assert.equal(manualRes.status, 200);
+
+    release.resolve();
+    const workerSummary = await workerPromise;
+    assert.deepEqual(workerSummary, { processed: 0, deferred: 0, skipped: 0 });
+
+    const finalSlip = await SlipSubmissionModel.findById(slip._id)
+      .select("+pendingExternalVerification")
+      .lean();
+    assert.equal(finalSlip?.externalVerification?.status, "verified_match");
+    assert.equal(finalSlip?.externalVerification?.transRef, "MANUAL-WINS-RETRY");
+    assert.equal(finalSlip?.pendingExternalVerification, undefined);
+  }
+});
+
+test("stale worker cannot overwrite a reclaimed claim after lease expiry", async (t) => {
+  const prev = process.env.SLIP_API_ENCRYPTION_KEY;
+  process.env.SLIP_API_ENCRYPTION_KEY = ENCRYPTION_KEY;
+  t.after(() => {
+    if (prev === undefined) delete process.env.SLIP_API_ENCRYPTION_KEY;
+    else process.env.SLIP_API_ENCRYPTION_KEY = prev;
+  });
+
+  const { slip, now } = await setupPendingSlipFixture();
+  const entered = makeDeferred();
+  const release = makeDeferred();
+  let clockOffsetMs = 1000;
+
+  // Worker A claims at now + 1000 and stalls inside fetch
+  const workerA = processPendingExternalVerifications({
+    now: () => new Date(now.getTime() + clockOffsetMs),
+    deps: {
+      fetchImpl: async () => {
+        entered.resolve();
+        await release.promise;
+        return Response.json({
+          success: true,
+          data: {
+            amountInSlip: 999,
+            rawSlip: { transRef: "STALE-WORKER-A", amount: { amount: 999 } },
+          },
+        });
+      },
+    },
+  });
+
+  await entered.promise;
+
+  // Lease expires -> Worker B reclaims with a fresh claimToken and finishes with verified_match
+  clockOffsetMs += EXTERNAL_VERIFY_LEASE_MS + 1000;
+  const workerBSummary = await processPendingExternalVerifications({
+    now: () => new Date(now.getTime() + clockOffsetMs),
+    deps: {
+      fetchImpl: async () =>
+        Response.json({
+          success: true,
+          data: {
+            amountInSlip: 100,
+            rawSlip: {
+              transRef: "RECLAIMED-WORKER-B",
+              date: "2026-12-03T08:00:00+07:00",
+              amount: { amount: 100 },
+              receiver: {
+                account: { name: { th: "สมชาย ใจดี" }, proxy: { account: "xxx-xxx-5678" } },
+              },
+            },
+          },
+        }),
+    },
+  });
+  assert.deepEqual(workerBSummary, { processed: 1, deferred: 0, skipped: 0 });
+
+  // Now Worker A wakes up and attempts to write stale result -> must be a no-op
+  release.resolve();
+  const workerASummary = await workerA;
+  assert.deepEqual(workerASummary, { processed: 0, deferred: 0, skipped: 0 });
+
+  const finalSlip = await SlipSubmissionModel.findById(slip._id)
+    .select("+pendingExternalVerification")
+    .lean();
+  assert.equal(finalSlip?.externalVerification?.status, "verified_match");
+  assert.equal(finalSlip?.externalVerification?.transRef, "RECLAIMED-WORKER-B");
+  assert.equal(finalSlip?.pendingExternalVerification, undefined);
+});
+
+test("scheduler overlapping an in-progress upload never drops its job, and flushSlipUploadEffects publishes idempotently", async (t) => {
+  const prev = process.env.SLIP_API_ENCRYPTION_KEY;
+  process.env.SLIP_API_ENCRYPTION_KEY = ENCRYPTION_KEY;
+  t.after(() => {
+    if (prev === undefined) delete process.env.SLIP_API_ENCRYPTION_KEY;
+    else process.env.SLIP_API_ENCRYPTION_KEY = prev;
+  });
+
+  await CohortGroupModel.updateOne(
+    { _id: TEST_GROUP_ID },
+    {
+      $set: {
+        "settings.promptPayId": "0812345678",
+        "settings.promptPayRecipientName": "สมชาย ใจดี",
+      },
+    },
+  );
+  const patch = createSlipVerificationSettingsPatch({ authorize: superAdmin });
+  await patch(
+    new Request("http://localhost/api/admin/system/settings/slip-verification", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        provider: "easyslip",
+        apiKey: "easyslip-secret-token-1234",
+        timeoutMs: 5000,
+      }),
+    }),
+  );
+
+  const studentRecordId = new mongoose.Types.ObjectId();
+  const member = await UserModel.create({
+    googleId: "overlap-member",
+    email: "overlap-member@ubu.ac.th",
+    name: "สมาชิก ทดสอบ",
+    groupId: TEST_GROUP_ID,
+    status: "active",
+    studentRecordId,
+  });
+  const collection = await CollectionModel.create({
+    groupId: TEST_GROUP_ID,
+    type: "urgent",
+    title: "Upload overlap fixture",
+    amountPerMemberSatang: 10_000,
+    dueDate: new Date(),
+    status: "active",
+  });
+  const payment = await PaymentModel.create({
+    groupId: TEST_GROUP_ID,
+    collectionId: collection._id,
+    userId: member._id,
+    studentRecordId,
+    originalAmountSatang: 10_000,
+    netAmountDueSatang: 10_000,
+  });
+
+  const qrPng = await makeSlipQrImage("004", "000A1bC45aBC6789");
+  const gridfsFileId = await uploadSlipFile(qrPng, "slip.png", "image/png");
+  const occurredAt = new Date();
+  const slipId = new mongoose.Types.ObjectId();
+
+  // Simulate exact moment right after SlipSubmissionModel.create and BEFORE PaymentModel.updateOne attaches activeSlipSubmissionId
+  await SlipSubmissionModel.create({
+    _id: slipId,
+    groupId: TEST_GROUP_ID,
+    paymentId: payment._id,
+    userId: member._id,
+    gridfsFileId,
+    fileHash: "overlap-hash",
+    mimeType: "image/png",
+    fileSize: qrPng.byteLength,
+    submittedPaidAmountSatang: 10_000,
+    qrTransaction: { bankCode: "004", referenceId: "000A1bC45aBC6789" },
+    externalVerification: {
+      provider: "easyslip",
+      status: "pending",
+      checkedAt: occurredAt,
+      amountMatch: "unavailable",
+      receiverMatch: "unavailable",
+    },
+  });
+
+  // Scheduler ticks while payment is not yet attached -> must NOT mark skipped or drop anything
+  const earlyTick = await processPendingExternalVerifications({
+    now: new Date(occurredAt.getTime() + 1000),
+  });
+  assert.deepEqual(earlyTick, { processed: 0, deferred: 0, skipped: 0 });
+
+  // Now Payment commits activeSlipSubmissionId + pendingSlipUploadEffects
+  const pendingEffects = {
+    slipId,
+    previousSlipId: null,
+    reviewWindowId: slipId,
+    isReplacement: false,
+    actorEmail: member.email,
+    memberName: member.name,
+    amountSatang: 10_000,
+    duplicateWarning: { imageHash: false, referenceId: false },
+    enqueueExternalVerification: true,
+    occurredAt,
+    nextAttemptAt: occurredAt,
+  };
+  await PaymentModel.updateOne(
+    { _id: payment._id },
+    {
+      $set: {
+        activeSlipSubmissionId: slipId,
+        pendingSlipUploadEffects: pendingEffects,
+        status: "pending_review",
+      },
+    },
+  );
+
+  // Flush effects publishes the job now that the slip is attached
+  const flushed = await flushSlipUploadEffects(payment, pendingEffects);
+  assert.equal(flushed, true);
+
+  const workerRun = await processPendingExternalVerifications({
+    now: new Date(occurredAt.getTime() + 2000),
+    deps: {
+      fetchImpl: async () =>
+        Response.json({
+          success: true,
+          data: {
+            amountInSlip: 100,
+            rawSlip: {
+              transRef: "OVERLAP-OK",
+              date: "2026-12-03T08:00:00+07:00",
+              amount: { amount: 100 },
+              receiver: {
+                account: { name: { th: "สมชาย ใจดี" }, proxy: { account: "xxx-xxx-5678" } },
+              },
+            },
+          },
+        }),
+    },
+  });
+  assert.deepEqual(workerRun, { processed: 1, deferred: 0, skipped: 0 });
+
+  // Even if flushSlipUploadEffects replays again later, externalVerificationEnqueuedAt prevents re-enqueueing
+  await flushSlipUploadEffects(payment, pendingEffects);
+
+  const finalSlip = await SlipSubmissionModel.findById(slipId)
+    .select("+pendingExternalVerification")
+    .lean();
+  assert.equal(finalSlip?.externalVerification?.status, "verified_match");
+  assert.equal(finalSlip?.externalVerification?.transRef, "OVERLAP-OK");
+  assert.equal(finalSlip?.pendingExternalVerification, undefined);
+
+  const finalPayment = await PaymentModel.findById(payment._id).lean();
+  assert.equal(finalPayment?.status, "pending_review");
 });

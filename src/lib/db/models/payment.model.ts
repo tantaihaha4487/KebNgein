@@ -49,6 +49,7 @@ const pendingSlipUploadEffectsSchema = new Schema({
     imageHash: Boolean,
     referenceId: Boolean,
   }, { _id: false }), required: true },
+  enqueueExternalVerification: { type: Boolean, default: false },
   occurredAt: { type: Date, required: true },
   nextAttemptAt: { type: Date, required: true },
 }, { _id: false });

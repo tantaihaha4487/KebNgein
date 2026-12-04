@@ -20,7 +20,34 @@ export async function flushSlipUploadEffects(
     if (pending.previousSlipId) {
       await SlipSubmissionModel.updateOne(
         { _id: pending.previousSlipId, paymentId: payment._id, groupId: payment.groupId },
-        { $set: { supersededAt: pending.occurredAt, supersededBy: pending.slipId } }
+        {
+          $set: { supersededAt: pending.occurredAt, supersededBy: pending.slipId },
+          $unset: { pendingExternalVerification: 1 },
+        }
+      );
+    }
+    if (pending.enqueueExternalVerification) {
+      await SlipSubmissionModel.updateOne(
+        {
+          _id: pending.slipId,
+          paymentId: payment._id,
+          groupId: payment.groupId,
+          supersededAt: null,
+          "externalVerification.status": "pending",
+          externalVerificationEnqueuedAt: null,
+        },
+        {
+          $set: {
+            externalVerificationEnqueuedAt: pending.occurredAt,
+            pendingExternalVerification: {
+              enqueuedAt: pending.occurredAt,
+              nextAttemptAt: pending.occurredAt,
+              leaseUntil: null,
+              claimToken: null,
+              attempts: 0,
+            },
+          },
+        }
       );
     }
     await writeAuditLog({

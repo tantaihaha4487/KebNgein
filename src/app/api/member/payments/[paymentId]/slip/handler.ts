@@ -174,6 +174,7 @@ export function createMemberSlipPost(
     const lock = await acquireCollectionMutationLock({ ...collectionScope, mode: "payment" });
     if (!lock.ok) return NextResponse.json({ error: lock.error }, { status: lock.status });
 
+    const shouldEnqueueExternalVerification = Boolean(enabledProvider && decodedQr?.rawPayload);
     const occurredAt = new Date();
     const pendingEffects = {
       slipId: slipSubmissionId,
@@ -184,6 +185,7 @@ export function createMemberSlipPost(
       memberName: user.name ?? "",
       amountSatang: submittedPaidAmountSatang,
       duplicateWarning,
+      enqueueExternalVerification: shouldEnqueueExternalVerification,
       occurredAt,
       nextAttemptAt: occurredAt,
     };
@@ -205,6 +207,8 @@ export function createMemberSlipPost(
           deleteSlipFile(gridfsFileId),
         ]);
       };
+      // Publish the background verification job only after the payment attach commits
+      // via flushSlipUploadEffects so the scheduler never cleans up an unattached slip.
       const initialExternalVerification = enabledProvider
         ? decodedQr?.rawPayload
           ? {
@@ -224,12 +228,6 @@ export function createMemberSlipPost(
                 receiverMatch: "unavailable" as const,
                 errorCode: null,
                 errorMessage: null,
-              },
-              pendingExternalVerification: {
-                enqueuedAt: occurredAt,
-                nextAttemptAt: occurredAt,
-                leaseUntil: null,
-                attempts: 0,
               },
             }
           : {

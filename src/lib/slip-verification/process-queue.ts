@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { decodeSlipQr } from "@/lib/billing/decode-slip-transaction";
 import { getCohortById } from "@/lib/cohorts";
 import { SLIP_MAX_SIZE_BYTES } from "@/lib/constants";
@@ -20,7 +21,7 @@ export const EXTERNAL_VERIFY_RETRY_DELAY_MS = 2 * 60_000;
 
 export type ProcessExternalVerificationOptions = {
   limit?: number;
-  now?: Date;
+  now?: Date | (() => Date);
   deps?: ProviderDeps;
 };
 
@@ -42,7 +43,8 @@ export async function processPendingExternalVerifications(
 ): Promise<ProcessExternalVerificationResult> {
   await dbConnect();
   const limit = options.limit ?? EXTERNAL_VERIFY_BATCH_SIZE;
-  const now = options.now ?? new Date();
+  const getNow = (): Date =>
+    typeof options.now === "function" ? options.now() : (options.now ?? new Date());
   const settings = await getSettings();
   const rawProvider = settings.slipVerification?.provider;
   const enabledProvider =
@@ -56,17 +58,22 @@ export async function processPendingExternalVerifications(
   let skipped = 0;
 
   for (let i = 0; i < limit; i++) {
+    const claimTime = getNow();
+    const claimToken = crypto.randomUUID();
     const claimed = await SlipSubmissionModel.findOneAndUpdate(
       {
-        "pendingExternalVerification.nextAttemptAt": { $lte: now },
+        "pendingExternalVerification.nextAttemptAt": { $lte: claimTime },
         $or: [
           { "pendingExternalVerification.leaseUntil": null },
-          { "pendingExternalVerification.leaseUntil": { $lte: now } },
+          { "pendingExternalVerification.leaseUntil": { $lte: claimTime } },
         ],
       },
       {
         $set: {
-          "pendingExternalVerification.leaseUntil": new Date(now.getTime() + EXTERNAL_VERIFY_LEASE_MS),
+          "pendingExternalVerification.leaseUntil": new Date(
+            claimTime.getTime() + EXTERNAL_VERIFY_LEASE_MS,
+          ),
+          "pendingExternalVerification.claimToken": claimToken,
         },
         $inc: { "pendingExternalVerification.attempts": 1 },
       },
@@ -87,13 +94,19 @@ export async function processPendingExternalVerifications(
 
     if (!claimed) break;
 
-    const slipScope = { _id: claimed._id, groupId: claimed.groupId };
+    const claimedFilter = {
+      _id: claimed._id,
+      groupId: claimed.groupId,
+      "pendingExternalVerification.claimToken": claimToken,
+    };
     const attempts = claimed.pendingExternalVerification?.attempts ?? 1;
 
     try {
       if (!enabledProvider || claimed.supersededAt != null) {
-        await SlipSubmissionModel.updateOne(slipScope, { $unset: { pendingExternalVerification: 1 } });
-        skipped++;
+        const res = await SlipSubmissionModel.updateOne(claimedFilter, {
+          $unset: { pendingExternalVerification: 1 },
+        });
+        if (res.matchedCount > 0) skipped++;
         continue;
       }
 
@@ -107,20 +120,22 @@ export async function processPendingExternalVerifications(
         payment.status !== "pending_review" ||
         String(payment.activeSlipSubmissionId) !== String(claimed._id)
       ) {
-        await SlipSubmissionModel.updateOne(slipScope, { $unset: { pendingExternalVerification: 1 } });
-        skipped++;
+        const res = await SlipSubmissionModel.updateOne(claimedFilter, {
+          $unset: { pendingExternalVerification: 1 },
+        });
+        if (res.matchedCount > 0) skipped++;
         continue;
       }
 
       const file =
         claimed.fileSize <= SLIP_MAX_SIZE_BYTES ? await downloadSlipFile(claimed.gridfsFileId) : null;
       if (!file || file.buffer.length > SLIP_MAX_SIZE_BYTES) {
-        await SlipSubmissionModel.updateOne(slipScope, {
+        const res = await SlipSubmissionModel.updateOne(claimedFilter, {
           $set: {
             externalVerification: {
               provider: enabledProvider,
               status: "api_error",
-              checkedAt: now,
+              checkedAt: getNow(),
               verifiedAmountSatang: null,
               receiverName: null,
               receiverAccount: null,
@@ -137,7 +152,7 @@ export async function processPendingExternalVerifications(
           },
           $unset: { pendingExternalVerification: 1 },
         });
-        processed++;
+        if (res.matchedCount > 0) processed++;
         continue;
       }
 
@@ -156,8 +171,10 @@ export async function processPendingExternalVerifications(
       });
 
       if (!result) {
-        await SlipSubmissionModel.updateOne(slipScope, { $unset: { pendingExternalVerification: 1 } });
-        skipped++;
+        const res = await SlipSubmissionModel.updateOne(claimedFilter, {
+          $unset: { pendingExternalVerification: 1 },
+        });
+        if (res.matchedCount > 0) skipped++;
         continue;
       }
 
@@ -167,43 +184,47 @@ export async function processPendingExternalVerifications(
           : {};
 
       if (isRetryableResult(result) && attempts < EXTERNAL_VERIFY_MAX_ATTEMPTS) {
-        await SlipSubmissionModel.updateOne(slipScope, {
+        const writeTime = getNow();
+        const res = await SlipSubmissionModel.updateOne(claimedFilter, {
           $set: {
             externalVerification: result,
             "pendingExternalVerification.leaseUntil": null,
+            "pendingExternalVerification.claimToken": null,
             "pendingExternalVerification.nextAttemptAt": new Date(
-              now.getTime() + EXTERNAL_VERIFY_RETRY_DELAY_MS,
+              writeTime.getTime() + EXTERNAL_VERIFY_RETRY_DELAY_MS,
             ),
             ...qrBackfill,
           },
         });
-        deferred++;
+        if (res.matchedCount > 0) deferred++;
       } else {
-        await SlipSubmissionModel.updateOne(slipScope, {
+        const res = await SlipSubmissionModel.updateOne(claimedFilter, {
           $set: {
             externalVerification: result,
             ...qrBackfill,
           },
           $unset: { pendingExternalVerification: 1 },
         });
-        processed++;
+        if (res.matchedCount > 0) processed++;
       }
     } catch {
       if (attempts < EXTERNAL_VERIFY_MAX_ATTEMPTS) {
-        await SlipSubmissionModel.updateOne(slipScope, {
+        const writeTime = getNow();
+        const res = await SlipSubmissionModel.updateOne(claimedFilter, {
           $set: {
             "pendingExternalVerification.leaseUntil": null,
+            "pendingExternalVerification.claimToken": null,
             "pendingExternalVerification.nextAttemptAt": new Date(
-              now.getTime() + EXTERNAL_VERIFY_RETRY_DELAY_MS,
+              writeTime.getTime() + EXTERNAL_VERIFY_RETRY_DELAY_MS,
             ),
           },
-        }).catch(() => undefined);
-        deferred++;
+        }).catch(() => ({ matchedCount: 0 }));
+        if (res.matchedCount > 0) deferred++;
       } else {
-        await SlipSubmissionModel.updateOne(slipScope, {
+        const res = await SlipSubmissionModel.updateOne(claimedFilter, {
           $unset: { pendingExternalVerification: 1 },
-        }).catch(() => undefined);
-        processed++;
+        }).catch(() => ({ matchedCount: 0 }));
+        if (res.matchedCount > 0) processed++;
       }
     }
   }
