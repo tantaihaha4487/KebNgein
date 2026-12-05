@@ -94,7 +94,7 @@ test.describe("QA: system overview and archived-cohort controls", () => {
       await expect(cohortSelect).toBeVisible();
       await cohortSelect.selectOption(cohort.groupId);
       await expect(cohortSelect.locator("option:checked")).toHaveText(new RegExp(`รุ่น ${cohort.cohortCode}.*เก็บถาวร`));
-      await expect(page.getByText("ไม่พบสมาชิกที่เปิดใช้งาน", { exact: true })).toBeVisible();
+      await expect(page.getByText("ไม่พบสมาชิกที่ใช้งานอยู่", { exact: true })).toBeVisible();
       await expect(page.getByRole("switch")).toHaveCount(0);
     } finally {
       await deleteMockUser(email);

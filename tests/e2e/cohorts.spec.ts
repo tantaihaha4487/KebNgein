@@ -133,6 +133,7 @@ test.describe("multi-cohort authorization and workflows", () => {
   });
 
   test("a cross-cohort batch creates locked collections for both cohorts", async ({ page, context, browser }) => {
+    test.setTimeout(90_000);
     const cohortA = await createRandomTestCohort();
     const cohortB = await createRandomTestCohort();
     const memberA = await createMember(cohortA.cohortCode, "E2E Batch Member A");
@@ -162,7 +163,13 @@ test.describe("multi-cohort authorization and workflows", () => {
       await cohortACard.click({ position: { x: cohortACardBox!.width - 8, y: cohortACardBox!.height / 2 } });
       await expect(page.getByRole("checkbox", { name: new RegExp(`รุ่น ${cohortA.cohortCode}`) })).toBeChecked();
       await page.locator(`label[for="batch-cohort-${cohortB.cohortCode}"]`).click();
-      await page.getByRole("button", { name: "ตรวจสอบและไปขั้นยืนยัน" }).click();
+      const [previewResponse] = await Promise.all([
+        page.waitForResponse((response) =>
+          new URL(response.url()).pathname === "/api/admin/system/batches/preview" &&
+          response.request().method() === "POST", { timeout: 30_000 }),
+        page.getByRole("button", { name: "ตรวจสอบและไปขั้นยืนยัน" }).click(),
+      ]);
+      expect(previewResponse.status()).toBe(200);
 
       await expect(page.getByRole("heading", { name: "ตรวจสอบก่อนยืนยัน" })).toBeVisible();
       await expect(page.locator("tbody tr")).toHaveCount(2);
@@ -224,7 +231,7 @@ test.describe("multi-cohort authorization and workflows", () => {
         await expect(row.getByRole("button", { name: /แก้ไข|ยกเลิก/ })).toHaveCount(0);
         const detailHref = await row.getByRole("link", { name: title }).getAttribute("href");
         await groupAdminPage.goto(detailHref!);
-        await expect(groupAdminPage.getByText("แก้ไขหรือยกเลิกได้เฉพาะแอดมินระบบ")).toBeVisible();
+        await expect(groupAdminPage.getByText("แก้ไขหรือยกเลิกได้เฉพาะซูเปอร์แอดมิน")).toBeVisible();
         await expect(groupAdminPage.locator("main").getByRole("button", { name: /แก้ไข|ยกเลิก/ })).toHaveCount(0);
       } finally {
         await groupAdminContext.close();
@@ -296,7 +303,7 @@ test.describe("multi-cohort authorization and workflows", () => {
       await dialog.getByLabel("รุ่นปลายทาง").selectOption(cohortB.groupId);
       await dialog.getByRole("button", { name: "ตรวจสอบเงื่อนไข" }).click();
       await expect(dialog.getByText(collectionTitle)).toBeVisible();
-      await expect(dialog.getByText("ยังย้ายไม่ได้ — แก้รายการค้างข้างต้นก่อน")).toBeVisible();
+      await expect(dialog.getByText("ยังย้ายไม่ได้ แก้รายการค้างด้านบนก่อน")).toBeVisible();
       await expect(dialog.getByRole("button", { name: "ยืนยันการย้าย" })).toBeDisabled();
 
       const response = await context.request.post(

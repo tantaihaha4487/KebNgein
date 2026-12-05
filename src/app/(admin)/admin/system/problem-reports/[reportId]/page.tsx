@@ -27,12 +27,13 @@ export default async function SystemReportDetailPage({ params }: { params: Promi
       <AdminPageHeader scope={{ kind: "system" }} title={messages.categories[report.category]}
         actions={<Link className={reportLink} href={adminReportsPath}>{messages.backToList}</Link>}
       />
-      <ReportDetail id={reportId} status={report.status} details={report.details} createdAt={report.createdAt}
+      <ReportDetail viewerRole="admin" id={reportId} status={report.status} details={report.details} createdAt={report.createdAt}
         replies={report.replies}
         payment={payment && cohort ? { title: payment.title, href: `/admin/${cohort.cohortCode}/payments/${payment.id}` } : null}
         unavailablePayment={Boolean(report.paymentId && (!payment || !cohort))}
         reporter={reporter?.name ?? reporter?.email}
         cohort={cohort?.cohortCode}
+        hasScreenshot={report.hasScreenshot}
       />
       <Card>
         <CardContent className="pt-6"><ModerateReportForm id={reportId} status={report.status} revision={report.revision} replyLimitReached={report.replies.length >= REPORT_REPLY_LIMIT} /></CardContent>

@@ -47,7 +47,7 @@ test("collection payment roster filters loaded rows by member and status", async
       await page.goto(`/admin/${cohort.cohortCode}/collections/${collection._id}`);
       const originalUrl = page.url();
       const search = page.getByLabel("ค้นหาสมาชิก");
-      const status = page.getByLabel("สถานะการชำระ", { exact: true });
+      const status = page.getByLabel("สถานะการจ่าย", { exact: true });
       const resultCount = page.locator("[data-filtered-payment-count]");
       const visiblePaymentRow = (id: string) => page.locator(`[data-payment-row-id="${id}"]:visible`);
 

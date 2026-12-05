@@ -52,10 +52,34 @@ Persist MongoDB data, including both GridFS buckets: `slips` and `receipts`. Bac
 the database and verify a restore before relying on it for real collections. Keep
 database access private to the application/server network.
 
+### Problem report quota index
+
+Before switching to the release that enforces the lifetime report quota, drain
+and stop old instances that can still create reports. Use the target database
+with a deployment role permitted to create indexes and run
+`bun run db:report-quota-index --apply`. Then use the same database with the app
+role to run `bun run db:report-quota-index`, a read-only check that requires
+`listIndexes` access. The member request does not create the index; it returns
+a temporary-unavailable response instead of making an unguarded insert if it
+cannot verify the index. Do not drop or modify the quota index while app
+instances are serving requests. The existing notification scheduler also
+retries outstanding slip upload effects, including when email sending is disabled.
+
+
+### Slip transaction checks
+
 For the first deployment with slip transaction checks, run
 `bun run db:backfill-slip-transactions` against the intended database for a read-only
 report. It scans the active slip for each paid or pending payment and prints counts and
 historical conflict IDs. Keep the report local for Super admin review.
+
+Normal slip reads and the default backfill skip slips already cached with
+`qrTransaction: null`, so corner-crop QR decoding applies only to new or previously
+unscanned slips by default. When upgrading an existing deployment and you want to
+re-scan previously unreadable active slips, pass `--recheck-null` (first as a dry
+run, then with `--recheck-null --apply` during the paused-write window below).
+Rechecking updates recovered `qrTransaction` fields and fills missing keys on
+unreviewed `paid` payments while leaving existing approvals and manual reviews intact.
 
 Stop old application instances or pause slip uploads and both payment approval routes
 after draining in-flight requests. Run `bun run db:backfill-slip-transactions --apply`
@@ -67,6 +91,11 @@ without registering any key. `scanFailed` counts slips whose QR scan could not r
 unreadable ones); rerun until it is zero. A second dry run after apply should report zero
 new keys.
 Keep payment writes paused if apply fails, then fix the reported problem and rerun it.
+
+When upgrading to payment channel switches, the app keeps any saved PromptPay and
+bank account details. An absent activation flag starts off. Before resuming payment
+notices or directing members to pay, confirm the intended destination in each cohort's
+settings and enable and save the channels it uses.
 
 Run the [release checks](QUALITY.md). Then use the real hostname on desktop and
 phone to verify Google login and logout, secure cookies and redirects, member slip

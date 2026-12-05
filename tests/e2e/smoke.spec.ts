@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
+import { memberDashboardPageMessages } from "@/i18n/messages/th/member/app";
 import { loginAs } from "./helpers/login";
 import { clickUntilVisible, visibleRecord } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
@@ -92,8 +93,8 @@ test.describe("smoke", () => {
         await loginAs(context, { email: memberEmail, name: "E2E Smoke Payer", status: "active", cohortCode });
         await page.goto("/dashboard");
         const paymentLink = page.getByRole("link", { name: new RegExp(collectionTitle) });
-        await expect(paymentLink).toContainText("ชำระเงิน");
-        await expect(page.getByText("ยอดต้องชำระจากรายการปัจจุบัน", { exact: true })).toBeVisible();
+        await expect(paymentLink).toContainText(memberDashboardPageMessages.text8);
+        await expect(page.getByText("ยอดที่ต้องจ่ายจากรายการปัจจุบัน", { exact: true })).toBeVisible();
         await expect(page.getByText("หนี้ส่วนตัวที่จะนำไปรวมในรายการถัดไป", { exact: true })).toBeVisible();
         await paymentLink.click();
         await expect(page.getByRole("heading", { name: collectionTitle })).toBeVisible({ timeout: 30_000 });
@@ -106,7 +107,7 @@ test.describe("smoke", () => {
         await expect(submitButton).toBeDisabled();
         await expect(page.getByText("1 โอนเงิน", { exact: true })).toBeVisible();
         await expect(page.getByText("2 แนบสลิปโอนเงิน", { exact: true })).toBeVisible();
-        await page.getByRole("link", { name: "โอนแล้ว ไปแนบสลิป" }).click();
+        await page.getByRole("link", { name: "โอนแล้ว ไปส่งสลิป" }).click();
         await expect(page).toHaveURL(/#slip-upload-step$/);
         await expect(page.locator("#slip-upload-step")).toBeInViewport();
         await page.getByRole("button", { name: /ใช้ยอดค้าง/ }).click();

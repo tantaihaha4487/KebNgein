@@ -105,7 +105,7 @@ test.describe("collection cancellation recovery", () => {
       await dialog.getByRole("button", { name: "ยืนยันยกเลิกรายการ" }).click();
       const cancelResponse = await cancelResponsePromise;
       expect(cancelResponse.status()).toBe(200);
-      await expect(page.getByText("ยกเลิกแล้วและล็อกการแก้ไข ประวัติการชำระเงินยังอยู่", { exact: true })).toBeVisible();
+      await expect(page.getByText("ยกเลิกแล้วและล็อกการแก้ไข ประวัติการจ่ายเงินยังอยู่", { exact: true })).toBeVisible();
 
       await expect.poll(async () => {
         const collection = await CollectionModel.findById(collectionId).lean();

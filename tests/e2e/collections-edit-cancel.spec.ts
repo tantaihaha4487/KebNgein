@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { test, expect, type BrowserContext } from "@playwright/test";
 import { loginAs } from "./helpers/login";
 import { expectDialogFocusContained } from "./helpers/dialog-focus";
+import { adminCollectionEditCancelControlsMessages } from "@/i18n/messages/th/admin/admin";
 import { setDateInput } from "./helpers/date-input";
 import { visibleRecord } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
@@ -66,7 +67,7 @@ test.describe("collection edit and cancel", () => {
       await editDialog.getByLabel("จำนวนเงินต่อคน (฿)").fill("150");
       await editDialog.getByRole("button", { name: "ตรวจผลกระทบก่อนบันทึก" }).click();
       await expect(editDialog).toContainText("ยอดของสมาชิกที่ยังไม่จ่ายจะเปลี่ยน 2 รายการ");
-      await expect(editDialog).toContainText("ไม่มีการส่งอีเมลอัตโนมัติ");
+      await expect(editDialog).toContainText(adminCollectionEditCancelControlsMessages.empty);
       await editDialog.getByRole("button", { name: "ยืนยันบันทึก" }).click();
       const memberRow = visibleRecord(page, studentId);
       await expect(memberRow).toContainText("150.00");
@@ -83,7 +84,7 @@ test.describe("collection edit and cancel", () => {
       await cancelDialog.getByLabel("เหตุผลการยกเลิก (จำเป็น)").fill("ยกเลิกตามคำขอของกลุ่ม");
       await cancelDialog.getByRole("button", { name: "ยืนยันยกเลิกรายการ" }).click();
 
-      await expect(page.getByText("ยกเลิกแล้วและล็อกการแก้ไข ประวัติการชำระเงินยังอยู่", { exact: true })).toBeVisible();
+      await expect(page.getByText("ยกเลิกแล้วและล็อกการแก้ไข ประวัติการจ่ายเงินยังอยู่", { exact: true })).toBeVisible();
       await expect(page.getByText("ยกเลิกแล้ว", { exact: true }).first()).toBeVisible();
       // A cancelled collection shows one status on the collection, not on every payment row.
       await expect(memberRow.getByText("ยกเลิกแล้ว", { exact: true })).toHaveCount(0);

@@ -3,12 +3,16 @@ import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import {
   AppSettingsModel,
+  BillingCycleModel,
+  CohortGroupModel,
   CollectionModel,
   NotificationJobModel,
   NotificationLogModel,
   PaymentModel,
+  SlipSubmissionModel,
   UserModel,
 } from "@/lib/db/models";
+import type { SendEmailInput } from "@/lib/email/resend-client";
 import { processNotificationQueue } from "@/lib/notifications/process-queue";
 import { createDeadline } from "@/lib/runtime/deadline";
 import {
@@ -27,6 +31,7 @@ describe("processNotificationQueue leases and live payment data", () => {
   beforeEach(async () => {
     await clearCollections(
       "appsettings",
+      "billingcycles",
       "notificationjobs",
       "notificationlogs",
       "collections",
@@ -258,5 +263,176 @@ describe("processNotificationQueue leases and live payment data", () => {
     assert.equal(result.sent, 1);
     assert.equal(recipient, currentEmail);
     assert.equal((await NotificationJobModel.findById(job._id).lean())?.recipientEmail, currentEmail);
+  });
+
+  async function makeAdminSlipNotice({ supersededReview = false } = {}) {
+    const { job, payment } = await makeCollectionNotice("unpaid");
+    const initialSlipSubmissionId = new mongoose.Types.ObjectId();
+    const currentSlip = await SlipSubmissionModel.create({
+      groupId: payment.groupId,
+      paymentId: payment._id,
+      userId: payment.userId,
+      gridfsFileId: new mongoose.Types.ObjectId(),
+      fileHash: "synthetic-slip-for-notification",
+      mimeType: "image/png",
+      fileSize: 16,
+      submittedPaidAmountSatang: 4250,
+    });
+    await PaymentModel.updateOne({ _id: payment._id }, {
+      $set: {
+        status: "pending_review",
+        activeSlipSubmissionId: currentSlip._id,
+        pendingSlipReview: { initialSlipSubmissionId, uploadCount: 2 },
+      },
+    });
+    await CohortGroupModel.updateOne({ _id: TEST_GROUP_ID }, {
+      $set: { "settings.adminSlipEmailsEnabled": true },
+    });
+    job.type = "admin_slip_submitted";
+    job.templateData = {
+      memberName: "สมาชิก",
+      collectionTitle: "ค่ากิจกรรม",
+      submittedPaidAmountSatang: 10000,
+      reviewUrl: "https://example.test/admin/65/payments/1",
+      reviewWindowId: String(supersededReview ? new mongoose.Types.ObjectId() : initialSlipSubmissionId),
+    };
+    await job.save();
+    return { job, recipientId: payment.userId };
+  }
+
+  test("sends to a current cohort admin using the latest active slip amount", async () => {
+    const { recipientId } = await makeAdminSlipNotice();
+    const currentEmail = "cohort-admin@ubu.ac.th";
+    await UserModel.updateOne({ _id: recipientId }, {
+      $set: { isGroupAdmin: true, email: currentEmail },
+    });
+    const sent: SendEmailInput[] = [];
+    const result = await processNotificationQueue({
+      send: async (input) => {
+        sent.push(input);
+        return { providerMessageId: "latest-slip-notice" };
+      },
+      now: () => now,
+    });
+    assert.equal(result.sent, 1);
+    assert.equal(sent[0]?.to, currentEmail);
+    assert.match(sent[0]?.text ?? "", /42\.50/);
+    assert.doesNotMatch(sent[0]?.text ?? "", /100\.00/);
+  });
+
+  test("allows an active Super admin to receive a legacy slip notice", async () => {
+    const { job, recipientId } = await makeAdminSlipNotice();
+    await UserModel.updateOne({ _id: recipientId }, {
+      $set: { isSuperAdmin: true, superAdminSource: "ui", groupId: null },
+    });
+    await NotificationJobModel.updateOne({ _id: job._id }, { $unset: { "templateData.reviewWindowId": 1 } });
+    const result = await processNotificationQueue({ send, now: () => now });
+    assert.equal(result.sent, 1);
+  });
+
+  test("honors the current environment grant without waiting for a login", async (t) => {
+    const { recipientId } = await makeAdminSlipNotice();
+    const email = "env-admin@ubu.ac.th";
+    const previous = process.env.ADMIN_EMAILS;
+    t.after(() => {
+      if (previous === undefined) delete process.env.ADMIN_EMAILS;
+      else process.env.ADMIN_EMAILS = previous;
+    });
+    process.env.ADMIN_EMAILS = email;
+    await UserModel.updateOne({ _id: recipientId }, {
+      $set: { isSuperAdmin: true, superAdminSource: "env", groupId: null, email },
+    });
+    const result = await processNotificationQueue({ send, now: () => now });
+    assert.equal(result.sent, 1);
+  });
+
+  for (const scenario of ["demoted", "moved", "disabled", "unbound", "env-removed", "superseded", "cancelled-collection"] as const) {
+    test(`cancels a queued admin slip notice when ${scenario}`, async (t) => {
+      const { job, recipientId } = await makeAdminSlipNotice({ supersededReview: scenario === "superseded" });
+      await UserModel.updateOne({ _id: recipientId }, {
+        $set: {
+          isGroupAdmin: scenario !== "demoted",
+          groupId: scenario === "moved" ? new mongoose.Types.ObjectId() : TEST_GROUP_ID,
+          status: scenario === "disabled" ? "disabled" : "active",
+        },
+      });
+      if (scenario === "unbound") {
+        await NotificationJobModel.updateOne({ _id: job._id }, { $set: { recipientUserId: null } });
+      }
+      if (scenario === "env-removed") {
+        const previous = process.env.ADMIN_EMAILS;
+        t.after(() => {
+          if (previous === undefined) delete process.env.ADMIN_EMAILS;
+          else process.env.ADMIN_EMAILS = previous;
+        });
+        process.env.ADMIN_EMAILS = "";
+        await UserModel.updateOne({ _id: recipientId }, {
+          $set: { isGroupAdmin: false, isSuperAdmin: true, superAdminSource: "env" },
+        });
+      }
+      if (scenario === "cancelled-collection") {
+        await CollectionModel.updateOne({ _id: job.collectionId }, { $set: { status: "cancelled" } });
+      }
+
+      let sends = 0;
+      const result = await processNotificationQueue({
+        send: async () => {
+          sends++;
+          return { providerMessageId: "unexpected-send" };
+        },
+        now: () => now,
+      });
+      assert.equal(sends, 0);
+      assert.equal(result.cancelled, 1);
+      const fresh = await NotificationJobModel.findById(job._id).lean();
+      assert.equal(fresh?.status, "cancelled");
+      assert.equal(fresh?.leaseExpiresAt, null);
+    });
+  }
+
+  test("uses a live cycle name and current enabled destinations for a legacy queued notice", async () => {
+    const { job, payment } = await makeCollectionNotice("unpaid");
+    const cycle = await BillingCycleModel.create({
+      groupId: TEST_GROUP_ID,
+      name: "รอบประจำเดือน",
+      collectionTitleTemplate: "ค่ากิจกรรม",
+      amountSatang: 10000,
+      intervalDays: 30,
+      startDate: now,
+      nextRunAt: now,
+      createdBy: payment.userId,
+    });
+    await CollectionModel.updateOne(
+      { _id: payment.collectionId, groupId: TEST_GROUP_ID },
+      { $set: { type: "recurring", billingCycleId: cycle._id } },
+    );
+    await NotificationJobModel.updateOne({ _id: job._id }, { $unset: { collectionId: 1 } });
+    await CohortGroupModel.updateOne({ _id: TEST_GROUP_ID }, {
+      $set: {
+        "settings.emailTemplateSubject": "แจ้ง {cycleName} 081 234-5678",
+        "settings.emailTemplateBody": "จ่ายผ่าน PromptPay: {promptPayId}\nเลขเดิม 081-234-5678\n{paymentUrl}",
+        "settings.promptPayId": "0812345678",
+        "settings.promptPayEnabled": false,
+        "settings.bankTransferEnabled": true,
+        "settings.bankName": "ธนาคารไทยพาณิชย์ (SCB)",
+        "settings.bankAccountNumber": "1234567890",
+        "settings.bankAccountName": "บัญชีกลางรุ่น 65",
+      },
+    });
+    const sent: SendEmailInput[] = [];
+    const result = await processNotificationQueue({
+      send: async (input) => {
+        sent.push(input);
+        return { providerMessageId: "cycle-and-bank-settings" };
+      },
+      now: () => now,
+    });
+
+    assert.equal(result.sent, 1);
+    assert.equal(sent[0].subject, "แจ้ง รอบประจำเดือน ช่องทางนี้ปิดอยู่");
+    assert.doesNotMatch(sent[0].html + sent[0].text, /081-234-5678|0812345678|จ่ายผ่าน PromptPay:/);
+    assert.match(sent[0].text, /123-4-56789-0/);
+    assert.match(sent[0].text, /https:\/\/example\.test\/payments\/1/);
+    assert.deepEqual(sent[0].attachments?.map(({ content_id }) => content_id), ["bank-logo-scb"]);
   });
 });

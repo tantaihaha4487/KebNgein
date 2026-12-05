@@ -22,6 +22,7 @@ import {
   UserModel,
 } from "@/lib/db/models";
 import { deleteSlipFile, uploadSlipFile } from "@/lib/storage/gridfs";
+import { memberSlipUploadFormMessages } from "@/i18n/messages/th/payments/member";
 
 registerTestCohortReservationCleanup();
 
@@ -152,7 +153,8 @@ test.describe("QA: member pending slip replacement", () => {
       await submitButton.click();
       const response = await responsePromise;
       expect(response.status()).toBe(200);
-      await expect(page.getByRole("button", { name: "ส่งสลิปเรียบร้อย" })).toBeVisible({ timeout: 10_000 });
+      expect(await response.json()).toEqual({ ok: true, slipSubmissionId: expect.stringMatching(/^[a-f0-9]{24}$/) });
+      await expect(page.getByRole("button", { name: memberSlipUploadFormMessages.submit3 })).toBeVisible({ timeout: 10_000 });
 
       // A full reload proves the replacement was persisted and rendered by the server page.
       await page.reload({ waitUntil: "commit" });

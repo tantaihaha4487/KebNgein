@@ -1,6 +1,6 @@
 import { emailHtmlLayoutMessages as messages } from "@/i18n/messages/th/email/email";
 import { locale, productMessages } from "@/i18n/messages/th/common/product";
-import { emailFontFaces, emailFonts, emailSpacing as space, emailTheme as theme, emailType as type, emailUxTheme as ux } from "@/lib/email/visual-theme";
+import { emailFontFaces, emailFonts, emailPreviewFontFaces, emailSpacing as space, emailTheme as theme, emailType as type, emailUxTheme as ux } from "@/lib/email/visual-theme";
 
 const radius = 8;
 const maxWidth = 600;
@@ -61,7 +61,7 @@ export function slipReasonPanel(label: string, reason: string): string {
   </tr></table>`;
 }
 
-function actionLink(url: string, label: string, color: string, topMargin: number): string {
+function actionLink(url: string, label: string, color: string, topMargin: number, preview: boolean): string {
   // Escaping alone does not prevent javascript: or data: links.
   try {
     const parsed = new URL(url);
@@ -69,13 +69,14 @@ function actionLink(url: string, label: string, color: string, topMargin: number
   } catch { return ""; }
 
   const safeUrl = escapeHtml(url);
+  const destination = preview ? "" : ` href="${safeUrl}"`;
   return `<table ${centeredTable} style="margin:${topMargin}px 0 ${space.md}px"><tr>
     <td align="center" bgcolor="${color}" style="background-color:${color};border-radius:${radius}px;mso-padding-alt:12px 16px">
-      <a href="${safeUrl}" style="display:block;padding:12px ${space.md}px;color:${theme.primaryForeground};font-family:${emailFonts.heading};font-size:16px;font-weight:600;text-decoration:none;line-height:24px;${wrap}">${escapeHtml(label)} &rarr;</a>
+      <a${destination} style="display:block;padding:12px ${space.md}px;color:${theme.primaryForeground};font-family:${emailFonts.heading};font-size:16px;font-weight:600;text-decoration:none;line-height:24px;${wrap}">${escapeHtml(label)} &rarr;</a>
     </td>
   </tr></table>
   <p style="margin:0;${type.caption};color:${theme.subtleForeground}">${escapeHtml(messages.actionLinkFallback)}<br>
-    <a href="${safeUrl}" style="color:${theme.accent};text-decoration:underline;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-all">${safeUrl}</a><br>
+    <a${destination} style="color:${theme.accent};text-decoration:underline;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-all">${safeUrl}</a><br>
     ${escapeHtml(messages.signInForDetails)}
   </p>`;
 }
@@ -90,8 +91,8 @@ function brandLockup(appName: string): string {
   </tr></table>`;
 }
 
-/** Only bodyHtml is pre-rendered markup; each template escapes interpolated text. */
-export function emailLayout(options: { appName?: string; preheader: string; eyebrow?: string; title: string; bodyHtml: string; actionUrl: string; actionLabel: string; treatment?: "member" | "slip" }): string {
+/** Templates escape their markup and supply only static CSS through headCss. */
+export function emailLayout(options: { appName?: string; preheader: string; eyebrow?: string; title: string; bodyHtml: string; actionUrl: string; actionLabel: string; treatment?: "member" | "slip"; preview?: boolean; headCss?: string }): string {
   const appName = escapeHtml(options.appName ?? productMessages.shortName);
   const title = escapeHtml(options.title);
   const paper = options.treatment ? ux.paper : theme.background;
@@ -100,9 +101,10 @@ export function emailLayout(options: { appName?: string; preheader: string; eyeb
   const titleMargin = options.treatment === "slip" ? 10 : space.lg;
   const eyebrow = options.eyebrow
     ? `<p style="margin:0 0 ${space.sm}px;${type.caption};font-weight:500;color:${theme.subtleForeground}">${escapeHtml(options.eyebrow)}</p>` : "";
-  const fontFaces = emailFontFaces(process.env.APP_URL);
+  const fontFaces = options.preview ? emailPreviewFontFaces() : emailFontFaces(process.env.APP_URL);
   // Outlook desktop ignores this block and uses the inline platform fallback stack.
   const fonts = fontFaces ? `<!--[if !mso]><!--><style>${fontFaces}</style><!--<![endif]-->` : "";
+  const responsiveStyles = options.headCss ? `<style>${options.headCss}</style>` : "";
 
   return `<!doctype html><html lang="${locale}">
   <head>
@@ -111,6 +113,7 @@ export function emailLayout(options: { appName?: string; preheader: string; eyeb
     <meta name="color-scheme" content="light">
     <title>${title}</title>
     ${fonts}
+    ${responsiveStyles}
   </head>
   <body style="margin:0;padding:0;background-color:${paper};color:${theme.foreground};${type.body}">
     <div style="display:none;max-height:0;max-width:0;overflow:hidden;mso-hide:all">${escapeHtml(options.preheader)}</div>
@@ -123,7 +126,7 @@ export function emailLayout(options: { appName?: string; preheader: string; eyeb
             ${eyebrow}
             <h1 style="margin:0 0 ${titleMargin}px;${type.heading}">${title}</h1>
             ${options.bodyHtml}
-            ${actionLink(options.actionUrl, options.actionLabel, options.treatment ? ux.action : theme.primary, options.treatment === "slip" ? 12 : space.lg)}
+            ${actionLink(options.actionUrl, options.actionLabel, options.treatment ? ux.action : theme.primary, options.treatment === "slip" ? 12 : space.lg, options.preview === true)}
           </td></tr>
           <tr><td style="padding:${space.lg}px ${space.sm}px;${type.caption};color:${theme.subtleForeground};text-align:center;${wrap}">${appName} · ${escapeHtml(messages.automatedNotice)}</td></tr>
         </table>

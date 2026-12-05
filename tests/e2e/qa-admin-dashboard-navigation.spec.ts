@@ -94,14 +94,14 @@ test.describe("QA: cohort-admin dashboard navigation", () => {
       }
 
       await page.goto(dashboardUrl, { waitUntil: "commit" });
-      const promptPayLink = main.getByRole("link", { name: "ตั้งค่า PromptPay", exact: true });
+      const promptPayLink = main.getByRole("link", { name: "ตั้งค่าช่องทางรับเงิน", exact: true });
       await expect(promptPayLink).toHaveCount(1);
       await expect(promptPayLink).toBeVisible();
-      await expect(promptPayLink).toHaveAttribute("href", `${dashboardUrl}/settings#promptPayId`);
+      await expect(promptPayLink).toHaveAttribute("href", `${dashboardUrl}/settings#settings-promptpay`);
       await promptPayLink.click();
-      await expect(page).toHaveURL(new RegExp(`${dashboardUrl}/settings#promptPayId$`));
+      await expect(page).toHaveURL(new RegExp(`${dashboardUrl}/settings#settings-promptpay$`));
       await expect(page.getByRole("heading", { name: "ตั้งค่ารุ่น", level: 1 })).toBeVisible();
-      await expect(page.locator("#promptPayId")).toBeVisible();
+      await expect(page.locator("#settings-promptpay")).toBeVisible();
 
       await page.goto(dashboardUrl, { waitUntil: "networkidle" });
       const chartToggle = page.locator("button[aria-controls='admin-dashboard-charts']");

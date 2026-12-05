@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { provisionProblemReportQuotaIndex } from "@/lib/problem-reports/quota-index";
 import { CohortGroupModel } from "@/lib/db/models";
 
 export const TEST_GROUP_ID = new mongoose.Types.ObjectId("000000000000000000000065");
@@ -36,6 +37,7 @@ export async function connectTestDb(): Promise<typeof mongoose> {
   if (!connected) {
     await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 });
     connected = true;
+    await provisionProblemReportQuotaIndex();
   }
   await CohortGroupModel.updateOne(
     { _id: TEST_GROUP_ID },

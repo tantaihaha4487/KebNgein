@@ -79,8 +79,13 @@ type StoredSlip = {
 };
 
 /** Like readSlipQrTransaction without caching; `undefined` means the scan could not run. */
-export async function decodeStoredSlip(slip: StoredSlip): Promise<SlipTransaction | null | undefined> {
-  if (slip.qrTransaction !== undefined) return slip.qrTransaction;
+export async function decodeStoredSlip(
+  slip: StoredSlip,
+  options?: { recheckNull?: boolean },
+): Promise<SlipTransaction | null | undefined> {
+  if (slip.qrTransaction !== undefined && !(options?.recheckNull && slip.qrTransaction === null)) {
+    return slip.qrTransaction;
+  }
   if (slip.fileSize > SLIP_MAX_SIZE_BYTES) return null;
   const file = await downloadSlipFile(slip.gridfsFileId);
   if (!file || file.buffer.length > SLIP_MAX_SIZE_BYTES) return null;

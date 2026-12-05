@@ -32,7 +32,7 @@ Always use `bun run <script>`, not `npx`/direct binary invocation — Bun auto-l
 | `bun run db:seed` | Ensures the `AppSettings` singleton exists, prints bootstrap info |
 | `bun run db:reconcile-collections` | Re-derives every collection's `completed` status from its payments |
 | `bun run db:recompute-balances` | Repairs cached balances that differ from their ledger totals |
-| `bun run db:backfill-slip-transactions` | Reports paid and pending slip QR coverage and historical duplicates. Use `--apply` during the documented cutover to store the derived fields. |
+| `bun run db:backfill-slip-transactions` | Reports paid and pending slip QR coverage and historical duplicates. Use `--apply` during the documented cutover to store the derived fields, and `--recheck-null` to re-scan active slips previously cached as `qrTransaction: null`. |
 
 ## Local MongoDB: use `bun run db:start`, not the system `mongod` service
 

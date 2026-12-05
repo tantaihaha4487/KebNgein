@@ -1,9 +1,50 @@
 import { Schema, model, models, type InferSchemaType, type Model } from "mongoose";
+import {
+  EXTERNAL_SLIP_PROVIDERS,
+  EXTERNAL_VERIFICATION_STATUSES,
+  FIELD_MATCH_STATUSES,
+} from "@/lib/slip-verification/types";
 
 const qrTransactionSchema = new Schema({
   bankCode: { type: String, required: true },
   referenceId: { type: String, required: true },
 }, { _id: false });
+
+const externalVerificationSchema = new Schema(
+  {
+    provider: {
+      type: String,
+      enum: EXTERNAL_SLIP_PROVIDERS.filter((p) => p !== "none"),
+      required: true,
+    },
+    status: { type: String, enum: EXTERNAL_VERIFICATION_STATUSES, required: true },
+    checkedAt: { type: Date, required: true },
+    verifiedAmountSatang: { type: Number, default: null },
+    receiverName: { type: String, default: null },
+    receiverAccount: { type: String, default: null },
+    senderName: { type: String, default: null },
+    sendingBank: { type: String, default: null },
+    receivingBank: { type: String, default: null },
+    transRef: { type: String, default: null },
+    transDateTime: { type: Date, default: null },
+    amountMatch: { type: String, enum: FIELD_MATCH_STATUSES, default: "unavailable" },
+    receiverMatch: { type: String, enum: FIELD_MATCH_STATUSES, default: "unavailable" },
+    errorCode: { type: String, default: null },
+    errorMessage: { type: String, default: null },
+  },
+  { _id: false }
+);
+
+const pendingExternalVerificationSchema = new Schema(
+  {
+    enqueuedAt: { type: Date, required: true },
+    nextAttemptAt: { type: Date, required: true },
+    leaseUntil: { type: Date, default: null },
+    claimToken: { type: String, default: null },
+    attempts: { type: Number, default: 0 },
+  },
+  { _id: false }
+);
 
 const slipSubmissionSchema = new Schema(
   {
@@ -22,6 +63,9 @@ const slipSubmissionSchema = new Schema(
     ocrExtractedReferenceId: { type: String, default: null },
     ocrExtractedReceiverText: { type: String, default: null },
     qrTransaction: { type: qrTransactionSchema, default: undefined },
+    externalVerification: { type: externalVerificationSchema, default: undefined },
+    externalVerificationEnqueuedAt: { type: Date, default: null },
+    pendingExternalVerification: { type: pendingExternalVerificationSchema, select: false, default: undefined },
     supersededAt: { type: Date, default: null },
     supersededBy: { type: Schema.Types.ObjectId, ref: "SlipSubmission", default: null },
     adminCorrectedFields: {
@@ -31,6 +75,11 @@ const slipSubmissionSchema = new Schema(
     },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
+);
+
+slipSubmissionSchema.index(
+  { "pendingExternalVerification.nextAttemptAt": 1, _id: 1 },
+  { partialFilterExpression: { "pendingExternalVerification.nextAttemptAt": { $exists: true } } },
 );
 
 export type SlipSubmissionDoc = InferSchemaType<typeof slipSubmissionSchema>;

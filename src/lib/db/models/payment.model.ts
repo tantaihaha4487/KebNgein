@@ -30,6 +30,30 @@ const pendingApprovalSchema = new Schema({
   }, { _id: false }), default: null },
 }, { _id: false });
 
+const pendingSlipReviewSchema = new Schema({
+  initialSlipSubmissionId: { type: Schema.Types.ObjectId, required: true },
+  uploadCount: { type: Number, required: true },
+  // Undefined for pending windows that predate durable notice retries.
+  adminNoticeQueued: Boolean,
+}, { _id: false });
+
+const pendingSlipUploadEffectsSchema = new Schema({
+  slipId: { type: Schema.Types.ObjectId, required: true },
+  previousSlipId: { type: Schema.Types.ObjectId, default: null },
+  reviewWindowId: { type: Schema.Types.ObjectId, required: true },
+  isReplacement: { type: Boolean, required: true },
+  actorEmail: { type: String, default: "" },
+  memberName: { type: String, default: "" },
+  amountSatang: { type: Number, required: true },
+  duplicateWarning: { type: new Schema({
+    imageHash: Boolean,
+    referenceId: Boolean,
+  }, { _id: false }), required: true },
+  enqueueExternalVerification: { type: Boolean, default: false },
+  occurredAt: { type: Date, required: true },
+  nextAttemptAt: { type: Date, required: true },
+}, { _id: false });
+
 const paymentSchema = new Schema(
   {
     groupId: { type: Schema.Types.ObjectId, ref: "CohortGroup", required: true, index: true },
@@ -56,6 +80,8 @@ const paymentSchema = new Schema(
       ref: "SlipSubmission",
       default: null,
     },
+    pendingSlipReview: { type: pendingSlipReviewSchema, default: null },
+    pendingSlipUploadEffects: { type: pendingSlipUploadEffectsSchema, select: false },
     duplicateWarning: {
       imageHash: { type: Boolean, default: false },
       referenceId: { type: Boolean, default: false },
@@ -78,6 +104,11 @@ paymentSchema.index(
     partialFilterExpression: { "slipTransactionReview.referenceId": { $type: "string" } },
     collation: { locale: "simple" },
   },
+);
+
+paymentSchema.index(
+  { "pendingSlipUploadEffects.nextAttemptAt": 1, _id: 1 },
+  { partialFilterExpression: { "pendingSlipUploadEffects.nextAttemptAt": { $exists: true } } },
 );
 
 export type PaymentDoc = InferSchemaType<typeof paymentSchema>;

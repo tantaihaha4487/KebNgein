@@ -109,7 +109,7 @@ test.describe("QA: system student UI success paths", () => {
       await expect(row).not.toContainText(initialName);
 
       const deactivateDialog = await openStatusDialog(page, row, updatedName, "ปิดใช้งาน");
-      await expect(deactivateDialog).toContainText("นักศึกษาจะถูกยกเว้นจากรายการเก็บเงินในอนาคต");
+      await expect(deactivateDialog).toContainText("นักศึกษาจะไม่อยู่ในรายการเก็บเงินที่สร้างหลังจากนี้");
       await submitAndWaitForStudentPage(page, deactivateDialog.getByRole("button", { name: "ยืนยัน", exact: true }));
 
       row = await refreshStudent(page, studentId);
@@ -125,7 +125,7 @@ test.describe("QA: system student UI success paths", () => {
       }
 
       const reactivateDialog = await openStatusDialog(page, row, updatedName, "เปิดใช้งาน");
-      await expect(reactivateDialog).toContainText("นักศึกษาจะกลับมาเป็นข้อมูลที่ใช้งานได้ตามปกติ");
+      await expect(reactivateDialog).toContainText("ข้อมูลนักศึกษาจะกลับมาใช้งานได้ตามปกติ");
       await submitAndWaitForStudentPage(page, reactivateDialog.getByRole("button", { name: "ยืนยัน", exact: true }));
 
       row = await refreshStudent(page, studentId);

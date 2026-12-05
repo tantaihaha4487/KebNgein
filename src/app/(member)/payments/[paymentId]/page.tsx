@@ -25,6 +25,8 @@ import { getCohortSettings } from "@/lib/cohorts";
 import { generatePromptPayQrDataUrl } from "@/lib/qr/promptpay";
 import { formatDateTime } from "@/lib/format-date";
 import type { PaymentStatus } from "@/lib/constants";
+import { apiMemberPaymentsPaymentIdSlipRouteMessages as uploadMessages } from "@/i18n/messages/th/payments/api-member";
+import { getSlipReviewUploadCount, MAX_SLIP_UPLOADS_PER_REVIEW } from "@/lib/validation/slip-review-limit";
 
 export default async function PaymentDetailPage({ params }: { params: Promise<{ paymentId: string }> }) {
   const { paymentId } = await params;
@@ -49,6 +51,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
   const canPay = !cancelled && (status === "unpaid" || status === "rejected");
   const canSubmitSlip = !cancelled && (canPay || status === "pending_review");
   const isReplacingPendingSlip = !cancelled && status === "pending_review";
+  const slipReplacementLimitReached = getSlipReviewUploadCount(payment) >= MAX_SLIP_UPLOADS_PER_REVIEW;
   const { creditAppliedSatang, carriedDebtSatang } = splitBalanceApplied(payment.balanceAppliedSatang);
 
   // Credit is only offered while the payment is still open. It reaches a payment created
@@ -96,7 +99,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
       {!cancelled && status === "pending_review" && (
         <FadeIn delay={0.05}>
           <Alert role="status" aria-live="polite">
-            <AlertDescription>{messages.copy3}</AlertDescription>
+            <AlertDescription>{slipReplacementLimitReached ? uploadMessages.reviewUploadLimit : messages.copy3}</AlertDescription>
           </Alert>
         </FadeIn>
       )}
@@ -236,6 +239,9 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
                 <PromptPayActions
                   promptPayId={settings.promptPayId ?? null}
                   promptPayRecipientName={settings.promptPayRecipientName ?? null}
+                  bankName={settings.bankName ?? null}
+                  bankAccountNumber={settings.bankAccountNumber ?? null}
+                  bankAccountName={settings.bankAccountName ?? null}
                   amountSatang={payment.netAmountDueSatang}
                   qrDataUrl={qrDataUrl}
                 />
@@ -279,7 +285,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
         </FadeIn>
       )}
 
-      {isReplacingPendingSlip && (
+      {isReplacingPendingSlip && !slipReplacementLimitReached && (
         <FadeIn delay={0.15}>
           <details className="rounded-md border border-border bg-card p-4 open:space-y-4">
             <summary className="min-h-11 cursor-pointer rounded-sm py-2 text-body-sm font-medium text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring">{messages.submit2}</summary>

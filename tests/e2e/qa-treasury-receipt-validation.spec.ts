@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { validationSlipUploadMessages } from "@/i18n/messages/th/errors/validation";
 import {
   CohortGroupModel,
   TreasuryEntryModel,
@@ -10,7 +11,7 @@ import { loginAs } from "./helpers/login";
 
 registerTestCohortReservationCleanup();
 
-const INVALID_RECEIPT_ERROR = "รองรับเฉพาะไฟล์รูปภาพ JPEG, PNG, หรือ WebP เท่านั้น";
+const INVALID_RECEIPT_ERROR = validationSlipUploadMessages.pendingError;
 const OVERSIZED_RECEIPT_ERROR = "ไฟล์ใหญ่เกิน 4 MB กรุณาเลือกรูปที่เล็กกว่านี้";
 
 async function deleteTreasuryReceiptFixture(groupId: string, email: string, title: string): Promise<void> {

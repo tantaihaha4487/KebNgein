@@ -1,9 +1,12 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { ImageIcon, ShieldAlert, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { problemReportMessages as messages } from "@/i18n/messages/th/common/problem-reports";
+import { problemReportScreenshotMessages as screenshotMessages } from "@/i18n/messages/th/common/problem-report-screenshots";
+import { REPORT_SCREENSHOT_MAX_BYTES, REPORT_SCREENSHOT_MIME_TYPES } from "@/lib/problem-reports/screenshot-contract";
 import { memberReportsPath, REPORT_CATEGORIES, REPORT_STATUSES, type ReportStatus } from "@/lib/problem-reports/contract";
 import { REPORT_UPDATED_EVENT } from "./counts-provider";
 
@@ -20,20 +23,61 @@ export function NewReportForm({
   const router = useRouter();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [screenshotError, setScreenshotError] = useState("");
+  const [screenshot, setScreenshot] = useState<{ file: File; url: string } | null>(null);
+  const screenshotInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => () => {
+    if (screenshot) URL.revokeObjectURL(screenshot.url);
+  }, [screenshot]);
+
+  function chooseScreenshot(file: File | undefined) {
+    setError("");
+    if (!file) {
+      setScreenshot(null);
+      setScreenshotError("");
+      return;
+    }
+    const validationError = file.size > REPORT_SCREENSHOT_MAX_BYTES
+      ? screenshotMessages.tooLarge
+      : !file.size || (file.type && !REPORT_SCREENSHOT_MIME_TYPES.some((type) => type === file.type))
+        ? screenshotMessages.invalid
+        : "";
+    if (validationError) {
+      if (screenshotInput.current) screenshotInput.current.value = "";
+      setScreenshot(null);
+      setScreenshotError(validationError);
+      return;
+    }
+    setScreenshotError("");
+    setScreenshot({ file, url: URL.createObjectURL(file) });
+  }
+
+  function removeScreenshot() {
+    if (screenshotInput.current) {
+      screenshotInput.current.value = "";
+      screenshotInput.current.focus();
+    }
+    chooseScreenshot(undefined);
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || screenshotError) return;
     const values = new FormData(event.currentTarget);
+    if (screenshot) values.set("screenshot", screenshot.file);
     setError("");
     setBusy(true);
     try {
       const response = await fetch("/api/member/problem-reports", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          category: values.get("category"),
-          details: values.get("details"),
-          paymentId: values.get("paymentId") || undefined,
+        ...(screenshot ? { body: values } : {
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            category: values.get("category"),
+            details: values.get("details"),
+            paymentId: values.get("paymentId") || undefined,
+          }),
         }),
       });
       const result: Result = await response.json();
@@ -68,8 +112,45 @@ export function NewReportForm({
         <textarea className={fieldClass} id="support-report-details" name="details" rows={5} required maxLength={2000} aria-describedby="report-details-hint" />
         <span className="font-normal text-subtle-foreground" id="report-details-hint">{messages.detailHint}</span>
       </div>
+      <div className="grid min-w-0 gap-3 rounded-lg border border-border bg-secondary/25 p-3 text-body-sm sm:p-4">
+        <label htmlFor="support-report-screenshot" className="flex items-center gap-2 font-semibold">
+          <ImageIcon aria-hidden="true" className="size-4 shrink-0 text-primary" />
+          {screenshotMessages.field}
+        </label>
+        <input
+          ref={screenshotInput}
+          className={`${fieldClass} min-h-11 min-w-0 overflow-hidden file:mr-2 file:rounded-md file:border-0 file:bg-primary-soft file:px-2 file:py-1 file:font-medium file:text-primary-soft-foreground`}
+          id="support-report-screenshot"
+          name="screenshot"
+          type="file"
+          accept={REPORT_SCREENSHOT_MIME_TYPES.join(",")}
+          aria-describedby={`report-screenshot-hint report-screenshot-privacy${screenshotError ? " report-screenshot-error" : ""}`}
+          aria-invalid={Boolean(screenshotError)}
+          disabled={busy}
+          onChange={(event) => chooseScreenshot(event.target.files?.[0])}
+        />
+        <span className="font-normal text-subtle-foreground" id="report-screenshot-hint">{screenshotMessages.hint}</span>
+        <p className="flex items-start gap-2 rounded-md border border-border bg-card p-3 text-subtle-foreground" id="report-screenshot-privacy">
+          <ShieldAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+          {screenshotMessages.privacy}
+        </p>
+        {screenshotError && <p id="report-screenshot-error" role="alert" className="text-destructive">{screenshotError}</p>}
+        {screenshot && (
+          <figure className="grid min-w-0 gap-2 rounded-lg border border-border bg-card p-3">
+            {/* Keep the temporary object URL local, not in the image optimizer. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={screenshot.url} alt={screenshotMessages.preview} className="max-h-64 max-w-full justify-self-start rounded-md object-contain" />
+            <figcaption className="wrap-anywhere text-caption text-subtle-foreground">{screenshot.file.name}</figcaption>
+          </figure>
+        )}
+        {(screenshot || screenshotError) && (
+          <Button type="button" variant="outline" className="w-fit" disabled={busy} onClick={removeScreenshot}>
+            <X aria-hidden="true" />{screenshot ? screenshotMessages.remove : screenshotMessages.dismiss}
+          </Button>
+        )}
+      </div>
       {error && <p role="alert" className="text-body-sm text-destructive">{error}</p>}
-      <Button type="submit" className="w-fit" disabled={busy}>{busy ? messages.submitting : messages.submit}</Button>
+      <Button type="submit" className="w-fit" disabled={busy || Boolean(screenshotError)}>{busy ? messages.submitting : messages.submit}</Button>
     </form>
   );
 }

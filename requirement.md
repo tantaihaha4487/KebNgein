@@ -141,7 +141,8 @@ Admins can configure business defaults in the app. Settings are split into syste
 
 Settings include:
 
-- PromptPay ID
+- PromptPay with its own activation switch, ID, and optional recipient name
+- Bank account transfer with its own activation switch, bank name, 9–15 digit account number, and account holder name
 - Default email template
 - Include admins in collections toggle
 - Admin slip-submission email toggle
@@ -154,9 +155,12 @@ Settings include:
 Rules:
 
 - All settings changes require AuditLog entries.
-- Payment-critical settings, especially PromptPay ID, require confirmation.
-- PromptPay ID changes must show masked preview before saving.
-- PromptPay ID must validate accepted Thai PromptPay formats, such as phone number or national ID format.
+- Payment-critical settings, especially PromptPay ID and bank account settings, require confirmation.
+- PromptPay ID and bank account number changes must show masked preview before saving.
+- PromptPay ID must validate accepted Thai PromptPay formats, such as phone number or national ID format; bank account transfer requires all three fields (`bankName`, 9–15 digit `bankAccountNumber`, `bankAccountName`) when configured.
+- The bank picker shows each preset bank's logo in an equally sized slot and allows a custom bank name through the Other option.
+- Both channels start off. A cohort admin must enable each channel and save it with valid details. Only enabled channels appear to members and in payment emails. Turning a channel off retains the saved details for later reactivation.
+- Cohorts saved before activation switches were introduced keep their details and start with the affected channels off until an admin enables them. Before rollout, review existing payment destinations and re-enable the intended channels before resuming payment notices.
 - Technical secrets stay environment-only.
 
 ## 6. Deployment Requirements
@@ -749,8 +753,9 @@ Payment detail must show:
 - Net amount due
 - Due date
 - Reason
-- PromptPay QR
+- PromptPay QR (when PromptPay is enabled)
 - PromptPay ID masked/visible as appropriate for payment
+- Bank account transfer details (bank name, formatted account number, account name, copy account number action) when enabled. Show a tab switcher when both channels are enabled.
 - Payment instructions
 - Upload proof/slip form
 - Current payment status
@@ -784,7 +789,9 @@ Rules:
 - Store slip data with Mongo-backed storage
 - Rejected payments can be resubmitted
 - One active slip submission is reviewed at a time
-- Previous submissions must be kept in history
+- A payment in review accepts up to five successful uploads in that review round, including the initial slip.
+  An admin rejection allows the member to start a new round.
+- Previous submissions and their files remain in the payment history, including after the upload limit is reached.
 
 ### 16.5 OCR assistance
 
@@ -817,7 +824,8 @@ The app should detect possible duplicate slips by:
 Image hashes and client OCR are advisory within the cohort. Slip submission and replacement
 remain available. At upload, read the Thai bank verification QR on the server and validate
 its format and checksum. Use the exact sending bank code and transaction reference, retaining
-case and leading zeroes. Show the reference and whether OCR agrees on the review page.
+case and leading zeroes. Show the reference, whether OCR agrees, and exact duplicate signals on the
+authorized admin review page. A successful member upload confirms receipt without disclosing the duplicate signals.
 
 ## 17. Payment Review Requirements
 
@@ -911,7 +919,14 @@ Member review emails:
 
 Admin review emails:
 
-- Admins receive email when a member submits a slip
+- Queue one admin notice per recipient when a slip starts a review round. Replacements within
+  the round update the active slip. After the slip and its retry record commit, acknowledge
+  receipt even if a history, audit, or notice write is delayed. The scheduler retries those
+  writes without a replacement upload, and missing notice jobs are restored without resetting
+  already-delivered jobs. A queued notice uses the latest submitted amount in its round and
+  is cancelled when the round is no longer pending.
+- Deliver the notice only if the queued recipient is still an active Super admin or an active
+  Group admin of that cohort when the email is sent.
 - Default setting: enabled
 - Recipients: the cohort's Group admins, or Super admins when the cohort has none (§35.13)
 - Setting can disable admin slip-submission emails
@@ -1040,9 +1055,10 @@ Collection notification emails must include:
 - Net amount due
 - Reason
 - Due date
-- PromptPay QR embedded in HTML email
+- PromptPay QR embedded in HTML email when PromptPay is enabled
 - Login-required payment page link as fallback
-- PromptPay payment instructions
+- Payment instructions for the cohort's enabled channels
+- When bank transfer is enabled, show the bank name and any known logo alongside selectable account details in an open passbook. Use the known bank's colors with contrasting text and a neutral palette for other banks. The pages stack on narrow screens. Keep the transfer details readable when images are blocked.
 
 Tone:
 
@@ -1078,7 +1094,7 @@ Template editor must provide:
 
 - Text editor
 - Placeholder help list
-- Preview with sample data
+- Live preview with sample payment data and the actual collection notice layout. Render the draft subject, body and enabled channels, mask payment identifiers, and use a demo QR that cannot initiate payment.
 - Validation for unknown placeholders
 
 Unknown placeholders must block save/send.
@@ -1095,12 +1111,16 @@ Required placeholders:
 - `{dueDate}`
 - `{paymentUrl}`
 - `{promptPayId}`
+- `{paymentChannels}`
 
 Optional placeholders:
 
 - `{appName}`
 - `{cycleName}`
 - `{studentId}`
+- `{bankName}`
+- `{bankAccountNumber}`
+- `{bankAccountName}`
 
 ### 19.5 Recommended default email template
 
@@ -1292,7 +1312,8 @@ Required audited actions:
 - Balance adjusted/applied
 - Notification job retried/failed/sent if useful
 - Settings changed
-- PromptPay ID changed
+- PromptPay ID or activation changed (masked ID)
+- Bank account details or activation changed (masked account number)
 - Treasury income/expense entry created or voided
 - Cohort created/renamed/archived/unarchived
 - Academic year changed
@@ -1936,6 +1957,8 @@ Group admin rules:
 - A Group admin may view their own cohort's Student Records read-only.
 - A Group admin cannot see any data belonging to another cohort.
 - Moving a Group admin to another cohort (35.8) or deactivating them removes their Group admin role.
+- Super admins can remove an existing Group-admin role when the linked roster record is disabled.
+  The roster eligibility check applies when granting a role.
 
 ### 35.5 Settings split
 
@@ -1951,7 +1974,7 @@ System settings (`AppSettings` singleton, Super admin only):
 
 Cohort settings (one set per cohort, editable by that cohort's Group admins and by Super admins):
 
-- PromptPay ID (same validation, masked preview, and confirmation rules as §5.3)
+- PromptPay and bank transfer activation and details (same validation, masked preview, and confirmation rules as §5.3)
 - Email template subject and body (§19.4)
 - Include admins in collections
 - Admin slip-submission emails enabled
@@ -2056,7 +2079,7 @@ Every settings change is audited with the cohort it applies to, or as system-lev
 ### 35.14 Data model changes
 
 - New `CohortGroup` model: `cohortCode` (unique, 2 digits), optional `nickname`, `status`
-  (`active`/`archived`), `archivedAt`/`archivedBy`, embedded cohort settings (35.5), timestamps.
+  (`active`/`archived`), `archivedAt`/`archivedBy`, embedded cohort settings (35.5, including PromptPay and optional bank account transfer settings), timestamps.
 - New `CollectionBatch` model for cross-cohort requests: title, reason, amount per member, due
   date, selected cohort IDs, created-by, timestamps.
 - `AppSettings` keeps only system settings and adds `currentAcademicYear`. Cohort settings move to
@@ -2097,6 +2120,14 @@ Every settings change is audited with the cohort it applies to, or as system-lev
   account menu, create a report with category and details, and follow its
   reference number, status, and replies. A payment detail page links to the
   form with that payment and the payment category preselected.
+- When creating a report, the member may preview, remove, or attach one PNG,
+  JPEG, or WebP screenshot up to 3 MB. Warn against including bank or personal
+  data. The server validates the image and re-encodes it as lossless WebP or,
+  if needed to fit the same 3 MB storage limit, high-quality WebP. Only the
+  active owner and active Super admins can open the private image.
+- Each member account can create up to 50 reports and store up to 15 MiB of normalized
+  screenshots across its report history, including resolved reports and reports from past cohorts.
+  When the attachment budget is exhausted, text-only reports are still available within the report limit.
 - A report can link only a payment belonging to that member in their current
   cohort. Members can keep reading their own report history after a cohort
   move, but cannot use it to access a payment from their old cohort. Report
@@ -2107,8 +2138,18 @@ Every settings change is audited with the cohort it applies to, or as system-lev
   reply to the reporter from the detail page, with audit metadata recording
   the action but not copying the private reply text. Concurrent edits use a
   document revision to prevent an older form from overwriting a newer action.
+- The active owner can add plain-text replies to their own new, acknowledged,
+  or in-progress report. Resolved reports stay readable but do not accept
+  member replies. A reply never changes the status or creates a new report.
+  Both views show the same chronological thread, labeling the sender and time.
+  Other members cannot see the thread or add replies. The existing 100-reply
+  cap applies to the whole thread.
 - The system navigation shows the new-report count. The overview shows total
   open reports and each open status (new, acknowledged, in progress), with
   links to the filtered queue. Resolved reports stay in history, not in open
   counts. Alerts are in-app only in this release; no email or third-party
   notification is sent.
+- The system queue filters by cohort (including archived cohorts) and searches
+  by the full report reference (optionally without the `KN-` prefix). Both
+  constraints apply on the server before pagination and combine with status.
+  Clearing the filters returns to the full queue.

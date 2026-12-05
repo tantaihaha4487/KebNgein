@@ -15,9 +15,17 @@ export const REQUIRED_PLACEHOLDERS = [
   "dueDate",
   "paymentUrl",
   "promptPayId",
+  "paymentChannels",
 ] as const;
 
-export const OPTIONAL_PLACEHOLDERS = ["appName", "cycleName", "studentId"] as const;
+export const OPTIONAL_PLACEHOLDERS = [
+  "appName",
+  "cycleName",
+  "studentId",
+  "bankName",
+  "bankAccountNumber",
+  "bankAccountName",
+] as const;
 
 /**
  * Still substituted, still valid to save, but not offered in the admin placeholder
@@ -90,6 +98,10 @@ export const SAMPLE_PLACEHOLDER_VALUES: Record<TemplatePlaceholder, string> = {
   dueDate: "31/12/2569",
   paymentUrl: "https://example.com/payments/sample",
   promptPayId: "081-xxx-x789",
+  paymentChannels: messages.paymentChannels,
+  bankName: messages.bankName,
+  bankAccountNumber: "123-4-56789-0",
+  bankAccountName: messages.bankAccountName,
   appName: productMessages.shortName,
   cycleName: messages.cycleName,
   studentId: "65000000001",

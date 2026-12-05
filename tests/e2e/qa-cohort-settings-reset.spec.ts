@@ -67,14 +67,14 @@ test.describe("cohort settings save errors", () => {
       await expect(saveRegion.getByRole("status")).toHaveText("มีการเปลี่ยนแปลงที่ยังไม่บันทึก");
       await expect(saveButton).toBeVisible();
       await expect(saveButton).toBeEnabled();
-      await expect(page.locator("[data-sonner-toast]").filter({ hasText: "บันทึกการตั้งค่าเรียบร้อย" })).toHaveCount(0);
+      await expect(page.locator("[data-sonner-toast]").filter({ hasText: "บันทึกการตั้งค่าแล้ว" })).toHaveCount(0);
 
       const persistedAfterFailure = await CohortGroupModel.findById(fixture.groupId, { "settings.defaultUrgentDueBehavior": 1 }).lean();
       expect(persistedAfterFailure?.settings?.defaultUrgentDueBehavior).toBe(initialValue);
 
       await saveButton.click();
       await expect.poll(() => postRequests).toBe(2);
-      await expect(page.locator("[data-sonner-toast]").filter({ hasText: "บันทึกการตั้งค่าเรียบร้อย" }).last()).toBeVisible();
+      await expect(page.locator("[data-sonner-toast]").filter({ hasText: "บันทึกการตั้งค่าแล้ว" }).last()).toBeVisible();
       await expect(saveRegion.getByRole("status")).toHaveText("บันทึกการตั้งค่าแล้ว");
       await expect(saveRegion.getByRole("button", { name: "บันทึกการตั้งค่า" })).toHaveCount(0);
       await expect(dueBehavior).toHaveValue(persistedValue);

@@ -168,7 +168,7 @@ test.describe("cohort admin notifications", () => {
       ));
       const status = page.getByRole("status");
       await expect(status).toContainText("ประมวลผล 0 รายการ — ส่งสำเร็จ 0 รายการ, ล้มเหลว 0 รายการ, ยกเลิก 0 รายการ");
-      await expect(status).toContainText("ปิดส่งอีเมลอยู่ จึงยังไม่มีอีเมลออก — เปิดได้ที่ตั้งค่า");
+      await expect(status).toContainText("ปิดส่งอีเมลอยู่ จึงยังไม่มีอีเมลออก เปิดได้ที่ตั้งค่า");
 
       const unchangedJob = await NotificationJobModel.findById(job._id).lean();
       expect(unchangedJob).toMatchObject({

@@ -7,6 +7,7 @@ import { expectDialogFocusContained } from "./helpers/dialog-focus";
 import { connectE2eDb, createRandomTestCohort, ensureTestCohort, randomTestCohortCode, registerTestCohortReservationCleanup } from "./helpers/db";
 import { deleteMockUser } from "./helpers/billing";
 import { CollectionModel, NotificationJobModel, PaymentModel, SlipSubmissionModel, StudentRecordModel, UserModel } from "@/lib/db/models";
+import { systemAdminsManagerMessages } from "@/i18n/messages/th/admin/system";
 
 registerTestCohortReservationCleanup();
 
@@ -340,7 +341,7 @@ test.describe("admin accessibility polish", () => {
     await expectKeyboardFocusIndicator(page, page.getByRole("tabpanel"));
 
     await page.goto("/admin/system/admins");
-    await expectKeyboardFocusIndicator(page, page.getByRole("tab", { name: /แอดมินระบบ/ }));
+    await expectKeyboardFocusIndicator(page, page.getByRole("tab", { name: systemAdminsManagerMessages.copy.trim() }));
     await expectKeyboardFocusIndicator(page, page.getByRole("tabpanel"));
   });
 
@@ -351,7 +352,7 @@ test.describe("admin accessibility polish", () => {
     await page.setViewportSize({ width: 390, height: 844 });
 
     await page.goto(`/admin/${cohortCode}/collections/new`);
-    await expectKeyboardFocusIndicator(page, page.getByRole("tab", { name: "เรียกเงินด่วน" }));
+    await expectKeyboardFocusIndicator(page, page.getByRole("tab", { name: "เก็บเงินด่วน" }));
     await expectKeyboardFocusIndicator(page, page.getByRole("tabpanel"));
     const urgentDueDate = page.getByLabel("วันครบกำหนด");
     await expectKeyboardFocusIndicator(page, urgentDueDate);
