@@ -138,6 +138,7 @@ services:
       CRON_SECRET: "${CRON_SECRET:?Set CRON_SECRET in .env.docker}"
       RESEND_API_KEY: "${RESEND_API_KEY:-}"
       EMAIL_FROM: "${EMAIL_FROM:-}"
+      SLIP_API_ENCRYPTION_KEY: "${SLIP_API_ENCRYPTION_KEY:-}"
     healthcheck:
       test: [ "CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/robots.txt').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\"" ]
       interval: 15s
