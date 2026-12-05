@@ -6,13 +6,15 @@ import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import mongoose from "mongoose";
 import Link from "next/link";
-import { ExternalLinkIcon, InfoIcon, TriangleAlertIcon } from "lucide-react";
+import { ExternalLinkIcon, InfoIcon, ShieldCheckIcon, TriangleAlertIcon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { PaymentStatusBadge } from "@/components/ui/status-badge";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PaymentReviewActions } from "@/components/admin/payment-review-actions";
 import { ManualResendButton } from "@/components/admin/manual-resend-button";
+import { ReverifySlipButton } from "@/components/admin/reverify-slip-button";
 import { AdminPage } from "@/components/admin-ui/admin-page";
 import { AdminPageHeader } from "@/components/admin-ui/page-header";
 import { DataPanel } from "@/components/admin-ui/data-panel";
@@ -26,6 +28,11 @@ import { formatCohortLabel } from "@/lib/cohorts/label";
 import { formatDateTime } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import type { PaymentStatus } from "@/lib/constants";
+import type {
+  ActiveExternalSlipProvider,
+  ExternalVerificationStatus,
+  FieldMatchStatus,
+} from "@/lib/slip-verification/types";
 
 export default async function AdminPaymentDetailPage({ params }: { params: Promise<{ cohort: string; paymentId: string }> }) {
   const { cohort: cohortCode, paymentId } = await params;
@@ -69,6 +76,10 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
     : false;
   const transactionReview = payment.slipTransactionReview;
   const hasDuplicate = Boolean(payment.duplicateWarning?.imageHash || payment.duplicateWarning?.referenceId);
+  const externalVerification = activeSlip?.externalVerification ?? null;
+  const externalProviderEnabled = Boolean(
+    settings.slipVerification?.provider && settings.slipVerification.provider !== "none",
+  );
   const scope = {
     kind: "cohort" as const,
     cohortCode: adminCohort.cohortCode,
@@ -230,6 +241,88 @@ export default async function AdminPaymentDetailPage({ params }: { params: Promi
                   <ReviewFact label={messages.label17} value={activeSlip.memberNote || "—"} className="@2xl/page:col-span-2" />
                 </dl>
               </section>
+              {(externalVerification || externalProviderEnabled) && (
+                <section aria-labelledby="slip-external-verification-heading" className="min-w-0 border-t border-border pt-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex items-start gap-2">
+                      <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-subtle-foreground" aria-hidden />
+                      <div className="min-w-0">
+                        <h3 id="slip-external-verification-heading" className="font-heading text-body-sm font-semibold">
+                          {messages.extHeading}
+                        </h3>
+                        <p className="text-caption text-subtle-foreground">{messages.extDescription}</p>
+                      </div>
+                    </div>
+                    {externalProviderEnabled && collection.status !== "cancelled" && (
+                      <ReverifySlipButton cohortCode={cohortCode} paymentId={String(payment._id)} />
+                    )}
+                  </div>
+
+                  {externalVerification ? (
+                    <div className="mt-3 flex flex-col gap-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <ExternalStatusBadge status={externalVerification.status as ExternalVerificationStatus} />
+                        <span className="text-caption text-subtle-foreground">
+                          {messages.extProviderLabel}: {formatExternalProvider(externalVerification.provider as ActiveExternalSlipProvider)}
+                          {" · "}
+                          {messages.extCheckedAtLabel} {formatDateTime(externalVerification.checkedAt)}
+                        </span>
+                      </div>
+
+                      {externalVerification.errorMessage && (
+                        <Alert className="border-warning/30 bg-warning/[0.06]">
+                          <AlertDescription className="text-body-sm text-warning-foreground">
+                            {messages.extErrorLabel}: {externalVerification.errorMessage}
+                          </AlertDescription>
+                        </Alert>
+                      )}
+
+                      <dl className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-2 @2xl/page:grid-cols-2">
+                        <ReviewFact
+                          label={messages.extAmountLabel}
+                          value={
+                            <span className="inline-flex flex-wrap items-center gap-2">
+                              <span>
+                                {externalVerification.verifiedAmountSatang != null ? (
+                                  <MoneyAmount satang={externalVerification.verifiedAmountSatang} />
+                                ) : (
+                                  "—"
+                                )}
+                              </span>
+                              <FieldMatchBadge match={externalVerification.amountMatch as FieldMatchStatus} />
+                            </span>
+                          }
+                        />
+                        <ReviewFact
+                          label={messages.extReceiverLabel}
+                          value={
+                            <span className="inline-flex flex-wrap items-center gap-2">
+                              <span>
+                                {[externalVerification.receiverName, externalVerification.receiverAccount]
+                                  .filter(Boolean)
+                                  .join(" · ") || "—"}
+                              </span>
+                              <FieldMatchBadge match={externalVerification.receiverMatch as FieldMatchStatus} />
+                            </span>
+                          }
+                        />
+                        <ReviewFact label={messages.extSenderLabel} value={externalVerification.senderName || "—"} />
+                        <ReviewFact label={messages.extTransRefLabel} value={externalVerification.transRef || "—"} />
+                        <ReviewFact
+                          label={messages.extTransTimeLabel}
+                          value={
+                            externalVerification.transDateTime
+                              ? formatDateTime(externalVerification.transDateTime)
+                              : "—"
+                          }
+                        />
+                      </dl>
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-caption text-subtle-foreground">{messages.extNotCheckedYet}</p>
+                  )}
+                </section>
+              )}
               </>
             ) : (
               <EmptyState title={messages.emptyTitle} />
@@ -349,4 +442,53 @@ function MoneyLadderRow({
       </dd>
     </div>
   );
+}
+
+function formatExternalProvider(provider: ActiveExternalSlipProvider): string {
+  switch (provider) {
+    case "slipok":
+      return messages.extProviderSlipOk;
+    case "easyslip":
+      return messages.extProviderEasySlip;
+    case "thunder":
+      return messages.extProviderThunder;
+    case "custom":
+      return messages.extProviderCustom;
+  }
+}
+
+function ExternalStatusBadge({ status }: { status: ExternalVerificationStatus }) {
+  switch (status) {
+    case "pending":
+      return <Badge variant="info">{messages.extStatusPending}</Badge>;
+    case "verified_match":
+      return <Badge variant="success">{messages.extStatusVerifiedMatch}</Badge>;
+    case "verified_inconclusive":
+      return <Badge variant="warning">{messages.extStatusVerifiedInconclusive}</Badge>;
+    case "verified_mismatch":
+      return <Badge variant="destructive">{messages.extStatusVerifiedMismatch}</Badge>;
+    case "qr_unreadable":
+      return <Badge variant="warning">{messages.extStatusQrUnreadable}</Badge>;
+    case "timeout":
+      return <Badge variant="warning">{messages.extStatusTimeout}</Badge>;
+    case "quota_exceeded":
+      return <Badge variant="warning">{messages.extStatusQuotaExceeded}</Badge>;
+    case "not_found":
+      return <Badge variant="destructive">{messages.extStatusNotFound}</Badge>;
+    case "api_error":
+    default:
+      return <Badge variant="warning">{messages.extStatusApiError}</Badge>;
+  }
+}
+
+function FieldMatchBadge({ match }: { match: FieldMatchStatus }) {
+  switch (match) {
+    case "match":
+      return <Badge variant="success">{messages.extMatchBadge}</Badge>;
+    case "mismatch":
+      return <Badge variant="destructive">{messages.extMismatchBadge}</Badge>;
+    case "unavailable":
+    default:
+      return <Badge variant="outline">{messages.extUnavailableBadge}</Badge>;
+  }
 }

@@ -116,10 +116,15 @@ export function scanQrCandidatesInWorker(candidates: QrCandidate[], timeoutMs: n
   });
 }
 
-function findFirstValidSlipTransaction(payloads: string[]): SlipTransaction | null {
+export type DecodedSlipQr = {
+  transaction: SlipTransaction;
+  rawPayload: string;
+};
+
+function findFirstValidSlipQr(payloads: string[]): DecodedSlipQr | null {
   for (const payload of payloads) {
     const parsed = parseSlipTransactionQr(payload);
-    if (parsed) return parsed;
+    if (parsed) return { transaction: parsed, rawPayload: payload };
   }
   return null;
 }
@@ -184,10 +189,10 @@ async function decodeFullImageCandidate(image: Buffer): Promise<QrCandidate> {
  * `null` means the image was read and has no valid bank slip QR. `undefined` means the scan
  * could not run this time; do not persist it, so a later read decodes the slip again.
  */
-export async function decodeSlipTransactionWithDeps(
+export async function decodeSlipQrWithDeps(
   image: Buffer,
   deps: Partial<DecodeSlipTransactionDeps> = {},
-): Promise<SlipTransaction | null | undefined> {
+): Promise<DecodedSlipQr | null | undefined> {
   const decodeFullImage = deps.decodeFullImage ?? decodeFullImageCandidate;
   const buildCropCandidates = deps.buildCropCandidates ?? buildCornerCropCandidates;
   const scanCandidates = deps.scanCandidates ?? scanQrCandidatesInWorker;
@@ -202,7 +207,7 @@ export async function decodeSlipTransactionWithDeps(
 
   try {
     const fullPayloads = await scanCandidates([fullCandidate], deadline - Date.now());
-    const fullMatch = findFirstValidSlipTransaction(fullPayloads);
+    const fullMatch = findFirstValidSlipQr(fullPayloads);
     if (fullMatch) return fullMatch;
 
     // Fallback for tall/HiDPI phone screenshots where the mini-QR in the bottom corners
@@ -210,10 +215,22 @@ export async function decodeSlipTransactionWithDeps(
     const cropCandidates = await buildCropCandidates(image);
     if (cropCandidates.length === 0) return null;
     const cropPayloads = await scanCandidates(cropCandidates, deadline - Date.now());
-    return findFirstValidSlipTransaction(cropPayloads);
+    return findFirstValidSlipQr(cropPayloads);
   } catch {
     return undefined;
   }
+}
+
+export async function decodeSlipQr(image: Buffer): Promise<DecodedSlipQr | null | undefined> {
+  return decodeSlipQrWithDeps(image);
+}
+
+export async function decodeSlipTransactionWithDeps(
+  image: Buffer,
+  deps: Partial<DecodeSlipTransactionDeps> = {},
+): Promise<SlipTransaction | null | undefined> {
+  const result = await decodeSlipQrWithDeps(image, deps);
+  return result ? result.transaction : result;
 }
 
 export async function decodeSlipTransaction(image: Buffer): Promise<SlipTransaction | null | undefined> {

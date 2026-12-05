@@ -24,6 +24,7 @@ import { RowCard, RowCardList } from "@/components/admin-ui/responsive-rows";
 import { StickyActionBar } from "@/components/admin-ui/sticky-action-bar";
 import { cn } from "@/lib/utils";
 import type { PaymentStatus } from "@/lib/constants";
+import type { ExternalVerificationStatus } from "@/lib/slip-verification/types";
 
 export type BulkPaymentRow = {
   id: string;
@@ -39,7 +40,25 @@ export type BulkPaymentRow = {
   hasMismatch: boolean;
   hasDuplicate: boolean;
   transactionNotice: "used" | "other_bank" | "mismatch" | "unreadable" | "unchecked" | null;
+  externalVerificationStatus?: ExternalVerificationStatus | null;
 };
+
+function ExternalVerificationMiniBadge({ status }: { status?: ExternalVerificationStatus | null }) {
+  if (!status) return null;
+  if (status === "pending") {
+    return <Badge variant="info">{messages.apiPendingBadge}</Badge>;
+  }
+  if (status === "verified_match") {
+    return <Badge variant="success">{messages.apiMatchBadge}</Badge>;
+  }
+  if (status === "verified_inconclusive") {
+    return <Badge variant="warning">{messages.apiInconclusiveBadge}</Badge>;
+  }
+  if (status === "verified_mismatch" || status === "not_found") {
+    return <Badge variant="destructive">{messages.apiMismatchBadge}</Badge>;
+  }
+  return <Badge variant="warning">{messages.apiUnavailableBadge}</Badge>;
+}
 
 const transactionNotices = {
   used: DUPLICATE_SLIP_TRANSACTION,
@@ -187,7 +206,12 @@ export function BulkApproveBar({
                           <span>{row.collectionTitle}</span>
                         </span>
                       )}
-                      status={<PaymentStatusBadge status={row.status} dueDate={new Date(row.dueDate)} />}
+                      status={
+                        <span className="flex flex-wrap items-center justify-end gap-1.5">
+                          <PaymentStatusBadge status={row.status} dueDate={new Date(row.dueDate)} />
+                          <ExternalVerificationMiniBadge status={row.externalVerificationStatus} />
+                        </span>
+                      }
                       amount={(
                         <dl className="grid grid-cols-2 gap-3 text-left">
                           <div className="min-w-0">
@@ -303,7 +327,12 @@ export function BulkApproveBar({
                             </div>
                           )}
                         </TableCell>
-                        <TableCell><PaymentStatusBadge status={row.status} dueDate={new Date(row.dueDate)} /></TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <PaymentStatusBadge status={row.status} dueDate={new Date(row.dueDate)} />
+                            <ExternalVerificationMiniBadge status={row.externalVerificationStatus} />
+                          </div>
+                        </TableCell>
                         <TableCell className="text-right">
                           <Link href={"/admin/" + cohortCode + "/payments/" + row.id} className={cn(buttonVariants({ size: "sm", variant: "outline" }))}>{messages.view}</Link>
                         </TableCell>
