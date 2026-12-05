@@ -22,6 +22,7 @@ import {
 import { flushSlipUploadEffects } from "@/lib/billing/slip-upload-outbox";
 import {
   EXTERNAL_VERIFY_LEASE_MS,
+  EXTERNAL_VERIFY_MAX_ATTEMPTS,
   processPendingExternalVerifications,
 } from "@/lib/slip-verification/process-queue";
 import { uploadSlipFile } from "@/lib/storage/gridfs";
@@ -1064,4 +1065,141 @@ test("discarding queued slip for non-reviewable payment clears pending status", 
     .lean();
   assert.equal(updatedSlip?.pendingExternalVerification, undefined);
   assert.equal(updatedSlip?.externalVerification, undefined);
+});
+
+test("transient write failure on last attempt keeps pending job recoverable instead of discarding it", async () => {
+  const { slip, now } = await setupPendingSlipFixture();
+
+  await SlipSubmissionModel.updateOne(
+    { _id: slip._id },
+    { $set: { "pendingExternalVerification.attempts": EXTERNAL_VERIFY_MAX_ATTEMPTS - 1 } },
+  );
+
+  const origFindOne = PaymentModel.findOne.bind(PaymentModel);
+  const origUpdateOne = SlipSubmissionModel.updateOne.bind(SlipSubmissionModel);
+  let fallbackCalls = 0;
+
+  try {
+    let throwCount = 0;
+    PaymentModel.findOne = ((...args: Parameters<typeof origFindOne>) => {
+      if (throwCount === 0) {
+        throwCount++;
+        throw new Error("transient read failure");
+      }
+      return origFindOne(...args);
+    }) as typeof PaymentModel.findOne;
+
+    let rejectedTerminalWrite = false;
+    SlipSubmissionModel.updateOne = ((
+      filter: Parameters<typeof origUpdateOne>[0],
+      update: Parameters<typeof origUpdateOne>[1],
+      options?: Parameters<typeof origUpdateOne>[2],
+    ) => {
+      const f = filter as Record<string, unknown>;
+      if (f["externalVerification.status"] === "pending" && !rejectedTerminalWrite) {
+        rejectedTerminalWrite = true;
+        return Promise.reject(new Error("transient write failure"));
+      }
+      if (
+        update &&
+        typeof update === "object" &&
+        "$unset" in update &&
+        (update as { $unset?: Record<string, unknown> }).$unset?.pendingExternalVerification
+      ) {
+        fallbackCalls++;
+      }
+      return origUpdateOne(filter, update, options);
+    }) as typeof SlipSubmissionModel.updateOne;
+
+    const firstRun = await processPendingExternalVerifications({ now });
+    assert.deepEqual(firstRun, { processed: 0, deferred: 0, skipped: 0 });
+    assert.equal(rejectedTerminalWrite, true);
+    assert.equal(fallbackCalls, 0);
+  } finally {
+    PaymentModel.findOne = origFindOne;
+    SlipSubmissionModel.updateOne = origUpdateOne;
+  }
+
+  const stillPending = await SlipSubmissionModel.findById(slip._id)
+    .select("+pendingExternalVerification")
+    .lean();
+  assert.equal(stillPending?.externalVerification?.status, "pending");
+  assert.equal(stillPending?.pendingExternalVerification?.attempts, EXTERNAL_VERIFY_MAX_ATTEMPTS);
+
+  const afterLease = new Date(now.getTime() + EXTERNAL_VERIFY_LEASE_MS + 1_000);
+  try {
+    let throwOnRecovery = false;
+    PaymentModel.findOne = ((...args: Parameters<typeof origFindOne>) => {
+      if (!throwOnRecovery) {
+        throwOnRecovery = true;
+        throw new Error("terminal read failure after recovery");
+      }
+      return origFindOne(...args);
+    }) as typeof PaymentModel.findOne;
+
+    const recoveryRun = await processPendingExternalVerifications({ now: afterLease });
+    assert.deepEqual(recoveryRun, { processed: 1, deferred: 0, skipped: 0 });
+  } finally {
+    PaymentModel.findOne = origFindOne;
+  }
+
+  const recoveredSlip = await SlipSubmissionModel.findById(slip._id)
+    .select("+pendingExternalVerification")
+    .lean();
+  assert.equal(recoveredSlip?.pendingExternalVerification, undefined);
+  assert.equal(recoveredSlip?.externalVerification?.status, "api_error");
+  assert.equal(recoveredSlip?.externalVerification?.errorCode, "unexpected_error");
+});
+
+test("last-attempt error preserves prior non-pending result via guarded fallback cleanup", async () => {
+  const { slip, now } = await setupPendingSlipFixture();
+
+  await SlipSubmissionModel.updateOne(
+    { _id: slip._id },
+    {
+      $set: {
+        "pendingExternalVerification.attempts": EXTERNAL_VERIFY_MAX_ATTEMPTS - 1,
+        externalVerification: {
+          provider: "easyslip",
+          status: "timeout",
+          checkedAt: now,
+          verifiedAmountSatang: null,
+          receiverName: null,
+          receiverAccount: null,
+          senderName: null,
+          sendingBank: null,
+          receivingBank: null,
+          transRef: null,
+          transDateTime: null,
+          amountMatch: "unavailable",
+          receiverMatch: "unavailable",
+          errorCode: "timeout",
+          errorMessage: "Provider request timed out",
+        },
+      },
+    },
+  );
+
+  const origFindOne = PaymentModel.findOne.bind(PaymentModel);
+  try {
+    let thrown = false;
+    PaymentModel.findOne = ((...args: Parameters<typeof origFindOne>) => {
+      if (!thrown) {
+        thrown = true;
+        throw new Error("transient read failure");
+      }
+      return origFindOne(...args);
+    }) as typeof PaymentModel.findOne;
+
+    const run = await processPendingExternalVerifications({ now });
+    assert.deepEqual(run, { processed: 1, deferred: 0, skipped: 0 });
+  } finally {
+    PaymentModel.findOne = origFindOne;
+  }
+
+  const updatedSlip = await SlipSubmissionModel.findById(slip._id)
+    .select("+pendingExternalVerification")
+    .lean();
+  assert.equal(updatedSlip?.pendingExternalVerification, undefined);
+  assert.equal(updatedSlip?.externalVerification?.status, "timeout");
 });
