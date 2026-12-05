@@ -972,3 +972,96 @@ test("scheduler overlapping an in-progress upload never drops its job, and flush
   const finalPayment = await PaymentModel.findById(payment._id).lean();
   assert.equal(finalPayment?.status, "pending_review");
 });
+
+test("disabling provider clears pending status on queued slip", async () => {
+  const { slip } = await setupPendingSlipFixture();
+
+  const patch = createSlipVerificationSettingsPatch({ authorize: superAdmin });
+  const res = await patch(
+    new Request("http://localhost/api/admin/system/settings/slip-verification", {
+      method: "PATCH",
+      headers: {
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ provider: "none" }),
+    }),
+  );
+  assert.equal(res.status, 200);
+
+  const summary = await processPendingExternalVerifications();
+  assert.deepEqual(summary, { processed: 0, deferred: 0, skipped: 1 });
+
+  const updatedSlip = await SlipSubmissionModel.findById(slip._id)
+    .select("+pendingExternalVerification")
+    .lean();
+  assert.equal(updatedSlip?.pendingExternalVerification, undefined);
+  assert.equal(updatedSlip?.externalVerification, undefined);
+});
+
+test("disabling provider preserves prior non-pending result when discarding queued slip", async () => {
+  const { slip, now } = await setupPendingSlipFixture();
+
+  await SlipSubmissionModel.updateOne(
+    { _id: slip._id },
+    {
+      $set: {
+        externalVerification: {
+          provider: "easyslip",
+          status: "timeout",
+          checkedAt: now,
+          verifiedAmountSatang: null,
+          receiverName: null,
+          receiverAccount: null,
+          senderName: null,
+          sendingBank: null,
+          receivingBank: null,
+          transRef: null,
+          transDateTime: null,
+          amountMatch: "unavailable",
+          receiverMatch: "unavailable",
+          errorCode: "timeout",
+          errorMessage: "Provider request timed out",
+        },
+      },
+    },
+  );
+
+  const patch = createSlipVerificationSettingsPatch({ authorize: superAdmin });
+  const res = await patch(
+    new Request("http://localhost/api/admin/system/settings/slip-verification", {
+      method: "PATCH",
+      headers: {
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ provider: "none" }),
+    }),
+  );
+  assert.equal(res.status, 200);
+
+  const summary = await processPendingExternalVerifications();
+  assert.deepEqual(summary, { processed: 0, deferred: 0, skipped: 1 });
+
+  const updatedSlip = await SlipSubmissionModel.findById(slip._id)
+    .select("+pendingExternalVerification")
+    .lean();
+  assert.equal(updatedSlip?.pendingExternalVerification, undefined);
+  assert.equal(updatedSlip?.externalVerification?.status, "timeout");
+});
+
+test("discarding queued slip for non-reviewable payment clears pending status", async () => {
+  const { payment, slip } = await setupPendingSlipFixture();
+
+  await PaymentModel.updateOne(
+    { _id: payment._id },
+    { $set: { status: "paid" } },
+  );
+
+  const summary = await processPendingExternalVerifications();
+  assert.deepEqual(summary, { processed: 0, deferred: 0, skipped: 1 });
+
+  const updatedSlip = await SlipSubmissionModel.findById(slip._id)
+    .select("+pendingExternalVerification")
+    .lean();
+  assert.equal(updatedSlip?.pendingExternalVerification, undefined);
+  assert.equal(updatedSlip?.externalVerification, undefined);
+});

@@ -25,6 +25,17 @@ export async function flushSlipUploadEffects(
           $unset: { pendingExternalVerification: 1 },
         }
       );
+      await SlipSubmissionModel.updateOne(
+        {
+          _id: pending.previousSlipId,
+          paymentId: payment._id,
+          groupId: payment.groupId,
+          "externalVerification.status": "pending",
+        },
+        {
+          $unset: { externalVerification: 1 },
+        }
+      );
     }
     if (pending.enqueueExternalVerification) {
       await SlipSubmissionModel.updateOne(

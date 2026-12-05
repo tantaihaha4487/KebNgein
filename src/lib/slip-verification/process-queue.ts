@@ -101,12 +101,25 @@ export async function processPendingExternalVerifications(
     };
     const attempts = claimed.pendingExternalVerification?.attempts ?? 1;
 
+    const discardClaimedJob = async (
+      filter: Record<string, unknown>,
+    ): Promise<boolean> => {
+      const pendingRes = await SlipSubmissionModel.updateOne(
+        { ...filter, "externalVerification.status": "pending" },
+        { $unset: { pendingExternalVerification: 1, externalVerification: 1 } },
+      );
+      if (pendingRes.matchedCount > 0) {
+        return true;
+      }
+      const fallbackRes = await SlipSubmissionModel.updateOne(filter, {
+        $unset: { pendingExternalVerification: 1 },
+      });
+      return fallbackRes.matchedCount > 0;
+    };
+
     try {
       if (!enabledProvider || claimed.supersededAt != null) {
-        const res = await SlipSubmissionModel.updateOne(claimedFilter, {
-          $unset: { pendingExternalVerification: 1 },
-        });
-        if (res.matchedCount > 0) skipped++;
+        if (await discardClaimedJob(claimedFilter)) skipped++;
         continue;
       }
 
@@ -120,10 +133,7 @@ export async function processPendingExternalVerifications(
         payment.status !== "pending_review" ||
         String(payment.activeSlipSubmissionId) !== String(claimed._id)
       ) {
-        const res = await SlipSubmissionModel.updateOne(claimedFilter, {
-          $unset: { pendingExternalVerification: 1 },
-        });
-        if (res.matchedCount > 0) skipped++;
+        if (await discardClaimedJob(claimedFilter)) skipped++;
         continue;
       }
 
@@ -171,10 +181,7 @@ export async function processPendingExternalVerifications(
       });
 
       if (!result) {
-        const res = await SlipSubmissionModel.updateOne(claimedFilter, {
-          $unset: { pendingExternalVerification: 1 },
-        });
-        if (res.matchedCount > 0) skipped++;
+        if (await discardClaimedJob(claimedFilter)) skipped++;
         continue;
       }
 
@@ -220,11 +227,44 @@ export async function processPendingExternalVerifications(
           },
         }).catch(() => ({ matchedCount: 0 }));
         if (res.matchedCount > 0) deferred++;
+      } else if (!enabledProvider) {
+        if (await discardClaimedJob(claimedFilter).catch(() => false)) {
+          skipped++;
+        }
       } else {
-        const res = await SlipSubmissionModel.updateOne(claimedFilter, {
-          $unset: { pendingExternalVerification: 1 },
-        }).catch(() => ({ matchedCount: 0 }));
-        if (res.matchedCount > 0) processed++;
+        const errorRes = await SlipSubmissionModel.updateOne(
+          { ...claimedFilter, "externalVerification.status": "pending" },
+          {
+            $set: {
+              externalVerification: {
+                provider: enabledProvider,
+                status: "api_error",
+                checkedAt: getNow(),
+                verifiedAmountSatang: null,
+                receiverName: null,
+                receiverAccount: null,
+                senderName: null,
+                sendingBank: null,
+                receivingBank: null,
+                transRef: null,
+                transDateTime: null,
+                amountMatch: "unavailable",
+                receiverMatch: "unavailable",
+                errorCode: "unexpected_error",
+                errorMessage: "Unexpected error during external verification",
+              },
+            },
+            $unset: { pendingExternalVerification: 1 },
+          },
+        ).catch(() => ({ matchedCount: 0 }));
+        if (errorRes.matchedCount > 0) {
+          processed++;
+        } else {
+          const res = await SlipSubmissionModel.updateOne(claimedFilter, {
+            $unset: { pendingExternalVerification: 1 },
+          }).catch(() => ({ matchedCount: 0 }));
+          if (res.matchedCount > 0) processed++;
+        }
       }
     }
   }
