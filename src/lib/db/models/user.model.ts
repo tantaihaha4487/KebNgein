@@ -24,6 +24,15 @@ const pendingBalanceEntrySchema = new Schema({
   actorUserId: { type: Schema.Types.ObjectId, default: null },
 }, { _id: false });
 
+const pendingRetroactiveBillingSchema = new Schema({
+  groupId: { type: Schema.Types.ObjectId, ref: "CohortGroup", required: true },
+  source: { type: String, enum: ["self_onboarding", "admin_approve", "admin_link"], required: true },
+  actorUserId: { type: String, default: null },
+  actorEmail: { type: String, default: "" },
+  enrolledAt: { type: Date, required: true },
+  nextAttemptAt: { type: Date, required: true },
+}, { _id: false });
+
 const userSchema = new Schema(
   {
     googleId: { type: String, required: true, unique: true, index: true },
@@ -55,6 +64,7 @@ const userSchema = new Schema(
     balanceSatang: { type: Number, default: 0 },
     balanceRevision: { type: Number, default: 0 },
     pendingBalanceEntry: { type: pendingBalanceEntrySchema, default: null },
+    pendingRetroactiveBilling: { type: pendingRetroactiveBillingSchema, default: null },
     isMockUser: { type: Boolean, default: false },
     pdpaConsentAt: { type: Date, default: null },
     pdpaConsentVersion: { type: String, default: null },
@@ -64,6 +74,10 @@ const userSchema = new Schema(
 );
 
 userSchema.index({ status: 1, isSuperAdmin: 1, isGroupAdmin: 1 });
+userSchema.index(
+  { "pendingRetroactiveBilling.nextAttemptAt": 1, _id: 1 },
+  { partialFilterExpression: { pendingRetroactiveBilling: { $type: "object" } } },
+);
 
 export type UserDoc = InferSchemaType<typeof userSchema>;
 

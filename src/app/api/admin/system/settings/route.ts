@@ -20,6 +20,7 @@ export async function GET(request: Request) {
     emailSendingEnabled: settings.emailSendingEnabled,
     ocrEnabled: settings.ocrEnabled,
     automaticCyclesEnabled: settings.automaticCyclesEnabled,
+    billRetroactivelyOnMemberLink: settings.billRetroactivelyOnMemberLink === true,
     appDisplayName: settings.appDisplayName,
     supportContact: settings.supportContact ?? "",
   });
@@ -33,7 +34,7 @@ export async function PATCH(request: Request) {
   const bodyRead = await readJsonBody(request);
   if (!bodyRead.ok) return bodyRead.response;
   const body = bodyRead.value as Record<string, unknown>;
-  const booleans = ["emailSendingEnabled", "ocrEnabled", "automaticCyclesEnabled"] as const;
+  const booleans = ["emailSendingEnabled", "ocrEnabled", "automaticCyclesEnabled", "billRetroactivelyOnMemberLink"] as const;
   if (booleans.some((key) => body[key] !== undefined && typeof body[key] !== "boolean") ||
       (body.appDisplayName !== undefined && typeof body.appDisplayName !== "string") ||
       (body.supportContact !== undefined && typeof body.supportContact !== "string")) {
