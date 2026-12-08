@@ -1,4 +1,5 @@
 import { processSlipUploadEffects } from "@/lib/billing/slip-upload-outbox";
+import { processPendingRetroactiveBillings } from "@/lib/billing/retroactive-member-billing";
 import { NextResponse } from "next/server";
 import { isAuthorizedCronRequest } from "@/lib/auth/cron-auth";
 import { processCohortSettingsAudits } from "@/lib/cohorts/settings-audit-outbox";
@@ -12,7 +13,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const [notifications, audits, settingsAudits, slipPipeline] = await Promise.allSettled([
+  const [notifications, audits, settingsAudits, slipPipeline, retroactiveBillingRes] = await Promise.allSettled([
     processNotificationQueue(),
     processProblemReportAudits(),
     processCohortSettingsAudits(),
@@ -23,7 +24,15 @@ export async function GET(request: Request) {
       const externalSlipVerifications = await processPendingExternalVerifications();
       return { slipUploadEffects, externalSlipVerifications };
     })(),
+    processPendingRetroactiveBillings(),
   ]);
+  const retroactiveBillings =
+    retroactiveBillingRes.status === "fulfilled" ? retroactiveBillingRes.value : { failed: true };
+  if (retroactiveBillingRes.status === "rejected") {
+    console.error("Pending retroactive billings could not be processed");
+  } else if (retroactiveBillingRes.value.deferred) {
+    console.warn("Pending retroactive billings deferred", retroactiveBillingRes.value.deferred);
+  }
   const reportAudits = audits.status === "fulfilled" ? audits.value : { failed: true };
   const cohortSettingsAudits = settingsAudits.status === "fulfilled" ? settingsAudits.value : { failed: true };
   if (audits.status === "rejected") console.error("Problem report audit batch could not be processed");
@@ -48,7 +57,7 @@ export async function GET(request: Request) {
 
   if (notifications.status === "rejected") {
     console.error("Notification batch could not be processed");
-    return NextResponse.json({ failed: true, reportAudits, cohortSettingsAudits, slipUploadEffects, externalSlipVerifications }, { status: 500 });
+    return NextResponse.json({ failed: true, reportAudits, cohortSettingsAudits, slipUploadEffects, externalSlipVerifications, retroactiveBillings }, { status: 500 });
   }
-  return NextResponse.json({ ...notifications.value, reportAudits, cohortSettingsAudits, slipUploadEffects, externalSlipVerifications });
+  return NextResponse.json({ ...notifications.value, reportAudits, cohortSettingsAudits, slipUploadEffects, externalSlipVerifications, retroactiveBillings });
 }

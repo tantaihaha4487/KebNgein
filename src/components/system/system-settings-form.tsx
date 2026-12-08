@@ -19,14 +19,16 @@ export type SystemSettingValues = {
   emailSendingEnabled: boolean;
   ocrEnabled: boolean;
   automaticCyclesEnabled: boolean;
+  billRetroactivelyOnMemberLink: boolean;
   appDisplayName: string;
   supportContact: string;
 };
 
-const fields: Array<{ key: keyof Pick<SystemSettingValues, "emailSendingEnabled" | "ocrEnabled" | "automaticCyclesEnabled">; label: string; description: string }> = [
+const fields: Array<{ key: keyof Pick<SystemSettingValues, "emailSendingEnabled" | "ocrEnabled" | "automaticCyclesEnabled" | "billRetroactivelyOnMemberLink">; label: string; description: string }> = [
   { key: "emailSendingEnabled", label: messages.label, description: messages.description },
   { key: "ocrEnabled", label: messages.label2, description: messages.description2 },
   { key: "automaticCyclesEnabled", label: messages.createLabel, description: messages.description3 },
+  { key: "billRetroactivelyOnMemberLink", label: messages.retroactiveBillingLabel, description: messages.retroactiveBillingDescription },
 ];
 
 export function SystemSettingsForm({ initial }: { initial: SystemSettingValues }) {
@@ -38,6 +40,7 @@ export function SystemSettingsForm({ initial }: { initial: SystemSettingValues }
   const dirty = values.emailSendingEnabled !== savedValues.emailSendingEnabled
     || values.ocrEnabled !== savedValues.ocrEnabled
     || values.automaticCyclesEnabled !== savedValues.automaticCyclesEnabled
+    || values.billRetroactivelyOnMemberLink !== savedValues.billRetroactivelyOnMemberLink
     || values.appDisplayName.trim() !== savedValues.appDisplayName
     || values.supportContact.trim() !== savedValues.supportContact;
   const contactError = validateSupportContact(values.supportContact);

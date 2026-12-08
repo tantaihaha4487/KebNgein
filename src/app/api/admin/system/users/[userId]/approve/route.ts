@@ -6,6 +6,11 @@ import { CohortGroupModel, StudentRecordModel, UserModel } from "@/lib/db/models
 import { deriveCohortCode } from "@/lib/cohorts";
 import { validateStudentId } from "@/lib/validation/student-id";
 import { writeAuditLog } from "@/lib/audit/log";
+import {
+  buildPendingRetroactiveBillingIntent,
+  isRetroactiveBillingEnabled,
+  runPreparedRetroactiveBilling,
+} from "@/lib/billing/retroactive-member-billing";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 import { publicUrl } from "@/lib/http/public-url";
 
@@ -74,6 +79,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   const recordCohort = await CohortGroupModel.findById(record.groupId, { status: 1 }).lean();
   if (!recordCohort || recordCohort.status !== "active") return errorRedirect("cohort-closed");
 
+  const retroactiveEnabled = await isRetroactiveBillingEnabled();
+
   /*
     Atomic conditional claim (not check-then-write): guards against a concurrent
     approval/self-onboarding race for the same Student Record.
@@ -105,6 +112,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     );
   }
 
+  const pendingRetroactiveBilling = retroactiveEnabled
+    ? buildPendingRetroactiveBillingIntent({
+        groupId: owned.groupId,
+        source: "admin_approve",
+        actor: { userId: admin.id, email: admin.email ?? "" },
+      })
+    : null;
+
   // Atomic conditional transition, not check-then-write: guards against a
   // concurrent reject (or a second approve) racing on the same pending user.
   const activatedUser = await UserModel.findOneAndUpdate(
@@ -116,6 +131,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
         groupId: owned.groupId,
         submittedStudentId: studentIdValidation.value,
         rejectionReason: null,
+        ...(pendingRetroactiveBilling ? { pendingRetroactiveBilling } : {}),
       },
     },
     { returnDocument: "after" }
@@ -152,6 +168,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     entityType: "StudentRecord",
     entityId: owned._id,
     metadata: { userId: String(targetUser._id), viaApproval: true },
+  });
+
+  await runPreparedRetroactiveBilling({
+    userId: targetUser._id,
+    pending: pendingRetroactiveBilling,
   });
 
   return NextResponse.redirect(publicUrl("/admin/system/pending", request), 303);

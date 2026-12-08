@@ -472,3 +472,17 @@ export const adminUrgentCollectionFormMessages = {
   cancel: "ยกเลิก",
   confirm2: "ยืนยันสร้างรายการ",
 } as const;
+
+export const adminNotifyUnpaidButtonMessages = {
+  buttonLabel: "ส่งอีเมลเตือนผู้ค้างจ่าย",
+  buttonLabelWithCount: "ส่งอีเมลเตือนผู้ค้างจ่าย ({{count}} คน)",
+  dialogTitle: "ส่งอีเมลเตือนผู้ค้างจ่าย",
+  dialogDescription: "เพิ่มอีเมลเข้าคิวสำหรับ {{count}} คนที่ยังไม่จ่ายหรือสลิปไม่ผ่าน และยังไม่เคยเข้าคิวรับอีเมลของรายการนี้",
+  emailDisabledHint: "เปิดการส่งอีเมลในหน้าตั้งค่าระบบก่อน",
+  noRecipientsHint: "ไม่มีผู้ค้างจ่ายที่ยังไม่เคยเข้าคิวรับอีเมลของรายการนี้",
+  cancel: "ยกเลิก",
+  confirm: "ส่งอีเมลเตือน",
+  successToast: "เพิ่มอีเมลเข้าคิวแล้ว {{queued}} คน",
+  noNewQueuedToast: "ไม่มีอีเมลใหม่ให้เข้าคิว",
+  errorToast: "เพิ่มอีเมลเข้าคิวไม่สำเร็จ ลองอีกครั้ง",
+} as const;

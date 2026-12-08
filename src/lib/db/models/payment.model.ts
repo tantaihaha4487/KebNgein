@@ -69,6 +69,7 @@ const paymentSchema = new Schema(
     cancellationReversedAt: { type: Date, default: null },
     lastBalanceOperationId: { type: Schema.Types.ObjectId, default: null },
     balanceInitializationPending: { type: Boolean, default: false },
+    retroactive: { type: Boolean, default: false },
     pendingApproval: { type: pendingApprovalSchema, default: null },
     approvedSlipTransactionKey: { type: String, default: null },
     slipTransactionReview: { type: transactionReviewSchema, default: null },

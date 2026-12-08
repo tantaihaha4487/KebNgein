@@ -34,6 +34,7 @@ const appSettingsSchema = new Schema(
     emailSendingEnabled: { type: Boolean, default: false },
     ocrEnabled: { type: Boolean, default: true },
     automaticCyclesEnabled: { type: Boolean, default: true },
+    billRetroactivelyOnMemberLink: { type: Boolean, default: false },
     timezone: { type: String, default: TIMEZONE },
     appDisplayName: { type: String, default: productMessages.shortName },
     // Shown to people who cannot get in (closed cohort, disabled account); empty hides it.

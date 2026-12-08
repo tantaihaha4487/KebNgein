@@ -9,6 +9,11 @@ import { CohortGroupModel, StudentRecordModel, UserModel } from "@/lib/db/models
 import { validateStudentId } from "@/lib/validation/student-id";
 import { canOnboardIntoCohort, determineStudentIdOutcome } from "@/lib/onboarding/match-student-id";
 import { deriveCohortCode } from "@/lib/cohorts";
+import {
+  buildPendingRetroactiveBillingIntent,
+  isRetroactiveBillingEnabled,
+  runPreparedRetroactiveBilling,
+} from "@/lib/billing/retroactive-member-billing";
 import { claimOnboardingStudentRecord } from "@/lib/onboarding/claim-student-record";
 import { writeAuditLog } from "@/lib/audit/log";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
@@ -91,6 +96,7 @@ export async function POST(request: Request) {
       await dbUser.save();
       return NextResponse.redirect(publicUrl("/onboarding/cohort-closed", request), 303);
     }
+    const retroactiveEnabled = await isRetroactiveBillingEnabled();
     const claimed = await claimOnboardingStudentRecord(outcome.studentRecordId, dbUser._id);
 
     if (!claimed) {
@@ -98,9 +104,19 @@ export async function POST(request: Request) {
       dbUser.status = "pending";
       await dbUser.save();
     } else {
+      const pendingRetroactiveBilling = retroactiveEnabled
+        ? buildPendingRetroactiveBillingIntent({
+            groupId: claimed.groupId,
+            source: "self_onboarding",
+            actor: { userId: String(dbUser._id), email: dbUser.email },
+          })
+        : null;
       dbUser.status = "active";
       dbUser.studentRecordId = claimed._id;
       dbUser.groupId = claimed.groupId;
+      if (pendingRetroactiveBilling) {
+        dbUser.set("pendingRetroactiveBilling", pendingRetroactiveBilling);
+      }
       await dbUser.save();
       await writeAuditLog({
         actorUserId: String(dbUser._id),
@@ -111,6 +127,10 @@ export async function POST(request: Request) {
         entityType: "StudentRecord",
         entityId: claimed._id,
         metadata: { studentId: validation.value, selfServiceOnboarding: true },
+      });
+      await runPreparedRetroactiveBilling({
+        userId: dbUser._id,
+        pending: pendingRetroactiveBilling,
       });
     }
   } else if (outcome.outcome === "bootstrap-active") {

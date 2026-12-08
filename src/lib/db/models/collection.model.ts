@@ -7,6 +7,7 @@ const memberSnapshotSchema = new Schema(
     studentRecordId: { type: Schema.Types.ObjectId, ref: "StudentRecord", required: true },
     studentId: { type: String, required: true },
     name: { type: String, required: true },
+    retroactive: { type: Boolean, default: false },
   },
   { _id: false }
 );
