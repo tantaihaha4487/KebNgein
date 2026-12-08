@@ -58,28 +58,22 @@ export async function linkStudentRecord(
         })
       : null;
 
-  let linked;
-  try {
-    linked = await UserModel.findOneAndUpdate(
-      { _id: user._id, status: "active", studentRecordId: null },
-      {
-        $set: {
-          studentRecordId: claimed._id,
-          submittedStudentId: claimed.studentId,
-          groupId: claimed.groupId,
-          isGroupAdmin: false,
-          ...(pendingRetroactiveBilling ? { pendingRetroactiveBilling } : {}),
-        },
+  // Only release the exclusive claim when MongoDB confirms the conditional user update did
+  // not match. A thrown error has an unknown write outcome (the user document may already be
+  // linked), so releasing the record would allow another caller to double-claim it.
+  const linked = await UserModel.findOneAndUpdate(
+    { _id: user._id, status: "active", studentRecordId: null },
+    {
+      $set: {
+        studentRecordId: claimed._id,
+        submittedStudentId: claimed.studentId,
+        groupId: claimed.groupId,
+        isGroupAdmin: false,
+        ...(pendingRetroactiveBilling ? { pendingRetroactiveBilling } : {}),
       },
-      { returnDocument: "after" }
-    );
-  } catch (error) {
-    await StudentRecordModel.findOneAndUpdate(
-      { _id: claimed._id, status: "linked", linkedUserId: user._id },
-      { $set: { status: "available", linkedUserId: null } }
-    ).catch(() => {});
-    throw error;
-  }
+    },
+    { returnDocument: "after" }
+  );
   if (!linked) {
     await StudentRecordModel.findOneAndUpdate(
       { _id: claimed._id, status: "linked", linkedUserId: user._id },

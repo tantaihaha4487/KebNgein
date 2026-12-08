@@ -1155,3 +1155,77 @@ test("[P1] failed settings lookup before linkStudentRecord claim does not strand
   );
   assert.equal(await NotificationJobModel.countDocuments({ groupId: TEST_GROUP_ID }), 0);
 });
+
+test("[P1] linkStudentRecord retains StudentRecord claim when user update applies in MongoDB but throws before acknowledgement", async () => {
+  await CohortGroupModel.updateOne(
+    { _id: TEST_GROUP_ID },
+    { $set: { status: "active" } },
+  );
+  await AppSettingsModel.findOneAndUpdate(
+    { _id: APP_SETTINGS_ID },
+    { $set: { billRetroactivelyOnMemberLink: true } },
+    { upsert: true },
+  );
+
+  const user = await UserModel.create({
+    googleId: `google-drop-${new mongoose.Types.ObjectId()}`,
+    email: `drop-ack-${Date.now()}@ubu.ac.th`,
+    name: "Drop Ack User",
+    status: "active",
+    groupId: null,
+    studentRecordId: null,
+  });
+  const otherUser = await UserModel.create({
+    googleId: `google-other-${new mongoose.Types.ObjectId()}`,
+    email: `other-user-${Date.now()}@ubu.ac.th`,
+    name: "Other User",
+    status: "active",
+    groupId: null,
+    studentRecordId: null,
+  });
+  const studentRecord = await StudentRecordModel.create({
+    studentId: "65114549899",
+    fullName: "Drop Ack User",
+    groupId: TEST_GROUP_ID,
+    status: "available",
+  });
+
+  const originalFindOneAndUpdate = UserModel.findOneAndUpdate;
+  UserModel.findOneAndUpdate = (async function (...args: unknown[]) {
+    // Apply the real conditional user write in MongoDB, then simulate a lost acknowledgement
+    await (originalFindOneAndUpdate as (...a: unknown[]) => Promise<unknown>).apply(UserModel, args);
+    throw new Error("connection dropped before acknowledgement");
+  }) as typeof UserModel.findOneAndUpdate;
+
+  try {
+    await assert.rejects(
+      () =>
+        linkStudentRecord(String(user._id), String(studentRecord._id), {
+          retroactiveBilling: {
+            source: "admin_link",
+            actor: { userId: String(new mongoose.Types.ObjectId()), email: "super@ubu.ac.th" },
+          },
+        }),
+      /connection dropped before acknowledgement/,
+    );
+  } finally {
+    UserModel.findOneAndUpdate = originalFindOneAndUpdate;
+  }
+
+  // Claim must be retained because User.studentRecordId already points to this record
+  const persistedRecord = await StudentRecordModel.findById(studentRecord._id).lean();
+  const persistedUser = await UserModel.findById(user._id).lean();
+  assert.equal(persistedRecord?.status, "linked");
+  assert.equal(String(persistedRecord?.linkedUserId), String(user._id));
+  assert.equal(String(persistedUser?.studentRecordId), String(studentRecord._id));
+  assert.ok(persistedUser?.pendingRetroactiveBilling);
+
+  // Another user must NOT be able to claim the same student record
+  const stealAttempt = await linkStudentRecord(String(otherUser._id), String(studentRecord._id), {
+    retroactiveBilling: {
+      source: "admin_link",
+      actor: { userId: String(new mongoose.Types.ObjectId()), email: "super@ubu.ac.th" },
+    },
+  });
+  assert.deepEqual(stealAttempt, { ok: false, error: "student-record-unavailable" });
+});
