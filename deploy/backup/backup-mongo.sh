@@ -3,6 +3,7 @@
 # Runs at 00:00 and every 3 hours (`0 0,3,6,9,12,15,18,21 * * *` Asia/Bangkok).
 # Skips `mongodump` cleanly when `local.oplog.rs` shows no writes in KebNgein since last dump.
 set -euo pipefail
+umask 077
 
 ENV_FILE="${BACKUP_ENV_FILE:-/etc/kebngein/backup.env}"
 if [ -f "$ENV_FILE" ]; then
