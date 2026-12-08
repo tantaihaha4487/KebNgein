@@ -1,3 +1,5 @@
+// Multibranch pipeline: every branch runs the checks, and `main` also publishes an app image.
+// Results are reported to GitHub as commit statuses so they appear on pull requests.
 pipeline {
     agent { label 'kebngein-ci' }
 
@@ -7,11 +9,18 @@ pipeline {
         buildDiscarder(logRotator(numToKeepStr: '20'))
     }
 
-    triggers { pollSCM('H/5 * * * *') }
+    parameters {
+        booleanParam(
+            name: 'BUILD_IMAGE',
+            defaultValue: false,
+            description: 'Also request an image for a branch other than main. The host image worker still builds only its configured ref.'
+        )
+    }
 
     stages {
         stage('Check') {
             steps {
+                script { reportStatus('jenkins/check', 'pending', 'Lint, build and unit tests are running') }
                 sh '''
                     set +x
                     umask 077
@@ -28,17 +37,56 @@ TEST_ENV
                     bun run check
                 '''
             }
+            post {
+                success { script { reportStatus('jenkins/check', 'success', 'Lint, build and unit tests passed') } }
+                unsuccessful { script { reportStatus('jenkins/check', 'failure', 'Lint, build or unit tests failed') } }
+            }
         }
 
         stage('Build image') {
+            when {
+                anyOf {
+                    branch 'main'
+                    expression { params.BUILD_IMAGE }
+                }
+            }
             steps {
+                script { reportStatus('jenkins/image', 'pending', 'Building and publishing the app image') }
                 sh 'bash deploy/ci/request-image.sh "$(git rev-parse HEAD)" > image-ref.txt'
                 archiveArtifacts artifacts: 'image-ref.txt', fingerprint: true
+            }
+            post {
+                success {
+                    script {
+                        def parts = readFile('image-ref.txt').trim().split('@')
+                        def digest = parts[parts.length - 1]
+                        reportStatus('jenkins/image', 'success', "Published ${digest.substring(0, Math.min(19, digest.length()))}…")
+                    }
+                }
+                unsuccessful { script { reportStatus('jenkins/image', 'failure', 'Image build or publication failed') } }
             }
         }
     }
 
     post {
-        always { deleteDir() }
+        cleanup { deleteDir() }
+    }
+}
+
+// A missing or invalid status token must not hide the build result, so report failures in the log only.
+void reportStatus(String context, String state, String description) {
+    try {
+        withCredentials([string(credentialsId: 'kebngein-github-status', variable: 'GITHUB_STATUS_TOKEN')]) {
+            withEnv([
+                "STATUS_CONTEXT=${context}",
+                "STATUS_STATE=${state}",
+                "STATUS_DESCRIPTION=${description}",
+                "STATUS_URL=${env.BUILD_URL ?: ''}",
+            ]) {
+                sh label: "GitHub status ${context}: ${state}", script: 'bash deploy/ci/github-status.sh'
+            }
+        }
+    } catch (error) {
+        echo "WARNING: could not report ${context}=${state} to GitHub: ${error.message}"
     }
 }

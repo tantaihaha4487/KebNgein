@@ -7,6 +7,8 @@ work="${KEBNGEIN_BUILD_WORK:?Set a host-only working directory}"
 remote="${KEBNGEIN_BUILD_REMOTE:?Set the KebNgein Git remote}"
 ref="${KEBNGEIN_BUILD_REF:-refs/heads/main}"
 repository="${KEBNGEIN_IMAGE_REPO:?Set the app image repository}"
+# Optional. GHCR links a package to the repository named by this OCI label.
+source_url="${KEBNGEIN_IMAGE_SOURCE:-}"
 
 mkdir -p "$inbox" "$results" "$work"
 exec 9>"$work/worker.lock"
@@ -28,8 +30,11 @@ build_image() {
     # Preserve Git archive modes so the image's non-root user can read the app.
     git --git-dir="$work/git" archive "$revision" | tar --same-permissions -xf - -C "$scratch/source"
     tag="$repository:$revision"
-    podman build --format docker --layers \
-        --label "org.opencontainers.image.revision=$revision" \
+    local -a labels=(--label "org.opencontainers.image.revision=$revision")
+    if [[ -n "$source_url" ]]; then
+        labels+=(--label "org.opencontainers.image.source=$source_url")
+    fi
+    podman build --format docker --layers "${labels[@]}" \
         -t "$tag" "$scratch/source" >&2
 
     # TLS is optional only for the host-local staging registry.
