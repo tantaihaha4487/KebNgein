@@ -40,8 +40,16 @@ Because MongoDB archives contain student PII and GridFS member transfer slips, `
    ```bash
    BACKUP_AGE_RECIPIENT="age1yourpublickeyhere..."
    ```
-   *(Alternative: `BACKUP_GPG_PASSPHRASE_FILE="/etc/kebngein/backup-gpg.pass"` with `chmod 600`.)*
+   *(Alternative: put a long random passphrase in a `chmod 600` file outside the repository and set `KEBNGEIN_BACKUP_GPG_PASSPHRASE_FILE` to its absolute host path. Compose mounts it read-only into the scheduler. Keep a copy of the passphrase offline, because recovery needs it.)*
 3. Decrypting during recovery:
    ```bash
    age -d -i age-key.txt KebNgein-YYYYMMDD-HHMMSS.archive.gz.age > restore.archive.gz
    ```
+   For GPG: `gpg --batch --passphrase-file backup-gpg.pass -d KebNgein-YYYYMMDD-HHMMSS.archive.gz.gpg > restore.archive.gz`
+
+## 5. Retention and failed uploads
+
+- The first backup run of each Bangkok day always writes a daily archive, even when nothing changed. Later runs that day dump only when the oplog shows new writes.
+- Local retention (`HOUR_RETENTION_DAYS`, `DAILY_RETENTION_DAYS`) never deletes the archive a run just wrote, or an archive that has not reached the remote yet.
+- When an upload fails, the run exits with an error and the file stays queued in `.pending-upload/` under the backup directory. Every later run retries the queue first, including runs that skip `mongodump`. Remote pruning runs only after a run's uploads succeed.
+- If you remove `RCLONE_REMOTE`, delete the queue markers once you no longer need those files off-site. Otherwise retention keeps the queued files.
