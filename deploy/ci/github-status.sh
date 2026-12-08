@@ -22,12 +22,20 @@ payload="$(node -e '
 ' "$state" "$context" "${STATUS_DESCRIPTION:-}" "${STATUS_URL:-}")"
 
 # Pass the token through curl's config on stdin instead of the command line.
-printf 'header = "Authorization: Bearer %s"\n' "$GITHUB_STATUS_TOKEN" |
-    curl --fail --silent --show-error --max-time 20 --retry 3 \
+response="$(mktemp)"
+trap 'rm -f -- "$response"' EXIT
+code="$(printf 'header = "Authorization: Bearer %s"\n' "$GITHUB_STATUS_TOKEN" |
+    curl --silent --show-error --max-time 20 --retry 3 \
         --config - \
         -H 'Accept: application/vnd.github+json' \
         -H 'X-GitHub-Api-Version: 2022-11-28' \
         --data "$payload" \
-        -o /dev/null \
-        "$api/repos/$repository/statuses/$revision"
+        -o "$response" -w '%{http_code}' \
+        "$api/repos/$repository/statuses/$revision")"
+if [[ "$code" != 201 ]]; then
+    # GitHub's error body explains missing permissions and never contains the token.
+    message="$(node -e 'try { const b = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); process.stdout.write(b.message || ""); } catch {}' "$response")"
+    echo "GitHub rejected status ${context}=${state} with HTTP ${code}: ${message:-no message}" >&2
+    exit 1
+fi
 printf 'GitHub status %s=%s for %s\n' "$context" "$state" "${revision:0:7}"
