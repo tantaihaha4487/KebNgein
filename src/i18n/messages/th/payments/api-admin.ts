@@ -38,3 +38,10 @@ export const apiAdminCohortPaymentsPaymentIdVerifySlipRouteMessages = {
   providerDisabled: "ยังไม่ได้เปิดใช้งานบริการตรวจสลิปภายนอกใน System Settings",
   fileUnavailable: "ไม่พบไฟล์สลิปในระบบจัดเก็บ",
 } as const;
+
+export const apiAdminCohortCollectionsCollectionIdNotifyUnpaidRouteMessages = {
+  notFoundError: "ไม่พบรายการเก็บเงิน",
+  emailDisabled: "ยังไม่ได้เปิดใช้งานการส่งอีเมลในตั้งค่าระบบ",
+  cancelledError: "รายการนี้ถูกยกเลิกแล้ว ไม่สามารถส่งอีเมลแจ้งเตือนได้",
+  lockedError: "รายการนี้กำลังถูกแก้ไขหรือยกเลิก กรุณารอสักครู่แล้วลองใหม่",
+} as const;

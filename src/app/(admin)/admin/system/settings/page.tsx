@@ -24,6 +24,6 @@ export default async function SystemSettingsPage() {
     <section id="slip-verification" aria-label={systemSlipVerificationSettingsMessages.sectionTitle} className="scroll-mt-24">
       <SlipVerificationSettings initial={slipVerificationInitial} />
     </section>
-    <SystemSettingsForm initial={{ emailSendingEnabled: settings.emailSendingEnabled, ocrEnabled: settings.ocrEnabled, automaticCyclesEnabled: settings.automaticCyclesEnabled, appDisplayName: settings.appDisplayName ?? productMessages.shortName, supportContact: settings.supportContact ?? "" }} />
+    <SystemSettingsForm initial={{ emailSendingEnabled: settings.emailSendingEnabled, ocrEnabled: settings.ocrEnabled, automaticCyclesEnabled: settings.automaticCyclesEnabled, billRetroactivelyOnMemberLink: settings.billRetroactivelyOnMemberLink === true, appDisplayName: settings.appDisplayName ?? productMessages.shortName, supportContact: settings.supportContact ?? "" }} />
   </AdminPage>;
 }

@@ -6,6 +6,7 @@ import { CohortGroupModel, StudentRecordModel, UserModel } from "@/lib/db/models
 import { deriveCohortCode } from "@/lib/cohorts";
 import { validateStudentId } from "@/lib/validation/student-id";
 import { writeAuditLog } from "@/lib/audit/log";
+import { backfillMemberRetroactiveCollections } from "@/lib/billing/retroactive-member-billing";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 import { publicUrl } from "@/lib/http/public-url";
 
@@ -152,6 +153,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     entityType: "StudentRecord",
     entityId: owned._id,
     metadata: { userId: String(targetUser._id), viaApproval: true },
+  });
+
+  await backfillMemberRetroactiveCollections({
+    userId: targetUser._id,
+    groupId: owned.groupId,
+    source: "admin_approve",
+    actor: { userId: admin.id, email: admin.email ?? "" },
+  }).catch((err) => {
+    console.error("Retroactive billing backfill failed on approval", err);
   });
 
   return NextResponse.redirect(publicUrl("/admin/system/pending", request), 303);

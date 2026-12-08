@@ -6,13 +6,14 @@ import mongoose from "mongoose";
 import { CollectionStatusBadge } from "@/components/ui/status-badge";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { ExportCsvDialog } from "@/components/admin/export-csv-dialog";
+import { NotifyUnpaidButton } from "@/components/admin/notify-unpaid-button";
 import { CollectionPaymentRoster } from "@/components/admin/collection-payment-roster";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { CollectionEditCancelControls, ResumeCollectionCancellationButton } from "@/components/admin/collection-edit-cancel-controls";
 import { LockedBatchNotice } from "@/components/admin/locked-batch-notice";
 import { dbConnect } from "@/lib/db/connect";
-import { CollectionModel, PaymentModel } from "@/lib/db/models";
+import { CollectionModel, NotificationJobModel, PaymentModel } from "@/lib/db/models";
 import { splitBalanceApplied } from "@/lib/billing/balance-breakdown";
 import { formatDateTime } from "@/lib/format-date";
 import type { CollectionStatus, PaymentStatus } from "@/lib/constants";
@@ -40,10 +41,21 @@ export default async function AdminCollectionDetailPage({
   const collection = await CollectionModel.findOne({ _id: collectionId, groupId }).lean();
   if (!collection) notFound();
 
-  const [payments, appSettings] = await Promise.all([
+  const [payments, appSettings, notifiedPaymentIds] = await Promise.all([
     PaymentModel.find({ collectionId, groupId }).sort({ createdAt: 1 }).lean(),
     getSettings(),
+    NotificationJobModel.distinct("paymentId", {
+      groupId,
+      collectionId,
+      type: "collection_notice",
+    }),
   ]);
+  const notifiedSet = new Set(notifiedPaymentIds.map((id) => String(id)));
+  const unnotifiedUnpaidCount = payments.filter(
+    (payment) =>
+      (payment.status === "unpaid" || payment.status === "rejected") &&
+      !notifiedSet.has(String(payment._id)),
+  ).length;
   const collectionChartData =
     collection.status === "active" ||
     collection.status === "completed" ||
@@ -97,7 +109,19 @@ export default async function AdminCollectionDetailPage({
             {collection.batchId && <Badge variant="outline"><SplitIcon aria-hidden />{messages.meta}</Badge>}
           </>
         )}
-        actions={<ExportCsvDialog collectionId={String(collection._id)} cohortCode={cohortCode} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {collection.status !== "cancelled" && (
+              <NotifyUnpaidButton
+                cohortCode={cohortCode}
+                collectionId={String(collection._id)}
+                unnotifiedUnpaidCount={unnotifiedUnpaidCount}
+                emailSendingEnabled={appSettings.emailSendingEnabled}
+              />
+            )}
+            <ExportCsvDialog collectionId={String(collection._id)} cohortCode={cohortCode} />
+          </div>
+        }
       />
 
       {collection.batchId && !user.isSuperAdmin && <LockedBatchNotice />}

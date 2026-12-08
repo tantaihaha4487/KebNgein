@@ -472,3 +472,17 @@ export const adminUrgentCollectionFormMessages = {
   cancel: "ยกเลิก",
   confirm2: "ยืนยันสร้างรายการ",
 } as const;
+
+export const adminNotifyUnpaidButtonMessages = {
+  buttonLabel: "ส่งแจ้งเตือนผู้ยังไม่จ่ายเงิน",
+  buttonLabelWithCount: "ส่งแจ้งเตือนผู้ยังไม่จ่ายเงิน ({{count}} คน)",
+  dialogTitle: "ยืนยันการส่งอีเมลแจ้งเตือนผู้ยังไม่จ่ายเงิน?",
+  dialogDescription: "ระบบจะนำส่งอีเมลแจ้งเก็บเงินเข้าคิวเฉพาะผู้ที่ยังไม่จ่ายหรือถูกปฏิเสธสลิป และยังไม่เคยได้รับอีเมลของรายการนี้มาก่อน (จำนวน {{count}} คน)",
+  emailDisabledHint: "เปิด “การส่งอีเมลแจ้งเตือน” ในตั้งค่าระบบก่อนจึงจะส่งแจ้งเตือนได้",
+  noRecipientsHint: "ไม่มีผู้ค้างจ่ายที่รอรับอีเมลแจ้งเตือนครั้งแรก",
+  cancel: "ยกเลิก",
+  confirm: "ยืนยันส่งแจ้งเตือน",
+  successToast: "นำส่งอีเมลเข้าคิวแล้ว {{queued}} คน",
+  noNewQueuedToast: "ไม่มีรายการใหม่ที่ต้องนำส่งเข้าคิว",
+  errorToast: "ส่งแจ้งเตือนไม่สำเร็จ กรุณาลองใหม่",
+} as const;

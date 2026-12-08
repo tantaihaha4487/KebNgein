@@ -6,6 +6,7 @@ import { AuthorizationError, requireSuperAdmin } from "@/lib/auth/session";
 import { linkStudentRecord } from "@/lib/onboarding/link-student-record";
 import { CohortGroupModel } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
+import { backfillMemberRetroactiveCollections } from "@/lib/billing/retroactive-member-billing";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 import { publicUrl } from "@/lib/http/public-url";
 
@@ -63,6 +64,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     entityType: "StudentRecord",
     entityId: claimed._id,
     metadata: { userId: userId, studentId: claimed.studentId, viaAdminLink: true },
+  });
+
+  await backfillMemberRetroactiveCollections({
+    userId,
+    groupId: claimed.groupId,
+    source: "admin_link",
+    actor: { userId: admin.id, email: admin.email ?? "" },
+  }).catch((err) => {
+    console.error("Retroactive billing backfill failed on admin link", err);
   });
 
   // The session carries no studentRecordId today, but an admin linking their own record
