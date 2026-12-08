@@ -1,0 +1,7 @@
+*
+!backup/
+!backup/backup-mongo.sh
+!backup/restore-test.sh
+!backup/restore-manifest.js
+!docker/
+!docker/scheduler-entrypoint.sh

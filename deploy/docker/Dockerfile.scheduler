@@ -1,0 +1,20 @@
+FROM mongo:7.0
+
+ENV TZ=Asia/Bangkok
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends cron curl rclone tzdata age gnupg \
+  && ln -snf /usr/share/zoneinfo/$TZ /etc/localtime \
+  && echo $TZ > /etc/timezone \
+  && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /opt/kebngein
+COPY backup/backup-mongo.sh /opt/kebngein/backup-mongo.sh
+COPY backup/restore-test.sh /opt/kebngein/restore-test.sh
+COPY backup/restore-manifest.js /opt/kebngein/restore-manifest.js
+COPY docker/scheduler-entrypoint.sh /opt/kebngein/scheduler-entrypoint.sh
+
+RUN sed -i 's/\r$//' /opt/kebngein/*.sh \
+  && chmod +x /opt/kebngein/*.sh
+
+ENTRYPOINT ["/opt/kebngein/scheduler-entrypoint.sh"]

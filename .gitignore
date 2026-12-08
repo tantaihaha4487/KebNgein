@@ -38,9 +38,17 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (.env.example is intentionally NOT ignored — it has no real secrets)
+# Track only environment templates.
 .env*
 !.env.example
+!.env.docker.example
+/deploy/docker/rclone/
+/backups/
+/data/
+/compose.override.yml
+/compose.override.yaml
+/docker-compose.override.yml
+/docker-compose.override.yaml
 
 # local hosting metadata
 /.vercel/
