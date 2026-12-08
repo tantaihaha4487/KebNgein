@@ -1,17 +1,46 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ARCHIVE_PATH="${1:?Usage: restore-test.sh <path-to-archive.gz> <isolated-restore-mongo-uri>}"
-MONGO_URI="${2:?Set an isolated restore MongoDB URI with restore permissions}"
+usage() {
+  echo "Usage: restore-test.sh --capture <source-mongo-uri> > expected.json" >&2
+  echo "       restore-test.sh <archive.gz> <isolated-restore-mongo-uri> <expected.json>" >&2
+  exit 2
+}
+
+MANIFEST_SCRIPT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/restore-manifest.js"
+
+if [[ "${1:-}" == "--capture" ]]; then
+  [[ $# == 2 ]] && [[ -n "$2" ]] || usage
+  RESTORE_DATABASE=KebNgein RESTORE_EXPECTED_MANIFEST= \
+    mongosh "$2" --quiet --norc --file "$MANIFEST_SCRIPT"
+  exit 0
+fi
+
+[[ $# == 3 ]] && [[ -n "$2" ]] || usage
+ARCHIVE_PATH="$1"
+MONGO_URI="$2"
+EXPECTED_MANIFEST="$3"
 SCRATCH_DB="KebNgein_restore_test_$(date -u +%Y%m%d%H%M%S)_${BASHPID}_${RANDOM}"
 
-gzip -t "$ARCHIVE_PATH"
+if [[ ! -f "$EXPECTED_MANIFEST" || ! -s "$EXPECTED_MANIFEST" || ! -r "$EXPECTED_MANIFEST" ]]; then
+  echo "Expected restore manifest is missing, empty or unreadable: $EXPECTED_MANIFEST" >&2
+  exit 1
+fi
+gzip -t -- "$ARCHIVE_PATH"
 echo "gzip integrity OK: $ARCHIVE_PATH"
 
 cleanup() {
-  mongosh "$MONGO_URI" --quiet --eval "db.getSiblingDB('$SCRATCH_DB').dropDatabase()" >/dev/null
+  local result=$?
+  trap - EXIT
+  if ! mongosh "$MONGO_URI" --quiet --norc --eval "db.getSiblingDB('$SCRATCH_DB').dropDatabase()" >/dev/null; then
+    echo "Could not drop scratch database $SCRATCH_DB" >&2
+    if [[ "$result" == 0 ]]; then result=1; fi
+  fi
+  exit "$result"
 }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 mongorestore \
   --uri="$MONGO_URI" \
@@ -21,23 +50,6 @@ mongorestore \
   --nsFrom='KebNgein.*' \
   --nsTo="$SCRATCH_DB.*"
 
-mongosh "$MONGO_URI" --quiet --eval "
-  const restored = db.getSiblingDB('$SCRATCH_DB');
-  const counts = {
-    users: restored.users.countDocuments(),
-    cohorts: restored.cohortgroups.countDocuments(),
-    collections: restored.collections.countDocuments(),
-    payments: restored.payments.countDocuments(),
-    slips: restored.slipsubmissions.countDocuments(),
-    gridfsSlips: restored.getCollection('slips.files').countDocuments(),
-    gridfsSlipChunks: restored.getCollection('slips.chunks').countDocuments()
-  };
-  const missingChunks = restored.getCollection('slips.files').aggregate([
-    { \$lookup: { from: 'slips.chunks', localField: '_id', foreignField: 'files_id', as: 'parts' } },
-    { \$match: { \$expr: { \$ne: [{ \$size: '\$parts' }, { \$ceil: { \$divide: ['\$length', '\$chunkSize'] } }] } } },
-    { \$limit: 1 }
-  ]).hasNext();
-  if (missingChunks) throw Error('A restored GridFS slip has an incomplete chunk set');
-  print(JSON.stringify(counts));
-"
-echo "Verified restored data and GridFS counts."
+RESTORE_DATABASE="$SCRATCH_DB" RESTORE_EXPECTED_MANIFEST="$EXPECTED_MANIFEST" \
+  mongosh "$MONGO_URI" --quiet --norc --file "$MANIFEST_SCRIPT"
+echo "Verified restored document counts and slips/receipts GridFS integrity against the manifest."

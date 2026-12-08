@@ -11,6 +11,7 @@ RUN apt-get update \
 WORKDIR /opt/kebngein
 COPY backup/backup-mongo.sh /opt/kebngein/backup-mongo.sh
 COPY backup/restore-test.sh /opt/kebngein/restore-test.sh
+COPY backup/restore-manifest.js /opt/kebngein/restore-manifest.js
 COPY docker/scheduler-entrypoint.sh /opt/kebngein/scheduler-entrypoint.sh
 
 RUN sed -i 's/\r$//' /opt/kebngein/*.sh \
