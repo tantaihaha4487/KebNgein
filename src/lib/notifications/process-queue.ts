@@ -193,7 +193,7 @@ export async function processNotificationQueue({
         if (
           job.type === "collection_notice" &&
           payment?.groupId && String(payment.groupId) === String(job.groupId) &&
-          (payment.status === "paid" || payment.status === "paid_by_credit")
+          (payment.status === "paid" || payment.status === "paid_by_credit" || payment.netAmountDueSatang <= 0)
         ) {
           job.status = "cancelled";
           job.leaseExpiresAt = null;

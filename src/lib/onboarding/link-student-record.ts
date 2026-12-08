@@ -1,8 +1,26 @@
 import { dbConnect } from "@/lib/db/connect";
 import { StudentRecordModel, UserModel } from "@/lib/db/models";
 import { isDuplicateKeyError } from "@/lib/db/duplicate-key-error";
+import {
+  preparePendingRetroactiveBilling,
+  type PendingRetroactiveBillingIntent,
+  type RetroactiveBillingSource,
+} from "@/lib/billing/retroactive-member-billing";
+import type { CollectionCompletionActor } from "@/lib/billing/collection-completion";
 
-export async function linkStudentRecord(userId: string, studentRecordId: string) {
+export type LinkStudentRecordOptions = {
+  retroactiveBilling?: {
+    source: RetroactiveBillingSource;
+    actor?: CollectionCompletionActor;
+    now?: () => Date;
+  };
+};
+
+export async function linkStudentRecord(
+  userId: string,
+  studentRecordId: string,
+  options?: LinkStudentRecordOptions,
+) {
   await dbConnect();
   const user = await UserModel.findById(userId, { status: 1, studentRecordId: 1, groupId: 1 }).lean();
   if (!user || user.status !== "active") return { ok: false, error: "not-active" } as const;
@@ -21,9 +39,26 @@ export async function linkStudentRecord(userId: string, studentRecordId: string)
   });
   if (!claimed) return { ok: false, error: "student-record-unavailable" } as const;
 
+  const pendingRetroactiveBilling: PendingRetroactiveBillingIntent | null = options?.retroactiveBilling
+    ? await preparePendingRetroactiveBilling({
+        groupId: claimed.groupId,
+        source: options.retroactiveBilling.source,
+        actor: options.retroactiveBilling.actor,
+        now: options.retroactiveBilling.now,
+      })
+    : null;
+
   const linked = await UserModel.findOneAndUpdate(
     { _id: user._id, status: "active", studentRecordId: null },
-    { $set: { studentRecordId: claimed._id, submittedStudentId: claimed.studentId, groupId: claimed.groupId, isGroupAdmin: false } },
+    {
+      $set: {
+        studentRecordId: claimed._id,
+        submittedStudentId: claimed.studentId,
+        groupId: claimed.groupId,
+        isGroupAdmin: false,
+        ...(pendingRetroactiveBilling ? { pendingRetroactiveBilling } : {}),
+      },
+    },
     { returnDocument: "after" }
   );
   if (!linked) {
@@ -33,5 +68,5 @@ export async function linkStudentRecord(userId: string, studentRecordId: string)
     );
     return { ok: false, error: "already-has-student-record" } as const;
   }
-  return { ok: true, record: claimed } as const;
+  return { ok: true, record: claimed, pendingRetroactiveBilling } as const;
 }

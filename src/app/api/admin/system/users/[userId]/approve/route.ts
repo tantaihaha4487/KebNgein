@@ -6,7 +6,10 @@ import { CohortGroupModel, StudentRecordModel, UserModel } from "@/lib/db/models
 import { deriveCohortCode } from "@/lib/cohorts";
 import { validateStudentId } from "@/lib/validation/student-id";
 import { writeAuditLog } from "@/lib/audit/log";
-import { scheduleAndRunRetroactiveBilling } from "@/lib/billing/retroactive-member-billing";
+import {
+  preparePendingRetroactiveBilling,
+  runPreparedRetroactiveBilling,
+} from "@/lib/billing/retroactive-member-billing";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 import { publicUrl } from "@/lib/http/public-url";
 
@@ -106,6 +109,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     );
   }
 
+  const pendingRetroactiveBilling = await preparePendingRetroactiveBilling({
+    groupId: owned.groupId,
+    source: "admin_approve",
+    actor: { userId: admin.id, email: admin.email ?? "" },
+  });
+
   // Atomic conditional transition, not check-then-write: guards against a
   // concurrent reject (or a second approve) racing on the same pending user.
   const activatedUser = await UserModel.findOneAndUpdate(
@@ -117,6 +126,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
         groupId: owned.groupId,
         submittedStudentId: studentIdValidation.value,
         rejectionReason: null,
+        ...(pendingRetroactiveBilling ? { pendingRetroactiveBilling } : {}),
       },
     },
     { returnDocument: "after" }
@@ -155,11 +165,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     metadata: { userId: String(targetUser._id), viaApproval: true },
   });
 
-  await scheduleAndRunRetroactiveBilling({
+  await runPreparedRetroactiveBilling({
     userId: targetUser._id,
-    groupId: owned.groupId,
-    source: "admin_approve",
-    actor: { userId: admin.id, email: admin.email ?? "" },
+    pending: pendingRetroactiveBilling,
   });
 
   return NextResponse.redirect(publicUrl("/admin/system/pending", request), 303);

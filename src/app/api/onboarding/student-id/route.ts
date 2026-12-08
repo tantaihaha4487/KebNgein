@@ -9,7 +9,10 @@ import { CohortGroupModel, StudentRecordModel, UserModel } from "@/lib/db/models
 import { validateStudentId } from "@/lib/validation/student-id";
 import { canOnboardIntoCohort, determineStudentIdOutcome } from "@/lib/onboarding/match-student-id";
 import { deriveCohortCode } from "@/lib/cohorts";
-import { scheduleAndRunRetroactiveBilling } from "@/lib/billing/retroactive-member-billing";
+import {
+  preparePendingRetroactiveBilling,
+  runPreparedRetroactiveBilling,
+} from "@/lib/billing/retroactive-member-billing";
 import { claimOnboardingStudentRecord } from "@/lib/onboarding/claim-student-record";
 import { writeAuditLog } from "@/lib/audit/log";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
@@ -99,9 +102,17 @@ export async function POST(request: Request) {
       dbUser.status = "pending";
       await dbUser.save();
     } else {
+      const pendingRetroactiveBilling = await preparePendingRetroactiveBilling({
+        groupId: claimed.groupId,
+        source: "self_onboarding",
+        actor: { userId: String(dbUser._id), email: dbUser.email },
+      });
       dbUser.status = "active";
       dbUser.studentRecordId = claimed._id;
       dbUser.groupId = claimed.groupId;
+      if (pendingRetroactiveBilling) {
+        dbUser.set("pendingRetroactiveBilling", pendingRetroactiveBilling);
+      }
       await dbUser.save();
       await writeAuditLog({
         actorUserId: String(dbUser._id),
@@ -113,11 +124,9 @@ export async function POST(request: Request) {
         entityId: claimed._id,
         metadata: { studentId: validation.value, selfServiceOnboarding: true },
       });
-      await scheduleAndRunRetroactiveBilling({
+      await runPreparedRetroactiveBilling({
         userId: dbUser._id,
-        groupId: claimed.groupId,
-        source: "self_onboarding",
-        actor: { userId: String(dbUser._id), email: dbUser.email },
+        pending: pendingRetroactiveBilling,
       });
     }
   } else if (outcome.outcome === "bootstrap-active") {

@@ -6,7 +6,7 @@ import { AuthorizationError, requireSuperAdmin } from "@/lib/auth/session";
 import { linkStudentRecord } from "@/lib/onboarding/link-student-record";
 import { CohortGroupModel } from "@/lib/db/models";
 import { writeAuditLog } from "@/lib/audit/log";
-import { scheduleAndRunRetroactiveBilling } from "@/lib/billing/retroactive-member-billing";
+import { runPreparedRetroactiveBilling } from "@/lib/billing/retroactive-member-billing";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 import { publicUrl } from "@/lib/http/public-url";
 
@@ -50,7 +50,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     return errorRedirect("invalid-student-record");
   }
 
-  const result = await linkStudentRecord(userId, studentRecordId);
+  const result = await linkStudentRecord(userId, studentRecordId, {
+    retroactiveBilling: {
+      source: "admin_link",
+      actor: { userId: admin.id, email: admin.email ?? "" },
+    },
+  });
   if (!result.ok) return errorRedirect(result.error);
   const claimed = result.record;
   const cohort = await CohortGroupModel.findById(claimed.groupId, { cohortCode: 1 }).lean();
@@ -66,11 +71,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     metadata: { userId: userId, studentId: claimed.studentId, viaAdminLink: true },
   });
 
-  await scheduleAndRunRetroactiveBilling({
+  await runPreparedRetroactiveBilling({
     userId,
-    groupId: claimed.groupId,
-    source: "admin_link",
-    actor: { userId: admin.id, email: admin.email ?? "" },
+    pending: result.pendingRetroactiveBilling,
   });
 
   // The session carries no studentRecordId today, but an admin linking their own record

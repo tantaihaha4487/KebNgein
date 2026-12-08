@@ -12,6 +12,8 @@ import {
   RETROACTIVE_BILLING_RETRY_MS,
   scheduleAndRunRetroactiveBilling,
 } from "@/lib/billing/retroactive-member-billing";
+import { buildCycleRunKey, runDueCycles } from "@/lib/billing/run-due-cycles";
+import { linkStudentRecord } from "@/lib/onboarding/link-student-record";
 import { getDisplayPaymentStatus } from "@/lib/billing/overdue";
 import { processNotificationQueue } from "@/lib/notifications/process-queue";
 import { AuthorizationError } from "@/lib/auth/session";
@@ -19,6 +21,7 @@ import {
   APP_SETTINGS_ID,
   AppSettingsModel,
   AuditLogModel,
+  BillingCycleModel,
   CohortGroupModel,
   CollectionModel,
   NotificationJobModel,
@@ -35,7 +38,9 @@ beforeEach(async () => {
   await clearCollections(
     "appsettings",
     "auditlogs",
+    "billingcycles",
     "collections",
+    "memberbalanceledgers",
     "notificationjobs",
     "payments",
     "studentrecords",
@@ -671,4 +676,381 @@ test("[P2] payments with balanceInitializationPending are excluded from notify-u
   assert.equal(secondQueueRun.sent, 1);
   assert.equal(sentCalls.length, 1);
   assert.match(sentCalls[0]!.html, /70\.00/);
+});
+
+test("[P1] re-reads collection amount under lease after concurrent admin edit completes", async () => {
+  await AppSettingsModel.findOneAndUpdate(
+    { _id: APP_SETTINGS_ID },
+    { $set: { billRetroactivelyOnMemberLink: true } },
+    { upsert: true },
+  );
+
+  // Member starts with 120.00 THB credit. Old collection amount (100.00 THB) would have
+  // become paid_by_credit, whereas updated amount (150.00 THB) leaves 30.00 THB unpaid.
+  const { user } = await seedCohortAndMember({ balanceSatang: 12_000 });
+
+  const collection = await CollectionModel.create({
+    groupId: TEST_GROUP_ID,
+    type: "urgent",
+    title: "Editable Amount Collection",
+    amountPerMemberSatang: 10_000,
+    dueDate: new Date(Date.now() + 7 * 86_400_000),
+    status: "active",
+    memberSnapshot: [],
+  });
+
+  const result = await backfillMemberRetroactiveCollections({
+    userId: user._id,
+    groupId: TEST_GROUP_ID,
+    source: "self_onboarding",
+    onBeforeAcquireLease: async (collectionId) => {
+      if (collectionId === String(collection._id)) {
+        await CollectionModel.updateOne(
+          { _id: collection._id, groupId: TEST_GROUP_ID },
+          { $set: { amountPerMemberSatang: 15_000 } },
+        );
+      }
+    },
+  });
+
+  assert.equal(result.paymentsCreated, 1);
+  assert.equal(result.paidByCredit, 0);
+
+  const payment = await PaymentModel.findOne({
+    groupId: TEST_GROUP_ID,
+    collectionId: collection._id,
+    userId: user._id,
+  }).lean();
+  assert.equal(payment?.originalAmountSatang, 15_000);
+  assert.equal(payment?.balanceAppliedSatang, 12_000);
+  assert.equal(payment?.netAmountDueSatang, 3_000);
+  assert.equal(payment?.status, "unpaid");
+  assert.equal(payment?.retroactive, true);
+});
+
+test("[P2] zero-due unpaid bills are excluded from notify-unpaid and cancelled by notification worker if due drops to zero", async () => {
+  const { cohort, user: positiveUser, studentRecord: positiveRecord } = await seedCohortAndMember();
+  const { user: zeroUser, studentRecord: zeroRecord } = await seedCohortAndMember();
+  await AppSettingsModel.findOneAndUpdate(
+    { _id: APP_SETTINGS_ID },
+    { $set: { emailSendingEnabled: true } },
+    { upsert: true },
+  );
+
+  const collection = await CollectionModel.create({
+    groupId: TEST_GROUP_ID,
+    type: "urgent",
+    title: "Reduced Amount Collection",
+    amountPerMemberSatang: 5_000,
+    dueDate: new Date(Date.now() + 7 * 86_400_000),
+    status: "active",
+    memberSnapshot: [
+      {
+        userId: positiveUser._id,
+        studentRecordId: positiveRecord._id,
+        studentId: positiveRecord.studentId,
+        name: positiveUser.name,
+      },
+      {
+        userId: zeroUser._id,
+        studentRecordId: zeroRecord._id,
+        studentId: zeroRecord.studentId,
+        name: zeroUser.name,
+      },
+    ],
+  });
+
+  const positivePayment = await PaymentModel.create({
+    groupId: TEST_GROUP_ID,
+    collectionId: collection._id,
+    userId: positiveUser._id,
+    studentRecordId: positiveRecord._id,
+    originalAmountSatang: 5_000,
+    netAmountDueSatang: 5_000,
+    status: "unpaid",
+  });
+  await PaymentModel.create({
+    groupId: TEST_GROUP_ID,
+    collectionId: collection._id,
+    userId: zeroUser._id,
+    studentRecordId: zeroRecord._id,
+    originalAmountSatang: 5_000,
+    balanceAppliedSatang: 5_000,
+    netAmountDueSatang: 0,
+    status: "unpaid",
+  });
+
+  const handler = createNotifyUnpaidPost({
+    authorize: async () => ({
+      user: {
+        id: String(new mongoose.Types.ObjectId()),
+        email: "admin@ubu.ac.th",
+        name: "Cohort Admin",
+        groupId: String(TEST_GROUP_ID),
+        role: "admin",
+        isGroupAdmin: true,
+        isSuperAdmin: false,
+        status: "active",
+        studentRecordId: String(new mongoose.Types.ObjectId()),
+      },
+      cohort,
+      cohortCode: cohort.cohortCode,
+      groupId: String(TEST_GROUP_ID),
+    }),
+  });
+
+  const notifyRes = await handler(
+    new Request(`http://localhost/api/admin/${cohort.cohortCode}/collections/${collection._id}/notify-unpaid`, {
+      method: "POST",
+    }),
+    { params: Promise.resolve({ cohort: cohort.cohortCode, collectionId: String(collection._id) }) },
+  );
+  assert.equal(notifyRes.status, 200);
+  assert.deepEqual(await notifyRes.json(), { ok: true, queued: 1, skipped: 0 });
+
+  const queuedJobs = await NotificationJobModel.find({
+    groupId: TEST_GROUP_ID,
+    collectionId: collection._id,
+  }).lean();
+  assert.equal(queuedJobs.length, 1);
+  assert.equal(String(queuedJobs[0]?.paymentId), String(positivePayment._id));
+
+  // Admin later reduces amount so positivePayment's netAmountDueSatang becomes 0 while status remains "unpaid"
+  await PaymentModel.updateOne(
+    { _id: positivePayment._id },
+    { $set: { originalAmountSatang: 2_000, balanceAppliedSatang: 2_000, netAmountDueSatang: 0 } },
+  );
+
+  let sendCount = 0;
+  const workerRes = await processNotificationQueue({
+    groupId: TEST_GROUP_ID,
+    send: async () => {
+      sendCount++;
+      return { id: "unexpected" };
+    },
+  });
+  assert.equal(workerRes.cancelled, 1);
+  assert.equal(workerRes.sent, 0);
+  assert.equal(sendCount, 0);
+
+  const cancelledJob = await NotificationJobModel.findById(queuedJobs[0]!._id).lean();
+  assert.equal(cancelledJob?.status, "cancelled");
+});
+
+test("[P1] retry intent persists atomically with user link and recovers even if process stops before immediate backfill", async () => {
+  await CohortGroupModel.updateOne(
+    { _id: TEST_GROUP_ID },
+    { $set: { status: "active" } },
+  );
+  await AppSettingsModel.findOneAndUpdate(
+    { _id: APP_SETTINGS_ID },
+    { $set: { billRetroactivelyOnMemberLink: true } },
+    { upsert: true },
+  );
+
+  const existingCollection = await CollectionModel.create({
+    groupId: TEST_GROUP_ID,
+    type: "urgent",
+    title: "Pre-existing Urgent Bill",
+    amountPerMemberSatang: 8_500,
+    dueDate: new Date(Date.now() + 7 * 86_400_000),
+    status: "active",
+    memberSnapshot: [],
+  });
+
+  const user = await UserModel.create({
+    googleId: `google-crash-${new mongoose.Types.ObjectId()}`,
+    email: `crash-link-${Date.now()}@ubu.ac.th`,
+    name: "Unlinked Active Member",
+    status: "active",
+    groupId: null,
+    studentRecordId: null,
+  });
+  const studentRecord = await StudentRecordModel.create({
+    studentId: "65114549876",
+    fullName: "Unlinked Active Member",
+    groupId: TEST_GROUP_ID,
+    status: "available",
+  });
+
+  const linkedAt = new Date(Date.now() + 1_000);
+  const linkRes = await linkStudentRecord(String(user._id), String(studentRecord._id), {
+    retroactiveBilling: {
+      source: "admin_link",
+      actor: { userId: String(new mongoose.Types.ObjectId()), email: "super@ubu.ac.th" },
+      now: () => linkedAt,
+    },
+  });
+  assert.equal(linkRes.ok, true);
+  assert.ok(linkRes.pendingRetroactiveBilling);
+
+  // Process stops immediately after activation/link — before runPreparedRetroactiveBilling runs
+  const savedUser = await UserModel.findById(user._id).lean();
+  assert.ok(savedUser?.pendingRetroactiveBilling);
+  assert.equal(await PaymentModel.countDocuments({ groupId: TEST_GROUP_ID, userId: user._id }), 0);
+
+  const recovery = await processPendingRetroactiveBillings({
+    groupId: String(TEST_GROUP_ID),
+    now: () => new Date(linkedAt.getTime() + 1_000),
+  });
+  assert.deepEqual(recovery, {
+    attempted: 1,
+    completed: 1,
+    deferred: 0,
+    paymentsCreated: 1,
+  });
+
+  const recoveredUser = await UserModel.findById(user._id).lean();
+  assert.equal(recoveredUser?.pendingRetroactiveBilling, null);
+  assert.equal(
+    await PaymentModel.countDocuments({
+      groupId: TEST_GROUP_ID,
+      collectionId: existingCollection._id,
+      userId: user._id,
+    }),
+    1,
+  );
+  assert.equal(await NotificationJobModel.countDocuments({ groupId: TEST_GROUP_ID }), 0);
+});
+
+test("[P2] recurring collection recovery skips automatic notices for backfilled members while keeping manual notify working", async () => {
+  await CohortGroupModel.updateOne(
+    { _id: TEST_GROUP_ID },
+    { $set: { status: "active" } },
+  );
+  const cohort = await CohortGroupModel.findById(TEST_GROUP_ID).lean();
+  await AppSettingsModel.findOneAndUpdate(
+    { _id: APP_SETTINGS_ID },
+    { $set: { billRetroactivelyOnMemberLink: true, automaticCyclesEnabled: true, emailSendingEnabled: true } },
+    { upsert: true },
+  );
+
+  // memberA was in the original recurring snapshot when recovery stalled before creating its payment.
+  // memberB completes full retroactive backfill first.
+  // memberC had a simulated crash after backfill pushed snapshot (retroactive: true) before Payment creation.
+  const { user: memberA, studentRecord: recA } = await seedCohortAndMember();
+  const { user: memberB } = await seedCohortAndMember();
+  const { user: memberC, studentRecord: recC } = await seedCohortAndMember();
+
+  const windowStart = new Date(Date.now() - 60_000);
+  const cycle = await BillingCycleModel.create({
+    groupId: TEST_GROUP_ID,
+    name: "Monthly Recurring Fee",
+    collectionTitleTemplate: "Monthly Fee",
+    amountSatang: 6_000,
+    intervalDays: 30,
+    startDate: windowStart,
+    dueInDays: 7,
+    nextRunAt: windowStart,
+    active: true,
+    createdBy: memberA._id,
+  });
+
+  const incompleteRecurring = await CollectionModel.create({
+    groupId: TEST_GROUP_ID,
+    type: "recurring",
+    billingCycleId: cycle._id,
+    cycleRunKey: buildCycleRunKey(cycle._id, windowStart),
+    title: "Monthly Fee",
+    amountPerMemberSatang: 6_000,
+    dueDate: new Date(Date.now() + 7 * 86_400_000),
+    status: "active",
+    memberSnapshot: [
+      {
+        userId: memberA._id,
+        studentRecordId: recA._id,
+        studentId: recA.studentId,
+        name: memberA.name,
+        retroactive: false,
+      },
+    ],
+  });
+
+  // Backfill memberB normally (adds snapshot entry with retroactive: true + payment with retroactive: true)
+  const backfillB = await backfillMemberRetroactiveCollections({
+    userId: memberB._id,
+    groupId: TEST_GROUP_ID,
+    source: "self_onboarding",
+  });
+  assert.equal(backfillB.paymentsCreated, 1);
+
+  // Simulate memberC pushed into snapshot by backfill with retroactive: true, before Payment creation
+  await CollectionModel.updateOne(
+    { _id: incompleteRecurring._id },
+    {
+      $push: {
+        memberSnapshot: {
+          userId: memberC._id,
+          studentRecordId: recC._id,
+          studentId: recC.studentId,
+          name: memberC.name,
+          retroactive: true,
+        },
+      },
+    },
+  );
+
+  // Resume incomplete recurring collection via runDueCycles
+  const runResult = await runDueCycles(null, { groupId: String(TEST_GROUP_ID) });
+  assert.equal(runResult.collectionsCreated, 0);
+
+  const [paymentA, paymentB, paymentC] = await Promise.all([
+    PaymentModel.findOne({ collectionId: incompleteRecurring._id, userId: memberA._id }).lean(),
+    PaymentModel.findOne({ collectionId: incompleteRecurring._id, userId: memberB._id }).lean(),
+    PaymentModel.findOne({ collectionId: incompleteRecurring._id, userId: memberC._id }).lean(),
+  ]);
+  assert.ok(paymentA);
+  assert.ok(paymentB);
+  assert.ok(paymentC);
+  assert.equal(paymentA.retroactive, false);
+  assert.equal(paymentB.retroactive, true);
+  assert.equal(paymentC.retroactive, true);
+
+  // Only original memberA got an automatic notice; backfilled memberB & memberC got zero
+  const autoJobs = await NotificationJobModel.find({
+    groupId: TEST_GROUP_ID,
+    collectionId: incompleteRecurring._id,
+    type: "collection_notice",
+  }).lean();
+  assert.equal(autoJobs.length, 1);
+  assert.equal(String(autoJobs[0]?.recipientUserId), String(memberA._id));
+
+  // Admin clicking notify-unpaid still sends manual notices to memberB & memberC
+  const handler = createNotifyUnpaidPost({
+    authorize: async () => ({
+      user: {
+        id: String(new mongoose.Types.ObjectId()),
+        email: "admin@ubu.ac.th",
+        name: "Cohort Admin",
+        groupId: String(TEST_GROUP_ID),
+        role: "admin",
+        isGroupAdmin: true,
+        isSuperAdmin: false,
+        status: "active",
+        studentRecordId: String(new mongoose.Types.ObjectId()),
+      },
+      cohort: cohort!,
+      cohortCode: cohort!.cohortCode,
+      groupId: String(TEST_GROUP_ID),
+    }),
+  });
+  const manualRes = await handler(
+    new Request(
+      `http://localhost/api/admin/${cohort!.cohortCode}/collections/${incompleteRecurring._id}/notify-unpaid`,
+      { method: "POST" },
+    ),
+    { params: Promise.resolve({ cohort: cohort!.cohortCode, collectionId: String(incompleteRecurring._id) }) },
+  );
+  assert.equal(manualRes.status, 200);
+  assert.deepEqual(await manualRes.json(), { ok: true, queued: 2, skipped: 1 });
+
+  const totalJobs = await NotificationJobModel.find({
+    groupId: TEST_GROUP_ID,
+    collectionId: incompleteRecurring._id,
+    type: "collection_notice",
+  }).lean();
+  assert.equal(
+    new Set(totalJobs.map((j) => String(j.recipientUserId))).size,
+    3,
+  );
 });

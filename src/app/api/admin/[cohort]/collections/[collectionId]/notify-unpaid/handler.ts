@@ -82,6 +82,7 @@ export function createNotifyUnpaidPost(deps: NotifyUnpaidDeps = {}) {
         collectionId: collection._id,
         groupId: collection.groupId,
         status: { $in: ["unpaid", "rejected"] },
+        netAmountDueSatang: { $gt: 0 },
         balanceInitializationPending: { $ne: true },
       }).lean();
 

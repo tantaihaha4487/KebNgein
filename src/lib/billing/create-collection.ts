@@ -110,6 +110,7 @@ export async function ensurePaymentsForCollection(
           studentRecordId: member.studentRecordId,
           originalAmountSatang: collection.amountPerMemberSatang,
           netAmountDueSatang: collection.amountPerMemberSatang,
+          retroactive: Boolean(member.retroactive),
           balanceInitializationPending: true, status: "unpaid",
         });
         payment = created.toObject();
@@ -130,6 +131,9 @@ export async function ensurePaymentsForCollection(
       if (finalized.status === "paid_by_credit") result.paidByCredit++;
     }
     if (finalized.status !== "unpaid" && finalized.status !== "rejected") continue;
+    // Retroactively added members must not receive automatic notices when a recurring
+    // collection resumes; admins trigger reminders manually via notify-unpaid.
+    if (member.retroactive || finalized.retroactive) continue;
 
     // Revisit existing open payments too: a crash after finalization must not
     // permanently omit its initial notice. The unique queue index is the guard.
