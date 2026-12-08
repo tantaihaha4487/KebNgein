@@ -28,7 +28,7 @@ The scheduler runs notification processing every five minutes and recurring bill
 
 ## Promote and roll back by digest
 
-Record the active and previous healthy app image references. Pull the candidate digest that passed staging, then run `./deploy/release.sh "$image"` on the target host using its existing environment and Compose project name. Set `DEPLOY_ENV_FILE` when the deployment uses an environment file other than the repository-root `.env.docker`. The command replaces the app, waits for its healthcheck, verifies the running image ID, and recreates Nginx so it resolves the new app address. It keeps MongoDB and backup services in place. Update the environment file's image reference only after verification so later full-stack restores use the approved image.
+Record the active and previous healthy app image references. Pull the candidate digest that passed staging, then run `./deploy/release.sh "$image"` on the target host using its existing environment and Compose project name. Set `DEPLOY_ENV_FILE` when the deployment uses an environment file other than the repository-root `.env.docker`. The command replaces the app, waits for its healthcheck, verifies the running image ID, and checks the response through Nginx. Nginx re-resolves the app on the Compose network every 10 seconds, so it keeps running while the app container is replaced. It keeps MongoDB and backup services in place. Update the environment file's image reference only after verification so later full-stack restores use the approved image.
 
 To roll back, pull the previously recorded digest and run the same command using that ref. Verify the app digest, Nginx response and representative data. Plan schema or data changes with separate migration and rollback procedures.
 

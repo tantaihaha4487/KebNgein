@@ -22,8 +22,7 @@ if [[ "${actual#sha256:}" != "${expected#sha256:}" ]]; then
     exit 1
 fi
 
-# Recreate the proxy so its app upstream resolves to the current container address.
-"${compose[@]}" up -d --no-deps --force-recreate nginx
+# Nginx re-resolves the app through the Compose network DNS, so it keeps running.
 address="$("${compose[@]}" port nginx 8080)"
 curl --fail --silent --show-error --retry 8 --retry-connrefused --retry-delay 2 --max-time 5 \
     "http://$address/" >/dev/null
