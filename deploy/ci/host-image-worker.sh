@@ -25,7 +25,8 @@ build_image() {
     fi
 
     mkdir "$scratch/source"
-    git --git-dir="$work/git" archive "$revision" | tar -xf - -C "$scratch/source"
+    # Preserve Git archive modes so the image's non-root user can read the app.
+    git --git-dir="$work/git" archive "$revision" | tar --same-permissions -xf - -C "$scratch/source"
     tag="$repository:$revision"
     podman build --format docker --layers \
         --label "org.opencontainers.image.revision=$revision" \
