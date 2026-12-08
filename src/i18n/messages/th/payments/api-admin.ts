@@ -41,7 +41,7 @@ export const apiAdminCohortPaymentsPaymentIdVerifySlipRouteMessages = {
 
 export const apiAdminCohortCollectionsCollectionIdNotifyUnpaidRouteMessages = {
   notFoundError: "ไม่พบรายการเก็บเงิน",
-  emailDisabled: "ยังไม่ได้เปิดใช้งานการส่งอีเมลในตั้งค่าระบบ",
-  cancelledError: "รายการนี้ถูกยกเลิกแล้ว ไม่สามารถส่งอีเมลแจ้งเตือนได้",
-  lockedError: "รายการนี้กำลังถูกแก้ไขหรือยกเลิก กรุณารอสักครู่แล้วลองใหม่",
+  emailDisabled: "เปิดการส่งอีเมลในหน้าตั้งค่าระบบก่อน",
+  cancelledError: "ส่งอีเมลเตือนไม่ได้ เพราะรายการนี้ถูกยกเลิกแล้ว",
+  lockedError: "รายการนี้กำลังแก้ไขหรือยกเลิก รอสักครู่แล้วลองอีกครั้ง",
 } as const;
