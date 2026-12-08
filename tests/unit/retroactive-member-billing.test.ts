@@ -2,8 +2,18 @@ import assert from "node:assert/strict";
 import test, { after, before, beforeEach } from "node:test";
 import mongoose from "mongoose";
 import { createNotifyUnpaidPost } from "@/app/api/admin/[cohort]/collections/[collectionId]/notify-unpaid/handler";
-import { backfillMemberRetroactiveCollections } from "@/lib/billing/retroactive-member-billing";
+import {
+  acquireCollectionMutationLock,
+  releaseCollectionMutationLock,
+} from "@/lib/billing/collection-mutation-lock";
+import {
+  backfillMemberRetroactiveCollections,
+  processPendingRetroactiveBillings,
+  RETROACTIVE_BILLING_RETRY_MS,
+  scheduleAndRunRetroactiveBilling,
+} from "@/lib/billing/retroactive-member-billing";
 import { getDisplayPaymentStatus } from "@/lib/billing/overdue";
+import { processNotificationQueue } from "@/lib/notifications/process-queue";
 import { AuthorizationError } from "@/lib/auth/session";
 import {
   APP_SETTINGS_ID,
@@ -441,4 +451,224 @@ test("notify-unpaid route queues emails only for unpaid/rejected members who hav
     { params: Promise.resolve({ cohort: cohort.cohortCode, collectionId: String(collection._id) }) },
   );
   assert.equal(res409.status, 409);
+});
+
+test("[P1] temporarily locked collection is recorded as pending and recovered with one bill and zero automatic emails", async () => {
+  await AppSettingsModel.findOneAndUpdate(
+    { _id: APP_SETTINGS_ID },
+    { $set: { billRetroactivelyOnMemberLink: true } },
+    { upsert: true },
+  );
+
+  const lockedCollection = await CollectionModel.create({
+    groupId: TEST_GROUP_ID,
+    type: "urgent",
+    title: "Locked During Onboarding",
+    amountPerMemberSatang: 9000,
+    dueDate: new Date(Date.now() + 7 * 86_400_000),
+    status: "active",
+    memberSnapshot: [],
+  });
+  const unlockedCollection = await CollectionModel.create({
+    groupId: TEST_GROUP_ID,
+    type: "urgent",
+    title: "Unlocked Collection",
+    amountPerMemberSatang: 5000,
+    dueDate: new Date(Date.now() + 7 * 86_400_000),
+    status: "active",
+    memberSnapshot: [],
+  });
+
+  const { user } = await seedCohortAndMember();
+  const baseNow = new Date(Date.now() + 5_000);
+
+  // Admin temporarily holds exclusive edit lock on one collection
+  const editLock = await acquireCollectionMutationLock({
+    collectionId: lockedCollection._id,
+    groupId: TEST_GROUP_ID,
+    mode: "edit",
+  });
+  assert.equal(editLock.ok, true);
+  if (!editLock.ok) throw new Error("expected edit lock");
+
+  const initialRun = await scheduleAndRunRetroactiveBilling({
+    userId: user._id,
+    groupId: TEST_GROUP_ID,
+    source: "self_onboarding",
+    now: () => baseNow,
+  });
+
+  assert.equal(initialRun.enabled, true);
+  assert.equal(initialRun.paymentsCreated, 1);
+  assert.equal(initialRun.skippedForLock, 1);
+  assert.equal(initialRun.deferred, true);
+
+  const pendingUser = await UserModel.findById(user._id).lean();
+  assert.ok(pendingUser?.pendingRetroactiveBilling);
+  assert.equal(
+    await PaymentModel.countDocuments({ groupId: TEST_GROUP_ID, collectionId: lockedCollection._id, userId: user._id }),
+    0,
+  );
+  assert.equal(
+    await PaymentModel.countDocuments({ groupId: TEST_GROUP_ID, collectionId: unlockedCollection._id, userId: user._id }),
+    1,
+  );
+
+  // Edit finishes and releases the lock
+  await releaseCollectionMutationLock({
+    collectionId: lockedCollection._id,
+    groupId: TEST_GROUP_ID,
+    token: editLock.token,
+  });
+
+  const retryNow = new Date(baseNow.getTime() + RETROACTIVE_BILLING_RETRY_MS + 1_000);
+  const recovery = await processPendingRetroactiveBillings({ now: () => retryNow });
+  assert.deepEqual(recovery, {
+    attempted: 1,
+    completed: 1,
+    deferred: 0,
+    paymentsCreated: 1,
+  });
+
+  const clearedUser = await UserModel.findById(user._id).lean();
+  assert.equal(clearedUser?.pendingRetroactiveBilling, null);
+  assert.equal(
+    await PaymentModel.countDocuments({ groupId: TEST_GROUP_ID, collectionId: lockedCollection._id, userId: user._id }),
+    1,
+  );
+  assert.equal(
+    await PaymentModel.countDocuments({ groupId: TEST_GROUP_ID, collectionId: unlockedCollection._id, userId: user._id }),
+    1,
+  );
+  assert.equal(await NotificationJobModel.countDocuments({ groupId: TEST_GROUP_ID }), 0);
+});
+
+test("[P2] payments with balanceInitializationPending are excluded from notify-unpaid and deferred by notification queue", async () => {
+  const { cohort, user, studentRecord } = await seedCohortAndMember();
+  await AppSettingsModel.findOneAndUpdate(
+    { _id: APP_SETTINGS_ID },
+    { $set: { emailSendingEnabled: true } },
+    { upsert: true },
+  );
+
+  const collection = await CollectionModel.create({
+    groupId: TEST_GROUP_ID,
+    type: "urgent",
+    title: "Initializing Balance Collection",
+    amountPerMemberSatang: 10000,
+    dueDate: new Date(Date.now() + 7 * 86_400_000),
+    status: "active",
+    memberSnapshot: [
+      {
+        userId: user._id,
+        studentRecordId: studentRecord._id,
+        studentId: studentRecord.studentId,
+        name: user.name,
+      },
+    ],
+  });
+
+  const pendingInitPayment = await PaymentModel.create({
+    groupId: TEST_GROUP_ID,
+    collectionId: collection._id,
+    userId: user._id,
+    studentRecordId: studentRecord._id,
+    originalAmountSatang: 10000,
+    netAmountDueSatang: 10000,
+    balanceInitializationPending: true,
+    status: "unpaid",
+  });
+
+  // 1. notify-unpaid must exclude balanceInitializationPending payments
+  const handler = createNotifyUnpaidPost({
+    authorize: async () => ({
+      user: {
+        id: String(new mongoose.Types.ObjectId()),
+        email: "admin@ubu.ac.th",
+        name: "Cohort Admin",
+        groupId: String(TEST_GROUP_ID),
+        role: "admin",
+        isGroupAdmin: true,
+        isSuperAdmin: false,
+        status: "active",
+        studentRecordId: String(new mongoose.Types.ObjectId()),
+      },
+      cohort,
+      cohortCode: cohort.cohortCode,
+      groupId: String(TEST_GROUP_ID),
+    }),
+  });
+
+  const notifyRes = await handler(
+    new Request(`http://localhost/api/admin/${cohort.cohortCode}/collections/${collection._id}/notify-unpaid`, {
+      method: "POST",
+    }),
+    { params: Promise.resolve({ cohort: cohort.cohortCode, collectionId: String(collection._id) }) },
+  );
+  assert.equal(notifyRes.status, 200);
+  assert.deepEqual(await notifyRes.json(), { ok: true, queued: 0, skipped: 0 });
+  assert.equal(await NotificationJobModel.countDocuments({ groupId: TEST_GROUP_ID }), 0);
+
+  // 2. Even if a job already exists in queue, processNotificationQueue must NOT send before balance initialization settles
+  const now = new Date();
+  const job = await NotificationJobModel.create({
+    groupId: TEST_GROUP_ID,
+    type: "collection_notice",
+    recipientEmail: user.email,
+    recipientUserId: user._id,
+    collectionId: collection._id,
+    paymentId: pendingInitPayment._id,
+    scheduledFor: now,
+    templateData: {
+      memberName: user.name,
+      collectionTitle: collection.title,
+      reason: "",
+      dueDate: collection.dueDate.toISOString(),
+      originalAmountSatang: 10000,
+      balanceAppliedSatang: 0,
+      netAmountDueSatang: 10000,
+      studentId: studentRecord.studentId,
+      paymentUrl: `http://localhost/payments/${pendingInitPayment._id}`,
+    },
+  });
+
+  const sentCalls: Array<{ subject: string; html: string }> = [];
+  const firstQueueRun = await processNotificationQueue({
+    groupId: TEST_GROUP_ID,
+    now: () => now,
+    send: async (msg) => {
+      sentCalls.push({ subject: msg.subject, html: msg.html });
+      return { id: "msg-1" };
+    },
+  });
+  assert.equal(firstQueueRun.sent, 0);
+  assert.equal(sentCalls.length, 0);
+
+  const deferredJob = await NotificationJobModel.findById(job._id).lean();
+  assert.equal(deferredJob?.status, "queued");
+  assert.equal(deferredJob?.attempts, 0);
+
+  // Finalize balance as partial credit (30 THB applied -> 70 THB net due) and advance past defer delay
+  await PaymentModel.updateOne(
+    { _id: pendingInitPayment._id },
+    {
+      $set: {
+        balanceInitializationPending: false,
+        balanceAppliedSatang: 3000,
+        netAmountDueSatang: 7000,
+      },
+    },
+  );
+
+  const secondQueueRun = await processNotificationQueue({
+    groupId: TEST_GROUP_ID,
+    now: () => new Date(now.getTime() + 35_000),
+    send: async (msg) => {
+      sentCalls.push({ subject: msg.subject, html: msg.html });
+      return { id: "msg-2" };
+    },
+  });
+  assert.equal(secondQueueRun.sent, 1);
+  assert.equal(sentCalls.length, 1);
+  assert.match(sentCalls[0]!.html, /70\.00/);
 });

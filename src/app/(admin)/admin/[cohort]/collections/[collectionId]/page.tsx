@@ -54,6 +54,7 @@ export default async function AdminCollectionDetailPage({
   const unnotifiedUnpaidCount = payments.filter(
     (payment) =>
       (payment.status === "unpaid" || payment.status === "rejected") &&
+      !payment.balanceInitializationPending &&
       !notifiedSet.has(String(payment._id)),
   ).length;
   const collectionChartData =

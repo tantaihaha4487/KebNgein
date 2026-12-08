@@ -14,6 +14,8 @@ import {
 import { writeAuditLog } from "@/lib/audit/log";
 import { isDuplicateKeyError } from "@/lib/db/duplicate-key-error";
 
+export const RETROACTIVE_BILLING_RETRY_MS = 60_000;
+
 export type RetroactiveBillingSource = "self_onboarding" | "admin_approve" | "admin_link";
 
 export type BackfillRetroactiveBillingInput = {
@@ -21,6 +23,10 @@ export type BackfillRetroactiveBillingInput = {
   groupId: Types.ObjectId | string;
   source: RetroactiveBillingSource;
   actor?: CollectionCompletionActor;
+  /** Used by durable recovery after the toggle check has already committed on `User.pendingRetroactiveBilling`. */
+  ignoreGlobalToggle?: boolean;
+  /** Restricts recovery to collections that existed when the user enrolled, avoiding late-added collections. */
+  maxCollectionCreatedAt?: Date;
 };
 
 export type BackfillRetroactiveBillingResult = {
@@ -29,6 +35,17 @@ export type BackfillRetroactiveBillingResult = {
   paymentsCreated: number;
   paidByCredit: number;
   skippedForLock: number;
+};
+
+export type ScheduleRetroactiveBillingResult = BackfillRetroactiveBillingResult & {
+  deferred: boolean;
+};
+
+export type ProcessPendingRetroactiveBillingsResult = {
+  attempted: number;
+  completed: number;
+  deferred: number;
+  paymentsCreated: number;
 };
 
 /**
@@ -40,9 +57,11 @@ export async function backfillMemberRetroactiveCollections(
   input: BackfillRetroactiveBillingInput,
 ): Promise<BackfillRetroactiveBillingResult> {
   await dbConnect();
-  const appSettings = await getSettings();
-  if (!appSettings.billRetroactivelyOnMemberLink) {
-    return { enabled: false, collectionsChecked: 0, paymentsCreated: 0, paidByCredit: 0, skippedForLock: 0 };
+  if (!input.ignoreGlobalToggle) {
+    const appSettings = await getSettings();
+    if (!appSettings.billRetroactivelyOnMemberLink) {
+      return { enabled: false, collectionsChecked: 0, paymentsCreated: 0, paidByCredit: 0, skippedForLock: 0 };
+    }
   }
 
   const groupId = String(input.groupId);
@@ -91,15 +110,19 @@ export async function backfillMemberRetroactiveCollections(
   }
 
   const collections = await CollectionModel.find(
-    { groupId, status: { $in: ["active", "completed"] } },
+    {
+      groupId,
+      status: { $in: ["active", "completed"] },
+      ...(input.maxCollectionCreatedAt ? { createdAt: { $lte: input.maxCollectionCreatedAt } } : {}),
+    },
     { _id: 1, groupId: 1, amountPerMemberSatang: 1 },
   )
     .sort({ createdAt: 1, _id: 1 })
     .lean();
 
-  const completionActor: CollectionCompletionActor = input.actor ?? {
-    userId: String(user._id),
-    email: user.email ?? "",
+  const completionActor: CollectionCompletionActor = {
+    userId: input.actor ? input.actor.userId : String(user._id),
+    email: input.actor?.email || user.email || "system",
   };
 
   let paymentsCreated = 0;
@@ -214,4 +237,164 @@ export async function backfillMemberRetroactiveCollections(
     paidByCredit,
     skippedForLock,
   };
+}
+
+/**
+ * Records a durable `pendingRetroactiveBilling` intent before running backfill so any
+ * locked collection or transient failure is automatically retried by cron until complete.
+ */
+export async function scheduleAndRunRetroactiveBilling(
+  input: Omit<BackfillRetroactiveBillingInput, "ignoreGlobalToggle" | "maxCollectionCreatedAt"> & {
+    now?: () => Date;
+  },
+): Promise<ScheduleRetroactiveBillingResult> {
+  await dbConnect();
+  const appSettings = await getSettings();
+  if (!appSettings.billRetroactivelyOnMemberLink) {
+    return {
+      enabled: false,
+      collectionsChecked: 0,
+      paymentsCreated: 0,
+      paidByCredit: 0,
+      skippedForLock: 0,
+      deferred: false,
+    };
+  }
+
+  const getNow = input.now ?? (() => new Date());
+  const enrolledAt = getNow();
+  await UserModel.updateOne(
+    { _id: input.userId },
+    {
+      $set: {
+        pendingRetroactiveBilling: {
+          groupId: input.groupId,
+          source: input.source,
+          actorUserId: input.actor?.userId ?? null,
+          actorEmail: input.actor?.email ?? "",
+          enrolledAt,
+          nextAttemptAt: enrolledAt,
+        },
+      },
+    },
+  );
+
+  try {
+    const res = await backfillMemberRetroactiveCollections({
+      userId: input.userId,
+      groupId: input.groupId,
+      source: input.source,
+      actor: input.actor,
+      ignoreGlobalToggle: true,
+      maxCollectionCreatedAt: enrolledAt,
+    });
+
+    if (res.skippedForLock === 0) {
+      await UserModel.updateOne(
+        { _id: input.userId, "pendingRetroactiveBilling.enrolledAt": enrolledAt },
+        { $set: { pendingRetroactiveBilling: null } },
+      );
+      return { ...res, deferred: false };
+    }
+
+    await UserModel.updateOne(
+      { _id: input.userId, "pendingRetroactiveBilling.enrolledAt": enrolledAt },
+      {
+        $set: {
+          "pendingRetroactiveBilling.nextAttemptAt": new Date(
+            getNow().getTime() + RETROACTIVE_BILLING_RETRY_MS,
+          ),
+        },
+      },
+    ).catch(() => {});
+    return { ...res, deferred: true };
+  } catch (err) {
+    console.error("Retroactive billing backfill failed; retained pending recovery", err);
+    await UserModel.updateOne(
+      { _id: input.userId, "pendingRetroactiveBilling.enrolledAt": enrolledAt },
+      {
+        $set: {
+          "pendingRetroactiveBilling.nextAttemptAt": new Date(
+            getNow().getTime() + RETROACTIVE_BILLING_RETRY_MS,
+          ),
+        },
+      },
+    ).catch(() => {});
+    return {
+      enabled: true,
+      collectionsChecked: 0,
+      paymentsCreated: 0,
+      paidByCredit: 0,
+      skippedForLock: 0,
+      deferred: true,
+    };
+  }
+}
+
+/** Reconciles any members whose retroactive billing hit a temporary collection lock or transient error. */
+export async function processPendingRetroactiveBillings(
+  options: { limit?: number; now?: () => Date; groupId?: string } = {},
+): Promise<ProcessPendingRetroactiveBillingsResult> {
+  await dbConnect();
+  const limit = options.limit ?? 25;
+  const getNow = options.now ?? (() => new Date());
+
+  let attempted = 0;
+  let completed = 0;
+  let deferred = 0;
+  let paymentsCreated = 0;
+
+  for (let i = 0; i < limit; i++) {
+    const claimTime = getNow();
+    const claimed = await UserModel.findOneAndUpdate(
+      {
+        "pendingRetroactiveBilling.nextAttemptAt": { $lte: claimTime },
+        ...(options.groupId ? { "pendingRetroactiveBilling.groupId": options.groupId } : {}),
+      },
+      {
+        $set: {
+          "pendingRetroactiveBilling.nextAttemptAt": new Date(
+            claimTime.getTime() + RETROACTIVE_BILLING_RETRY_MS,
+          ),
+        },
+      },
+      {
+        sort: { "pendingRetroactiveBilling.nextAttemptAt": 1, _id: 1 },
+        returnDocument: "after",
+        projection: { pendingRetroactiveBilling: 1 },
+      },
+    ).lean();
+
+    const pending = claimed?.pendingRetroactiveBilling;
+    if (!claimed || !pending) break;
+    attempted++;
+
+    try {
+      const res = await backfillMemberRetroactiveCollections({
+        userId: claimed._id,
+        groupId: pending.groupId,
+        source: pending.source as RetroactiveBillingSource,
+        actor: pending.actorUserId || pending.actorEmail
+          ? { userId: pending.actorUserId ?? null, email: pending.actorEmail ?? "" }
+          : undefined,
+        ignoreGlobalToggle: true,
+        maxCollectionCreatedAt: pending.enrolledAt,
+      });
+      paymentsCreated += res.paymentsCreated;
+
+      if (res.skippedForLock === 0) {
+        await UserModel.updateOne(
+          { _id: claimed._id, "pendingRetroactiveBilling.enrolledAt": pending.enrolledAt },
+          { $set: { pendingRetroactiveBilling: null } },
+        );
+        completed++;
+      } else {
+        deferred++;
+      }
+    } catch {
+      deferred++;
+    }
+  }
+
+  return { attempted, completed, deferred, paymentsCreated };
 }

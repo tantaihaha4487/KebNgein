@@ -9,7 +9,7 @@ import { CohortGroupModel, StudentRecordModel, UserModel } from "@/lib/db/models
 import { validateStudentId } from "@/lib/validation/student-id";
 import { canOnboardIntoCohort, determineStudentIdOutcome } from "@/lib/onboarding/match-student-id";
 import { deriveCohortCode } from "@/lib/cohorts";
-import { backfillMemberRetroactiveCollections } from "@/lib/billing/retroactive-member-billing";
+import { scheduleAndRunRetroactiveBilling } from "@/lib/billing/retroactive-member-billing";
 import { claimOnboardingStudentRecord } from "@/lib/onboarding/claim-student-record";
 import { writeAuditLog } from "@/lib/audit/log";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
@@ -113,13 +113,11 @@ export async function POST(request: Request) {
         entityId: claimed._id,
         metadata: { studentId: validation.value, selfServiceOnboarding: true },
       });
-      await backfillMemberRetroactiveCollections({
+      await scheduleAndRunRetroactiveBilling({
         userId: dbUser._id,
         groupId: claimed.groupId,
         source: "self_onboarding",
         actor: { userId: String(dbUser._id), email: dbUser.email },
-      }).catch((err) => {
-        console.error("Retroactive billing backfill failed on onboarding", err);
       });
     }
   } else if (outcome.outcome === "bootstrap-active") {

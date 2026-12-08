@@ -180,8 +180,16 @@ export async function processNotificationQueue({
       if ((job.type === "collection_notice" || job.type === "manual_resend") && job.paymentId) {
         const payment = await PaymentModel.findOne(
           { _id: job.paymentId, groupId: job.groupId },
-          { status: 1, netAmountDueSatang: 1, groupId: 1, collectionId: 1 }
+          { status: 1, netAmountDueSatang: 1, balanceAppliedSatang: 1, balanceInitializationPending: 1, groupId: 1, collectionId: 1 }
         ).lean();
+        if (payment?.balanceInitializationPending) {
+          job.status = "queued";
+          job.leaseExpiresAt = null;
+          job.attempts = Math.max(0, job.attempts - 1);
+          job.scheduledFor = new Date(claimTime.getTime() + 30_000);
+          await job.save();
+          continue;
+        }
         if (
           job.type === "collection_notice" &&
           payment?.groupId && String(payment.groupId) === String(job.groupId) &&
@@ -197,6 +205,7 @@ export async function processNotificationQueue({
           collectionId ??= payment.collectionId;
           templateData = {
             ...(job.templateData as CollectionNoticeTemplateData),
+            balanceAppliedSatang: payment.balanceAppliedSatang,
             netAmountDueSatang: payment.netAmountDueSatang,
           };
         }
