@@ -2,7 +2,8 @@ import { dbConnect } from "@/lib/db/connect";
 import { StudentRecordModel, UserModel } from "@/lib/db/models";
 import { isDuplicateKeyError } from "@/lib/db/duplicate-key-error";
 import {
-  preparePendingRetroactiveBilling,
+  buildPendingRetroactiveBillingIntent,
+  isRetroactiveBillingEnabled,
   type PendingRetroactiveBillingIntent,
   type RetroactiveBillingSource,
 } from "@/lib/billing/retroactive-member-billing";
@@ -13,6 +14,8 @@ export type LinkStudentRecordOptions = {
     source: RetroactiveBillingSource;
     actor?: CollectionCompletionActor;
     now?: () => Date;
+    /** Test hook overriding the pre-claim settings lookup. */
+    isRetroactiveBillingEnabled?: () => Promise<boolean>;
   };
 };
 
@@ -25,6 +28,12 @@ export async function linkStudentRecord(
   const user = await UserModel.findById(userId, { status: 1, studentRecordId: 1, groupId: 1 }).lean();
   if (!user || user.status !== "active") return { ok: false, error: "not-active" } as const;
   if (user.studentRecordId) return { ok: false, error: "already-has-student-record" } as const;
+
+  // Read fallible settings before claiming StudentRecord so a settings outage cannot
+  // leave the record stuck as "linked" with no user pointing to it.
+  const retroactiveEnabled = options?.retroactiveBilling
+    ? await (options.retroactiveBilling.isRetroactiveBillingEnabled ?? isRetroactiveBillingEnabled)()
+    : false;
 
   // Only acquire a new exclusive claim. Adopting another request's same-user
   // claim would let a losing request release a successful link's ownership.
@@ -39,28 +48,38 @@ export async function linkStudentRecord(
   });
   if (!claimed) return { ok: false, error: "student-record-unavailable" } as const;
 
-  const pendingRetroactiveBilling: PendingRetroactiveBillingIntent | null = options?.retroactiveBilling
-    ? await preparePendingRetroactiveBilling({
-        groupId: claimed.groupId,
-        source: options.retroactiveBilling.source,
-        actor: options.retroactiveBilling.actor,
-        now: options.retroactiveBilling.now,
-      })
-    : null;
+  const pendingRetroactiveBilling: PendingRetroactiveBillingIntent | null =
+    retroactiveEnabled && options?.retroactiveBilling
+      ? buildPendingRetroactiveBillingIntent({
+          groupId: claimed.groupId,
+          source: options.retroactiveBilling.source,
+          actor: options.retroactiveBilling.actor,
+          now: options.retroactiveBilling.now,
+        })
+      : null;
 
-  const linked = await UserModel.findOneAndUpdate(
-    { _id: user._id, status: "active", studentRecordId: null },
-    {
-      $set: {
-        studentRecordId: claimed._id,
-        submittedStudentId: claimed.studentId,
-        groupId: claimed.groupId,
-        isGroupAdmin: false,
-        ...(pendingRetroactiveBilling ? { pendingRetroactiveBilling } : {}),
+  let linked;
+  try {
+    linked = await UserModel.findOneAndUpdate(
+      { _id: user._id, status: "active", studentRecordId: null },
+      {
+        $set: {
+          studentRecordId: claimed._id,
+          submittedStudentId: claimed.studentId,
+          groupId: claimed.groupId,
+          isGroupAdmin: false,
+          ...(pendingRetroactiveBilling ? { pendingRetroactiveBilling } : {}),
+        },
       },
-    },
-    { returnDocument: "after" }
-  );
+      { returnDocument: "after" }
+    );
+  } catch (error) {
+    await StudentRecordModel.findOneAndUpdate(
+      { _id: claimed._id, status: "linked", linkedUserId: user._id },
+      { $set: { status: "available", linkedUserId: null } }
+    ).catch(() => {});
+    throw error;
+  }
   if (!linked) {
     await StudentRecordModel.findOneAndUpdate(
       { _id: claimed._id, status: "linked", linkedUserId: user._id },

@@ -7,7 +7,8 @@ import { deriveCohortCode } from "@/lib/cohorts";
 import { validateStudentId } from "@/lib/validation/student-id";
 import { writeAuditLog } from "@/lib/audit/log";
 import {
-  preparePendingRetroactiveBilling,
+  buildPendingRetroactiveBillingIntent,
+  isRetroactiveBillingEnabled,
   runPreparedRetroactiveBilling,
 } from "@/lib/billing/retroactive-member-billing";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
@@ -78,6 +79,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   const recordCohort = await CohortGroupModel.findById(record.groupId, { status: 1 }).lean();
   if (!recordCohort || recordCohort.status !== "active") return errorRedirect("cohort-closed");
 
+  const retroactiveEnabled = await isRetroactiveBillingEnabled();
+
   /*
     Atomic conditional claim (not check-then-write): guards against a concurrent
     approval/self-onboarding race for the same Student Record.
@@ -109,11 +112,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     );
   }
 
-  const pendingRetroactiveBilling = await preparePendingRetroactiveBilling({
-    groupId: owned.groupId,
-    source: "admin_approve",
-    actor: { userId: admin.id, email: admin.email ?? "" },
-  });
+  const pendingRetroactiveBilling = retroactiveEnabled
+    ? buildPendingRetroactiveBillingIntent({
+        groupId: owned.groupId,
+        source: "admin_approve",
+        actor: { userId: admin.id, email: admin.email ?? "" },
+      })
+    : null;
 
   // Atomic conditional transition, not check-then-write: guards against a
   // concurrent reject (or a second approve) racing on the same pending user.

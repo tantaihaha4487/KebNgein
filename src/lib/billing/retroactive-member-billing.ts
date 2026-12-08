@@ -267,20 +267,24 @@ export async function backfillMemberRetroactiveCollections(
 }
 
 /**
- * Evaluates the global toggle at enrollment time and builds the durable retry payload to be
- * written atomically alongside the user activation/link update.
+ * Evaluates whether retroactive billing on member link is enabled in system settings.
+ * Callers must perform this fallible read before taking an exclusive StudentRecord claim.
  */
-export async function preparePendingRetroactiveBilling(input: {
+export async function isRetroactiveBillingEnabled(): Promise<boolean> {
+  await dbConnect();
+  const appSettings = await getSettings();
+  return Boolean(appSettings.billRetroactivelyOnMemberLink);
+}
+
+/**
+ * Purely constructs the durable retry payload to be persisted atomically alongside user activation/link.
+ */
+export function buildPendingRetroactiveBillingIntent(input: {
   groupId: Types.ObjectId | string;
   source: RetroactiveBillingSource;
   actor?: CollectionCompletionActor;
   now?: () => Date;
-}): Promise<PendingRetroactiveBillingIntent | null> {
-  await dbConnect();
-  const appSettings = await getSettings();
-  if (!appSettings.billRetroactivelyOnMemberLink) {
-    return null;
-  }
+}): PendingRetroactiveBillingIntent {
   const enrolledAt = (input.now ?? (() => new Date()))();
   return {
     groupId: new mongoose.Types.ObjectId(String(input.groupId)),
@@ -290,6 +294,22 @@ export async function preparePendingRetroactiveBilling(input: {
     enrolledAt,
     nextAttemptAt: enrolledAt,
   };
+}
+
+/**
+ * Evaluates the global toggle at enrollment time and builds the durable retry payload to be
+ * written atomically alongside the user activation/link update.
+ */
+export async function preparePendingRetroactiveBilling(input: {
+  groupId: Types.ObjectId | string;
+  source: RetroactiveBillingSource;
+  actor?: CollectionCompletionActor;
+  now?: () => Date;
+}): Promise<PendingRetroactiveBillingIntent | null> {
+  if (!(await isRetroactiveBillingEnabled())) {
+    return null;
+  }
+  return buildPendingRetroactiveBillingIntent(input);
 }
 
 /**

@@ -10,7 +10,8 @@ import { validateStudentId } from "@/lib/validation/student-id";
 import { canOnboardIntoCohort, determineStudentIdOutcome } from "@/lib/onboarding/match-student-id";
 import { deriveCohortCode } from "@/lib/cohorts";
 import {
-  preparePendingRetroactiveBilling,
+  buildPendingRetroactiveBillingIntent,
+  isRetroactiveBillingEnabled,
   runPreparedRetroactiveBilling,
 } from "@/lib/billing/retroactive-member-billing";
 import { claimOnboardingStudentRecord } from "@/lib/onboarding/claim-student-record";
@@ -95,6 +96,7 @@ export async function POST(request: Request) {
       await dbUser.save();
       return NextResponse.redirect(publicUrl("/onboarding/cohort-closed", request), 303);
     }
+    const retroactiveEnabled = await isRetroactiveBillingEnabled();
     const claimed = await claimOnboardingStudentRecord(outcome.studentRecordId, dbUser._id);
 
     if (!claimed) {
@@ -102,11 +104,13 @@ export async function POST(request: Request) {
       dbUser.status = "pending";
       await dbUser.save();
     } else {
-      const pendingRetroactiveBilling = await preparePendingRetroactiveBilling({
-        groupId: claimed.groupId,
-        source: "self_onboarding",
-        actor: { userId: String(dbUser._id), email: dbUser.email },
-      });
+      const pendingRetroactiveBilling = retroactiveEnabled
+        ? buildPendingRetroactiveBillingIntent({
+            groupId: claimed.groupId,
+            source: "self_onboarding",
+            actor: { userId: String(dbUser._id), email: dbUser.email },
+          })
+        : null;
       dbUser.status = "active";
       dbUser.studentRecordId = claimed._id;
       dbUser.groupId = claimed.groupId;

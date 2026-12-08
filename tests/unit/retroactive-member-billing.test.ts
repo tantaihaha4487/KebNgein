@@ -1054,3 +1054,104 @@ test("[P2] recurring collection recovery skips automatic notices for backfilled 
     3,
   );
 });
+
+test("[P1] failed settings lookup before linkStudentRecord claim does not strand StudentRecord and retrying link succeeds", async () => {
+  await CohortGroupModel.updateOne(
+    { _id: TEST_GROUP_ID },
+    { $set: { status: "active" } },
+  );
+  await AppSettingsModel.findOneAndUpdate(
+    { _id: APP_SETTINGS_ID },
+    { $set: { billRetroactivelyOnMemberLink: true } },
+    { upsert: true },
+  );
+
+  const existingCollection = await CollectionModel.create({
+    groupId: TEST_GROUP_ID,
+    type: "urgent",
+    title: "Pre-claim Failure Urgent Bill",
+    amountPerMemberSatang: 7_500,
+    dueDate: new Date(Date.now() + 7 * 86_400_000),
+    status: "active",
+    memberSnapshot: [],
+  });
+
+  const user = await UserModel.create({
+    googleId: `google-retry-${new mongoose.Types.ObjectId()}`,
+    email: `retry-link-${Date.now()}@ubu.ac.th`,
+    name: "Retry Link Member",
+    status: "active",
+    groupId: null,
+    studentRecordId: null,
+  });
+  const studentRecord = await StudentRecordModel.create({
+    studentId: "65114549888",
+    fullName: "Retry Link Member",
+    groupId: TEST_GROUP_ID,
+    status: "available",
+  });
+
+  const actor = { userId: String(new mongoose.Types.ObjectId()), email: "super@ubu.ac.th" };
+
+  // First attempt fails while reading retroactive billing setting
+  await assert.rejects(
+    () =>
+      linkStudentRecord(String(user._id), String(studentRecord._id), {
+        retroactiveBilling: {
+          source: "admin_link",
+          actor,
+          isRetroactiveBillingEnabled: async () => {
+            throw new Error("transient settings lookup failure");
+          },
+        },
+      }),
+    /transient settings lookup failure/,
+  );
+
+  // StudentRecord remains unlinked & available, and User remains unlinked
+  const afterFailureRecord = await StudentRecordModel.findById(studentRecord._id).lean();
+  const afterFailureUser = await UserModel.findById(user._id).lean();
+  assert.equal(afterFailureRecord?.status, "available");
+  assert.equal(afterFailureRecord?.linkedUserId, null);
+  assert.equal(afterFailureUser?.studentRecordId, null);
+  assert.equal(afterFailureUser?.pendingRetroactiveBilling, null);
+
+  // Second attempt succeeds cleanly and atomically persists pendingRetroactiveBilling
+  const retryAt = new Date(Date.now() + 2_000);
+  const retryRes = await linkStudentRecord(String(user._id), String(studentRecord._id), {
+    retroactiveBilling: {
+      source: "admin_link",
+      actor,
+      now: () => retryAt,
+    },
+  });
+  assert.equal(retryRes.ok, true);
+  assert.ok(retryRes.pendingRetroactiveBilling);
+
+  const afterRetryRecord = await StudentRecordModel.findById(studentRecord._id).lean();
+  const afterRetryUser = await UserModel.findById(user._id).lean();
+  assert.equal(afterRetryRecord?.status, "linked");
+  assert.equal(String(afterRetryRecord?.linkedUserId), String(user._id));
+  assert.equal(String(afterRetryUser?.studentRecordId), String(studentRecord._id));
+  assert.ok(afterRetryUser?.pendingRetroactiveBilling);
+
+  const recovery = await processPendingRetroactiveBillings({
+    groupId: String(TEST_GROUP_ID),
+    now: () => new Date(retryAt.getTime() + 1_000),
+  });
+  assert.deepEqual(recovery, {
+    attempted: 1,
+    completed: 1,
+    deferred: 0,
+    paymentsCreated: 1,
+  });
+  assert.equal(
+    await PaymentModel.countDocuments({
+      groupId: TEST_GROUP_ID,
+      collectionId: existingCollection._id,
+      userId: user._id,
+    }),
+    1,
+  );
+  assert.equal(await NotificationJobModel.countDocuments({ groupId: TEST_GROUP_ID }), 0);
+});
