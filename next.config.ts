@@ -35,6 +35,13 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  ...(process.env.DOCKER_BUILD === "1"
+    ? {
+        output: "standalone" as const,
+        // The evaluated slip QR worker resolves jsqr at runtime, outside of Next.js file tracing.
+        outputFileTracingIncludes: { "/*": ["node_modules/jsqr/**/*"] },
+      }
+    : {}),
   poweredByHeader: false,
   images: {
     // The app serves images directly; keep the unused optimization endpoint closed.
