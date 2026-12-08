@@ -230,10 +230,13 @@ services:
       HOUR_RETENTION_DAYS: "${HOUR_RETENTION_DAYS:-7}"
       DAILY_RETENTION_DAYS: "${DAILY_RETENTION_DAYS:-30}"
       BACKUP_AGE_RECIPIENT: "${BACKUP_AGE_RECIPIENT:-}"
+      # Set only when the host provides a passphrase file, mounted read-only below.
+      BACKUP_GPG_PASSPHRASE_FILE: "${KEBNGEIN_BACKUP_GPG_PASSPHRASE_FILE:+/run/secrets/backup-gpg-passphrase}"
       ALLOW_UNENCRYPTED_OFFSITE_BACKUP: "${ALLOW_UNENCRYPTED_OFFSITE_BACKUP:-false}"
     volumes:
       - ${KEBNGEIN_BACKUP_DIR:-./backups}:/var/lib/kebngein-backups
       - ${KEBNGEIN_RCLONE_DIR:-./deploy/docker/rclone}:/root/.config/rclone:ro
+      - ${KEBNGEIN_BACKUP_GPG_PASSPHRASE_FILE:-/dev/null}:/run/secrets/backup-gpg-passphrase:ro
     networks:
       - kebngein_net
 

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Change-aware MongoDB Replica Set backup script for KebNgein.
 # Runs at 00:00 and every 3 hours (`0 0,3,6,9,12,15,18,21 * * *` Asia/Bangkok).
-# Skips `mongodump` cleanly when `local.oplog.rs` shows no writes in KebNgein since last dump.
+# Skips `mongodump` when `local.oplog.rs` shows no writes in KebNgein since the last dump, except
+# that the first run of each Bangkok day always writes a daily archive. Retention never deletes the
+# newest archive or one still waiting for off-site upload, and failed uploads are retried each run.
 set -euo pipefail
 umask 077
 
@@ -66,6 +68,55 @@ if ! flock -n 9; then
   exit 0
 fi
 
+PENDING_DIR="${BACKUP_ROOT}/.pending-upload"
+mkdir -p "$PENDING_DIR"
+UPLOAD_FAILED="false"
+
+# A marker named <bucket>__<file> means that local file has not reached the off-site remote yet.
+pending_marker() {
+  printf '%s/%s__%s\n' "$PENDING_DIR" "$1" "$2"
+}
+
+flush_pending_uploads() {
+  local marker name bucket file
+  for marker in "$PENDING_DIR"/*__*; do
+    [ -e "$marker" ] || continue
+    if [ "$RCLONE_READY" != "true" ]; then
+      echo "[$(date -Is)] WARNING: off-site uploads are pending but ${RCLONE_SKIP_REASON}; keeping them for a later run." >&2
+      return 0
+    fi
+    name="${marker##*/}"
+    bucket="${name%%__*}"
+    file="${BACKUP_ROOT}/${bucket}/${name#*__}"
+    case "$bucket" in
+      daily|hourly) ;;
+      *)
+        echo "[$(date -Is)] WARNING: ignoring unknown pending upload marker ${name}." >&2
+        continue
+        ;;
+    esac
+    if [ ! -f "$file" ]; then
+      echo "[$(date -Is)] WARNING: pending upload ${file} no longer exists; dropping its marker." >&2
+      rm -f -- "$marker"
+      continue
+    fi
+    if rclone copy "$file" "${RCLONE_REMOTE}/${bucket}/" --retries 3 --low-level-retries 5; then
+      rm -f -- "$marker"
+      echo "[$(date -Is)] Synced ${file##*/} to ${RCLONE_REMOTE}/${bucket}/"
+    else
+      UPLOAD_FAILED="true"
+      echo "[$(date -Is)] ERROR: upload of ${file##*/} to ${RCLONE_REMOTE}/${bucket}/ failed; it stays queued for the next run." >&2
+    fi
+  done
+}
+
+exit_if_upload_failed() {
+  if [ "$UPLOAD_FAILED" = "true" ]; then
+    LAST_BACKUP_ERROR="off-site upload failed; the local archive is kept and the upload will be retried"
+    exit 1
+  fi
+}
+
 LAST_TS=""
 if [ -f "$STATE_FILE" ]; then
   LAST_TS="$(tr -d '[:space:]' < "$STATE_FILE")"
@@ -129,20 +180,28 @@ else
   fi
 fi
 
+# Keep one daily archive per Bangkok day even when nothing changed, so a quiet period never lets
+# retention age out every restore point.
+TODAY="$(TZ=Asia/Bangkok date +%Y%m%d)"
+BUCKET="hourly"
+if ! compgen -G "${BACKUP_ROOT}/daily/${MONGO_DB_NAME}-${TODAY}-*.archive.gz" >/dev/null; then
+  BUCKET="daily"
+  if [ "$SHOULD_DUMP" != "true" ]; then
+    SHOULD_DUMP="true"
+    REASON="no daily archive for ${TODAY} yet"
+  fi
+fi
+
 if [ "$SHOULD_DUMP" != "true" ]; then
   echo "[$(date -Is)] No changes in ${MONGO_DB_NAME} since ${LAST_TS:-none}; skipping mongodump."
+  flush_pending_uploads
+  exit_if_upload_failed
   exit 0
 fi
 
 echo "[$(date -Is)] Starting backup: ${REASON}"
 
-NOW_HOUR="$(TZ=Asia/Bangkok date +%H)"
 STAMP="$(TZ=Asia/Bangkok date +%Y%m%d-%H%M%S)"
-if [ "$NOW_HOUR" = "00" ]; then
-  BUCKET="daily"
-else
-  BUCKET="hourly"
-fi
 
 TARGET_DIR="${BACKUP_ROOT}/${BUCKET}"
 TMP_ARCHIVE="${TARGET_DIR}/.tmp-${MONGO_DB_NAME}-${STAMP}.archive.gz"
@@ -180,12 +239,6 @@ LAST_BACKUP_ERROR="gzip integrity check failed"
 gzip -t "$TMP_ARCHIVE"
 mv "$TMP_ARCHIVE" "$FINAL_ARCHIVE"
 
-# Advance watermark ONLY after mongodump + gzip -t + atomic mv succeed
-if [ "$LATEST_TS" != "NONE" ]; then
-  printf '%s\n' "$LATEST_TS" > "${STATE_FILE}.tmp"
-  mv "${STATE_FILE}.tmp" "$STATE_FILE"
-fi
-
 echo "[$(date -Is)] Verified local archive: ${FINAL_ARCHIVE}"
 
 # Optional pre-upload encryption for Google Drive PDPA/slip privacy
@@ -205,19 +258,43 @@ elif [ -n "${BACKUP_GPG_PASSPHRASE_FILE:-}" ] && [ -f "${BACKUP_GPG_PASSPHRASE_F
 fi
 
 if [ "$RCLONE_READY" = "true" ]; then
-  LAST_BACKUP_ERROR="rclone upload to ${RCLONE_REMOTE} failed"
-  rclone copy "$UPLOAD_FILE" "${RCLONE_REMOTE}/${BUCKET}/" --retries 3 --low-level-retries 5
-  echo "[$(date -Is)] Synced to ${RCLONE_REMOTE}/${BUCKET}/"
+  : > "$(pending_marker "$BUCKET" "${UPLOAD_FILE##*/}")"
+fi
 
-  # Prune remote files matching local retention
-  rclone delete "${RCLONE_REMOTE}/hourly" --min-age "${HOUR_RETENTION_DAYS}d" || true
-  rclone delete "${RCLONE_REMOTE}/daily" --min-age "${DAILY_RETENTION_DAYS}d" || true
-else
+# Advance the watermark only once the archive is verified, encrypted and queued for upload. If any
+# earlier step fails, the next run dumps again instead of skipping an archive that never left here.
+if [ "$LATEST_TS" != "NONE" ]; then
+  printf '%s\n' "$LATEST_TS" > "${STATE_FILE}.tmp"
+  mv "${STATE_FILE}.tmp" "$STATE_FILE"
+fi
+
+flush_pending_uploads
+
+if [ "$RCLONE_READY" = "true" ] && [ "$UPLOAD_FAILED" != "true" ]; then
+  # Prune remote files matching local retention. A failure here does not lose data, so only warn.
+  rclone delete "${RCLONE_REMOTE}/hourly" --min-age "${HOUR_RETENTION_DAYS}d" ||
+    echo "[$(date -Is)] WARNING: could not prune ${RCLONE_REMOTE}/hourly" >&2
+  rclone delete "${RCLONE_REMOTE}/daily" --min-age "${DAILY_RETENTION_DAYS}d" ||
+    echo "[$(date -Is)] WARNING: could not prune ${RCLONE_REMOTE}/daily" >&2
+elif [ "$RCLONE_READY" != "true" ]; then
   echo "[$(date -Is)] WARNING: ${RCLONE_SKIP_REASON}; kept local backup only." >&2
 fi
 
-# Prune local expired backups
-find "${BACKUP_ROOT}/hourly" -maxdepth 1 -type f -name "${MONGO_DB_NAME}-*.archive.gz*" -mtime +"$HOUR_RETENTION_DAYS" -delete
-find "${BACKUP_ROOT}/daily" -maxdepth 1 -type f -name "${MONGO_DB_NAME}-*.archive.gz*" -mtime +"$DAILY_RETENTION_DAYS" -delete
+# Prune local expired backups, but never the archive just written or one still queued for upload.
+prune_local() {
+  local bucket="$1" days="$2" file base
+  find "${BACKUP_ROOT}/${bucket}" -maxdepth 1 -type f -name "${MONGO_DB_NAME}-*.archive.gz*" -mtime +"$days" -print0 |
+    while IFS= read -r -d '' file; do
+      base="${file%.age}"
+      base="${base%.gpg}"
+      if [ "$base" = "$FINAL_ARCHIVE" ] || [ -e "$(pending_marker "$bucket" "${file##*/}")" ]; then
+        continue
+      fi
+      rm -f -- "$file"
+    done
+}
+prune_local hourly "$HOUR_RETENTION_DAYS"
+prune_local daily "$DAILY_RETENTION_DAYS"
 
+exit_if_upload_failed
 echo "[$(date -Is)] Backup finished cleanly."
