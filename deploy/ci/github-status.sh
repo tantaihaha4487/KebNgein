@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Report a commit status to GitHub for the checked-out commit.
+# Report a commit status to GitHub for the checked-out commit, or for STATUS_REVISION when set.
 # Jenkins supplies GITHUB_STATUS_TOKEN through withCredentials; it never appears in argv or logs.
 set -euo pipefail
 set +x
@@ -18,7 +18,8 @@ repository="${GITHUB_REPOSITORY:-tantaihaha4487/KebNgein}"
 [[ "$repository" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo 'Invalid GITHUB_REPOSITORY' >&2; exit 2; }
 # Pinned so an inherited environment variable cannot send the token to another host.
 api='https://api.github.com'
-revision="$(git rev-parse HEAD)"
+# A deploy job reports on the commit it deployed rather than the commit it checked out.
+revision="${STATUS_REVISION:-$(git rev-parse HEAD)}"
 [[ "$revision" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid commit ID' >&2; exit 2; }
 
 payload="$(node -e '

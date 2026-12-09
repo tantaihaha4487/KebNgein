@@ -36,4 +36,29 @@ Record the active and previous healthy app image references. Pull the candidate 
 
 To roll back, pull the previously recorded digest and run the same command using that ref. Verify the app digest, Nginx response and representative data. Plan schema or data changes with separate migration and rollback procedures.
 
+## Deploy to staging from Jenkins
+
+The `KebNgein-Deploy-Staging` job deploys a published `main` build without SSH or copying digests. Start it with `MAIN_BUILD` set to a build number of `KebNgein » main`, or leave it empty for the last stable (`SUCCESS`) build. To roll back, pick an older build. Each deploy:
+
+1. Sends only the build number to the host deploy worker (`deploy/ci/host-deploy-worker.sh`) through a request directory. The agent never supplies an image reference.
+2. The worker reads that build from the Jenkins controller's own storage, without following symlinks. The build must be a `main` build with result `SUCCESS` and an archived `image-ref.txt` in `KEBNGEIN_IMAGE_REPO`. Anything else is rejected without changes.
+3. It pulls the digest, checks that the image's `org.opencontainers.image.revision` label is the build's commit and that the `docker` CLI used by `release.sh` sees the same image, then runs the stack's `deploy/release.sh`.
+4. On success it writes the digest to the stack's `.env.docker`. If the release checks fail, or `.env.docker` cannot be updated, it restores the image that was serving before, pulling it first if needed. It skips that when the app container was never replaced. Every deploy, successful or not, is appended to `deploy-history.log` in its work directory.
+5. Jenkins archives `deploy-result.json` and reports `deploy/staging` on the deployed commit. On success the build description shows the build, commit, and new and previous digests. On failure it shows the reason and the rollback outcome.
+
+Deploy builds queue rather than run side by side, and the worker handles one request at a time. An aborted Jenkins build withdraws its request, and a request the worker has not picked up within 25 minutes is dropped. One deploy, rollback included, finishes within about 20 minutes, so the job waits up to 50 minutes for a result. `systemctl --user stop` or `restart` lets a deploy in progress finish first.
+
+Jenkins has a single administrator account, so only administrators can start the deploy job. **Known limitation:** every branch's `Jenkinsfile` runs on the same `kebngein-ci` agent, which has the staging request directory mounted, and can also start the deploy job with a `build` step. A collaborator who can push a branch can therefore redeploy staging to any eligible `main` build, including one that was rolled back. They cannot deploy an image that is not a published `main` build. This is accepted for staging because branch creation is limited to trusted collaborators, the same trust the status token relies on. Production must not share this path: give it a separate agent that only the production deploy job may use (for example with the Job Restrictions plugin) and a manual approval step.
+
+To set up the worker, install `deploy/ci/host-deploy-worker.sh` at `~/app/jenkins/host-deploy-worker.sh` and `kebngein-deploy-worker@.service` in `~/.config/systemd/user/`. Run `systemctl --user daemon-reload` and `systemctl --user enable --now kebngein-deploy-worker@staging`, and keep lingering enabled (`loginctl enable-linger`) so it runs without a login session. The worker pulls with Podman and `release.sh` uses `docker compose`; on this host `docker` is the podman-docker wrapper for the same rootless store. Set these values in `~/app/jenkins/deploy-staging.env`:
+
+- `KEBNGEIN_DEPLOY_NAME=staging`.
+- `KEBNGEIN_DEPLOY_INBOX` and `KEBNGEIN_DEPLOY_RESULTS`, private directories mounted into the agent as writable `/run/kebngein-deploy/staging/inbox` and read-only `/run/kebngein-deploy/staging/results`, using the same user mapping as the image request directories. The agent's mapped user must be able to traverse the results directory and read its files; the worker writes results with mode 644 and creates a missing directory with mode 755, but it does not change an existing directory.
+- `KEBNGEIN_DEPLOY_WORK`, a host-only directory for the lock and history.
+- `KEBNGEIN_DEPLOY_STACK`, the staging Compose directory that holds `docker-compose.yml`, `deploy/release.sh` and `.env.docker`.
+- `KEBNGEIN_JENKINS_BUILDS`, the host path of the `main` branch job's `builds` directory in the Jenkins home volume, for example `…/volumes/jenkins_jenkins-home/_data/jobs/KebNgein/branches/main/builds`.
+- `KEBNGEIN_IMAGE_REPO` and `REGISTRY_AUTH_FILE` for pulling images. The deploy worker pulls over TLS only. For the loopback rehearsal registry, add it as an insecure registry in `~/.config/containers/registries.conf` first; the image worker's `--tls-verify=false` push does not cover pulls.
+
+Create a Pipeline job from SCM on `main` with script path `deploy/ci/staging-deploy.Jenkinsfile`. The same worker can later serve production as a separate `@production` instance with its own stack and request directories.
+
 Before the first production cutover, verify the existing host, Compose project name, MongoDB volume and encryption key, tunnel origin, cron, backup restore, and the rollback image. Keep production credentials and data separate from staging. Follow [production release checks](../docs/QUALITY.md) for Google OAuth, email and payment flows.

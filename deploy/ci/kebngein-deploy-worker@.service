@@ -1,0 +1,15 @@
+[Unit]
+Description=Deploy KebNgein main builds to %i when Jenkins asks
+
+[Service]
+EnvironmentFile=%h/app/jenkins/deploy-%i.env
+ExecStart=/usr/bin/bash %h/app/jenkins/host-deploy-worker.sh
+Restart=on-failure
+RestartSec=3
+# Stop only the worker and let it finish a deploy in progress. A deploy ends within about
+# 20 minutes, so systemd kills what is left after 25.
+KillMode=mixed
+TimeoutStopSec=25min
+
+[Install]
+WantedBy=default.target
