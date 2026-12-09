@@ -8,6 +8,8 @@ pipeline {
 
     options {
         disableConcurrentBuilds()
+        // Restarting a finished run at "Deploy to production" would skip the approval.
+        disableRestartFromStage()
         buildDiscarder(logRotator(numToKeepStr: '100'))
     }
 
