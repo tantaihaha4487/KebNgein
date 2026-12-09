@@ -117,11 +117,11 @@ running_app() {
 
 # release.sh runs with pull_policy never, so an image must be in the local store first.
 ensure_local() {
-    docker image inspect "$1" >/dev/null 2>&1 || timeout -k 15 600 podman pull "$1" >&2
+    docker image inspect "$1" >/dev/null 2>&1 || timeout -k 15 300 podman pull "$1" >&2
 }
 
 release() {
-    DEPLOY_ENV_FILE="$env_file" timeout 600 bash "$stack/deploy/release.sh" "$1" >&2
+    DEPLOY_ENV_FILE="$env_file" timeout -k 15 300 bash "$stack/deploy/release.sh" "$1" >&2
 }
 
 # Record the running image in .env.docker so a restart keeps it.
@@ -207,7 +207,7 @@ deploy() {
     read -r number revision image <<< "$info"
     echo "Deploying main #$number ($revision) to $name: $image" >&2
 
-    if ! timeout 600 podman pull "$image" >&2; then
+    if ! timeout -k 15 300 podman pull "$image" >&2; then
         write_result failed "$name" "$number" "$revision" "$image" "$previous" "$rollback" 'Could not pull the image'
         return 1
     fi
@@ -252,6 +252,14 @@ deploy() {
     return 1
 }
 
+# Each step is bounded: pull 5 min, release 5 min, and the same again for a rollback, so one
+# deploy ends within about 20 minutes. request-deploy.sh waits 25 and the Jenkins job 30.
+
+# systemd sends SIGTERM to this process only (KillMode=mixed). Finish the deploy in progress,
+# then exit, instead of stopping release.sh halfway.
+stopping=0
+trap 'stopping=1' TERM INT
+
 # Requests older than this are dropped. Jenkins stops waiting long before, so deploying one
 # later would change the environment with no build watching.
 max_request_age=600
@@ -267,10 +275,11 @@ publish() {
     done
 }
 
-while :; do
+while (( ! stopping )); do
     # Results are kept for a week for troubleshooting.
     find "$results" -maxdepth 1 -type f -mtime +7 -delete 2>/dev/null || true
     for path in "$inbox"/*; do
+        (( stopping )) && break
         request="${path##*/}"
         [[ "$request" =~ ^([1-9][0-9]{0,8}|last)\.[0-9A-Za-z]{8}$ ]] || continue
         build="${BASH_REMATCH[1]}"
