@@ -27,23 +27,7 @@ pipeline {
                     set +x
                     rc=0
                     bash deploy/ci/request-deploy.sh staging "${MAIN_BUILD:-last}" > deploy-result.json || rc=$?
-                    # Split the result into plain files so the pipeline does not need a JSON plugin.
-                    node -e '
-                        const fs = require("fs");
-                        let r = {};
-                        try { r = JSON.parse(fs.readFileSync("deploy-result.json", "utf8")); } catch {}
-                        const short = (image) => (image || "").replace(/^.*@(sha256:.{12}).*$/, "$1");
-                        fs.writeFileSync("deploy-revision.txt", r.revision || "");
-                        const build = r.build ? `main #${r.build}` : "main";
-                        const commit = (r.revision || "").slice(0, 7);
-                        const summary = r.status === "success"
-                            ? `${build} ${commit} → ${short(r.image)} (was ${short(r.previous) || "none"})`
-                            : `${r.status || "error"}: ${r.message || "no result"}` + (r.rollback && r.rollback !== "not_needed" ? ` (rollback ${r.rollback})` : "");
-                        fs.writeFileSync("deploy-summary.txt", summary);
-                        const rollback = { succeeded: "; rolled back to the previous image", failed: "; ROLLBACK FAILED", unavailable: "; no previous image to restore" }[r.rollback] || "";
-                        fs.writeFileSync("deploy-status.txt", r.status === "success" ? "Deployed to staging" : `Staging deploy failed${rollback}`);
-                    '
-                    cat deploy-summary.txt; echo
+                    node deploy/ci/summarize-deploy.js staging deploy-result.json
                     exit "$rc"
                 '''
             }
