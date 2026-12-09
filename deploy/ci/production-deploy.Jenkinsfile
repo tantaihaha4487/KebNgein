@@ -69,7 +69,7 @@ pipeline {
             steps {
                 script {
                     // An approval is for now, not for whenever the agent comes back.
-                    def waited = System.currentTimeMillis() - Long.parseLong(env.KEBNGEIN_APPROVED_AT)
+                    def waited = System.currentTimeMillis() - (env.KEBNGEIN_APPROVED_AT as long)
                     if (waited > 15 * 60 * 1000) {
                         currentBuild.description = "main #${params.MAIN_BUILD}: approval expired while waiting for the production agent"
                         error 'The approval is more than 15 minutes old. Start a new run.'
