@@ -274,8 +274,10 @@ deploy() {
     fi
 
     # Put the previous image back, unless the release failed before replacing the container.
-    # If this lookup fails, after_id stays empty and the rollback below still runs.
-    read -r after_id after_ref <<< "$(running_app || true)" || true
+    # If this lookup fails, ignore any partial output: after_id stays empty and the rollback runs.
+    local app_after=''
+    app_after="$(running_app)" || app_after=''
+    read -r after_id after_ref <<< "$app_after" || true
     if [[ -n "$before_id" && "$after_id" == "$before_id" ]]; then
         rollback=not_needed
         message="$message; the running app was not replaced"
