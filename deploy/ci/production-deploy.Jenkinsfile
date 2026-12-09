@@ -125,6 +125,10 @@ String readSummary() {
 
 // Report on the deployed commit. A rejected request has no commit, so it reports nothing.
 void reportDeployStatus(String state, String fallback) {
+    // Files in a workspace that could not be emptied belong to an earlier build.
+    if (env.KEBNGEIN_FRESH_WORKSPACE != 'true') {
+        return
+    }
     try {
         def revision = fileExists('deploy-revision.txt') ? readFile('deploy-revision.txt').trim() : ''
         if (!revision) {
