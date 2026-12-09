@@ -1,3 +1,4 @@
+import { PaymentChannelLogo } from "@/components/ui/payment-channel-logo";
 import { paymentDestinationUi as copy } from "@/i18n/messages/th/admin/payment-destination";
 import {
   PAYMENT_DESTINATION_SOURCES,
@@ -9,9 +10,14 @@ export function PaymentDestinationDetails({ summary }: { summary: PaymentDestina
   return (
     <span className="flex min-w-0 flex-col gap-1 break-words text-body-sm text-subtle-foreground">
       {summary.channels.map((channel) => (
-        <span key={channel.kind}>
-          {channel.kind === "promptpay" ? copy.promptPay : channel.bankName || copy.bank}
-          {" · "}{channel.recipientName}{" · "}<span className="whitespace-nowrap">{channel.maskedIdentifier}</span>
+        <span key={channel.kind} className="flex min-w-0 items-start gap-2">
+          <span className="inline-flex min-h-6 shrink-0 items-center">
+            <PaymentChannelLogo kind={channel.kind} bankName={channel.bankName} />
+          </span>
+          <span className="min-w-0 wrap-anywhere">
+            {channel.kind === "promptpay" ? copy.promptPay : channel.bankName || copy.bank}
+            {" · "}{channel.recipientName}{" · "}<span className="whitespace-nowrap">{channel.maskedIdentifier}</span>
+          </span>
         </span>
       ))}
       {summary.blockReason && <span className="text-destructive">{summary.blockReason}</span>}

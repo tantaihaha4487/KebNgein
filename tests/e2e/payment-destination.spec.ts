@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { APP_SETTINGS_ID, AppSettingsModel, CollectionModel } from "@/lib/db/models";
 import { paymentDestinationUi as copy } from "@/i18n/messages/th/admin/payment-destination";
 import { createActiveLinkedMember } from "./helpers/billing";
@@ -12,6 +12,21 @@ registerTestCohortReservationCleanup();
 const originalId = "0812345678";
 const updatedId = "0899999876";
 const settingsPath = "/api/admin/system/settings/payment-channels";
+
+async function capturePaymentScreen(page: Page, path: string, fullPage: boolean) {
+  await page.evaluate(async (resetScroll) => {
+    await document.fonts.ready;
+    if (resetScroll) window.scrollTo({ top: 0, behavior: "instant" });
+  }, fullPage);
+  await page.screenshot({
+    path,
+    fullPage,
+    animations: "disabled",
+    caret: "hide",
+    scale: "css",
+    style: "nextjs-portal { display: none !important }",
+  });
+}
 
 async function makeBillableCohort() {
   const cohort = await createRandomTestCohort();
@@ -38,7 +53,7 @@ test("system settings and urgent preview confirm one masked receiving account", 
   test.setTimeout(90_000);
   const cohort = await makeBillableCohort();
   const restore = await seedTestReceivingAccount(cohort.cohortCode);
-  const title = `E2E urgent destination ${randomUUID()}`;
+  const title = `ค่ากิจกรรมปฐมนิเทศ · ${randomUUID().slice(0, 6)}`;
   try {
     await loginAs(context, { email: `e2e-destination-admin-${randomUUID()}@ubu.ac.th`, name: "E2E Admin", isSuperAdmin: true, status: "active" });
     await page.goto("/admin/system/settings#payment-channels");
@@ -59,13 +74,21 @@ test("system settings and urgent preview confirm one masked receiving account", 
     await page.getByLabel("จำนวนเงินต่อคน (฿)").fill("100");
     await expect(page.getByRole("radio", { name: new RegExp(copy.cohort) })).toBeChecked();
     await page.getByRole("radio", { name: new RegExp(copy.system) }).check();
-    await page.screenshot({ path: testInfo.outputPath("urgent-form.png"), fullPage: true });
+    for (const logo of ["/payment-logos/promptpay.png", "/bank-logos/kbank.webp"]) {
+      const image = page.locator(`label img[src="${logo}"]`);
+      await expect(image).toBeVisible();
+      await expect(image).toHaveJSProperty("complete", true);
+      expect(await image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    }
+    await capturePaymentScreen(page, testInfo.outputPath("urgent-form.png"), true);
     const confirm = page.getByRole("alertdialog");
     const previewButton = page.getByRole("button", { name: "ตรวจสอบก่อนสร้างรายการ" });
     await previewButton.click();
     await expect(confirm).toContainText("บัญชีกลางทดสอบ");
     await expect(confirm).not.toContainText(originalId);
-    await page.screenshot({ path: testInfo.outputPath("urgent-preview.png"), fullPage: true });
+    await expect(confirm.locator('img[src="/payment-logos/promptpay.png"]')).toBeVisible();
+    // The dialog and its backdrop are fixed to the viewport.
+    await capturePaymentScreen(page, testInfo.outputPath("urgent-preview.png"), false);
 
     const changed = await context.request.patch(settingsPath, {
       data: { settingsRevision: 1, promptPayId: updatedId },
@@ -90,7 +113,7 @@ test("batch shows and blocks an unavailable destination before using the same ce
   test.setTimeout(90_000);
   const [first, second] = [await makeBillableCohort(), await makeBillableCohort()];
   const restore = await seedTestReceivingAccount(first.cohortCode);
-  const title = `E2E batch destination ${randomUUID()}`;
+  const title = `ค่ากิจกรรมกีฬาสี · ${randomUUID().slice(0, 6)}`;
   try {
     await loginAs(context, { email: `e2e-batch-destination-${randomUUID()}@ubu.ac.th`, name: "E2E Admin", isSuperAdmin: true, status: "active" });
     expect((await context.request.patch(settingsPath, {
@@ -115,13 +138,13 @@ test("batch shows and blocks an unavailable destination before using the same ce
     await page.getByRole("button", { name: "กลับไปแก้ข้อมูล" }).click();
 
     await page.getByRole("radio", { name: copy.system }).check();
-    await page.screenshot({ path: testInfo.outputPath("batch-form.png"), fullPage: true });
+    await capturePaymentScreen(page, testInfo.outputPath("batch-form.png"), true);
     await previewButton.click();
     await expect(confirmButton).toBeEnabled();
     const preview = page.getByRole("region", { name: "ตรวจสอบก่อนยืนยัน" });
     await expect(preview.getByText("••••5678", { exact: false }).filter({ visible: true }).first()).toBeVisible();
     await expect(preview).not.toContainText(originalId);
-    await page.screenshot({ path: testInfo.outputPath("batch-preview.png"), fullPage: true });
+    await capturePaymentScreen(page, testInfo.outputPath("batch-preview.png"), true);
 
     await confirmButton.click();
     await expect(page.getByText("สร้างรายการข้ามรุ่นเรียบร้อยแล้ว")).toBeVisible({ timeout: 30_000 });

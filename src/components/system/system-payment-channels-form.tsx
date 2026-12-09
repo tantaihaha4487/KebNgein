@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { PaymentDestinationDetails } from "@/components/admin/payment-destination-choice";
+import { PaymentChannelLogo } from "@/components/ui/payment-channel-logo";
 import { PromptPayQrPreview } from "@/components/admin/promptpay-qr-preview";
 import { BankSelect } from "@/components/admin/bank-select";
 import { getThaiBankCode, OTHER_BANK_OPTION } from "@/lib/validation/bank-account";
@@ -90,7 +91,9 @@ export function SystemPaymentChannelsForm({ initial }: { initial: CentralPayment
       <CardContent>
         <form onSubmit={preview} className="flex flex-col gap-5">
           <fieldset className="grid min-w-0 gap-3 rounded-lg border p-4" disabled={busy}>
-            <legend className="px-1 font-medium">{copy.promptPay}</legend>
+            <legend className="px-1 font-medium">
+              <span className="inline-flex items-center gap-2"><PaymentChannelLogo kind="promptpay" />{copy.promptPay}</span>
+            </legend>
             <div className="flex items-center gap-3">
               <Switch id="central-promptpay-enabled" checked={draft.promptPayEnabled} onCheckedChange={(checked) => set("promptPayEnabled", checked)} />
               <Label htmlFor="central-promptpay-enabled">{copy.enablePromptPay}</Label>
