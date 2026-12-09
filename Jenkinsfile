@@ -24,9 +24,12 @@ pipeline {
                 sh '''
                     set +x
                     umask 077
+                    # Branch jobs can run at the same time, and the unit tests drop their database.
+                    # Give each build its own databases on the shared test-db.
+                    db="KebNgein_ci_$(printf '%s' "$BUILD_TAG" | sha256sum | cut -c1-16)"
                     cat > .env <<TEST_ENV
-MONGODB_URI=mongodb://test-db:27017/KebNgein_digest_ci
-MONGODB_TEST_URI=mongodb://test-db:27017/KebNgein_digest_ci_test
+MONGODB_URI=mongodb://test-db:27017/${db}
+MONGODB_TEST_URI=mongodb://test-db:27017/${db}_test
 AUTH_URL=http://localhost:3000
 APP_URL=http://localhost:3000
 AUTH_SECRET=$(node -e 'process.stdout.write(require("crypto").randomBytes(32).toString("hex"))')
