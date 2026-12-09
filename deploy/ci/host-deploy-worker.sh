@@ -118,14 +118,16 @@ compose() {
     docker compose --env-file "$env_file" -f "$stack/docker-compose.yml" "$@"
 }
 
-# Print "<image-id> <reference>" of the running app container, or nothing.
+# Print "<image-id> <reference>" of the running app container, or nothing when none is running.
+# Fail when the lookup itself fails, so a caller never mistakes that for "no app running".
 running_app() {
     local container
     # compose ps only filters by project and service, but Compose still interpolates the file,
     # and KEBNGEIN_APP_IMAGE is required there. Supply a placeholder in case .env.docker lacks it.
-    container="$(KEBNGEIN_APP_IMAGE="${KEBNGEIN_APP_IMAGE:-unused}" compose ps -q app 2>/dev/null | head -n 1)" || true
+    container="$(KEBNGEIN_APP_IMAGE="${KEBNGEIN_APP_IMAGE:-unused}" compose ps -q app 2>/dev/null)" || return 1
+    container="${container%%$'\n'*}"
     [[ -n "$container" ]] || return 0
-    docker inspect --format '{{.Image}} {{.Config.Image}}' "$container" 2>/dev/null || true
+    docker inspect --format '{{.Image}} {{.Config.Image}}' "$container" 2>/dev/null || return 1
 }
 
 # release.sh runs with pull_policy never, so an image must be in the local store first.
@@ -206,10 +208,25 @@ PY
 }
 
 deploy() {
-    local requested="$1" number revision image previous rollback=not_needed info rc=0
-    local before_id before_ref after_id after_ref
+    local requested="$1" number revision image previous='' rollback=not_needed info rc=0
+    local app='' before_id='' before_ref='' after_id after_ref
+    info="$(inspect_build "$requested")" || rc=$?
+    if (( rc == 3 )); then
+        return 3
+    elif (( rc != 0 )); then
+        echo "Could not read build $requested from Jenkins storage" >&2
+        return 1
+    fi
+    read -r number revision image <<< "$info"
+
     # Roll back to what is actually serving. .env.docker can disagree after a manual release.
-    read -r before_id before_ref <<< "$(running_app)" || true
+    # Without knowing what runs now, a rollback could restore the wrong image, so stop here.
+    if ! app="$(running_app)"; then
+        history "failed main #$number, could not inspect the running app" "$revision" "$image" ''
+        write_result failed "$name" "$number" "$revision" "$image" '' not_needed 'Could not inspect the running app; nothing was changed'
+        return 1
+    fi
+    read -r before_id before_ref <<< "$app" || true
     if [[ "$before_ref" =~ ^[^[:space:]@]+@sha256:[0-9a-f]{64}$ ]]; then
         previous="$before_ref"
     else
@@ -222,14 +239,6 @@ deploy() {
             previous=''
         fi
     fi
-    info="$(inspect_build "$requested")" || rc=$?
-    if (( rc == 3 )); then
-        return 3
-    elif (( rc != 0 )); then
-        echo "Could not read build $requested from Jenkins storage" >&2
-        return 1
-    fi
-    read -r number revision image <<< "$info"
     echo "Deploying main #$number ($revision) to $name: $image" >&2
 
     if ! timeout -k 15 300 podman pull "$image" >&2; then
@@ -265,7 +274,8 @@ deploy() {
     fi
 
     # Put the previous image back, unless the release failed before replacing the container.
-    read -r after_id after_ref <<< "$(running_app)" || true
+    # If this lookup fails, after_id stays empty and the rollback below still runs.
+    read -r after_id after_ref <<< "$(running_app || true)" || true
     if [[ -n "$before_id" && "$after_id" == "$before_id" ]]; then
         rollback=not_needed
         message="$message; the running app was not replaced"
