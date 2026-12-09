@@ -36,10 +36,11 @@ test.describe("mock auth", () => {
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
     await expect(page).toHaveURL(/\/admin$/);
-    await expect((await (await context.request.get("/api/auth/session")).json()).user).toBeTruthy();
+    expect((await (await context.request.get("/api/auth/session")).json())?.user).toBeTruthy();
 
     await trigger.click();
     await dialog.getByRole("button", { name: "ออกจากระบบ", exact: true }).click();
+    await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole("button", { name: "เข้าสู่ระบบด้วย Google" })).toBeVisible();
     expect((await (await context.request.get("/api/auth/session")).json())?.user).toBeFalsy();
   });

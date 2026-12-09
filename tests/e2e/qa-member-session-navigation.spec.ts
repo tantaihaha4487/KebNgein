@@ -22,7 +22,7 @@ test.describe("QA: member session and navigation", () => {
       await expect(dialog).toBeHidden();
       await expect(trigger).toBeFocused();
       await expect(page).toHaveURL(/\/dashboard$/);
-      await expect((await (await context.request.get("/api/auth/session")).json()).user).toBeTruthy();
+      expect((await (await context.request.get("/api/auth/session")).json())?.user).toBeTruthy();
 
       await trigger.click();
       await expect(dialog).toBeVisible();

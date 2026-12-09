@@ -40,6 +40,7 @@ export function SignOutConfirmation({
           <AlertDialogAction
             type="button"
             variant="destructive"
+            aria-busy={pending || undefined}
             disabled={pending}
             className="min-h-11"
             onClick={() => startTransition(async () => { await signOutAction(); })}
