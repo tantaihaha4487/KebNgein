@@ -26,7 +26,9 @@ flock -n 9
 reject() { echo "$*" >&2; exit 3; }
 
 current_image() {
-    sed -n 's/^KEBNGEIN_APP_IMAGE=//p' "$env_file" | tail -n 1
+    # Accept the forms Compose reads: optional export, spaces around =, quotes and CRLF.
+    sed -n -E 's/^[[:space:]]*(export[[:space:]]+)?KEBNGEIN_APP_IMAGE[[:space:]]*=[[:space:]]*//p' "$env_file" |
+        tail -n 1 | tr -d '\r' | sed -E "s/[[:space:]]+$//; s/^([\"'])(.*)\1$/\2/"
 }
 
 # Print "<number> <commit> <image>" for an eligible main build.
@@ -125,18 +127,48 @@ release() {
 # Record the running image in .env.docker so a restart keeps it.
 record_image() {
     python3 -I - "$env_file" "$1" <<'PY'
-import os, sys, tempfile
+import os, re, sys, tempfile
 
 path, image = sys.argv[1:]
-with open(path, encoding="utf-8") as f:
+# Write through a symlink to the real file instead of replacing the link.
+target = os.path.realpath(path)
+with open(target, encoding="utf-8") as f:
     lines = f.read().splitlines()
-lines = [line for line in lines if not line.startswith("KEBNGEIN_APP_IMAGE=")]
-lines.insert(0, f"KEBNGEIN_APP_IMAGE={image}")
-fd, temp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".env.docker.")
-with os.fdopen(fd, "w", encoding="utf-8") as f:
-    f.write("\n".join(lines) + "\n")
-os.chmod(temp, os.stat(path).st_mode & 0o777)
-os.replace(temp, path)
+assignment = re.compile(r"^\s*(export\s+)?KEBNGEIN_APP_IMAGE\s*=")
+new_line = f"KEBNGEIN_APP_IMAGE={image}"
+# Replace the first assignment in place and drop any later one, which would win.
+out, replaced = [], False
+for line in lines:
+    if assignment.match(line):
+        if not replaced:
+            out.append(new_line)
+            replaced = True
+        continue
+    out.append(line)
+if not replaced:
+    out.insert(0, new_line)
+
+directory = os.path.dirname(target)
+fd, temp = tempfile.mkstemp(dir=directory, prefix=".env.docker.")
+try:
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write("\n".join(out) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.chmod(temp, os.stat(target).st_mode & 0o777)
+    os.replace(temp, target)
+except BaseException:
+    # The temporary copy holds every secret in the file.
+    try:
+        os.unlink(temp)
+    except FileNotFoundError:
+        pass
+    raise
+dir_fd = os.open(directory, os.O_RDONLY)
+try:
+    os.fsync(dir_fd)
+finally:
+    os.close(dir_fd)
 PY
 }
 
