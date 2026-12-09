@@ -115,7 +115,9 @@ compose() {
 # Print "<image-id> <reference>" of the running app container, or nothing.
 running_app() {
     local container
-    container="$(compose ps -q app 2>/dev/null | head -n 1)" || true
+    # compose ps only filters by project and service, but Compose still interpolates the file,
+    # and KEBNGEIN_APP_IMAGE is required there. Supply a placeholder in case .env.docker lacks it.
+    container="$(KEBNGEIN_APP_IMAGE="${KEBNGEIN_APP_IMAGE:-unused}" compose ps -q app 2>/dev/null | head -n 1)" || true
     [[ -n "$container" ]] || return 0
     docker inspect --format '{{.Image}} {{.Config.Image}}' "$container" 2>/dev/null || true
 }
@@ -201,6 +203,8 @@ deploy() {
         previous="$before_ref"
     else
         previous="$(current_image || true)"
+        # release.sh accepts only a digest, so anything else cannot be restored.
+        [[ "$previous" =~ ^[^[:space:]@]+@sha256:[0-9a-f]{64}$ ]] || previous=''
     fi
     info="$(inspect_build "$requested")" || rc=$?
     if (( rc == 3 )); then
