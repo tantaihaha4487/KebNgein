@@ -49,7 +49,8 @@ TEST_ENV
         stage('Build image') {
             when {
                 anyOf {
-                    branch 'main'
+                    // The default glob is case-insensitive; build images only for the exact branch.
+                    branch pattern: 'main', comparator: 'EQUALS'
                     expression { params.BUILD_IMAGE }
                 }
             }
