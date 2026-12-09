@@ -17,5 +17,4 @@ export const navNavLinksMessages = {
 export const navTopNavMessages = {
   copy: "ไปยังเนื้อหา",
   copy2: "฿",
-  signOut: "ออกจากระบบ",
 } as const;

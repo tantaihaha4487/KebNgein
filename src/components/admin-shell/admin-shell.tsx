@@ -3,9 +3,8 @@ import { productMessages } from "@/i18n/messages/th/common/product";
 
 import Link from "next/link";
 import type { Session } from "next-auth";
-import { LogOutIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { SignOutConfirmation } from "@/components/nav/sign-out-confirmation";
 import { CohortMonogram } from "@/components/admin-ui/cohort-monogram";
 import { CohortSwitcher, type CohortSwitcherOption } from "@/components/nav/cohort-switcher";
 import { PageTransition } from "@/components/motion/page-transition";
@@ -73,13 +72,10 @@ export function AdminShell({
               <AvatarFallback>{displayName.slice(0, 1).toUpperCase()}</AvatarFallback>
             </Avatar>
             <span className="hidden max-w-40 truncate text-body-sm font-medium text-foreground md:inline">{displayName}</span>
-            <form action={signOutAction}>
-              <Button type="submit" variant="ghost" size="sm" className="size-11 px-0 sm:size-auto sm:min-h-11 sm:px-3">
-                <LogOutIcon aria-hidden />
-                <span className="hidden sm:inline">{messages.signOut}</span>
-                <span className="sr-only sm:hidden">{messages.signOut}</span>
-              </Button>
-            </form>
+            <SignOutConfirmation
+              className="size-11 px-0 sm:size-auto sm:min-h-11 sm:px-3"
+              signOutAction={signOutAction}
+            />
           </div>
         </div>
         <AdminNavBar isSuperAdmin={isSuperAdmin} groupAdminCohortCode={groupAdminCohortCode} pendingUsers={pendingUsers} />

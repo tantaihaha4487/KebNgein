@@ -10,5 +10,4 @@ export const adminShellAdminShellMessages = {
   copy: "ไปยังเนื้อหา",
   copy2: "฿",
   text: "แอดมินรุ่น",
-  signOut: "ออกจากระบบ",
 } as const;
