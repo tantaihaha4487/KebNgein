@@ -24,6 +24,12 @@ pipeline {
         stage('Approve') {
             steps {
                 script {
+                    // Branch Jenkinsfiles can start this job with a build step. Only a person may.
+                    // The production agent cannot check this itself: Pipeline node requests carry no causes.
+                    if (!currentBuild.getBuildCauses('hudson.model.Cause$UserIdCause')) {
+                        currentBuild.description = 'Not started by a user'
+                        error 'Start production deploys by hand from Jenkins.'
+                    }
                     // Production always names the build, so the approval and the deploy cannot drift
                     // apart when a newer main build finishes in between.
                     if (!(params.MAIN_BUILD ==~ /[1-9][0-9]{0,8}/)) {
@@ -34,6 +40,7 @@ pipeline {
                 }
                 timeout(time: 30, unit: 'MINUTES') {
                     input(
+                        id: 'Production',
                         message: "Deploy KebNgein » main #${params.MAIN_BUILD} to PRODUCTION?",
                         ok: 'Deploy to production',
                         submitter: 'mashiro'
@@ -46,7 +53,7 @@ pipeline {
         }
 
         stage('Deploy to production') {
-            // The production agent runs only this job, and only when an administrator started it.
+            // The production agent runs only this job (Job Restrictions on the node).
             agent { label 'kebngein-production' }
             options {
                 // request-deploy.sh gives up after 50 minutes; leave room to report the result.
