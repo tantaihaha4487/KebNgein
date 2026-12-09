@@ -86,6 +86,9 @@ void reportStatus(String context, String state, String description) {
                 sh label: "GitHub status ${context}: ${state}", script: 'bash deploy/ci/github-status.sh'
             }
         }
+    } catch (InterruptedException interrupted) {
+        // An abort or timeout (FlowInterruptedException) must still stop the build.
+        throw interrupted
     } catch (error) {
         echo "WARNING: could not report ${context}=${state} to GitHub: ${error.message}"
     }
