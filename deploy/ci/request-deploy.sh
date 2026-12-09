@@ -3,19 +3,34 @@
 # Usage: request-deploy.sh <environment> <main-build-number|last>
 set -euo pipefail
 
-environment="${1:?Usage: request-deploy.sh <environment> <main-build-number|last>}"
-build="${2:?Usage: request-deploy.sh <environment> <main-build-number|last>}"
-[[ "$environment" =~ ^[a-z][a-z0-9-]*$ ]] || { echo "Invalid environment: $environment" >&2; exit 2; }
-[[ "$build" =~ ^([1-9][0-9]{0,8}|last)$ ]] || { echo "Invalid build number: $build" >&2; exit 2; }
+# Print a result in the worker's format for requests that never reach it.
+local_result() {
+    node -e 'process.stdout.write(JSON.stringify({ status: process.argv[1], message: process.argv[2] }, null, 2) + "\n")' "$1" "$2"
+}
+
+environment="${1:-}"
+build="${2:-}"
+if [[ ! "$environment" =~ ^[a-z][a-z0-9-]*$ ]]; then
+    local_result rejected "Invalid environment: $environment"
+    exit 2
+fi
+if [[ ! "$build" =~ ^([1-9][0-9]{0,8}|last)$ ]]; then
+    local_result rejected "Invalid build number '$build'. Use a main build number such as 12, or leave it empty."
+    exit 2
+fi
 
 inbox="${KEBNGEIN_DEPLOY_INBOX:-/run/kebngein-deploy/$environment/inbox}"
 results="${KEBNGEIN_DEPLOY_RESULTS:-/run/kebngein-deploy/$environment/results}"
 temp="$(mktemp "$inbox/.request.$build.XXXXXXXX")"
-trap 'rm -f -- "$temp"' EXIT
 request="${temp##*/.request.}"
+# If Jenkins aborts or this script times out, withdraw a request the worker has not claimed,
+# so it cannot deploy later with no build watching.
+cleanup() { rm -f -- "$temp" "$inbox/$request"; }
+trap cleanup EXIT
+trap 'exit 143' TERM INT HUP
 mv -T "$temp" "$inbox/$request"
 
-# A deploy pulls the image and waits for health checks, and may roll back, so allow 25 minutes.
+# The worker finishes a deploy, rollback included, within about 20 minutes.
 for ((attempt = 0; attempt < 300; attempt++)); do
     if [[ -f "$results/$request.result" ]]; then
         if [[ -f "$results/$request.log" ]]; then
@@ -30,4 +45,5 @@ for ((attempt = 0; attempt < 300; attempt++)); do
 done
 
 echo "Timed out waiting for the $environment deploy of build $build" >&2
+local_result error "Timed out after 25 minutes waiting for the deploy worker. Check kebngein-deploy-worker@$environment on the host."
 exit 1

@@ -39,6 +39,8 @@ pipeline {
                             ? `${build} ${commit} → ${short(r.image)} (was ${short(r.previous) || "none"})`
                             : `${r.status || "error"}: ${r.message || "no result"}` + (r.rollback && r.rollback !== "not_needed" ? ` (rollback ${r.rollback})` : "");
                         fs.writeFileSync("deploy-summary.txt", summary);
+                        const rollback = { succeeded: "; rolled back to the previous image", failed: "; ROLLBACK FAILED", unavailable: "; no previous image to restore" }[r.rollback] || "";
+                        fs.writeFileSync("deploy-status.txt", r.status === "success" ? "Deployed to staging" : `Staging deploy failed${rollback}`);
                     '
                     cat deploy-summary.txt; echo
                     exit "$rc"
@@ -50,7 +52,7 @@ pipeline {
                     script { currentBuild.description = readSummary() }
                 }
                 success { script { reportDeployStatus('success', 'Deployed to staging') } }
-                failure { script { reportDeployStatus('failure', 'Staging deploy failed; see the build') } }
+                failure { script { reportDeployStatus('failure', 'Staging deploy failed') } }
             }
         }
     }
@@ -62,7 +64,7 @@ pipeline {
 
 String readSummary() {
     try {
-        return readFile('deploy-summary.txt').trim()
+        return fileExists('deploy-summary.txt') ? readFile('deploy-summary.txt').trim() : 'No deploy result'
     } catch (InterruptedException interrupted) {
         throw interrupted
     } catch (error) {
@@ -71,12 +73,13 @@ String readSummary() {
 }
 
 // Report on the deployed commit. A rejected request has no commit, so it reports nothing.
-void reportDeployStatus(String state, String description) {
+void reportDeployStatus(String state, String fallback) {
     try {
-        def revision = readFile('deploy-revision.txt').trim()
+        def revision = fileExists('deploy-revision.txt') ? readFile('deploy-revision.txt').trim() : ''
         if (!revision) {
             return
         }
+        def description = fileExists('deploy-status.txt') ? readFile('deploy-status.txt').trim() : fallback
         withCredentials([string(credentialsId: 'kebngein-github-status', variable: 'GITHUB_STATUS_TOKEN')]) {
             withEnv([
                 'STATUS_CONTEXT=deploy/staging',
