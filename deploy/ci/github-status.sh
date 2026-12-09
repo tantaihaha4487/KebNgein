@@ -29,12 +29,13 @@ payload="$(node -e '
 
 # -q must come first: it stops curl from reading a .curlrc that could enable tracing.
 # The token goes through curl's config on stdin instead of the command line.
-# Total time stays under a minute so a slow GitHub cannot stall the build or its post steps.
+# The staging host takes about ten seconds to open a connection to GitHub, so allow 30s to
+# connect and 45s per attempt, while capping retries at 90s so GitHub cannot stall the build.
 response="$(mktemp)"
 trap 'rm -f -- "$response"' EXIT
 code="$(printf 'header = "Authorization: Bearer %s"\n' "$GITHUB_STATUS_TOKEN" |
     curl -q --silent --show-error \
-        --connect-timeout 10 --max-time 15 --retry 2 --retry-max-time 30 \
+        --connect-timeout 30 --max-time 45 --retry 2 --retry-max-time 90 \
         --config - \
         -H 'Accept: application/vnd.github+json' \
         -H 'Content-Type: application/json' \
