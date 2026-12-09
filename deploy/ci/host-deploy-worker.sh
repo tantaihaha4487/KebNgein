@@ -274,8 +274,9 @@ max_request_age=600
 publish() {
     local request="$1" scratch="$2" kind
     for kind in log result; do
-        chmod 644 "$scratch/$kind"
-        cp -- "$scratch/$kind" "$results/.$request.$kind.tmp"
+        # install sets the mode itself; cp would apply the worker's umask and leave it 0640,
+        # which an agent mapped to another host user could not read.
+        install -m 644 -- "$scratch/$kind" "$results/.$request.$kind.tmp"
         mv -T -- "$results/.$request.$kind.tmp" "$results/$request.$kind"
     done
 }
@@ -298,6 +299,10 @@ while (( ! stopping )); do
         scratch="$(mktemp -d "$work/deploy.XXXXXXXX")"
         (
             trap 'rm -rf -- "$scratch"' EXIT
+            # Keep the lock out of child processes. A long-lived one, such as the rootless Podman
+            # pause process started by the first pull after boot, would otherwise hold it and stop
+            # the restarted worker from starting.
+            exec 9>&-
             if (( age > max_request_age )); then
                 echo "Dropped a request that waited ${age}s; start a new deploy." > "$scratch/log"
                 write_result rejected "$name" "$build" '' '' "$(current_image || true)" not_needed \
