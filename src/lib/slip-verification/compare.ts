@@ -72,11 +72,11 @@ function matchesAccountDigits(
     // Support full-length Thai 66-prefixed PromptPay mobile numbers when configured as 0xxxxxxxxx.
     if (expected.isPromptPayMobile && THAI_PROMPTPAY_MOBILE_COUNTRY_PATTERN_RE.test(pattern)) {
       const subscriberPattern = pattern.slice(2);
-      if (countVisibleDigits(subscriberPattern) < 4) {
-        insufficientMobileEvidence = true;
-        continue;
-      }
       if (matchesMaskedPattern(`0${subscriberPattern}`, expected.digits)) {
+        if (countVisibleDigits(subscriberPattern) < 4) {
+          insufficientMobileEvidence = true;
+          continue;
+        }
         return "match";
       }
     }

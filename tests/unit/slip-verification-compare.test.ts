@@ -136,6 +136,35 @@ test("compareVerifiedReceiver matches masked PromptPay/bank accounts and normali
     ),
     "verified_inconclusive",
   );
+  // When visible digits agree but are < 4, existing name fallback still yields verified_match
+  assert.equal(
+    deriveVerificationStatus(
+      compareVerifiedAmount(7_000, 7_000),
+      compareVerifiedReceiver(
+        { receiverAccount: "+669xxxxxx30", receiverName: "นาย ชานนท์ ส" },
+        { promptPayId: "0912341330", promptPayRecipientName: "ชานนท์ สายแจ้" },
+      ),
+    ),
+    "verified_match",
+  );
+  // Conflicting visible digits with < 4 subscriber digits must still mismatch even when name matches
+  assert.equal(
+    compareVerifiedReceiver(
+      { receiverAccount: "+668xxxxxx30", receiverName: "นาย ชานนท์ ส" },
+      { promptPayId: "0912341330", promptPayRecipientName: "ชานนท์ สายแจ้" },
+    ),
+    "mismatch",
+  );
+  assert.equal(
+    deriveVerificationStatus(
+      compareVerifiedAmount(7_000, 7_000),
+      compareVerifiedReceiver(
+        { receiverAccount: "+669xxxxxx99", receiverName: "นาย ชานนท์ ส" },
+        { promptPayId: "0912341330", promptPayRecipientName: "ชานนท์ สายแจ้" },
+      ),
+    ),
+    "verified_mismatch",
+  );
 
   // Wrong trailing account digits
   assert.equal(
