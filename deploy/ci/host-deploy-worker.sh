@@ -31,6 +31,13 @@ current_image() {
         tail -n 1 | tr -d '\r' | sed -E "s/[[:space:]]+$//; s/^([\"'])(.*)\1$/\2/"
 }
 
+# Print the recorded image only if it is a digest, the only form release.sh can restore.
+current_digest() {
+    local image
+    image="$(current_image || true)"
+    if [[ "$image" =~ ^[^[:space:]@]+@sha256:[0-9a-f]{64}$ ]]; then printf '%s\n' "$image"; fi
+}
+
 # Print "<number> <commit> <image>" for an eligible main build.
 # Exit 3 when the build is not eligible, or 1 when the build record cannot be read.
 inspect_build() {
@@ -201,9 +208,7 @@ deploy() {
     if [[ "$before_ref" =~ ^[^[:space:]@]+@sha256:[0-9a-f]{64}$ ]]; then
         previous="$before_ref"
     else
-        previous="$(current_image || true)"
-        # release.sh accepts only a digest, so anything else cannot be restored.
-        [[ "$previous" =~ ^[^[:space:]@]+@sha256:[0-9a-f]{64}$ ]] || previous=''
+        previous="$(current_digest)"
     fi
     info="$(inspect_build "$requested")" || rc=$?
     if (( rc == 3 )); then
@@ -311,7 +316,7 @@ while (( ! stopping )); do
             exec 9>&-
             if (( age > max_request_age )); then
                 echo "Dropped a request that waited ${age}s; start a new deploy." > "$scratch/log"
-                write_result rejected "$name" "$build" '' '' "$(current_image || true)" not_needed \
+                write_result rejected "$name" "$build" '' '' "$(current_digest)" not_needed \
                     "The request expired before the worker picked it up" > "$scratch/result"
                 publish "$request" "$scratch"
                 exit 0
@@ -323,10 +328,10 @@ while (( ! stopping )); do
             set -e
             if [[ "$status" == 3 ]]; then
                 # Nothing was pulled or changed.
-                write_result rejected "$name" "$build" '' '' "$(current_image || true)" not_needed \
+                write_result rejected "$name" "$build" '' '' "$(current_digest)" not_needed \
                     "$(tail -n 1 "$scratch/log")" > "$scratch/result"
             elif [[ ! -s "$scratch/result" ]]; then
-                write_result error "$name" "$build" '' '' "$(current_image || true)" unknown \
+                write_result error "$name" "$build" '' '' "$(current_digest)" unknown \
                     "Deploy worker error: $(tail -n 1 "$scratch/log")" > "$scratch/result"
             fi
             publish "$request" "$scratch"
