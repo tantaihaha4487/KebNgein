@@ -48,12 +48,11 @@ def read_regular(path, limit):
     # The Jenkins controller writes these files, but artifacts come from the agent's workspace.
     # Refuse symlinks and anything that is not a regular file, and never read more than needed.
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    try:
+    with os.fdopen(fd, "rb") as f:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
             raise OSError(f"{path} is not a regular file")
-        data = os.read(fd, limit + 1)
-    finally:
-        os.close(fd)
+        # A buffered read keeps reading until it has limit + 1 bytes or reaches the end.
+        data = f.read(limit + 1)
     if len(data) > limit:
         raise OSError(f"{path} is larger than expected")
     return data
@@ -217,18 +216,21 @@ deploy() {
     echo "Deploying main #$number ($revision) to $name: $image" >&2
 
     if ! timeout -k 15 300 podman pull "$image" >&2; then
+        history "failed main #$number, could not pull" "$revision" "$image" "$previous"
         write_result failed "$name" "$number" "$revision" "$image" "$previous" "$rollback" 'Could not pull the image'
         return 1
     fi
     local label=''
     label="$(podman image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" || true
     if [[ "$label" != "$revision" ]]; then
+        history "refused main #$number, revision label '$label'" "$revision" "$image" "$previous"
         write_result failed "$name" "$number" "$revision" "$image" "$previous" "$rollback" "Image revision label is '$label', not the build commit"
         return 1
     fi
 
     # Podman pulled the image, while release.sh uses the docker CLI. They must share one store.
     if ! docker image inspect "$image" >/dev/null 2>&1; then
+        history "failed main #$number, docker cannot see the image" "$revision" "$image" "$previous"
         write_result failed "$name" "$number" "$revision" "$image" "$previous" "$rollback" 'The docker CLI cannot see the pulled image; check that it uses the same Podman store'
         return 1
     fi
