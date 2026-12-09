@@ -49,7 +49,8 @@ pipeline {
                     )
                 }
                 // An approval is for now, not for whenever the agent comes back. request-deploy.sh
-                // sends nothing after this deadline (Unix seconds).
+                // sends nothing after this deadline (Unix seconds). The controller and the production
+                // agent are containers on the same host, so they read the same clock.
                 script { env.KEBNGEIN_DEPLOY_DEADLINE = "${((System.currentTimeMillis() / 1000) as long) + 15 * 60}" }
             }
             post {
@@ -74,6 +75,7 @@ pipeline {
                 // before cleanup is never read as this build's.
                 deleteDir()
                 checkout scm
+                script { env.KEBNGEIN_FRESH_WORKSPACE = 'true' }
                 // request-deploy.sh gives up after 50 minutes; leave room to report the result.
                 timeout(time: 60, unit: 'MINUTES') {
                     sh label: 'Request deploy', script: '''
@@ -87,8 +89,13 @@ pipeline {
             }
             post {
                 always {
-                    archiveArtifacts artifacts: 'deploy-result.json', allowEmptyArchive: true
-                    script { currentBuild.description = readSummary() }
+                    script {
+                        // If the workspace could not be emptied, any result in it is not this build's.
+                        if (env.KEBNGEIN_FRESH_WORKSPACE == 'true') {
+                            archiveArtifacts artifacts: 'deploy-result.json', allowEmptyArchive: true
+                            currentBuild.description = readSummary()
+                        }
+                    }
                 }
                 // Aborting withdraws a request the worker has not claimed. A claimed one still runs to
                 // the end on the host, so say where to find what happened.
