@@ -25,7 +25,11 @@ temp="$(mktemp "$inbox/.request.$build.XXXXXXXX")"
 request="${temp##*/.request.}"
 # If Jenkins aborts or this script times out, withdraw a request the worker has not claimed,
 # so it cannot deploy later with no build watching.
-cleanup() { rm -f -- "$temp" "$inbox/$request"; }
+sleep_pid=''
+cleanup() {
+    rm -f -- "$temp" "$inbox/$request"
+    if [[ -n "$sleep_pid" ]]; then kill "$sleep_pid" 2>/dev/null || true; fi
+}
 trap cleanup EXIT
 trap 'exit 143' TERM INT HUP
 mv -T "$temp" "$inbox/$request"
@@ -41,7 +45,12 @@ for ((attempt = 0; attempt < 300; attempt++)); do
         [[ "$status" == success ]] && exit 0
         exit 1
     fi
-    sleep 5
+    # Sleep in the background so an abort runs the trap at once, not after the sleep, and the
+    # request is withdrawn before the worker's next poll.
+    sleep 5 &
+    sleep_pid=$!
+    wait "$sleep_pid" || true
+    sleep_pid=''
 done
 
 echo "Timed out waiting for the $environment deploy of build $build" >&2
