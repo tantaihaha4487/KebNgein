@@ -57,11 +57,7 @@ TEST_ENV
             }
             post {
                 success {
-                    script {
-                        def parts = readFile('image-ref.txt').trim().split('@')
-                        def digest = parts[parts.length - 1]
-                        reportStatus('jenkins/image', 'success', "Published ${digest.substring(0, Math.min(19, digest.length()))}…")
-                    }
+                    script { reportStatus('jenkins/image', 'success', publishedImageDescription()) }
                 }
                 unsuccessful { script { reportStatus('jenkins/image', 'failure', 'Image build or publication failed') } }
             }
@@ -70,6 +66,21 @@ TEST_ENV
 
     post {
         cleanup { deleteDir() }
+    }
+}
+
+// The image is already published and archived here, so the status text must not be able to fail the build.
+String publishedImageDescription() {
+    try {
+        // These String methods already pass the script sandbox in the review builds.
+        def parts = readFile('image-ref.txt').trim().split('@')
+        def digest = parts[parts.length - 1]
+        return "Published ${digest.substring(0, Math.min(19, digest.length()))}…"
+    } catch (InterruptedException interrupted) {
+        throw interrupted
+    } catch (error) {
+        echo "WARNING: could not read the published digest: ${error.message}"
+        return 'Published the app image'
     }
 }
 
