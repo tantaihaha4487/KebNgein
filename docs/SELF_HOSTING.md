@@ -97,6 +97,12 @@ bank account details. An absent activation flag starts off. Before resuming paym
 notices or directing members to pay, confirm the intended destination in each cohort's
 settings and enable and save the channels it uses.
 
+New urgent and cross-cohort collections keep the receiving account selected at
+confirmation. Changing either settings screen affects later confirmations. If an
+account is retired and nobody has transferred money for the collection, cancel
+it and issue a new collection with the new account. If any payment or slip
+exists, have an admin review it before taking action.
+
 Run the [release checks](QUALITY.md). Then use the real hostname on desktop and
 phone to verify Google login and logout, secure cookies and redirects, member slip
 upload, admin review and CSV download, and cohort access. Confirm that a real notice

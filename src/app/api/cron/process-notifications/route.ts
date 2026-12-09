@@ -3,6 +3,7 @@ import { processPendingRetroactiveBillings } from "@/lib/billing/retroactive-mem
 import { NextResponse } from "next/server";
 import { isAuthorizedCronRequest } from "@/lib/auth/cron-auth";
 import { processCohortSettingsAudits } from "@/lib/cohorts/settings-audit-outbox";
+import { processCentralPaymentChannelsAudits } from "@/lib/payment-destination/central-audit-outbox";
 import { processNotificationQueue } from "@/lib/notifications/process-queue";
 import { processProblemReportAudits } from "@/lib/problem-reports/audit-outbox";
 import { processPendingExternalVerifications } from "@/lib/slip-verification/process-queue";
@@ -16,7 +17,12 @@ export async function GET(request: Request) {
   const [notifications, audits, settingsAudits, slipPipeline, retroactiveBillingRes] = await Promise.allSettled([
     processNotificationQueue(),
     processProblemReportAudits(),
-    processCohortSettingsAudits(),
+    // Central-account audits share the cohort settings slot; both are settings outboxes.
+    Promise.all([processCohortSettingsAudits(), processCentralPaymentChannelsAudits()])
+      .then(([cohort, central]) => ({
+        delivered: cohort.delivered + central.delivered,
+        deferred: cohort.deferred + central.deferred,
+      })),
     (async () => {
       // Flush upload effects before draining verification jobs so newly attached slips
       // are published before the external-verification worker runs.

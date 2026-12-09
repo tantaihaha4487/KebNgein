@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test, { after, before, beforeEach } from "node:test";
 import mongoose from "mongoose";
+import { randomUUID } from "node:crypto";
+import { AuthorizationError } from "@/lib/auth/session";
+import { createPaymentChannelsHandlers } from "@/app/api/admin/system/settings/payment-channels/handler";
 import {
   AppSettingsModel,
   AuditLogModel,
@@ -8,6 +11,7 @@ import {
   CohortGroupModel,
   CollectionBatchModel,
   CollectionModel,
+  NotificationJobModel,
   PaymentModel,
   StudentRecordModel,
   UserModel,
@@ -29,7 +33,7 @@ import {
   setGroupAdmin,
 } from "@/lib/admin-roles";
 import { moveStudentToCohort, previewMoveStudent } from "@/lib/students/move-cohort";
-import { createBatch, isBatchLocked, previewBatch } from "@/lib/batches/create-batch";
+import { BatchCreationError, createBatch, isBatchLocked, previewBatch } from "@/lib/batches/create-batch";
 import { getTreasurySummary } from "@/lib/treasury/summary";
 import { CohortServiceError } from "@/lib/cohorts/service-error";
 import type { ServiceActor } from "@/lib/cohorts/service-types";
@@ -41,7 +45,7 @@ before(async () => {
   await connectTestDb();
   // Unique-index rules (duplicate cohort code, one collection per batch cohort) are only
   // enforced once the indexes exist; autoIndex builds them asynchronously after a drop.
-  await Promise.all([CohortGroupModel.syncIndexes(), CollectionModel.syncIndexes()]);
+  await Promise.all([CohortGroupModel.syncIndexes(), CollectionModel.syncIndexes(), CollectionBatchModel.syncIndexes(), NotificationJobModel.syncIndexes()]);
 });
 after(disconnectTestDb);
 
@@ -396,6 +400,15 @@ test("batch preview totals eligible members, excludes archived cohorts, retries 
   await makeMember(first._id, { studentCode: "66", suffix: "batch-a1" });
   await makeMember(first._id, { studentCode: "66", suffix: "batch-a2" });
   await makeMember(second._id, { studentCode: "67", suffix: "batch-b1" });
+  await Promise.all([first, second].map((cohort, index) => CohortGroupModel.updateOne(
+    { _id: cohort._id },
+    { $set: {
+      "settings.bankTransferEnabled": true,
+      "settings.bankName": "ธนาคารกสิกรไทย",
+      "settings.bankAccountName": `บัญชีรุ่น ${cohort.cohortCode}`,
+      "settings.bankAccountNumber": `123456789${index}`,
+    } },
+  )));
 
   const input = {
     title: "กิจกรรมคณะ",
@@ -412,7 +425,8 @@ test("batch preview totals eligible members, excludes archived cohorts, retries 
   await assert.rejects(previewBatch({ ...input, groupIds: [String(archived._id)] }), CohortServiceError);
 
   const admin = await makeUser({ superAdmin: true, source: "ui" });
-  const created = await createBatch(input, actor(admin));
+  assert.ok(preview.destinationHash);
+  const created = await createBatch({ ...input, destinationHash: preview.destinationHash, requestId: randomUUID() }, actor(admin));
   assert.equal(created.collectionIds.length, 2);
   const retried = await createBatch({ ...input, batchId: created.batchId }, actor(admin));
   assert.equal(retried.collectionIds.length, 2);
@@ -424,6 +438,7 @@ test("batch preview totals eligible members, excludes archived cohorts, retries 
   for (const collectionId of created.collectionIds) {
     const collection = await CollectionModel.findById(collectionId).lean();
     assert.ok(collection && isBatchLocked(collection));
+    assert.equal(collection.paymentDestination?.source, "cohort");
     const payments = await PaymentModel.find({ collectionId }).lean();
     assert.ok(payments.length > 0);
     assert.ok(payments.every((payment) => String(payment.groupId) === String(collection?.groupId)));
@@ -433,4 +448,84 @@ test("batch preview totals eligible members, excludes archived cohorts, retries 
   assert.equal((await getTreasurySummary(String(second._id))).collectedSatang, 1250);
   assert.equal(isBatchLocked({ batchId: null }), false);
   assert.equal(await AuditLogModel.countDocuments({ action: "batch_collection_created" }), 2);
+});
+
+const centralAccount = {
+  bankTransferEnabled: true,
+  bankName: "ธนาคารกสิกรไทย",
+  bankAccountName: "บัญชีกลางทดสอบ",
+  bankAccountNumber: "1234567890",
+};
+
+test("central account API validates, rejects non-super admins, and masks settings audit", async () => {
+  const url = "http://localhost/api/admin/system/settings/payment-channels";
+  const patch = (data: unknown) => new Request(url, {
+    method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(data),
+  });
+  const denied = createPaymentChannelsHandlers({
+    authorize: async () => { throw new AuthorizationError("forbidden", 403); },
+  });
+  assert.equal((await denied.GET(new Request(url))).status, 403);
+  assert.equal((await denied.PATCH(patch({ settingsRevision: 0, ...centralAccount }))).status, 403);
+  const admin = await makeUser({ superAdmin: true, source: "ui" });
+  const handlers = createPaymentChannelsHandlers({
+    authorize: async () => ({
+      id: String(admin._id), email: admin.email, name: admin.name, role: "admin",
+      groupId: null, studentRecordId: null, status: "active", isSuperAdmin: true, isGroupAdmin: false,
+    }),
+  });
+  assert.equal((await handlers.PATCH(patch({ settingsRevision: 0, bankTransferEnabled: true }))).status, 400);
+  const saved = await handlers.PATCH(patch({ settingsRevision: 0, ...centralAccount }));
+  assert.equal(saved.status, 200);
+  assert.equal((await saved.json()).settingsRevision, 1);
+  assert.equal((await handlers.PATCH(patch({ settingsRevision: 0, bankTransferEnabled: false }))).status, 409);
+  const audits = await AuditLogModel.find({ groupId: null, category: "settings" }).lean();
+  assert.ok(audits.length > 0);
+  assert.doesNotMatch(JSON.stringify(audits), /1234567890/);
+});
+
+test("batch retry resumes an interrupted cohort with the confirmed central account", async (t) => {
+  const first = await makeCohort("68");
+  const second = await makeCohort("69");
+  await makeMember(first._id, { studentCode: "68", suffix: "retry-first" });
+  await makeMember(second._id, { studentCode: "69", suffix: "retry-second" });
+  await AppSettingsModel.create({ paymentChannels: centralAccount });
+  const admin = await makeUser({ superAdmin: true, source: "ui" });
+  const input = {
+    title: "กิจกรรมข้ามรุ่น",
+    reason: "ทดสอบออกบิลต่อ",
+    amountPerMemberSatang: 100,
+    dueDate: new Date(),
+    groupIds: [String(first._id), String(second._id)],
+    paymentDestinationSource: "system_default" as const,
+    requestId: randomUUID(),
+  };
+  const stale = await previewBatch(input);
+  assert.ok(stale.destinationHash);
+  assert.deepEqual(stale.cohorts.map(({ paymentDestination }) => paymentDestination.channels[0]?.maskedIdentifier), ["••••7890", "••••7890"]);
+  await AppSettingsModel.updateOne({}, { $set: { "paymentChannels.bankAccountName": "บัญชีกลางใหม่" } });
+  await assert.rejects(createBatch({ ...input, destinationHash: stale.destinationHash }, actor(admin)), { code: "PAYMENT_DESTINATION_CHANGED" });
+  assert.equal(await CollectionBatchModel.countDocuments(), 0);
+  const { destinationHash } = await previewBatch(input);
+
+  const originalCreate = PaymentModel.create.bind(PaymentModel);
+  const mock = t.mock.method(PaymentModel, "create", ((document: { groupId?: unknown }) => {
+    if (String(document.groupId) === String(second._id)) throw new Error("temporary payment write failure");
+    return originalCreate(document);
+  }) as typeof PaymentModel.create);
+  await assert.rejects(createBatch({ ...input, destinationHash }, actor(admin)), BatchCreationError);
+  mock.mock.restore();
+  assert.equal(await CollectionModel.countDocuments({}), 2);
+  assert.equal(await PaymentModel.countDocuments({ groupId: second._id }), 0);
+
+  await AppSettingsModel.updateOne({}, { $set: { "paymentChannels.bankAccountNumber": "1000001234" } });
+  // The caller only has the original request key, since it did not receive the first response.
+  const resumed = await createBatch({ ...input, destinationHash }, actor(admin));
+  assert.equal(resumed.collectionIds.length, 2);
+  assert.equal(await CollectionBatchModel.countDocuments({}), 1);
+  assert.equal(await CollectionModel.countDocuments({}), 2);
+  assert.equal(await PaymentModel.countDocuments({}), 2);
+  assert.equal(await NotificationJobModel.countDocuments({ type: "collection_notice" }), 2);
+  const recovered = await CollectionModel.findOne({ groupId: second._id }).lean();
+  assert.equal(recovered?.paymentDestination?.bankAccountNumber, centralAccount.bankAccountNumber);
 });

@@ -39,6 +39,16 @@ test("enable retroactive billing -> link student ID -> see bill with 0 auto emai
     dueDate: new Date(Date.now() + 7 * 86_400_000),
     status: "active",
     memberSnapshot: [],
+    paymentDestination: {
+      source: "system_default",
+      promptPayEnabled: false,
+      promptPayId: "",
+      promptPayRecipientName: "",
+      bankTransferEnabled: true,
+      bankName: "ธนาคารกสิกรไทย",
+      bankAccountNumber: "1234567890",
+      bankAccountName: "บัญชีกลางเมื่อออกบิล",
+    },
   });
 
   // 1. Super Admin turns on email sending + retroactive billing in System Settings
@@ -111,6 +121,10 @@ test("enable retroactive billing -> link student ID -> see bill with 0 auto emai
       paymentId: payment!._id,
     }),
   ).toBe(0);
+
+  await page.goto(`/payments/${payment!._id}`);
+  await expect(page.getByText("บัญชีกลางเมื่อออกบิล", { exact: true })).toBeVisible();
+  await expect(page.getByText("123-4-56789-0", { exact: true })).toBeVisible();
 
   // 3. Super Admin navigates to collection detail and triggers manual notice for unpaid members
   await loginAs(context, {

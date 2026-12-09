@@ -1203,3 +1203,64 @@ test("last-attempt error preserves prior non-pending result via guarded fallback
   assert.equal(updatedSlip?.pendingExternalVerification, undefined);
   assert.equal(updatedSlip?.externalVerification?.status, "timeout");
 });
+
+test("queued and manual EasySlip verification compare the receiving account saved on the bill", async (t) => {
+  const previousKey = process.env.SLIP_API_ENCRYPTION_KEY;
+  process.env.SLIP_API_ENCRYPTION_KEY = ENCRYPTION_KEY;
+  t.after(() => {
+    if (previousKey === undefined) delete process.env.SLIP_API_ENCRYPTION_KEY;
+    else process.env.SLIP_API_ENCRYPTION_KEY = previousKey;
+  });
+
+  const { collection, payment, slip, cohortDoc, now } = await setupPendingSlipFixture();
+  await CollectionModel.updateOne({ _id: collection._id, groupId: TEST_GROUP_ID }, {
+    $set: {
+      paymentDestination: {
+        source: "system_default",
+        promptPayEnabled: false,
+        bankTransferEnabled: true,
+        bankName: "ธนาคารกสิกรไทย",
+        bankAccountNumber: "1234567890",
+        bankAccountName: "บัญชีกลาง ทดสอบ",
+      },
+    },
+  });
+
+  const fetchImpl = async () => Response.json({
+    success: true,
+    data: {
+      amountInSlip: 100,
+      rawSlip: {
+        transRef: "FIXED-DESTINATION",
+        amount: { amount: 100 },
+        receiver: {
+          account: { name: { th: "บัญชีกลาง ทดสอบ" }, bank: { account: "xxx-xxx-7890" } },
+        },
+      },
+    },
+  });
+
+  assert.deepEqual(
+    await processPendingExternalVerifications({ now, deps: { fetchImpl } }),
+    { processed: 1, deferred: 0, skipped: 0 },
+  );
+  const stored = await SlipSubmissionModel.findById(slip._id).lean();
+  assert.equal(stored?.externalVerification?.receiverMatch, "match");
+
+  const reverify = createAdminVerifySlipPost({
+    authorize: async () => ({
+      user: await superAdmin(),
+      cohort: cohortDoc,
+      cohortCode: cohortDoc.cohortCode,
+      groupId: String(TEST_GROUP_ID),
+    }),
+    fetchImpl,
+  });
+  const response = await reverify(
+    new Request("http://localhost/api/admin/65/payments/test/verify-slip", { method: "POST" }),
+    { params: Promise.resolve({ cohort: cohortDoc.cohortCode, paymentId: String(payment._id) }) },
+  );
+  assert.equal(response.status, 200);
+  assert.equal((await SlipSubmissionModel.findById(slip._id).lean())?.externalVerification?.status, "verified_match");
+  assert.equal((await PaymentModel.findById(payment._id).lean())?.status, "pending_review");
+});

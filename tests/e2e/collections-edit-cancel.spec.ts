@@ -7,7 +7,7 @@ import { setDateInput } from "./helpers/date-input";
 import { visibleRecord } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteMockUser, deleteCollectionsByTitle } from "./helpers/billing";
-import { connectE2eDb, createRandomTestCohort, randomTestStudentId, registerTestCohortReservationCleanup } from "./helpers/db";
+import { connectE2eDb, createRandomTestCohort, randomTestStudentId, registerTestCohortReservationCleanup, seedTestReceivingAccount } from "./helpers/db";
 import { AuditLogModel, CohortGroupModel, CollectionModel, NotificationJobModel, PaymentModel, StudentRecordModel, UserModel } from "@/lib/db/models";
 
 registerTestCohortReservationCleanup();
@@ -31,6 +31,7 @@ test.describe("collection edit and cancel", () => {
     await createActiveLinkedMember({ email: memberEmail, name: memberName, studentRecordId });
     await loginAs(context, { email: adminEmail, name: "E2E Collection Admin", isGroupAdmin: true, cohortCode: cohort.cohortCode, status: "active" });
 
+    const restoreReceivingAccount = await seedTestReceivingAccount(cohort.cohortCode);
     let memberContext: BrowserContext | null = null;
     let collectionId = "";
     let paymentId = "";
@@ -82,7 +83,14 @@ test.describe("collection edit and cancel", () => {
       await expect(cancelDialog).toContainText("สมาชิกที่จ่ายเงินสดแล้ว 0 คน");
       await expectDialogFocusContained(page, cancelDialog);
       await cancelDialog.getByLabel("เหตุผลการยกเลิก (จำเป็น)").fill("ยกเลิกตามคำขอของกลุ่ม");
-      await cancelDialog.getByRole("button", { name: "ยืนยันยกเลิกรายการ" }).click();
+      const [cancelResponse] = await Promise.all([
+        page.waitForResponse((response) =>
+          new URL(response.url()).pathname === `/api/admin/${cohort.cohortCode}/collections/${collectionId}/cancel` &&
+          response.request().method() === "POST",
+        ),
+        cancelDialog.getByRole("button", { name: "ยืนยันยกเลิกรายการ" }).click(),
+      ]);
+      expect(cancelResponse.ok()).toBe(true);
 
       await expect(page.getByText("ยกเลิกแล้วและล็อกการแก้ไข ประวัติการจ่ายเงินยังอยู่", { exact: true })).toBeVisible();
       await expect(page.getByText("ยกเลิกแล้ว", { exact: true }).first()).toBeVisible();
@@ -136,7 +144,8 @@ test.describe("collection edit and cancel", () => {
         await PaymentModel.deleteMany({ collectionId });
         await CollectionModel.deleteOne({ _id: collectionId });
       } else {
-        await deleteCollectionsByTitle(title);
+        await restoreReceivingAccount();
+      await deleteCollectionsByTitle(title);
       }
       await deleteMockUser(memberEmail);
       await deleteMockUser(adminEmail);

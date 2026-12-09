@@ -15,7 +15,10 @@ export async function authorizeSystemSuperAdmin(guard: typeof requireSuperAdmin 
 
 export function systemServiceError(error: unknown): Response | null {
   if (error instanceof CohortServiceError) {
-    return NextResponse.json({ error: error.message }, { status: error.status });
+    return NextResponse.json(
+      { error: error.message, ...(error.code ? { code: error.code } : {}) },
+      { status: error.status },
+    );
   }
   return null;
 }

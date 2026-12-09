@@ -13,6 +13,7 @@ import { DEFAULT_CYCLE_SEND_TIME, type CollectionType } from "@/lib/constants";
 import type { CollectionDoc } from "@/lib/db/models/collection.model";
 import { isDuplicateKeyError } from "@/lib/db/duplicate-key-error";
 import { createDeadline } from "@/lib/runtime/deadline";
+import type { PaymentDestinationSnapshot } from "@/lib/payment-destination/types";
 
 /**
  * When this collection's notices become claimable by the queue.
@@ -49,6 +50,8 @@ export type CreateCollectionInput = {
   billingCycleId?: Types.ObjectId | string | null;
   cycleRunKey?: string | null;
   batchId?: Types.ObjectId | string | null;
+  /** Confirmed destination for urgent and batch collections; recurring ones omit it. */
+  paymentDestination?: PaymentDestinationSnapshot | null;
 };
 
 export type CreateCollectionResult = {
@@ -57,6 +60,8 @@ export type CreateCollectionResult = {
   paidByCreditCount: number;
   notificationsQueued: number;
   totalOriginalAmountSatang: number;
+  /** False when the deadline left some payments uninitialized; `ensurePaymentsForCollection` resumes them. */
+  complete: boolean;
 };
 
 export type EnsurePaymentsResult = {
@@ -64,6 +69,7 @@ export type EnsurePaymentsResult = {
   paidByCredit: number;
   queued: number;
   missingRemaining: number;
+  complete: boolean;
 };
 
 export class IncompleteCollectionError extends Error {
@@ -88,7 +94,7 @@ export async function ensurePaymentsForCollection(
   const liveById = new Map(liveUsers.map((user) => [String(user._id), user]));
   const billable = collection.memberSnapshot.filter((member) => liveById.has(String(member.userId)));
   const result: EnsurePaymentsResult = {
-    created: 0, paidByCredit: 0, queued: 0,
+    created: 0, paidByCredit: 0, queued: 0, complete: false,
     missingRemaining: billable.filter((member) => {
       const payment = existingByUser.get(String(member.userId));
       return !payment || payment.balanceInitializationPending;
@@ -98,7 +104,7 @@ export async function ensurePaymentsForCollection(
   const scheduledFor = await resolveNoticeSendTime(String(collection.groupId), collection.type);
 
   for (const member of billable) {
-    if (deadline.expired()) break;
+    if (deadline.expired()) return result;
     const user = liveById.get(String(member.userId))!;
     let payment = existingByUser.get(String(member.userId));
     const needsInitialization = !payment || payment.balanceInitializationPending;
@@ -156,6 +162,7 @@ export async function ensurePaymentsForCollection(
     }
   }
 
+  result.complete = result.missingRemaining === 0;
   return result;
 }
 
@@ -184,6 +191,7 @@ export async function createCollectionWithPayments(
     billingCycleId: input.billingCycleId ?? null,
     ...(input.cycleRunKey ? { cycleRunKey: input.cycleRunKey } : {}),
     ...(input.batchId ? { batchId: input.batchId } : {}),
+    ...(input.paymentDestination ? { paymentDestination: input.paymentDestination } : {}),
     title: input.title,
     reason: input.reason,
     amountPerMemberSatang: input.amountPerMemberSatang,
@@ -211,5 +219,6 @@ export async function createCollectionWithPayments(
     paidByCreditCount: ensured.paidByCredit,
     notificationsQueued: ensured.queued,
     totalOriginalAmountSatang: members.length * input.amountPerMemberSatang,
+    complete: ensured.complete,
   };
 }

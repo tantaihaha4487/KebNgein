@@ -55,6 +55,7 @@ type CollectionNoticePresentation = {
   preview?: boolean;
   bankLogo?: { src: string; background: string };
   knownDestinations?: readonly CollectionNoticeDestinations[];
+  useConfirmedDestination?: boolean;
 };
 
 function getCollectionBankLogo(settings: CollectionNoticePaymentChannels) {
@@ -88,6 +89,7 @@ export function renderCollectionNoticeEmail(
   settings: CollectionNoticeSettings,
   qrPng: Buffer | null,
   knownDestinations?: readonly CollectionNoticeDestinations[],
+  useConfirmedDestination = false,
 ): RenderedEmail {
   const promptPayQr = settings.promptPayEnabled !== false && settings.promptPayId.trim() ? qrPng : null;
   const bankLogo = getCollectionBankLogo(settings);
@@ -109,6 +111,7 @@ export function renderCollectionNoticeEmail(
       showPromptPayQr: Boolean(promptPayQr),
       bankLogo: bankLogo && { src: `cid:${bankLogo.contentId}`, background: bankLogo.background },
       knownDestinations,
+      useConfirmedDestination,
     }),
     attachments: attachments.length > 0 ? attachments : undefined,
   };
@@ -133,7 +136,7 @@ function renderCollectionNotice(
   template: CollectionNoticeTemplate,
   data: CollectionNoticeTemplateData,
   settings: CollectionNoticeSettings,
-  { showPromptPayQr, preview = false, bankLogo, knownDestinations }: CollectionNoticePresentation,
+  { showPromptPayQr, preview = false, bankLogo, knownDestinations, useConfirmedDestination }: CollectionNoticePresentation,
 ): Omit<RenderedEmail, "attachments"> {
   const breakdown = splitBalanceApplied(data.balanceAppliedSatang);
   const values: Record<string, string> = {
@@ -153,7 +156,7 @@ function renderCollectionNotice(
     studentId: data.studentId,
   };
 
-  const rendered = renderCollectionNoticeTemplate(template, values, settings, { preview, knownDestinations });
+  const rendered = renderCollectionNoticeTemplate(template, values, settings, { preview, knownDestinations, useConfirmedDestination });
   const { promptPayId, bankName, bankAccountNumber, bankAccountName } = rendered.channels;
   const hasBank = Boolean(bankAccountNumber);
   const qrSrc = preview ? COLLECTION_EMAIL_SAMPLE_QR : `cid:${PROMPTPAY_QR_CID}`;

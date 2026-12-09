@@ -22,6 +22,7 @@ import { CollectionModel, PaymentModel, SlipSubmissionModel, UserModel } from "@
 import { computeCreditApplication } from "@/lib/billing/apply-balance";
 import { splitBalanceApplied } from "@/lib/billing/balance-breakdown";
 import { getCohortSettings } from "@/lib/cohorts";
+import { resolveCollectionPaymentDestination } from "@/lib/payment-destination/resolve";
 import { generatePromptPayQrDataUrl } from "@/lib/qr/promptpay";
 import { formatDateTime } from "@/lib/format-date";
 import type { PaymentStatus } from "@/lib/constants";
@@ -44,7 +45,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
 
   const slipHistory = await SlipSubmissionModel.find({ paymentId: payment._id, groupId: user.groupId }).sort({ createdAt: -1 }).lean();
   const activeSlip = slipHistory.find((slip) => String(slip._id) === String(payment.activeSlipSubmissionId)) ?? null;
-  const settings = await getCohortSettings(user.groupId);
+  const settings = resolveCollectionPaymentDestination(collection, await getCohortSettings(user.groupId));
 
   const status = payment.status as PaymentStatus;
   const cancelled = collection.status === "cancelled";

@@ -24,6 +24,36 @@ const slipVerificationSchema = new Schema(
   { _id: false }
 );
 
+// The Super-admin-managed central account a collection can use instead of its cohort's.
+const centralPaymentChannelsSchema = new Schema(
+  {
+    settingsRevision: { type: Number, default: 0 },
+    promptPayEnabled: { type: Boolean, default: false },
+    promptPayId: { type: String, default: "" },
+    promptPayRecipientName: { type: String, default: "", trim: true, maxlength: 100 },
+    bankTransferEnabled: { type: Boolean, default: false },
+    bankName: { type: String, default: "", trim: true, maxlength: 100 },
+    bankAccountNumber: { type: String, default: "" },
+    bankAccountName: { type: String, default: "", trim: true, maxlength: 100 },
+  },
+  { _id: false }
+);
+
+const settingsAuditEntrySchema = new Schema({
+  operationId: { type: Schema.Types.ObjectId, required: true },
+  action: { type: String, required: true },
+  metadata: { type: Schema.Types.Mixed, required: true },
+}, { _id: false });
+
+const pendingSettingsAuditSchema = new Schema({
+  batchId: { type: Schema.Types.ObjectId, required: true },
+  actorUserId: { type: Schema.Types.ObjectId, required: true },
+  actorEmail: { type: String, default: "" },
+  occurredAt: { type: Date, required: true },
+  nextAttemptAt: { type: Date, required: true },
+  entries: { type: [settingsAuditEntrySchema], required: true },
+}, { _id: false });
+
 const appSettingsSchema = new Schema(
   {
     _id: { type: String, default: APP_SETTINGS_ID },
@@ -40,6 +70,8 @@ const appSettingsSchema = new Schema(
     // Shown to people who cannot get in (closed cohort, disabled account); empty hides it.
     supportContact: { type: String, default: "" },
     slipVerification: { type: slipVerificationSchema, default: () => ({}) },
+    paymentChannels: { type: centralPaymentChannelsSchema, default: () => ({}) },
+    pendingPaymentChannelsAudit: { type: pendingSettingsAuditSchema, select: false, default: undefined },
     updatedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
   },
   { timestamps: true, _id: false }

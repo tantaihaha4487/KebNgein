@@ -7,7 +7,7 @@ import { loginAs } from "./helpers/login";
 import { clickUntilVisible, visibleRecord } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteMockUser, deleteCollectionsByTitle, setUserBalance } from "./helpers/billing";
-import { randomTestStudentId } from "./helpers/db";
+import { randomTestStudentId, seedTestReceivingAccount } from "./helpers/db";
 
 // Exercises member slip submission, access by owners and admins, and the
 // admin review and export of a collection with an existing payment.
@@ -55,6 +55,7 @@ test.describe("smoke", () => {
       });
       await createActiveLinkedMember({ email: memberEmail, name: "E2E Smoke Payer", studentRecordId });
 
+      const restoreReceivingAccount = await seedTestReceivingAccount(cohortCode);
       try {
         // Admin creates an urgent collection the seeded member owes money on.
         await loginAs(context, {
@@ -236,6 +237,7 @@ test.describe("smoke", () => {
         expect(exportResponse.status()).toBe(200);
         expect(exportResponse.headers()["content-disposition"]).toMatch(/filename\*=UTF-8''/);
       } finally {
+        await restoreReceivingAccount();
         await deleteCollectionsByTitle(collectionTitle);
         await deleteMockUser(memberEmail);
         await deleteMockUser(outsiderEmail);

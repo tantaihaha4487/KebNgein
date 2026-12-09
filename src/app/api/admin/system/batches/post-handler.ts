@@ -3,11 +3,13 @@ import { apiAdminSystemBatchesPostHandlerMessages as messages } from "@/i18n/mes
 import { NextResponse } from "next/server";
 import { AuthorizationError, requireSuperAdmin } from "@/lib/auth/session";
 import { BatchCreationError, createBatch } from "@/lib/batches/create-batch";
-import { CohortServiceError } from "@/lib/cohorts/service-error";
 import { dbConnect } from "@/lib/db/connect";
 import { CohortGroupModel, CollectionModel } from "@/lib/db/models";
 import { readJsonBody } from "@/lib/http/request-body";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { summarizeSnapshot } from "@/lib/payment-destination/resolve";
+import type { PaymentDestinationSnapshot } from "@/lib/payment-destination/types";
+import { systemServiceError } from "../route-helpers";
 import { parseBatchInput } from "./batch-input";
 
 type BatchPostDependencies = {
@@ -46,15 +48,14 @@ export function createBatchPostHandler(overrides: Partial<BatchPostDependencies>
       if (error instanceof BatchCreationError) {
         return NextResponse.json({ error: error.message, batchId: error.batchId }, { status: error.status });
       }
-      if (error instanceof CohortServiceError) {
-        return NextResponse.json({ error: error.message }, { status: error.status });
-      }
+      const serviceError = systemServiceError(error);
+      if (serviceError) return serviceError;
       throw error;
     }
 
     await dbConnect();
     const collections = await CollectionModel.find({ _id: { $in: result.collectionIds } })
-      .select("_id groupId amountPerMemberSatang memberSnapshot")
+      .select("_id groupId amountPerMemberSatang memberSnapshot paymentDestination")
       .lean();
     const groupIds = [...new Set(collections.map((collection) => String(collection.groupId)))];
     const cohorts = groupIds.length
@@ -63,6 +64,7 @@ export function createBatchPostHandler(overrides: Partial<BatchPostDependencies>
     const collectionById = new Map(collections.map((collection) => [String(collection._id), collection]));
     const cohortById = new Map(cohorts.map((cohort) => [String(cohort._id), cohort]));
     const createdCollectionIds = new Set(result.createdCollectionIds);
+    const pendingCollectionIds = new Set(result.pendingCollectionIds);
     const rows = result.collectionIds.flatMap((collectionId) => {
       const collection = collectionById.get(collectionId);
       if (!collection) return [];
@@ -75,12 +77,19 @@ export function createBatchPostHandler(overrides: Partial<BatchPostDependencies>
         memberCount: collection.memberSnapshot.length,
         expectedTotalSatang: collection.memberSnapshot.length * collection.amountPerMemberSatang,
         createdNow: createdCollectionIds.has(collectionId),
+        pending: pendingCollectionIds.has(collectionId),
+        // Masked only; null for collections of batches created before destinations were frozen.
+        paymentDestination: collection.paymentDestination
+          ? summarizeSnapshot(collection.paymentDestination as PaymentDestinationSnapshot)
+          : null,
       }];
     });
 
     return NextResponse.json({
       ok: true,
       batchId: result.batchId,
+      complete: result.pendingCollectionIds.length === 0,
+      paymentDestinationSource: result.paymentDestinationSource,
       cohorts: rows,
       grandTotalSatang: rows.reduce((sum, row) => sum + row.expectedTotalSatang, 0),
     });

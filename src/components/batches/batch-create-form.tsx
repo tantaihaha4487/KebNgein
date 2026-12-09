@@ -25,6 +25,19 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatAdminDateInputValue } from "@/components/admin/admin-date-format";
 import { bahtToSatang, isValidPositiveAmountBaht } from "@/lib/validation/amount";
 
+import { PaymentDestinationChoice, PaymentDestinationDetails } from "@/components/admin/payment-destination-choice";
+import { paymentDestinationUi as destinationCopy } from "@/i18n/messages/th/admin/payment-destination";
+import type { PaymentDestinationSource, PaymentDestinationSummary } from "@/lib/payment-destination/types";
+
+type BatchRequest = {
+  title: string;
+  reason: string;
+  amountBaht: string;
+  dueDate: string;
+  groupIds: string[];
+  paymentDestinationSource: PaymentDestinationSource;
+};
+
 type CohortOption = {
   groupId: string;
   cohortCode: string;
@@ -37,16 +50,21 @@ type PreviewCohort = {
   memberCount: number;
   expectedTotalSatang: number;
   emailPreview: { subject: string; body: string };
+  paymentDestination: PaymentDestinationSummary;
 };
 
 type BatchPreview = {
   cohorts: PreviewCohort[];
   amountPerMemberSatang: number;
+  destinationHash: string | null;
+  requestId: string;
+  request: BatchRequest;
   grandTotalSatang: number;
 };
 
 type BatchCreateResult = {
   ok: true;
+  complete: boolean;
   batchId: string;
   cohorts: Array<{
     groupId: string;
@@ -59,7 +77,7 @@ type BatchCreateResult = {
   grandTotalSatang: number;
 };
 
-type ApiError = { error?: string; batchId?: string };
+type ApiError = { error?: string; batchId?: string; code?: string };
 
 export function BatchCreateForm({
   cohorts,
@@ -70,6 +88,7 @@ export function BatchCreateForm({
 }) {
   const [title, setTitle] = useState("");
   const [reason, setReason] = useState("");
+  const [paymentDestinationSource, setPaymentDestinationSource] = useState<PaymentDestinationSource>("cohort");
   const [amountBaht, setAmountBaht] = useState("");
   const [dueDate, setDueDate] = useState(initialDueDate);
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
@@ -80,6 +99,8 @@ export function BatchCreateForm({
   const [creating, setCreating] = useState(false);
   const [retryBatchId, setRetryBatchId] = useState<string | null>(null);
   const [partialError, setPartialError] = useState<string | null>(null);
+  const [uncertain, setUncertain] = useState(false);
+  const [retryRequestId, setRetryRequestId] = useState<string | null>(null);
   const stepHeadingRef = useRef<HTMLSpanElement>(null);
   const previousStep = useRef(step);
   const cohortById = new Map(cohorts.map((cohort) => [cohort.groupId, cohort]));
@@ -106,19 +127,21 @@ export function BatchCreateForm({
       return;
     }
 
+    const request = { title, reason, amountBaht, dueDate, groupIds: selectedGroupIds, paymentDestinationSource };
     setLoadingPreview(true);
     try {
       const response = await fetch("/api/admin/system/batches/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, reason, amountBaht, dueDate, groupIds: selectedGroupIds }),
+        body: JSON.stringify(request),
       });
       const data = await response.json().catch(() => null) as (BatchPreview & ApiError) | null;
       if (!response.ok || !data || !Array.isArray(data.cohorts)) {
         toast.error(data?.error ?? messages.errorToast2);
         return;
       }
-      setPreview(data);
+      setPreview({ ...data, request, requestId: retryRequestId ?? crypto.randomUUID() });
+      setUncertain(false);
       setRetryBatchId(null);
       setPartialError(null);
       setStep("confirm");
@@ -130,9 +153,9 @@ export function BatchCreateForm({
   }
 
   async function handleConfirm() {
-    if (!preview) return;
+    if (!preview || creating) return;
     const hasEmptyCohort = preview.cohorts.some((cohort) => cohort.memberCount === 0);
-    if (hasEmptyCohort && !retryBatchId) return;
+    if ((hasEmptyCohort || !preview.destinationHash) && !retryBatchId) return;
 
     setCreating(true);
     try {
@@ -140,11 +163,9 @@ export function BatchCreateForm({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title,
-          reason,
-          amountBaht,
-          dueDate,
-          groupIds: selectedGroupIds,
+          ...preview.request,
+          requestId: preview.requestId,
+          destinationHash: preview.destinationHash,
           ...(retryBatchId ? { batchId: retryBatchId } : {}),
         }),
       });
@@ -155,13 +176,27 @@ export function BatchCreateForm({
           setPartialError(data.error ?? messages.create);
         } else {
           toast.error(data?.error ?? messages.errorToast4);
+          if (data?.code === "PAYMENT_DESTINATION_CHANGED" || data?.code === "PAYMENT_DESTINATION_UNAVAILABLE") {
+            // An earlier request with no response might still be finishing. Keep its key so a new preview cannot duplicate it.
+            if (uncertain) setRetryRequestId(preview.requestId);
+            setPreview(null);
+            setStep("details");
+          } else if (response.status >= 500 || !data) {
+            setUncertain(true);
+          }
         }
+        return;
+      }
+      if (!data.complete) {
+        setRetryBatchId(data.batchId);
+        setPartialError(destinationCopy.retryUncertain);
         return;
       }
       setResult(data);
       setPartialError(null);
       setStep("result");
     } catch {
+      setUncertain(true);
       toast.error(messages.errorToast3);
     } finally {
       setCreating(false);
@@ -218,28 +253,32 @@ export function BatchCreateForm({
 
   if (step === "confirm" && preview) {
     const hasEmptyCohort = preview.cohorts.some((cohort) => cohort.memberCount === 0);
+    const unready = !preview.destinationHash;
     return (
       <div className="flex flex-col gap-6">
         {stepRail}
         <DataPanel title={<span ref={stepHeadingRef} tabIndex={-1} className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring">{messages.label2}</span>} elevated>
           <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] border-t border-border px-4 sm:px-6">
-            <SummaryItem label={messages.label4}>{title}</SummaryItem>
+            <SummaryItem label={messages.label4}>{preview.request.title}</SummaryItem>
             <SummaryItem label={messages.label5}><MoneyAmount satang={preview.amountPerMemberSatang} /></SummaryItem>
-            <SummaryItem label={messages.label6}>{formatAdminDateInputValue(dueDate) || "—"}</SummaryItem>
-            <SummaryItem label={messages.reason}>{reason}</SummaryItem>
+            <SummaryItem label={messages.label6}>{formatAdminDateInputValue(preview.request.dueDate) || "—"}</SummaryItem>
+            <SummaryItem label={messages.reason}>{preview.request.reason}</SummaryItem>
+            <SummaryItem label={destinationCopy.legend}>{preview.request.paymentDestinationSource === "system_default" ? destinationCopy.system : destinationCopy.batchCohort}</SummaryItem>
           </dl>
 
           <div className="hidden @2xl/page:block">
             <Table>
-              <TableHeader><TableRow><TableHead>{messages.cohort}</TableHead><TableHead className="text-right">{messages.members}</TableHead><TableHead className="text-right">{messages.copy5}</TableHead></TableRow></TableHeader>
-              <TableBody>{preview.cohorts.map((row) => <TableRow key={row.groupId}><TableCell><CohortDisplay cohort={cohortById.get(row.groupId)} code={row.cohortCode} /></TableCell><TableCell className="text-right">{row.memberCount.toLocaleString("th-TH")}{messages.copy2}</TableCell><TableCell className="text-right"><MoneyAmount satang={row.expectedTotalSatang} /></TableCell></TableRow>)}</TableBody>
-              <TableFooter><TableRow><TableCell colSpan={2}>{messages.copy4}</TableCell><TableCell className="text-right"><MoneyAmount satang={preview.grandTotalSatang} className="text-h3" /></TableCell></TableRow></TableFooter>
+              <TableHeader><TableRow><TableHead>{messages.cohort}</TableHead><TableHead>{destinationCopy.legend}</TableHead><TableHead className="text-right">{messages.members}</TableHead><TableHead className="text-right">{messages.copy5}</TableHead></TableRow></TableHeader>
+              <TableBody>{preview.cohorts.map((row) => <TableRow key={row.groupId}><TableCell><CohortDisplay cohort={cohortById.get(row.groupId)} code={row.cohortCode} /></TableCell><TableCell><PaymentDestinationDetails summary={row.paymentDestination} /></TableCell><TableCell className="text-right">{row.memberCount.toLocaleString("th-TH")}{messages.copy2}</TableCell><TableCell className="text-right"><MoneyAmount satang={row.expectedTotalSatang} /></TableCell></TableRow>)}</TableBody>
+              <TableFooter><TableRow><TableCell colSpan={3}>{messages.copy4}</TableCell><TableCell className="text-right"><MoneyAmount satang={preview.grandTotalSatang} className="text-h3" /></TableCell></TableRow></TableFooter>
             </Table>
           </div>
-          <RowCardList className="@2xl/page:hidden">{preview.cohorts.map((row) => <RowCard key={row.groupId} title={<CohortDisplay cohort={cohortById.get(row.groupId)} code={row.cohortCode} />} subtitle={formatMessage(messages.subtitle2, { memberCount: `${row.memberCount.toLocaleString("th-TH")}` })} amount={<MoneyAmount satang={row.expectedTotalSatang} />} />)}</RowCardList>
+          <RowCardList className="@2xl/page:hidden">{preview.cohorts.map((row) => <RowCard key={row.groupId} title={<CohortDisplay cohort={cohortById.get(row.groupId)} code={row.cohortCode} />} subtitle={formatMessage(messages.subtitle2, { memberCount: `${row.memberCount.toLocaleString("th-TH")}` })} amount={<MoneyAmount satang={row.expectedTotalSatang} />}><PaymentDestinationDetails summary={row.paymentDestination} /></RowCard>)}</RowCardList>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-secondary/60 px-4 py-4 sm:px-6 @2xl/page:hidden"><span className="text-body-sm font-medium">{messages.copy4}</span><MoneyAmount satang={preview.grandTotalSatang} className="text-h3" /></div>
 
           {(hasEmptyCohort && !retryBatchId) && <Alert variant="destructive" className="mx-4 my-4 sm:mx-6"><InfoIcon aria-hidden /><AlertDescription>{messages.copy6}</AlertDescription></Alert>}
+          {unready && <Alert variant="destructive" className="mx-4 my-4 sm:mx-6"><AlertDescription>{destinationCopy.unreadyBatch}</AlertDescription></Alert>}
+          {uncertain && <Alert className="mx-4 my-4 sm:mx-6"><AlertDescription>{destinationCopy.retryUncertain}</AlertDescription></Alert>}
           {partialError && <Alert variant="destructive" className="mx-4 my-4 sm:mx-6"><InfoIcon aria-hidden /><AlertDescription>{partialError}{messages.copy7}</AlertDescription></Alert>}
 
           <section className="flex flex-col gap-4 border-t border-border px-4 py-5 sm:px-6" aria-labelledby="batch-email-preview-title">
@@ -254,8 +293,8 @@ export function BatchCreateForm({
 
           <div className="border-t border-border px-4 py-4 sm:px-6"><Alert><InfoIcon aria-hidden /><AlertDescription>{messages.create5}</AlertDescription></Alert></div>
           <div className="flex flex-col-reverse gap-3 border-t border-border px-4 py-4 sm:flex-row sm:justify-between sm:px-6">
-            <Button type="button" variant="outline" className="w-full sm:w-auto" disabled={creating || Boolean(retryBatchId)} onClick={() => { setPreview(null); setStep("details"); }}><ArrowLeftIcon aria-hidden />{messages.copy10}</Button>
-            <Button type="button" className="w-full sm:w-auto" disabled={creating || (hasEmptyCohort && !retryBatchId)} onClick={() => void handleConfirm()}>{creating && <LoaderCircleIcon className="animate-spin" aria-hidden />}{retryBatchId ? messages.text2 : messages.confirm}</Button>
+            <Button type="button" variant="outline" className="w-full sm:w-auto" disabled={creating || uncertain || Boolean(retryBatchId)} onClick={() => { setPreview(null); setStep("details"); }}><ArrowLeftIcon aria-hidden />{messages.copy10}</Button>
+            <Button type="button" className="w-full sm:w-auto" disabled={creating || ((hasEmptyCohort || unready) && !retryBatchId)} onClick={() => void handleConfirm()}>{creating && <LoaderCircleIcon className="animate-spin" aria-hidden />}{retryBatchId || uncertain ? destinationCopy.retry : messages.confirm}</Button>
           </div>
         </DataPanel>
       </div>
@@ -282,6 +321,14 @@ export function BatchCreateForm({
                 />
               </div>
             </div>
+
+            <PaymentDestinationChoice
+              name="batch-payment-destination"
+              value={paymentDestinationSource}
+              onChange={setPaymentDestinationSource}
+              batch
+              disabled={loadingPreview}
+            />
 
             <fieldset className="flex flex-col gap-3 border-t border-border pt-4">
               <legend className="font-medium">{messages.select}</legend>

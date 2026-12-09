@@ -13,6 +13,7 @@ import {
 } from "@/lib/db/models";
 import { getSettings } from "@/lib/settings/get-settings";
 import { getEditableCohortSettings, toEffectiveCohortSettings } from "@/lib/cohorts";
+import { resolveCollectionPaymentDestination } from "@/lib/payment-destination/resolve";
 import { sendEmail } from "@/lib/email/resend-client";
 import {
   renderAdminSlipSubmittedEmail,
@@ -150,6 +151,7 @@ export async function processNotificationQueue({
     try {
       let templateData = job.templateData;
       let collectionId = job.collectionId;
+      const isCollectionNotice = job.type === "collection_notice" || job.type === "manual_resend";
       if (isAdminSlipNotice) {
         const queuedNotice = templateData as AdminSlipSubmittedTemplateData;
         const payment = job.paymentId ? await PaymentModel.findOne(
@@ -177,7 +179,7 @@ export async function processNotificationQueue({
         }
         templateData = { ...queuedNotice, submittedPaidAmountSatang: slip.submittedPaidAmountSatang };
       }
-      if ((job.type === "collection_notice" || job.type === "manual_resend") && job.paymentId) {
+      if (isCollectionNotice && job.paymentId) {
         const payment = await PaymentModel.findOne(
           { _id: job.paymentId, groupId: job.groupId },
           { status: 1, netAmountDueSatang: 1, balanceAppliedSatang: 1, balanceInitializationPending: 1, groupId: 1, collectionId: 1 }
@@ -202,7 +204,7 @@ export async function processNotificationQueue({
           continue;
         }
         if (payment) {
-          collectionId ??= payment.collectionId;
+          collectionId = payment.collectionId;
           templateData = {
             ...(job.templateData as CollectionNoticeTemplateData),
             balanceAppliedSatang: payment.balanceAppliedSatang,
@@ -211,27 +213,29 @@ export async function processNotificationQueue({
         }
       }
 
-      if (
-        (job.type === "collection_notice" || job.type === "manual_resend") &&
-        collectionId &&
+      const collection = isCollectionNotice && collectionId
+        ? await CollectionModel.findOne(
+          { _id: collectionId, groupId: job.groupId }, { paymentDestination: 1, type: 1, billingCycleId: 1 },
+        ).lean()
+        : null;
+      if (collection?.type === "recurring" && collection.billingCycleId &&
         (settings.emailTemplateSubject?.includes("{cycleName}") || settings.emailTemplateBody?.includes("{cycleName}"))
       ) {
-        const collection = await CollectionModel.findOne(
-          { _id: collectionId, groupId: job.groupId, type: "recurring" }, { billingCycleId: 1 }
+        const cycle = await BillingCycleModel.findOne(
+          { _id: collection.billingCycleId, groupId: job.groupId }, { name: 1 },
         ).lean();
-        if (collection?.billingCycleId) {
-          const cycle = await BillingCycleModel.findOne(
-            { _id: collection.billingCycleId, groupId: job.groupId }, { name: 1 }
-          ).lean();
-          templateData = { ...(templateData as CollectionNoticeTemplateData), cycleName: cycle?.name ?? "" };
-        }
+        templateData = { ...(templateData as CollectionNoticeTemplateData), cycleName: cycle?.name ?? "" };
       }
 
+      const noticeSettings = resolveCollectionPaymentDestination(collection ?? {}, settings);
+      const hasSnapshot = Boolean(collection?.paymentDestination);
+      const knownDestinations = [storedSettings, ...(hasSnapshot && systemSettings.paymentChannels ? [systemSettings.paymentChannels] : [])];
       const email = await renderJobEmail(
         job.type,
         templateData,
-        { ...settings, appDisplayName: systemSettings.appDisplayName },
-        storedSettings,
+        { ...noticeSettings, appDisplayName: systemSettings.appDisplayName },
+        knownDestinations,
+        hasSnapshot,
       );
       let recipientEmail = job.recipientEmail;
       if (job.recipientUserId || isAdminSlipNotice) {
@@ -309,7 +313,8 @@ async function renderJobEmail(
     emailTemplateSubject: string;
     emailTemplateBody: string;
   },
-  storedDestinations: CollectionNoticeDestinations,
+  knownDestinations: readonly CollectionNoticeDestinations[],
+  useConfirmedDestination: boolean,
 ) {
   switch (type) {
     case "collection_notice":
@@ -324,7 +329,8 @@ async function renderJobEmail(
         data,
         settings,
         qrPng,
-        [storedDestinations],
+        knownDestinations,
+        useConfirmedDestination,
       );
     }
     case "payment_rejected":

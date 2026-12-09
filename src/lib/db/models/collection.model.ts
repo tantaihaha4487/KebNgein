@@ -1,5 +1,6 @@
 import { Schema, model, models, type InferSchemaType, type Model } from "mongoose";
 import { COLLECTION_TYPES, COLLECTION_STATUSES } from "@/lib/constants";
+import { paymentDestinationSnapshotSchema } from "@/lib/db/models/payment-destination.schema";
 
 const memberSnapshotSchema = new Schema(
   {
@@ -66,6 +67,9 @@ const collectionSchema = new Schema(
     amountPerMemberSatang: { type: Number, required: true, min: 1 },
     dueDate: { type: Date, required: true },
     status: { type: String, enum: COLLECTION_STATUSES, default: "active" },
+    // Frozen at issue time for urgent and batch collections. Null keeps the cohort's live
+    // settings, which historic and recurring collections still use.
+    paymentDestination: { type: paymentDestinationSnapshotSchema, default: null },
     mutationLock: { type: collectionMutationLockSchema, default: null },
     // Shared leases held by in-flight payment actions (slip, approve, credit…). They don't
     // exclude each other, only an edit/cancel `mutationLock`.

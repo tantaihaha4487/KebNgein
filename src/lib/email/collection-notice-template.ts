@@ -50,9 +50,14 @@ function protectLiteralDestinations(
   settings: CollectionNoticePaymentChannels,
   knownDestinations: readonly CollectionNoticeDestinations[],
   preview: boolean,
+  useConfirmedDestination: boolean,
 ) {
   const hasPromptPay = settings.promptPayEnabled !== false && Boolean(settings.promptPayId.trim());
   const hasBank = hasConfiguredBankAccount(settings);
+  const allowedNumbers = new Set([
+    ...(hasPromptPay ? [normalizePromptPayId(settings.promptPayId)] : []),
+    ...(hasBank ? [normalizeBankAccountNumber(settings.bankAccountNumber ?? "")] : []),
+  ]);
   const sources = [settings, ...knownDestinations];
   const protectedNumbers = new Map<string, string>();
   for (const source of sources) {
@@ -60,14 +65,16 @@ function protectLiteralDestinations(
     // destination formats also must not generate an unbounded regular expression.
     const promptPay = normalizePromptPayId(source.promptPayId ?? "");
     const bank = normalizeBankAccountNumber(source.bankAccountNumber ?? "");
-    if ((preview || !hasPromptPay) && promptPay.length >= 7 && promptPay.length <= 13) {
-      const replacement = preview ? maskPromptPayId(promptPay) : messages.unavailableDestination;
+    const otherPromptPay = useConfirmedDestination && !allowedNumbers.has(promptPay);
+    const otherBank = useConfirmedDestination && !allowedNumbers.has(bank);
+    if ((preview || (useConfirmedDestination ? otherPromptPay : !hasPromptPay)) && promptPay.length >= 7 && promptPay.length <= 13) {
+      const replacement = preview && !otherPromptPay ? maskPromptPayId(promptPay) : messages.unavailableDestination;
       for (const number of promptPayNumberVariants(promptPay)) {
         protectedNumbers.set(number, replacement);
       }
     }
-    if ((preview || !hasBank) && bank.length >= 7 && bank.length <= BANK_ACCOUNT_NUMBER_MAX_DIGITS) {
-      protectedNumbers.set(bank, preview ? maskBankAccountNumber(bank) : messages.unavailableDestination);
+    if ((preview || (useConfirmedDestination ? otherBank : !hasBank)) && bank.length >= 7 && bank.length <= BANK_ACCOUNT_NUMBER_MAX_DIGITS) {
+      protectedNumbers.set(bank, preview && !otherBank ? maskBankAccountNumber(bank) : messages.unavailableDestination);
     }
   }
 
@@ -95,7 +102,12 @@ export function renderCollectionNoticeTemplate(
   {
     preview = false,
     knownDestinations = [],
-  }: { preview?: boolean; knownDestinations?: readonly CollectionNoticeDestinations[] } = {},
+    useConfirmedDestination = false,
+  }: {
+    preview?: boolean;
+    knownDestinations?: readonly CollectionNoticeDestinations[];
+    useConfirmedDestination?: boolean;
+  } = {},
 ) {
   const promptPayId = settings.promptPayEnabled === false ? "" : settings.promptPayId.trim();
   const bankNumber = hasConfiguredBankAccount(settings) ? settings.bankAccountNumber!.trim() : "";
@@ -109,7 +121,7 @@ export function renderCollectionNoticeTemplate(
     key,
     value || messages.unavailableDestination,
   ]));
-  const cleaned = protectLiteralDestinations(template, settings, knownDestinations, preview);
+  const cleaned = protectLiteralDestinations(template, settings, knownDestinations, preview, useConfirmedDestination);
   const rendered = renderEmailTemplate(cleaned.subject, omitUnavailableFieldLines(cleaned.body, channels), {
     ...values,
     ...fields,

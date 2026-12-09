@@ -656,6 +656,7 @@ Rules:
 
 - Created by that cohort's admins (Super admins can also create a cross-cohort request; see §35.7)
 - Applies to all active included members of the cohort
+- The admin chooses the cohort receiving account (default) or the system receiving account for this collection.
 - Requires amount, title, reason, and due date
 - Due date is required and defaults to today
 - Does not repeat automatically
@@ -670,22 +671,30 @@ Summary must include:
 - Total expected amount before credit/debt adjustments
 - Due date
 - Reason
+- The selected receiving channels, including each recipient name, bank name where applicable, and masked identifiers
 - Email preview using the cohort's template
 - Notification send behavior
 
-Admin must confirm before collection creation and notification enqueue.
+Admin must confirm before collection creation and notification enqueue. Validate the selected account and
+compare the destination with the preview on the server. An unavailable account blocks creation, and a
+changed destination requires a new preview and confirmation.
 
 ### 14.3 After confirmation
 
 System must:
 
 - Create the collection
-- Snapshot included members
+- Snapshot included members and the confirmed payment destination
 - Apply credit/debt balances
 - Create payment records
 - Auto-cover payments fully covered by credit
 - Enqueue email notification jobs where needed
 - Show result summary
+
+The stored payment destination supplies payment instructions, QR codes, collection emails, and both
+manual and queued external slip verification. A payment added retroactively follows its collection's
+destination. Collections without a destination snapshot, including automatic cycles, use the cohort's
+settings. Slip verification remains advisory.
 
 ## 15. Collection Editing and Cancellation
 
@@ -765,7 +774,7 @@ Payment detail must show:
 
 QR requirements:
 
-- Use the PromptPay ID of the payment's cohort
+- Use the enabled PromptPay ID from the collection's payment destination, or the cohort's setting for a collection without a snapshot
 - Include net amount due when supported
 - Be visible on payment page
 - Be embeddable in email
@@ -1965,6 +1974,7 @@ Group admin rules:
 System settings (`AppSettings` singleton, Super admin only):
 
 - Current academic year
+- System receiving account with independent PromptPay and bank transfer settings and a revision for edits
 - Email sending enabled
 - OCR enabled
 - Automatic recurring cycle generation enabled
@@ -1988,7 +1998,7 @@ Every settings change is audited with the cohort it applies to, or as system-lev
 
 - Collections, billing cycles, payments, slip submissions, balance ledger entries, notification
   jobs, and treasury entries each belong to exactly one cohort.
-- The PromptPay QR on a payment always uses the PromptPay ID of the payment's cohort.
+- Collections can share a receiving account while payments, balances, and treasury totals stay scoped to their cohort.
 - Member credit/debt is per member and therefore per cohort; there is no cross-cohort balance.
 - The central balance (§34) is computed per cohort from that cohort's opening balance, `paid`
   payments, and active treasury entries.
@@ -2002,12 +2012,15 @@ Every settings change is audited with the cohort it applies to, or as system-lev
 - A Super admin may create one cross-cohort request (e.g. a faculty event) that targets several
   cohorts at once.
 - The cohort picker defaults to every active cohort; archived cohorts cannot be selected.
-- The amount per member is the same for every selected cohort.
-- The confirmation summary shows per-cohort member count, per-cohort expected total, and the grand
-  total, plus each cohort's email preview using that cohort's template.
-- On confirmation, the system creates one ordinary urgent collection per selected cohort, all
-  linked by a shared batch ID. Each collection uses its own cohort's members, PromptPay ID, balance
-  rules, and template, and its money counts toward that cohort's fund.
+- The amount per member is the same for every selected cohort. Choose the system receiving account
+  for the whole batch or use each selected cohort's own account.
+- The confirmation summary shows per-cohort member count, expected total, email preview, and receiving
+  channels with recipient names, bank names where applicable, and masked identifiers. It also shows the
+  grand total. The system validates every selected destination before it starts the batch.
+- On confirmation, the system saves the per-cohort destinations and creates one ordinary urgent
+  collection for each selected cohort. Collections share a batch ID and use their own cohort's roster,
+  balance rules, template, and fund. A retry resumes unfinished work in that batch using the confirmed
+  destinations and preserves the existing payment and notification deduplication rules.
 - Each generated collection is locked: only Super admins may edit or cancel it. Group admins still
   review slips and manage payments for their own cohort's collection as usual.
 - Creating the batch, and each per-cohort collection it creates, is audited.
@@ -2081,7 +2094,7 @@ Every settings change is audited with the cohort it applies to, or as system-lev
 - New `CohortGroup` model: `cohortCode` (unique, 2 digits), optional `nickname`, `status`
   (`active`/`archived`), `archivedAt`/`archivedBy`, embedded cohort settings (35.5, including PromptPay and optional bank account transfer settings), timestamps.
 - New `CollectionBatch` model for cross-cohort requests: title, reason, amount per member, due
-  date, selected cohort IDs, created-by, timestamps.
+  date, selected cohort IDs, confirmed destinations by cohort, created-by, timestamps.
 - `AppSettings` keeps only system settings and adds `currentAcademicYear`. Cohort settings move to
   `CohortGroup`.
 - `User`: replace the single `admin` role with `isSuperAdmin`, `superAdminSource`
@@ -2090,7 +2103,7 @@ Every settings change is audited with the cohort it applies to, or as system-lev
   sync.
 - Add a required, indexed `groupId` to `BillingCycle`, `Collection`, `Payment`, `SlipSubmission`,
   `MemberBalanceLedger`, `NotificationJob`, and `TreasuryEntry`. `Collection` also gets an optional
-  `batchId`.
+  `batchId` and an optional confirmed payment destination.
 - `AuditLog` gets `groupId`, which is null for system-level actions, and a new `cohort` category for
   cohort CRUD, academic year changes, cohort moves, and Super/Group admin appointment.
 - Uniqueness and idempotency indexes that are effectively per-group (e.g. `cycleRunKey`) must

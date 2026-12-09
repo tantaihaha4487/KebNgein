@@ -7,6 +7,10 @@ import { maskPromptPayId } from "@/lib/validation/promptpay-id";
 
 type PendingSettingsAudit = NonNullable<CohortGroupDoc["pendingSettingsAudit"]>;
 type EditableField = Exclude<keyof CohortSettingsDoc, "settingsRevision">;
+/** The payment-channel fields the audit reads; the central account reuses the same builder. */
+type AuditedSettings = Partial<Pick<CohortSettingsDoc,
+  "promptPayEnabled" | "promptPayId" | "promptPayRecipientName" |
+  "bankTransferEnabled" | "bankName" | "bankAccountNumber" | "bankAccountName">>;
 const AUDIT_BATCH_SIZE = 20;
 const AUDIT_RETRY_DELAY_MS = 5 * 60_000;
 
@@ -15,7 +19,7 @@ function auditDisplayName(name?: string): string {
   return name?.replace(/[0-9๐-๙](?:[\s\p{Pd}]*[0-9๐-๙]){6,}/gu, "•••") ?? "";
 }
 
-function bankAuditDetails(settings: CohortSettingsDoc) {
+function bankAuditDetails(settings: AuditedSettings) {
   return {
     enabled: settings.bankTransferEnabled === true,
     bankName: auditDisplayName(settings.bankName),
@@ -26,14 +30,14 @@ function bankAuditDetails(settings: CohortSettingsDoc) {
 
 export function buildSettingsAudit(
   actor: { id: string; email?: string | null },
-  before: CohortSettingsDoc,
-  after: CohortSettingsDoc,
-  changedFields: EditableField[],
+  before: AuditedSettings,
+  after: AuditedSettings,
+  changedFields: readonly (EditableField | keyof AuditedSettings)[],
 ) {
   const entries = [{
     operationId: new Types.ObjectId(),
     action: "updated",
-    metadata: { changedFields } as Record<string, unknown>,
+    metadata: { changedFields: [...changedFields] } as Record<string, unknown>,
   }];
   const promptPayDestinationChanged = changedFields.includes("promptPayId") || changedFields.includes("promptPayEnabled");
   const promptPayRecipientChanged = changedFields.includes("promptPayRecipientName");
