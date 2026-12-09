@@ -48,7 +48,9 @@ pipeline {
                         submitter: 'mashiro'
                     )
                 }
-                script { env.KEBNGEIN_APPROVED_AT = "${System.currentTimeMillis()}" }
+                // An approval is for now, not for whenever the agent comes back. request-deploy.sh
+                // sends nothing after this deadline (Unix seconds).
+                script { env.KEBNGEIN_DEPLOY_DEADLINE = "${((System.currentTimeMillis() / 1000) as long) + 15 * 60}" }
             }
             post {
                 // Replaced by the deploy result once the deploy stage finishes.
@@ -62,19 +64,16 @@ pipeline {
             agent { label 'kebngein-production' }
             options {
                 // Bounds the wait for the production agent, so an offline agent cannot hold the job.
-                // The check below sends nothing once the approval is 15 minutes old, and the request
-                // itself is limited to 60 minutes, so this can only fire before a request exists.
+                // No request is sent once the approval is 15 minutes old, and the request itself is
+                // limited to 60 minutes, so this can only fire before a request exists.
                 timeout(time: 90, unit: 'MINUTES')
+                skipDefaultCheckout()
             }
             steps {
-                script {
-                    // An approval is for now, not for whenever the agent comes back.
-                    def waited = System.currentTimeMillis() - (env.KEBNGEIN_APPROVED_AT as long)
-                    if (waited > 15 * 60 * 1000) {
-                        currentBuild.description = "main #${params.MAIN_BUILD}: approval expired while waiting for the production agent"
-                        error 'The approval is more than 15 minutes old. Start a new run.'
-                    }
-                }
+                // Start from an empty workspace, so a result left by an earlier build that lost its agent
+                // before cleanup is never read as this build's.
+                deleteDir()
+                checkout scm
                 // request-deploy.sh gives up after 50 minutes; leave room to report the result.
                 timeout(time: 60, unit: 'MINUTES') {
                     sh label: 'Request deploy', script: '''
@@ -89,8 +88,7 @@ pipeline {
             post {
                 always {
                     archiveArtifacts artifacts: 'deploy-result.json', allowEmptyArchive: true
-                    // Keep an earlier description, such as an expired approval, when no request was sent.
-                    script { if (fileExists('deploy-summary.txt')) { currentBuild.description = readSummary() } }
+                    script { currentBuild.description = readSummary() }
                 }
                 // Aborting withdraws a request the worker has not claimed. A claimed one still runs to
                 // the end on the host, so say where to find what happened.
