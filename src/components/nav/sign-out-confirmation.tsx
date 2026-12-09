@@ -39,6 +39,7 @@ export function SignOutConfirmation({
           </AlertDialogCancel>
           <AlertDialogAction
             type="button"
+            variant="destructive"
             disabled={pending}
             className="min-h-11"
             onClick={() => startTransition(async () => { await signOutAction(); })}
