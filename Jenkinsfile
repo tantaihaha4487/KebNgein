@@ -42,7 +42,9 @@ TEST_ENV
             }
             post {
                 success { script { reportStatus('jenkins/check', 'success', 'Lint, build and unit tests passed') } }
-                unsuccessful { script { reportStatus('jenkins/check', 'failure', 'Lint, build or unit tests failed') } }
+                failure { script { reportStatus('jenkins/check', 'failure', 'Lint, build or unit tests failed') } }
+                unstable { script { reportStatus('jenkins/check', 'failure', 'Lint, build or unit tests failed') } }
+                aborted { script { reportStatus('jenkins/check', 'error', 'Checks were aborted or timed out') } }
             }
         }
 
@@ -63,7 +65,9 @@ TEST_ENV
                 success {
                     script { reportStatus('jenkins/image', 'success', publishedImageDescription()) }
                 }
-                unsuccessful { script { reportStatus('jenkins/image', 'failure', 'Image build or publication failed') } }
+                failure { script { reportStatus('jenkins/image', 'failure', 'Image build or publication failed') } }
+                unstable { script { reportStatus('jenkins/image', 'failure', 'Image build or publication failed') } }
+                aborted { script { reportStatus('jenkins/image', 'error', 'Image build was aborted or timed out') } }
             }
         }
     }
