@@ -57,23 +57,32 @@ pipeline {
         stage('Deploy to production') {
             // The production agent runs only this job (Job Restrictions on the node).
             agent { label 'kebngein-production' }
-            options {
-                // request-deploy.sh gives up after 50 minutes; leave room to report the result.
-                timeout(time: 60, unit: 'MINUTES')
-            }
             steps {
-                sh label: 'Request deploy', script: '''
-                    set +x
-                    rc=0
-                    bash deploy/ci/request-deploy.sh production "$MAIN_BUILD" > deploy-result.json || rc=$?
-                    node deploy/ci/summarize-deploy.js production deploy-result.json
-                    exit "$rc"
-                '''
+                // Time only the request, not the wait for the agent. A stage timeout would also count
+                // that wait and could abort the run after the worker had claimed the request.
+                // request-deploy.sh gives up after 50 minutes; leave room to report the result.
+                timeout(time: 60, unit: 'MINUTES') {
+                    sh label: 'Request deploy', script: '''
+                        set +x
+                        rc=0
+                        bash deploy/ci/request-deploy.sh production "$MAIN_BUILD" > deploy-result.json || rc=$?
+                        node deploy/ci/summarize-deploy.js production deploy-result.json
+                        exit "$rc"
+                    '''
+                }
             }
             post {
                 always {
                     archiveArtifacts artifacts: 'deploy-result.json', allowEmptyArchive: true
                     script { currentBuild.description = readSummary() }
+                }
+                // Aborting withdraws a request the worker has not claimed. A claimed one still runs to
+                // the end on the host, so say where to find what happened.
+                aborted {
+                    script {
+                        currentBuild.description = "main #${params.MAIN_BUILD}: aborted. If the worker had started, " +
+                            'check deploy-history.log of kebngein-deploy-worker@production'
+                    }
                 }
                 success { script { reportDeployStatus('success', 'Deployed to production') } }
                 failure { script { reportDeployStatus('failure', 'Production deploy failed') } }
