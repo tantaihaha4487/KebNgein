@@ -57,7 +57,7 @@ To set up the worker, install `deploy/ci/host-deploy-worker.sh` at `~/app/jenkin
 - `KEBNGEIN_DEPLOY_WORK`, a host-only directory for the lock and history.
 - `KEBNGEIN_DEPLOY_STACK`, the staging Compose directory that holds `docker-compose.yml`, `deploy/release.sh` and `.env.docker`.
 - `KEBNGEIN_JENKINS_BUILDS`, the host path of the `main` branch job's `builds` directory in the Jenkins home volume, for example `…/volumes/jenkins_jenkins-home/_data/jobs/KebNgein/branches/main/builds`.
-- `KEBNGEIN_IMAGE_REPO` and `REGISTRY_AUTH_FILE` for pulling images.
+- `KEBNGEIN_IMAGE_REPO` and `REGISTRY_AUTH_FILE` for pulling images. The deploy worker pulls over TLS only. For the loopback rehearsal registry, add it as an insecure registry in `~/.config/containers/registries.conf` first; the image worker's `--tls-verify=false` push does not cover pulls.
 
 Create a Pipeline job from SCM on `main` with script path `deploy/ci/staging-deploy.Jenkinsfile`. The same worker can later serve production as a separate `@production` instance with its own stack and request directories.
 
