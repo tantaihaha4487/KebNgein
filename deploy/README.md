@@ -36,4 +36,27 @@ Record the active and previous healthy app image references. Pull the candidate 
 
 To roll back, pull the previously recorded digest and run the same command using that ref. Verify the app digest, Nginx response and representative data. Plan schema or data changes with separate migration and rollback procedures.
 
+## Deploy to staging from Jenkins
+
+The `KebNgein-Deploy-Staging` job deploys a published `main` build without SSH or copying digests. Start it with `MAIN_BUILD` set to a build number of `KebNgein » main`, or leave it empty for the last successful build. To roll back, pick an older build. Each deploy:
+
+1. Sends only the build number to the host deploy worker (`deploy/ci/host-deploy-worker.sh`) through a request directory. The agent never supplies an image reference.
+2. The worker reads that build from the Jenkins controller's own storage. The build must be a `main` build with result `SUCCESS` and an archived `image-ref.txt` in `KEBNGEIN_IMAGE_REPO`. Anything else is rejected without changes.
+3. It pulls the digest, checks that the image's `org.opencontainers.image.revision` label is the build's commit, and runs the stack's `deploy/release.sh`.
+4. On success it writes the digest to the stack's `.env.docker` and appends a line to `deploy-history.log` in its work directory. If the release checks fail, it runs `release.sh` with the previous image and reports whether that rollback worked.
+5. Jenkins shows the build, commit, new and previous digests in the build description, archives `deploy-result.json`, and reports `deploy/staging` on the deployed commit.
+
+Concurrent deploys are refused by the job and by the worker's lock. Jenkins has a single administrator account, so only administrators can start a deploy.
+
+To set up the worker, install `deploy/ci/host-deploy-worker.sh` at `~/app/jenkins/host-deploy-worker.sh` and `kebngein-deploy-worker@.service` in `~/.config/systemd/user/`, then enable `kebngein-deploy-worker@staging`. Set these values in `~/app/jenkins/deploy-staging.env`:
+
+- `KEBNGEIN_DEPLOY_NAME=staging`.
+- `KEBNGEIN_DEPLOY_INBOX` and `KEBNGEIN_DEPLOY_RESULTS`, mounted into the agent as writable `/run/kebngein-deploy/staging/inbox` and read-only `/run/kebngein-deploy/staging/results`.
+- `KEBNGEIN_DEPLOY_WORK`, a host-only directory for the lock and history.
+- `KEBNGEIN_DEPLOY_STACK`, the staging Compose directory that holds `docker-compose.yml`, `deploy/release.sh` and `.env.docker`.
+- `KEBNGEIN_JENKINS_BUILDS`, the host path of the `main` branch job's `builds` directory in the Jenkins home volume, for example `…/volumes/jenkins_jenkins-home/_data/jobs/KebNgein/branches/main/builds`.
+- `KEBNGEIN_IMAGE_REPO` and `REGISTRY_AUTH_FILE` for pulling images.
+
+Create a Pipeline job from SCM on `main` with script path `deploy/ci/staging-deploy.Jenkinsfile`. The same worker can later serve production as a separate `@production` instance with its own stack and request directories.
+
 Before the first production cutover, verify the existing host, Compose project name, MongoDB volume and encryption key, tunnel origin, cron, backup restore, and the rollback image. Keep production credentials and data separate from staging. Follow [production release checks](../docs/QUALITY.md) for Google OAuth, email and payment flows.
