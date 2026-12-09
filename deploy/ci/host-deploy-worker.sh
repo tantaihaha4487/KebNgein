@@ -177,11 +177,16 @@ except BaseException:
     except FileNotFoundError:
         pass
     raise
-dir_fd = os.open(directory, os.O_RDONLY)
+# The new file is in place now. Failing to sync the directory must not make the caller roll back
+# the running app while .env.docker already names the new image.
 try:
-    os.fsync(dir_fd)
-finally:
-    os.close(dir_fd)
+    dir_fd = os.open(directory, os.O_RDONLY)
+    try:
+        os.fsync(dir_fd)
+    finally:
+        os.close(dir_fd)
+except OSError as error:
+    print(f"WARNING: could not sync {directory}: {error}", file=sys.stderr)
 PY
 }
 
@@ -209,11 +214,6 @@ deploy() {
         previous="$before_ref"
     else
         previous="$(current_digest)"
-    fi
-    info="$(inspect_build "$requested")" || rc=$?
-    if (( rc == 3 )); then
-        return 3
-    elif (( rc != 0 )); then
         # The app runs from a tag or an unknown reference. Use the recorded digest only if it is
         # the image that is actually running; otherwise there is nothing safe to restore.
         local recorded_id
@@ -221,6 +221,11 @@ deploy() {
         if [[ -n "$before_id" && -n "$previous" && "${recorded_id#sha256:}" != "${before_id#sha256:}" ]]; then
             previous=''
         fi
+    fi
+    info="$(inspect_build "$requested")" || rc=$?
+    if (( rc == 3 )); then
+        return 3
+    elif (( rc != 0 )); then
         echo "Could not read build $requested from Jenkins storage" >&2
         return 1
     fi
