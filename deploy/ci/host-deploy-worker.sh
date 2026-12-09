@@ -11,9 +11,17 @@ work="${KEBNGEIN_DEPLOY_WORK:?Set a host-only working directory}"
 stack="${KEBNGEIN_DEPLOY_STACK:?Set the Compose stack directory}"
 builds="${KEBNGEIN_JENKINS_BUILDS:?Set the Jenkins builds directory of the main branch job}"
 repository="${KEBNGEIN_IMAGE_REPO:?Set the app image repository}"
+# Optional: another environment's deploy-history.log. When set, only images that environment
+# deployed successfully are accepted, so production runs only what staging has already served.
+staged_log="${KEBNGEIN_DEPLOY_REQUIRE_STAGED:-}"
 env_file="$stack/.env.docker"
 
 [[ "$name" =~ ^[a-z][a-z0-9-]*$ ]] || { echo "Invalid environment name: $name" >&2; exit 2; }
+# Production must never skip the staging check because its environment file left the setting out.
+if [[ "$name" == production && -z "$staged_log" ]]; then
+    echo "Set KEBNGEIN_DEPLOY_REQUIRE_STAGED to the staging deploy-history.log for production" >&2
+    exit 2
+fi
 for path in "$stack/deploy/release.sh" "$env_file" "$builds"; do
     [[ -e "$path" ]] || { echo "Missing $path" >&2; exit 2; }
 done
@@ -112,6 +120,16 @@ if not match or match.group(1) != repository:
     reject(f"Build #{number} did not publish an image of {repository}")
 print(number, commit, image)
 PY
+}
+
+# Succeed when the staging history records a successful deploy of exactly this image.
+# Only the worker writes that log, outside every agent mount. A line is
+# "<time> <environment> deployed main #<n> <commit> <image> previous <image>", tab-separated.
+was_staged() {
+    awk -F '\t' -v image="$1" '
+        $3 ~ /^deployed main #[0-9]+$/ && $5 == image { found = 1; exit }
+        END { exit !found }
+    ' "$staged_log"
 }
 
 compose() {
@@ -218,6 +236,17 @@ deploy() {
         return 1
     fi
     read -r number revision image <<< "$info"
+
+    if [[ -n "$staged_log" ]]; then
+        if [[ ! -f "$staged_log" || ! -r "$staged_log" ]]; then
+            echo "Cannot read the staging deploy history, so no image is accepted" >&2
+            return 3
+        fi
+        if ! was_staged "$image"; then
+            echo "The image of build #$number has not been deployed to staging successfully" >&2
+            return 3
+        fi
+    fi
 
     # Roll back to what is actually serving. .env.docker can disagree after a manual release.
     # Without knowing what runs now, a rollback could restore the wrong image, so stop here.
