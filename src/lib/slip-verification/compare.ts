@@ -1,3 +1,4 @@
+import { detectPromptPayIdType } from "@/lib/validation/promptpay-id";
 import type { FieldMatchStatus } from "./types";
 
 export function compareVerifiedAmount(
@@ -44,27 +45,43 @@ function matchesMaskedPattern(pattern: string, expected: string): boolean {
   return false;
 }
 
+const THAI_PROMPTPAY_MOBILE_COUNTRY_PATTERN_RE = /^66[0-9x]{9}$/;
+
+type ExpectedAccount = {
+  digits: string;
+  isPromptPayMobile: boolean;
+};
+
+function countVisibleDigits(pattern: string): number {
+  return pattern.replace(/x/g, "").length;
+}
+
 function matchesAccountDigits(
   verifiedAccount: string | null | undefined,
-  expectedAccounts: string[],
+  expectedAccounts: ExpectedAccount[],
 ): FieldMatchStatus {
   if (expectedAccounts.length === 0) return "unavailable";
   const pattern = normalizeMaskedAccountPattern(verifiedAccount);
-  const visibleDigits = pattern.replace(/x/g, "");
-  if (visibleDigits.length < 4) return "unavailable";
+  if (countVisibleDigits(pattern) < 4) return "unavailable";
 
+  let insufficientMobileEvidence = false;
   for (const expected of expectedAccounts) {
-    if (matchesMaskedPattern(pattern, expected)) {
+    if (matchesMaskedPattern(pattern, expected.digits)) {
       return "match";
     }
-    // Support Thai 66-prefixed PromptPay phone numbers when configured as 0xxxxxxxxx.
-    if (pattern.startsWith("66") && expected.startsWith("0")) {
-      if (matchesMaskedPattern(`0${pattern.slice(2)}`, expected)) {
+    // Support full-length Thai 66-prefixed PromptPay mobile numbers when configured as 0xxxxxxxxx.
+    if (expected.isPromptPayMobile && THAI_PROMPTPAY_MOBILE_COUNTRY_PATTERN_RE.test(pattern)) {
+      const subscriberPattern = pattern.slice(2);
+      if (countVisibleDigits(subscriberPattern) < 4) {
+        insufficientMobileEvidence = true;
+        continue;
+      }
+      if (matchesMaskedPattern(`0${subscriberPattern}`, expected.digits)) {
         return "match";
       }
     }
   }
-  return "mismatch";
+  return insufficientMobileEvidence ? "unavailable" : "mismatch";
 }
 
 const THAI_SCRIPT_RE = /[\u0E00-\u0E7F]/;
@@ -145,10 +162,21 @@ export function compareVerifiedReceiver(
   verified: { receiverAccount?: string | null; receiverName?: string | null },
   expected: ExpectedReceiverSettings,
 ): FieldMatchStatus {
-  const expectedAccounts = [
-    normalizeDigits(expected.promptPayId),
-    normalizeDigits(expected.bankAccountNumber),
-  ].filter((d) => d.length >= 4);
+  const promptPayDigits = normalizeDigits(expected.promptPayId);
+  const bankAccountDigits = normalizeDigits(expected.bankAccountNumber);
+  const expectedAccounts: ExpectedAccount[] = [
+    ...(promptPayDigits.length >= 4
+      ? [
+          {
+            digits: promptPayDigits,
+            isPromptPayMobile: detectPromptPayIdType(promptPayDigits) === "mobile",
+          },
+        ]
+      : []),
+    ...(bankAccountDigits.length >= 4
+      ? [{ digits: bankAccountDigits, isPromptPayMobile: false }]
+      : []),
+  ];
 
   const expectedNames = [
     expected.promptPayRecipientName ?? "",

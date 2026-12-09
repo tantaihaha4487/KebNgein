@@ -22,13 +22,36 @@ test("compareVerifiedReceiver matches masked PromptPay/bank accounts and normali
     "match",
   );
 
-  // KBank-style mask keeping middle-end digits with trailing x
+  // KBank-style mask keeping middle-end digits with trailing x (equal length)
   assert.equal(
     compareVerifiedReceiver(
       { receiverAccount: "xxx-x-x6789-x", receiverName: "น.ส. วรรณา ศ." },
       { bankAccountNumber: "1234567890", bankAccountName: "วรรณา ศรีสุข" },
     ),
     "match",
+  );
+
+  // Unequal-length KBank mask (suffix-aligned positional match and mismatch)
+  assert.equal(
+    compareVerifiedReceiver(
+      { receiverAccount: "xxx-x-x6789-x", receiverName: "น.ส. วรรณา ศ." },
+      { bankAccountNumber: "001234567890", bankAccountName: "วรรณา ศรีสุข" },
+    ),
+    "match",
+  );
+  assert.equal(
+    compareVerifiedReceiver(
+      { receiverAccount: "xx-x6789-x", receiverName: "น.ส. วรรณา ศ." },
+      { bankAccountNumber: "1234567890", bankAccountName: "วรรณา ศรีสุข" },
+    ),
+    "match",
+  );
+  assert.equal(
+    compareVerifiedReceiver(
+      { receiverAccount: "xxx-x-x6789-x", receiverName: "น.ส. วรรณา ศ." },
+      { bankAccountNumber: "001234567800", bankAccountName: "วรรณา ศรีสุข" },
+    ),
+    "mismatch",
   );
 
   // GSB MyMo / PromptPay-style mask with middle x's (e.g. 09xxxx1330)
@@ -63,6 +86,55 @@ test("compareVerifiedReceiver matches masked PromptPay/bank accounts and normali
       { promptPayId: "0912341330", promptPayRecipientName: "ชานนท์ สายแจ้" },
     ),
     "match",
+  );
+
+  // Country-code 66 rewrite must NOT apply to bank accounts, national IDs, or non-full-length patterns
+  assert.equal(
+    compareVerifiedReceiver(
+      { receiverAccount: "+669xxxx1330", receiverName: "นาย ชานนท์ ส" },
+      { bankAccountNumber: "0912341330", bankAccountName: "ชานนท์ สายแจ้" },
+    ),
+    "mismatch",
+  );
+  assert.equal(
+    compareVerifiedReceiver(
+      { receiverAccount: "+669xxxx1330", receiverName: "นาย ชานนท์ ส" },
+      { promptPayId: "0120912341330", promptPayRecipientName: "ชานนท์ สายแจ้" },
+    ),
+    "mismatch",
+  );
+  assert.equal(
+    compareVerifiedReceiver(
+      { receiverAccount: "+66xxx1330", receiverName: "นาย ชานนท์ ส" },
+      { promptPayId: "0801231330", promptPayRecipientName: "ชานนท์ สายแจ้" },
+    ),
+    "mismatch",
+  );
+
+  // Insufficient visible receiver digits after country code (must not count 66 or inserted 0)
+  assert.equal(
+    compareVerifiedReceiver(
+      { receiverAccount: "+669xxxxxx30" },
+      { promptPayId: "0912341330" },
+    ),
+    "unavailable",
+  );
+  assert.equal(
+    compareVerifiedReceiver(
+      { receiverAccount: "+66xxxxxxx30" },
+      { promptPayId: "0912341330", bankAccountNumber: "1234567890" },
+    ),
+    "unavailable",
+  );
+  assert.equal(
+    deriveVerificationStatus(
+      compareVerifiedAmount(7_000, 7_000),
+      compareVerifiedReceiver(
+        { receiverAccount: "+669xxxxxx30" },
+        { promptPayId: "0912341330" },
+      ),
+    ),
+    "verified_inconclusive",
   );
 
   // Wrong trailing account digits
