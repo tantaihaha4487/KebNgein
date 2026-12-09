@@ -1,14 +1,14 @@
 // Split a deploy worker result into plain files, so a pipeline does not need a JSON plugin.
-// Usage: node deploy/ci/summarize-deploy.js <environment> [deploy-result.json]
+// Usage: node deploy/ci/summarize-deploy.mjs <environment> [deploy-result.json]
 // Writes deploy-revision.txt, deploy-summary.txt and deploy-status.txt in the current directory.
-const fs = require("fs");
+import { readFileSync, writeFileSync } from "node:fs";
 
 const environment = process.argv[2] || "staging";
 const resultFile = process.argv[3] || "deploy-result.json";
 
 let r = {};
 try {
-    r = JSON.parse(fs.readFileSync(resultFile, "utf8"));
+    r = JSON.parse(readFileSync(resultFile, "utf8"));
 } catch {}
 
 const short = (image) => (image || "").replace(/^.*@(sha256:.{12}).*$/, "$1");
@@ -25,9 +25,9 @@ const rollback = {
 }[r.rollback] || "";
 const title = environment.charAt(0).toUpperCase() + environment.slice(1);
 
-fs.writeFileSync("deploy-revision.txt", r.revision || "");
-fs.writeFileSync("deploy-summary.txt", summary);
-fs.writeFileSync(
+writeFileSync("deploy-revision.txt", r.revision || "");
+writeFileSync("deploy-summary.txt", summary);
+writeFileSync(
     "deploy-status.txt",
     r.status === "success" ? `Deployed to ${environment}` : `${title} deploy failed${rollback}`,
 );

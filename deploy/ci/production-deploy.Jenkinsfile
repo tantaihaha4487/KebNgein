@@ -82,7 +82,7 @@ pipeline {
                         set +x
                         rc=0
                         bash deploy/ci/request-deploy.sh production "$MAIN_BUILD" > deploy-result.json || rc=$?
-                        node deploy/ci/summarize-deploy.js production deploy-result.json
+                        node deploy/ci/summarize-deploy.mjs production deploy-result.json
                         exit "$rc"
                     '''
                 }

@@ -27,7 +27,7 @@ pipeline {
                     set +x
                     rc=0
                     bash deploy/ci/request-deploy.sh staging "${MAIN_BUILD:-last}" > deploy-result.json || rc=$?
-                    node deploy/ci/summarize-deploy.js staging deploy-result.json
+                    node deploy/ci/summarize-deploy.mjs staging deploy-result.json
                     exit "$rc"
                 '''
             }
