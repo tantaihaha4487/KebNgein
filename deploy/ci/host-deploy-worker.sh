@@ -29,34 +29,74 @@ current_image() {
     sed -n 's/^KEBNGEIN_APP_IMAGE=//p' "$env_file" | tail -n 1
 }
 
-# Print "<revision> <image>" for a successful main build, or exit 3.
+# Print "<number> <commit> <image>" for an eligible main build.
+# Exit 3 when the build is not eligible, or 1 when the build record cannot be read.
 inspect_build() {
-    local number="$1" dir image
-    if [[ "$number" == last ]]; then
-        number="$(awk '$1 == "lastSuccessfulBuild" { print $2 }' "$builds/permalinks" 2>/dev/null || true)"
-        [[ "$number" =~ ^[1-9][0-9]*$ ]] || reject 'There is no successful main build yet'
-    fi
-    dir="$builds/$number"
-    [[ -f "$dir/build.xml" ]] || reject "Build #$number does not exist or has not finished"
-    image="$(cat "$dir/archive/image-ref.txt" 2>/dev/null || true)"
-    [[ "$image" =~ ^[^[:space:]@]+@sha256:[0-9a-f]{64}$ && "${image%@*}" == "$repository" ]] ||
-        reject "Build #$number did not publish an image of $repository"
-    # Read the build record with Python's XML parser rather than grep, so markup in the
-    # pipeline script stored in the same file cannot be mistaken for these fields.
-    python3 -I - "$dir/build.xml" "$number" "$image" <<'PY' || exit 3
-import sys
+    python3 -I - "$builds" "$1" "$repository" <<'PY'
+import os, re, stat, sys
 import xml.etree.ElementTree as ET
 
-path, number, image = sys.argv[1:]
-root = ET.parse(path).getroot()
+builds, requested, repository = sys.argv[1:]
+
+def reject(message):
+    print(message, file=sys.stderr)
+    sys.exit(3)
+
+def read_regular(path, limit):
+    # The Jenkins controller writes these files, but artifacts come from the agent's workspace.
+    # Refuse symlinks and anything that is not a regular file, and never read more than needed.
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise OSError(f"{path} is not a regular file")
+        data = os.read(fd, limit + 1)
+    finally:
+        os.close(fd)
+    if len(data) > limit:
+        raise OSError(f"{path} is larger than expected")
+    return data
+
+number = requested
+if number == "last":
+    # lastStableBuild only counts SUCCESS. lastSuccessfulBuild would also count UNSTABLE.
+    try:
+        links = dict(line.split()[:2] for line in read_regular(os.path.join(builds, "permalinks"), 4096).decode().splitlines() if len(line.split()) >= 2)
+    except FileNotFoundError:
+        links = {}
+    number = links.get("lastStableBuild", "")
+    if not re.fullmatch(r"[1-9][0-9]*", number):
+        reject("There is no successful main build yet")
+
+build_dir = os.path.join(builds, number)
+try:
+    if not stat.S_ISDIR(os.lstat(build_dir).st_mode):
+        reject(f"Build #{number} does not exist")
+    record = read_regular(os.path.join(build_dir, "build.xml"), 4 * 1024 * 1024)
+except FileNotFoundError:
+    reject(f"Build #{number} does not exist or has not finished")
+
+# Read the record with an XML parser rather than grep, so markup in the pipeline script
+# stored in the same file cannot be mistaken for these fields.
+root = ET.fromstring(record)
 if root.findtext("result") != "SUCCESS":
-    sys.exit(f"Build #{number} did not succeed")
+    reject(f"Build #{number} did not succeed")
 revision = root.find("actions/jenkins.scm.api.SCMRevisionAction/revision")
 if revision is None or revision.findtext("head/name") != "main":
-    sys.exit(f"Build #{number} is not a build of main")
+    reject(f"Build #{number} is not a build of main")
 commit = revision.findtext("hash") or ""
-if len(commit) != 40 or any(c not in "0123456789abcdef" for c in commit):
-    sys.exit(f"Build #{number} has no commit ID")
+if not re.fullmatch(r"[0-9a-f]{40}", commit):
+    reject(f"Build #{number} has no commit ID")
+
+archive = os.path.join(build_dir, "archive")
+try:
+    if not stat.S_ISDIR(os.lstat(archive).st_mode):
+        raise FileNotFoundError(archive)
+    image = read_regular(os.path.join(archive, "image-ref.txt"), 512).decode().strip()
+except FileNotFoundError:
+    reject(f"Build #{number} did not publish an image")
+match = re.fullmatch(r"([^\s@]+)@sha256:[0-9a-f]{64}", image)
+if not match or match.group(1) != repository:
+    reject(f"Build #{number} did not publish an image of {repository}")
 print(number, commit, image)
 PY
 }
@@ -83,6 +123,12 @@ os.replace(temp, path)
 PY
 }
 
+# A history line is for people. Failing to write it must not change the deploy result.
+history() {
+    printf '%s\t%s\t%s\t%s\t%s\tprevious %s\n' "$(date -Is)" "$name" "$1" "$2" "$3" "${4:-none}" \
+        >> "$work/deploy-history.log" || echo "WARNING: could not write deploy-history.log" >&2
+}
+
 write_result() {
     python3 -I - "$@" <<'PY'
 import json, sys
@@ -93,17 +139,24 @@ PY
 }
 
 deploy() {
-    local requested="$1" number revision image previous rollback=not_needed
+    local requested="$1" number revision image previous rollback=not_needed info rc=0
     previous="$(current_image)"
-    read -r number revision image < <(inspect_build "$requested") || return 3
+    info="$(inspect_build "$requested")" || rc=$?
+    if (( rc == 3 )); then
+        return 3
+    elif (( rc != 0 )); then
+        echo "Could not read build $requested from Jenkins storage" >&2
+        return 1
+    fi
+    read -r number revision image <<< "$info"
     echo "Deploying main #$number ($revision) to $name: $image" >&2
 
     if ! timeout 600 podman pull "$image" >&2; then
         write_result failed "$name" "$number" "$revision" "$image" "$previous" "$rollback" 'Could not pull the image'
         return 1
     fi
-    local label
-    label="$(podman image inspect --format '{{index .Labels "org.opencontainers.image.revision"}}' "$image")"
+    local label=''
+    label="$(podman image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" || true
     if [[ "$label" != "$revision" ]]; then
         write_result failed "$name" "$number" "$revision" "$image" "$previous" "$rollback" "Image revision label is '$label', not the build commit"
         return 1
@@ -111,7 +164,7 @@ deploy() {
 
     if release "$image"; then
         record_image "$image"
-        printf '%s\t%s\tmain #%s\t%s\t%s\tprevious %s\n' "$(date -Is)" "$name" "$number" "$revision" "$image" "${previous:-none}" >> "$work/deploy-history.log"
+        history "deployed main #$number" "$revision" "$image" "$previous"
         write_result success "$name" "$number" "$revision" "$image" "$previous" "$rollback" "Serving $image"
         return 0
     fi
@@ -123,6 +176,7 @@ deploy() {
     else
         rollback=unavailable
     fi
+    history "failed main #$number, rollback $rollback" "$revision" "$image" "$previous"
     write_result failed "$name" "$number" "$revision" "$image" "$previous" "$rollback" 'The new image failed its release checks'
     return 1
 }
