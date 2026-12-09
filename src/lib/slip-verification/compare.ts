@@ -14,19 +14,54 @@ function normalizeDigits(value: string | null | undefined): string {
   return (value ?? "").replace(/\D/g, "");
 }
 
+function normalizeMaskedAccountPattern(value: string | null | undefined): string {
+  return (value ?? "")
+    .toLowerCase()
+    .replace(/\*/g, "x")
+    .replace(/[^0-9x]/g, "");
+}
+
+function matchesWildcardAt(pattern: string, expected: string, offset: number): boolean {
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i];
+    if (ch !== "x" && ch !== expected[offset + i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function matchesMaskedPattern(pattern: string, expected: string): boolean {
+  if (pattern.length === expected.length) {
+    return matchesWildcardAt(pattern, expected, 0);
+  }
+  if (pattern.length < expected.length) {
+    if (!pattern.includes("x")) {
+      return expected.endsWith(pattern) || expected.includes(pattern);
+    }
+    return matchesWildcardAt(pattern, expected, expected.length - pattern.length);
+  }
+  return false;
+}
+
 function matchesAccountDigits(
   verifiedAccount: string | null | undefined,
   expectedAccounts: string[],
 ): FieldMatchStatus {
   if (expectedAccounts.length === 0) return "unavailable";
-  const digits = normalizeDigits(verifiedAccount);
-  if (digits.length < 4) return "unavailable";
+  const pattern = normalizeMaskedAccountPattern(verifiedAccount);
+  const visibleDigits = pattern.replace(/x/g, "");
+  if (visibleDigits.length < 4) return "unavailable";
 
   for (const expected of expectedAccounts) {
-    if (digits.length === expected.length) {
-      if (digits === expected) return "match";
-    } else if (expected.endsWith(digits) || expected.includes(digits)) {
+    if (matchesMaskedPattern(pattern, expected)) {
       return "match";
+    }
+    // Support Thai 66-prefixed PromptPay phone numbers when configured as 0xxxxxxxxx.
+    if (pattern.startsWith("66") && expected.startsWith("0")) {
+      if (matchesMaskedPattern(`0${pattern.slice(2)}`, expected)) {
+        return "match";
+      }
     }
   }
   return "mismatch";

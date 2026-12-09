@@ -31,6 +31,40 @@ test("compareVerifiedReceiver matches masked PromptPay/bank accounts and normali
     "match",
   );
 
+  // GSB MyMo / PromptPay-style mask with middle x's (e.g. 09xxxx1330)
+  assert.equal(
+    compareVerifiedReceiver(
+      { receiverAccount: "09xxxx1330", receiverName: "นาย ชานนท์ ส" },
+      { promptPayId: "0912341330", promptPayRecipientName: "นาย ชานนท์ สายแจ้" },
+    ),
+    "match",
+  );
+
+  // Wrong prefix on a middle-masked PromptPay number must still mismatch
+  assert.equal(
+    compareVerifiedReceiver(
+      { receiverAccount: "08xxxx1330", receiverName: "นาย ชานนท์ ส" },
+      { promptPayId: "0912341330", promptPayRecipientName: "นาย ชานนท์ สายแจ้" },
+    ),
+    "mismatch",
+  );
+
+  // Krungsri uppercase X mask and 66-prefixed PromptPay phone
+  assert.equal(
+    compareVerifiedReceiver(
+      { receiverAccount: "XXXXX4035X", receiverName: "นาย ชานนท์ ส" },
+      { bankAccountNumber: "1234540359", bankAccountName: "ชานนท์ สายแจ้" },
+    ),
+    "match",
+  );
+  assert.equal(
+    compareVerifiedReceiver(
+      { receiverAccount: "+669xxxx1330", receiverName: "นาย ชานนท์ ส" },
+      { promptPayId: "0912341330", promptPayRecipientName: "ชานนท์ สายแจ้" },
+    ),
+    "match",
+  );
+
   // Wrong trailing account digits
   assert.equal(
     compareVerifiedReceiver(
