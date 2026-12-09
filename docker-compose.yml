@@ -227,6 +227,8 @@ services:
       BACKUP_MONGODB_URI: "mongodb://${KEBNGEIN_BACKUP_DB_USER:-kebngein_backup}:${KEBNGEIN_BACKUP_DB_PASS}@mongo:27017/admin?replicaSet=rs0&authSource=admin"
       MONGO_DB_NAME: "KebNgein"
       RCLONE_REMOTE: "${RCLONE_REMOTE-gdrive:kebngein-backups}"
+      # `docker compose exec` runs with HOME=/data/db, so name the mounted config explicitly.
+      RCLONE_CONFIG: /root/.config/rclone/rclone.conf
       HOUR_RETENTION_DAYS: "${HOUR_RETENTION_DAYS:-7}"
       DAILY_RETENTION_DAYS: "${DAILY_RETENTION_DAYS:-30}"
       BACKUP_AGE_RECIPIENT: "${BACKUP_AGE_RECIPIENT:-}"
