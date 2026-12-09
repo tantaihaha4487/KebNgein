@@ -76,6 +76,9 @@ try:
     record = read_regular(os.path.join(build_dir, "build.xml"), 4 * 1024 * 1024)
 except FileNotFoundError:
     reject(f"Build #{number} does not exist or has not finished")
+except OSError as error:
+    # A symlink, special file or oversized record is refused, not treated as a worker failure.
+    reject(f"Build #{number} has an unexpected record: {error.strerror or error}")
 
 # Read the record with an XML parser rather than grep, so markup in the pipeline script
 # stored in the same file cannot be mistaken for these fields.
@@ -96,6 +99,8 @@ try:
     image = read_regular(os.path.join(archive, "image-ref.txt"), 512).decode().strip()
 except FileNotFoundError:
     reject(f"Build #{number} did not publish an image")
+except (OSError, UnicodeDecodeError) as error:
+    reject(f"Build #{number} has an unexpected image-ref.txt: {getattr(error, 'strerror', None) or error}")
 match = re.fullmatch(r"([^\s@]+)@sha256:[0-9a-f]{64}", image)
 if not match or match.group(1) != repository:
     reject(f"Build #{number} did not publish an image of {repository}")
@@ -311,7 +316,7 @@ while (( ! stopping )); do
                     "$(tail -n 1 "$scratch/log")" > "$scratch/result"
             elif [[ ! -s "$scratch/result" ]]; then
                 write_result error "$name" "$build" '' '' "$(current_image || true)" unknown \
-                    "Deploy worker stopped unexpectedly: $(tail -n 1 "$scratch/log")" > "$scratch/result"
+                    "Deploy worker error: $(tail -n 1 "$scratch/log")" > "$scratch/result"
             fi
             publish "$request" "$scratch"
         )
