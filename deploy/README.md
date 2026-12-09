@@ -70,14 +70,15 @@ The `KebNgein-Deploy-Production` job deploys a `main` build to production throug
 - The `mashiro` administrator account approves each run; the Jenkinsfile names it as the only submitter. The approval step (ID `Production`) waits up to 30 minutes without holding an executor; rejecting it or letting it time out ends the run with nothing sent to the host.
 - After approval, the deploy stage runs on a dedicated agent with label `kebngein-production`. The node has a Job Restrictions property so no other job can use it. For a Pipeline the plugin matches `<job full name>/<node step>`, so use the regular expression `^KebNgein-Deploy-Production(/.*)?$` with short-name matching off. Pipeline node requests carry no build causes, which is why the job checks who started it itself instead of using a "started by user" restriction. Only this agent mounts the production request directories, as writable `/run/kebngein-deploy/production/inbox` and read-only `/run/kebngein-deploy/production/results`. The `kebngein-ci` agent does not mount them.
 - The production worker sets `KEBNGEIN_DEPLOY_REQUIRE_STAGED` to the staging worker's `deploy-history.log`. It rejects any build whose image staging has not deployed successfully, before pulling or touching the stack, and rejects everything if that file cannot be read. The check compares image digests, so a rebuild of an already staged commit with an identical digest is accepted.
-- The result is reported as `deploy/production` on the deployed commit.
+- The result is reported as `deploy/production` on the deployed commit. Branch jobs can use the same status token, so a collaborator who can push a branch could post a `deploy/production` status too. Treat the status as a convenience; the production job's build history and the worker's `deploy-history.log` are the record of what was deployed.
+- "Restart from Stage" is disabled, because restarting at the deploy stage would skip the approval. Start a new run instead.
 
-To set it up, install the Job Restrictions plugin on the controller and add the node and agent container described above. Set these values in `~/app/jenkins/deploy-production.env`, then run `systemctl --user enable --now kebngein-deploy-worker@production`:
+To set it up, install the Job Restrictions plugin on the controller and add the node and agent container described above. Install this version of `deploy/ci/host-deploy-worker.sh` at `~/app/jenkins/host-deploy-worker.sh` first: earlier versions ignore `KEBNGEIN_DEPLOY_REQUIRE_STAGED`. Replace the file by renaming a new copy over it, not by writing into it, because a running worker is still reading the old one; then restart the staging worker. Set these values in `~/app/jenkins/deploy-production.env`, then run `systemctl --user enable --now kebngein-deploy-worker@production`:
 
 - `KEBNGEIN_DEPLOY_NAME=production`, with production inbox, results and work directories that are separate from staging's.
 - `KEBNGEIN_DEPLOY_STACK`, the production Compose directory.
 - `KEBNGEIN_JENKINS_BUILDS`, `KEBNGEIN_IMAGE_REPO` and `REGISTRY_AUTH_FILE`, as for staging.
-- `KEBNGEIN_DEPLOY_REQUIRE_STAGED`, the staging worker's `deploy-history.log`.
+- `KEBNGEIN_DEPLOY_REQUIRE_STAGED`, the staging worker's `deploy-history.log`. A worker named `production` refuses to start without it.
 
 Create a Pipeline job named `KebNgein-Deploy-Production` from SCM on `main` with script path `deploy/ci/production-deploy.Jenkinsfile`. The node restriction matches this exact name.
 
