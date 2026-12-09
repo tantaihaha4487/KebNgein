@@ -17,6 +17,11 @@ staged_log="${KEBNGEIN_DEPLOY_REQUIRE_STAGED:-}"
 env_file="$stack/.env.docker"
 
 [[ "$name" =~ ^[a-z][a-z0-9-]*$ ]] || { echo "Invalid environment name: $name" >&2; exit 2; }
+# Production must never skip the staging check because its environment file left the setting out.
+if [[ "$name" == production && -z "$staged_log" ]]; then
+    echo "Set KEBNGEIN_DEPLOY_REQUIRE_STAGED to the staging deploy-history.log for production" >&2
+    exit 2
+fi
 for path in "$stack/deploy/release.sh" "$env_file" "$builds"; do
     [[ -e "$path" ]] || { echo "Missing $path" >&2; exit 2; }
 done
