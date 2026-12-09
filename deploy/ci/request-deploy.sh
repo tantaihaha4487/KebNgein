@@ -34,8 +34,8 @@ trap cleanup EXIT
 trap 'exit 143' TERM INT HUP
 mv -T "$temp" "$inbox/$request"
 
-# The worker finishes a deploy, rollback included, within about 20 minutes.
-for ((attempt = 0; attempt < 300; attempt++)); do
+# The request may wait up to 25 minutes behind another deploy, then takes up to about 20.
+for ((attempt = 0; attempt < 600; attempt++)); do
     if [[ -f "$results/$request.result" ]]; then
         if [[ -f "$results/$request.log" ]]; then
             cat "$results/$request.log" >&2
@@ -54,5 +54,5 @@ for ((attempt = 0; attempt < 300; attempt++)); do
 done
 
 echo "Timed out waiting for the $environment deploy of build $build" >&2
-local_result error "Timed out after 25 minutes waiting for the deploy worker. Check kebngein-deploy-worker@$environment on the host."
+local_result error "Timed out after 50 minutes waiting for the deploy worker. Check kebngein-deploy-worker@$environment on the host."
 exit 1

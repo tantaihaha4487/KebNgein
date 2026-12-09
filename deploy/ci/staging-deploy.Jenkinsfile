@@ -6,7 +6,8 @@ pipeline {
 
     options {
         disableConcurrentBuilds()
-        timeout(time: 30, unit: 'MINUTES')
+        // request-deploy.sh gives up after 50 minutes; leave room to report the result.
+        timeout(time: 60, unit: 'MINUTES')
         buildDiscarder(logRotator(numToKeepStr: '50'))
     }
 

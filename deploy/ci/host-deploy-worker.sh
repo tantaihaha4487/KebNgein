@@ -281,16 +281,19 @@ deploy() {
 }
 
 # Each step is bounded: pull 5 min, release 5 min, and the same again for a rollback, so one
-# deploy ends within about 20 minutes. request-deploy.sh waits 25 and the Jenkins job 30.
+# deploy ends within about 20 minutes. A request may first wait up to 25 minutes, for example
+# behind a deploy whose Jenkins build was aborted after the worker claimed it.
+# request-deploy.sh therefore waits 50 minutes and the Jenkins job allows 60.
 
 # systemd sends SIGTERM to this process only (KillMode=mixed). Finish the deploy in progress,
 # then exit, instead of stopping release.sh halfway.
 stopping=0
 trap 'stopping=1' TERM INT
 
-# Requests older than this are dropped. Jenkins stops waiting long before, so deploying one
-# later would change the environment with no build watching.
-max_request_age=600
+# Requests older than this are dropped. A deploy in progress ends within 20 minutes, so a newer
+# request is never dropped just for waiting behind it, while a stale one left after the worker
+# was down does not change the environment much later.
+max_request_age=1500
 
 # Publish the log first, then the result, by renaming within the results directory, so a reader
 # that sees the result never reads a partial file.
