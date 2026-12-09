@@ -214,6 +214,13 @@ deploy() {
     if (( rc == 3 )); then
         return 3
     elif (( rc != 0 )); then
+        # The app runs from a tag or an unknown reference. Use the recorded digest only if it is
+        # the image that is actually running; otherwise there is nothing safe to restore.
+        local recorded_id
+        recorded_id="$(docker image inspect --format '{{.Id}}' "$previous" 2>/dev/null || true)"
+        if [[ -n "$before_id" && -n "$previous" && "${recorded_id#sha256:}" != "${before_id#sha256:}" ]]; then
+            previous=''
+        fi
         echo "Could not read build $requested from Jenkins storage" >&2
         return 1
     fi
