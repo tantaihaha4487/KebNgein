@@ -1,10 +1,14 @@
 import { onboardingOnboardingPageMessages as messages } from "@/i18n/messages/th/auth/app";
 
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ACTIVE_HOME_REDIRECT } from "@/lib/auth/home-path";
 import { auth } from "@/auth";
 import { getOnboardingUserFields } from "@/lib/onboarding/get-onboarding-user";
+import { getSettings } from "@/lib/settings/get-settings";
+import { parseSupportContact } from "@/lib/settings/support-contact";
 import { OnboardingPanel } from "@/components/onboarding/onboarding-panel";
+import { SupportContactAction } from "@/components/onboarding/support-contact-action";
 import { PDPA_CONSENT_TEXT_TH } from "@/lib/constants";
 import { PdpaConsentForm } from "@/components/onboarding/pdpa-consent-form";
 
@@ -17,8 +21,9 @@ export default async function PdpaConsentPage() {
   if (status === "pending") redirect("/onboarding/pending");
   if (status === "rejected") redirect("/onboarding/rejected");
 
-  const fields = await getOnboardingUserFields(session.user.id);
+  const [fields, settings] = await Promise.all([getOnboardingUserFields(session.user.id), getSettings()]);
   if (fields?.pdpaConsentAt) redirect("/onboarding/student-id");
+  const contact = parseSupportContact(settings.supportContact);
 
   return (
     <OnboardingPanel
@@ -51,6 +56,16 @@ export default async function PdpaConsentPage() {
         </div>
       </details>
       <PdpaConsentForm />
+      {/* Kept below the consent controls to preserve keyboard Tab flow (signOut -> disclosure -> checkbox). */}
+      <div className="flex flex-col items-center gap-3 border-t border-border pt-3">
+        <Link
+          href="/privacy"
+          className="inline-flex min-h-11 items-center text-body-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring"
+        >
+          {messages.viewFullPolicyLink}
+        </Link>
+        <SupportContactAction contact={contact} />
+      </div>
     </OnboardingPanel>
   );
 }

@@ -18,6 +18,7 @@ export function TopNav({
   navMobileLayout,
   homeHref = "/dashboard",
   accountLink,
+  secondaryAccountLink,
 }: {
   title: string;
   user: Session["user"];
@@ -27,6 +28,7 @@ export function TopNav({
   navMobileLayout?: "dropdown" | "links";
   homeHref?: string;
   accountLink?: { href: string; label: string; menuLabel: string };
+  secondaryAccountLink?: { href: string; label: string };
 }) {
   const displayName = user.name ?? user.email ?? "";
   const accountIdentity = (
@@ -68,6 +70,11 @@ export function TopNav({
                 <DropdownMenuItem render={<Link href={accountLink.href} />} className="min-h-11 px-3">
                   {accountLink.label}
                 </DropdownMenuItem>
+                {secondaryAccountLink && (
+                  <DropdownMenuItem render={<Link href={secondaryAccountLink.href} />} className="min-h-11 px-3">
+                    {secondaryAccountLink.label}
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           ) : <div className="flex items-center gap-2">{accountIdentity}</div>}

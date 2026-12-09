@@ -1,6 +1,7 @@
 import { pageMessages as messages } from "@/i18n/messages/th/common/app";
 import { productMessages } from "@/i18n/messages/th/common/product";
 
+import Link from "next/link";
 import type { Metadata } from "next";
 import { PUBLIC_LINK_PREVIEW_IMAGE_PATH } from "@/lib/security/bot-guard";
 import { redirect } from "next/navigation";
@@ -87,6 +88,14 @@ export default async function LandingPage() {
         </Card>
       </FadeIn>
 
+      <FadeIn delay={0.12}>
+        <Link
+          href="/privacy"
+          className="inline-flex min-h-11 items-center text-body-sm text-subtle-foreground underline-offset-4 outline-none transition-colors hover:text-foreground hover:underline focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring"
+        >
+          {messages.privacyNoticeLink}
+        </Link>
+      </FadeIn>
     </main>
   );
 }

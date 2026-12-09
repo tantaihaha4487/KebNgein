@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, test } from "node:test";
+import { NextRequest } from "next/server";
+import { authConfig } from "@/lib/auth/auth.config";
+import { PDPA_CONSENT_TEXT_TH, PDPA_CONSENT_VERSION } from "@/lib/constants";
+import { shouldBlockCrawlerRequest } from "@/lib/security/bot-guard";
+
+describe("PDPA v1.1 notice and reference PDFs", () => {
+  test("PDPA consent version is 1.1 and cites statute, retention, third parties, and rights", () => {
+    assert.equal(PDPA_CONSENT_VERSION, "1.1");
+    assert.match(PDPA_CONSENT_TEXT_TH, /2562/);
+    assert.match(PDPA_CONSENT_TEXT_TH, /มาตรา 23/);
+    assert.match(PDPA_CONSENT_TEXT_TH, /1 ปี/);
+    assert.match(PDPA_CONSENT_TEXT_TH, /Google/);
+    assert.match(PDPA_CONSENT_TEXT_TH, /Resend/);
+    assert.match(PDPA_CONSENT_TEXT_TH, /Cloudflare/);
+    assert.match(PDPA_CONSENT_TEXT_TH, /pdpc\.or\.th/);
+    assert.match(PDPA_CONSENT_TEXT_TH, /ubu\.ac\.th\/web\/ubuprivacy/);
+  });
+
+  test("all three official PDPA reference PDFs exist locally with valid PDF headers", () => {
+    const pdfs = [
+      "pdpa-act-2562.pdf",
+      "ubu-pdpa-notice-2569.pdf",
+      "ubu-student-privacy-notice.pdf",
+    ];
+    for (const file of pdfs) {
+      const fullPath = path.join(process.cwd(), "public", "privacy-docs", file);
+      const buf = readFileSync(fullPath);
+      assert.ok(buf.byteLength > 10_000, `${file} should be a non-empty PDF`);
+      assert.equal(buf.subarray(0, 5).toString("ascii"), "%PDF-", `${file} must have %PDF- signature`);
+    }
+  });
+
+  test("/privacy and /privacy-docs/* allow unauthenticated browsers while staying blocked for bots", () => {
+    for (const publicPath of ["/privacy", "/privacy-docs/pdpa-act-2562.pdf"]) {
+      const allowed = authConfig.callbacks.authorized({
+        auth: null,
+        request: new NextRequest(`http://localhost:3000${publicPath}`) as never,
+      });
+      assert.equal(allowed, true, `${publicPath} should be publicly readable`);
+      assert.equal(shouldBlockCrawlerRequest("GPTBot/1.2", publicPath), true);
+      assert.equal(shouldBlockCrawlerRequest("Mozilla/5.0 (compatible; Googlebot/2.1)", publicPath), true);
+    }
+  });
+});
