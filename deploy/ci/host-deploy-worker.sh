@@ -101,6 +101,23 @@ print(number, commit, image)
 PY
 }
 
+compose() {
+    docker compose --env-file "$env_file" -f "$stack/docker-compose.yml" "$@"
+}
+
+# Print "<image-id> <reference>" of the running app container, or nothing.
+running_app() {
+    local container
+    container="$(compose ps -q app 2>/dev/null | head -n 1)" || true
+    [[ -n "$container" ]] || return 0
+    docker inspect --format '{{.Image}} {{.Config.Image}}' "$container" 2>/dev/null || true
+}
+
+# release.sh runs with pull_policy never, so an image must be in the local store first.
+ensure_local() {
+    docker image inspect "$1" >/dev/null 2>&1 || timeout -k 15 600 podman pull "$1" >&2
+}
+
 release() {
     DEPLOY_ENV_FILE="$env_file" timeout 600 bash "$stack/deploy/release.sh" "$1" >&2
 }
@@ -140,7 +157,14 @@ PY
 
 deploy() {
     local requested="$1" number revision image previous rollback=not_needed info rc=0
-    previous="$(current_image)"
+    local before_id before_ref after_id after_ref
+    # Roll back to what is actually serving. .env.docker can disagree after a manual release.
+    read -r before_id before_ref <<< "$(running_app)" || true
+    if [[ "$before_ref" =~ ^[^[:space:]@]+@sha256:[0-9a-f]{64}$ ]]; then
+        previous="$before_ref"
+    else
+        previous="$(current_image || true)"
+    fi
     info="$(inspect_build "$requested")" || rc=$?
     if (( rc == 3 )); then
         return 3
@@ -162,22 +186,37 @@ deploy() {
         return 1
     fi
 
-    if release "$image"; then
-        record_image "$image"
-        history "deployed main #$number" "$revision" "$image" "$previous"
-        write_result success "$name" "$number" "$revision" "$image" "$previous" "$rollback" "Serving $image"
-        return 0
+    # Podman pulled the image, while release.sh uses the docker CLI. They must share one store.
+    if ! docker image inspect "$image" >/dev/null 2>&1; then
+        write_result failed "$name" "$number" "$revision" "$image" "$previous" "$rollback" 'The docker CLI cannot see the pulled image; check that it uses the same Podman store'
+        return 1
     fi
 
-    # The new image failed its checks. Put the previous one back before reporting.
-    if [[ -n "$previous" && "$previous" != "$image" ]]; then
-        echo "Release failed; rolling back to $previous" >&2
-        if release "$previous"; then rollback=succeeded; else rollback=failed; fi
+    local message='The new image failed its release checks'
+    if release "$image"; then
+        if record_image "$image"; then
+            history "deployed main #$number" "$revision" "$image" "$previous"
+            write_result success "$name" "$number" "$revision" "$image" "$previous" "$rollback" "Serving $image"
+            return 0
+        fi
+        # Keep what runs and what a restart would start the same.
+        message='The new image passed its checks, but .env.docker could not be updated'
+        echo "$message" >&2
+    fi
+
+    # Put the previous image back, unless the release failed before replacing the container.
+    read -r after_id after_ref <<< "$(running_app)" || true
+    if [[ -n "$before_id" && "$after_id" == "$before_id" ]]; then
+        rollback=not_needed
+        message="$message; the running app was not replaced"
+    elif [[ -n "$previous" && "$previous" != "$image" ]]; then
+        echo "Rolling back to $previous" >&2
+        if ensure_local "$previous" && release "$previous"; then rollback=succeeded; else rollback=failed; fi
     else
         rollback=unavailable
     fi
     history "failed main #$number, rollback $rollback" "$revision" "$image" "$previous"
-    write_result failed "$name" "$number" "$revision" "$image" "$previous" "$rollback" 'The new image failed its release checks'
+    write_result failed "$name" "$number" "$revision" "$image" "$previous" "$rollback" "$message"
     return 1
 }
 
