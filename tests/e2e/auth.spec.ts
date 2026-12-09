@@ -20,4 +20,27 @@ test.describe("mock auth", () => {
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByRole("heading", { name: "ภาพรวม" })).toBeVisible();
   });
+
+  test("admin can dismiss the logout confirmation with Escape or confirm sign-out", async ({ page, context }) => {
+    const email = `e2e-admin-logout-${randomUUID()}@ubu.ac.th`;
+    await loginAs(context, { email, name: "E2E Admin", isSuperAdmin: true, status: "active" });
+
+    await page.goto("/admin");
+    const trigger = page.getByRole("button", { name: "ออกจากระบบ", exact: true });
+    const dialog = page.getByRole("alertdialog", { name: "ออกจากระบบใช่ไหม?" });
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "ยกเลิก" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(page).toHaveURL(/\/admin$/);
+    await expect((await (await context.request.get("/api/auth/session")).json()).user).toBeTruthy();
+
+    await trigger.click();
+    await dialog.getByRole("button", { name: "ออกจากระบบ", exact: true }).click();
+    await expect(page.getByRole("button", { name: "เข้าสู่ระบบด้วย Google" })).toBeVisible();
+    expect((await (await context.request.get("/api/auth/session")).json())?.user).toBeFalsy();
+  });
 });

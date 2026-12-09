@@ -12,7 +12,21 @@ test.describe("QA: member session and navigation", () => {
       await page.goto("/dashboard");
       await expect(page.getByRole("heading", { name: "ภาพรวม" })).toBeVisible();
 
-      await page.getByRole("button", { name: "ออกจากระบบ" }).click();
+      const trigger = page.getByRole("button", { name: "ออกจากระบบ", exact: true });
+      const dialog = page.getByRole("alertdialog", { name: "ออกจากระบบใช่ไหม?" });
+      await trigger.click();
+      await expect(dialog).toBeVisible();
+      const cancel = dialog.getByRole("button", { name: "ยกเลิก" });
+      await expect(cancel).toBeFocused();
+      await cancel.click();
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+      await expect(page).toHaveURL(/\/dashboard$/);
+      await expect((await (await context.request.get("/api/auth/session")).json()).user).toBeTruthy();
+
+      await trigger.click();
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole("button", { name: "ออกจากระบบ", exact: true }).click();
       await expect(page).toHaveURL(/\/$/);
       await expect(page.getByRole("button", { name: "เข้าสู่ระบบด้วย Google" })).toBeVisible();
 

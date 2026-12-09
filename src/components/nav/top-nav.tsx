@@ -2,11 +2,12 @@ import { navTopNavMessages as messages } from "@/i18n/messages/th/admin/nav";
 
 import Link from "next/link";
 import type { Session } from "next-auth";
-import { ChevronDownIcon, LogOutIcon } from "lucide-react";
+import { ChevronDownIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { NavLinks, type NavItem } from "@/components/nav/nav-links";
+import { SignOutConfirmation } from "@/components/nav/sign-out-confirmation";
 import { signOut } from "@/auth";
 
 export function TopNav({
@@ -71,25 +72,13 @@ export function TopNav({
               </DropdownMenuContent>
             </DropdownMenu>
           ) : <div className="flex items-center gap-2">{accountIdentity}</div>}
-          <form
-            action={async () => {
+          <SignOutConfirmation
+            className="size-11 px-0 sm:size-auto sm:px-3.5"
+            signOutAction={async () => {
               "use server";
               await signOut({ redirectTo: "/" });
             }}
-          >
-            {/* Compact on desktop, but never below the 44px touch target on a phone —
-                where it collapses to an icon and is the easiest thing to mis-tap. */}
-            <Button
-              type="submit"
-              variant="ghost"
-              size="sm"
-              className="size-11 px-0 sm:size-auto sm:px-3.5"
-            >
-              <LogOutIcon aria-hidden />
-              <span className="hidden sm:inline">{messages.signOut}</span>
-              <span className="sr-only sm:hidden">{messages.signOut}</span>
-            </Button>
-          </form>
+          />
         </div>
       </div>
       {navItems && navItems.length > 0 ? (
