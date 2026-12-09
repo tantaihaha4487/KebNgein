@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ExternalLinkIcon, FileTextIcon, ShieldCheckIcon } from "lucide-react";
+import { ExternalLinkIcon, FileTextIcon, MailIcon, ShieldCheckIcon } from "lucide-react";
 import { commonPrivacyMessages as messages } from "@/i18n/messages/th/common/privacy";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { SupportContactAction } from "@/components/onboarding/support-contact-action";
 import { memberReportsPath } from "@/lib/problem-reports/contract";
-import type { SupportContact } from "@/lib/settings/support-contact";
+import type { ResolvedPrivacyContact } from "@/lib/settings/support-contact";
 
 const REFERENCE_DOCUMENTS = [
   {
@@ -40,7 +40,7 @@ export function PdpaNoticeContent({
   contact,
   canUseSupportMenu = false,
 }: {
-  contact: SupportContact;
+  contact: ResolvedPrivacyContact;
   canUseSupportMenu?: boolean;
 }) {
   return (
@@ -63,14 +63,23 @@ export function PdpaNoticeContent({
         </CardHeader>
         <CardContent className="flex flex-col gap-3 text-body-sm text-muted-foreground">
           <p>{messages.sec1Body}</p>
-          {contact.kind !== "none" ? (
-            <div className="flex flex-col gap-2">
-              <p className="font-medium text-foreground">{messages.sec1ContactLabel}</p>
-              <SupportContactAction contact={contact} />
-            </div>
-          ) : (
-            <p className="text-subtle-foreground">{messages.sec1ContactFallback}</p>
-          )}
+          <div className="flex flex-col gap-2">
+            <p className="font-medium text-foreground">{messages.sec1ContactLabel}</p>
+            <SupportContactAction contact={contact.primaryContact} />
+            {contact.showSeparateCentralEmail && (
+              <div className="flex flex-wrap items-center gap-2 text-body-sm">
+                <span className="font-medium text-foreground">{messages.sec1CentralEmailLabel}</span>
+                <a
+                  href={contact.centralEmailContact.href}
+                  className="inline-flex items-center gap-1.5 font-medium text-primary underline underline-offset-4 hover:text-primary/80"
+                >
+                  <MailIcon className="size-4" aria-hidden />
+                  {contact.centralEmailContact.text}
+                </a>
+              </div>
+            )}
+            <p className="text-caption text-subtle-foreground">{messages.sec1ContactHandlerNote}</p>
+          </div>
           {canUseSupportMenu && (
             <div>
               <Link href={memberReportsPath} className={buttonVariants({ variant: "outline", size: "sm" })}>

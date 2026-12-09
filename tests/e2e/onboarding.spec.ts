@@ -368,30 +368,55 @@ test.describe("onboarding", () => {
     }
   });
 
-  test("public /privacy page displays PDPA v1.1 notice, real references, and local PDF downloads without login", async ({
+  test("public /privacy page displays PDPA v1.1 notice, real references, central email fallback, and local PDF downloads without login", async ({
     page,
     request,
   }) => {
-    await page.goto("/");
-    const privacyLink = page.getByRole("link", { name: "นโยบายความเป็นส่วนตัวและประกาศ PDPA" });
-    await expect(privacyLink).toBeVisible();
-    await privacyLink.click();
+    await connectE2eDb();
+    const before = await AppSettingsModel.findById(APP_SETTINGS_ID, { supportContact: 1 }).lean();
+    try {
+      await AppSettingsModel.updateOne({ _id: APP_SETTINGS_ID }, { $set: { supportContact: "" } }, { upsert: true });
 
-    await expect(page).toHaveURL(/\/privacy$/);
-    await expect(page.getByRole("heading", { name: "นโยบายความเป็นส่วนตัว (PDPA)" })).toBeVisible();
-    await expect(page.getByText("เวอร์ชัน 1.1 · อัปเดต 9 ธันวาคม 2569")).toBeVisible();
-    await expect(page.getByText("1. ผู้ควบคุมข้อมูลส่วนบุคคล (Data Controller — มาตรา 23(5))")).toBeVisible();
-    await expect(page.getByText("8. แหล่งอ้างอิงและเอกสารทางการ")).toBeVisible();
-    await expect(page.getByText("พระราชบัญญัติคุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562 (ฉบับราชกิจจานุเบกษา)")).toBeVisible();
+      await page.goto("/");
+      const privacyLink = page.getByRole("link", { name: "นโยบายความเป็นส่วนตัวและประกาศ PDPA" });
+      await expect(privacyLink).toBeVisible();
+      await privacyLink.click();
 
-    for (const pdfPath of [
-      "/privacy-docs/pdpa-act-2562.pdf",
-      "/privacy-docs/ubu-pdpa-notice-2569.pdf",
-      "/privacy-docs/ubu-student-privacy-notice.pdf",
-    ]) {
-      const res = await request.get(pdfPath);
-      expect(res.status()).toBe(200);
-      expect(res.headers()["content-type"]).toContain("application/pdf");
+      await expect(page).toHaveURL(/\/privacy$/);
+      await expect(page.getByRole("heading", { name: "นโยบายความเป็นส่วนตัว (PDPA)" })).toBeVisible();
+      await expect(page.getByText("เวอร์ชัน 1.1 · อัปเดต 9 ธันวาคม 2569")).toBeVisible();
+      await expect(page.getByText("1. ผู้ควบคุมข้อมูลส่วนบุคคล (Data Controller — มาตรา 23(5))")).toBeVisible();
+      await expect(page.locator('a[href="mailto:support@otamunic.app"]').first()).toBeVisible();
+      await expect(page.getByText("support@otamunic.app", { exact: true }).first()).toBeVisible();
+      await expect(page.getByRole("link", { name: "เปิดเมนูแจ้งปัญหา (/support)" })).toHaveCount(0);
+      await expect(page.getByText("8. แหล่งอ้างอิงและเอกสารทางการ")).toBeVisible();
+      await expect(page.getByText("พระราชบัญญัติคุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562 (ฉบับราชกิจจานุเบกษา)")).toBeVisible();
+
+      // When supportContact is configured to a non-email channel (e.g. LINE link), central email remains visible too.
+      const lineUrl = "https://line.me/ti/g2/kebngein-privacy-e2e";
+      await AppSettingsModel.updateOne(
+        { _id: APP_SETTINGS_ID },
+        { $set: { supportContact: lineUrl } },
+        { upsert: true },
+      );
+      await page.reload();
+      await expect(page.locator(`a[href="${lineUrl}"]`)).toBeVisible();
+      await expect(page.locator('a[href="mailto:support@otamunic.app"]').first()).toBeVisible();
+
+      for (const pdfPath of [
+        "/privacy-docs/pdpa-act-2562.pdf",
+        "/privacy-docs/ubu-pdpa-notice-2569.pdf",
+        "/privacy-docs/ubu-student-privacy-notice.pdf",
+      ]) {
+        const res = await request.get(pdfPath);
+        expect(res.status()).toBe(200);
+        expect(res.headers()["content-type"]).toContain("application/pdf");
+      }
+    } finally {
+      await AppSettingsModel.updateOne(
+        { _id: APP_SETTINGS_ID },
+        { $set: { supportContact: before?.supportContact ?? "" } },
+      );
     }
   });
 });

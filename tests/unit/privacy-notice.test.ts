@@ -3,21 +3,29 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
 import { NextRequest } from "next/server";
+import { commonPrivacyMessages } from "@/i18n/messages/th/common/privacy";
 import { authConfig } from "@/lib/auth/auth.config";
-import { PDPA_CONSENT_TEXT_TH, PDPA_CONSENT_VERSION } from "@/lib/constants";
+import {
+  DEFAULT_PRIVACY_CONTACT_EMAIL,
+  PDPA_CONSENT_TEXT_TH,
+  PDPA_CONSENT_VERSION,
+} from "@/lib/constants";
 import { shouldBlockCrawlerRequest } from "@/lib/security/bot-guard";
 
 describe("PDPA v1.1 notice and reference PDFs", () => {
   test("PDPA consent version is 1.1 and cites statute, retention, third parties, and rights", () => {
     assert.equal(PDPA_CONSENT_VERSION, "1.1");
+    assert.equal(DEFAULT_PRIVACY_CONTACT_EMAIL, "support@otamunic.app");
     assert.match(PDPA_CONSENT_TEXT_TH, /2562/);
     assert.match(PDPA_CONSENT_TEXT_TH, /มาตรา 23/);
     assert.match(PDPA_CONSENT_TEXT_TH, /1 ปี/);
     assert.match(PDPA_CONSENT_TEXT_TH, /Google/);
     assert.match(PDPA_CONSENT_TEXT_TH, /Resend/);
     assert.match(PDPA_CONSENT_TEXT_TH, /Cloudflare/);
+    assert.match(PDPA_CONSENT_TEXT_TH, /support@otamunic\.app/);
     assert.match(PDPA_CONSENT_TEXT_TH, /pdpc\.or\.th/);
     assert.match(PDPA_CONSENT_TEXT_TH, /ubu\.ac\.th\/web\/ubuprivacy/);
+    assert.match(commonPrivacyMessages.sec6HowToExercise, /support@otamunic\.app/);
   });
 
   test("all three official PDPA reference PDFs exist locally with valid PDF headers", () => {
