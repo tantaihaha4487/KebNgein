@@ -1,0 +1,13 @@
+[Unit]
+Description=Deploy KebNgein main builds to %i when Jenkins asks
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+EnvironmentFile=%h/app/jenkins/deploy-%i.env
+ExecStart=/usr/bin/bash %h/app/jenkins/host-deploy-worker.sh
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
