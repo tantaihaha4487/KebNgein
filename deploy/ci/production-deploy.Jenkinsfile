@@ -50,6 +50,8 @@ pipeline {
                 }
             }
             post {
+                // Replaced by the deploy result once the deploy stage finishes.
+                success { script { currentBuild.description = "main #${params.MAIN_BUILD}: approved, deploying" } }
                 aborted { script { currentBuild.description = "main #${params.MAIN_BUILD}: not approved" } }
             }
         }
