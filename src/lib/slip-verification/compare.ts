@@ -1,3 +1,4 @@
+import { detectPromptPayIdType } from "@/lib/validation/promptpay-id";
 import type { FieldMatchStatus } from "./types";
 
 export function compareVerifiedAmount(
@@ -14,22 +15,73 @@ function normalizeDigits(value: string | null | undefined): string {
   return (value ?? "").replace(/\D/g, "");
 }
 
-function matchesAccountDigits(
-  verifiedAccount: string | null | undefined,
-  expectedAccounts: string[],
-): FieldMatchStatus {
-  if (expectedAccounts.length === 0) return "unavailable";
-  const digits = normalizeDigits(verifiedAccount);
-  if (digits.length < 4) return "unavailable";
+function normalizeMaskedAccountPattern(value: string | null | undefined): string {
+  return (value ?? "")
+    .toLowerCase()
+    .replace(/\*/g, "x")
+    .replace(/[^0-9x]/g, "");
+}
 
-  for (const expected of expectedAccounts) {
-    if (digits.length === expected.length) {
-      if (digits === expected) return "match";
-    } else if (expected.endsWith(digits) || expected.includes(digits)) {
-      return "match";
+function matchesWildcardAt(pattern: string, expected: string, offset: number): boolean {
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i];
+    if (ch !== "x" && ch !== expected[offset + i]) {
+      return false;
     }
   }
-  return "mismatch";
+  return true;
+}
+
+function matchesMaskedPattern(pattern: string, expected: string): boolean {
+  if (pattern.length === expected.length) {
+    return matchesWildcardAt(pattern, expected, 0);
+  }
+  if (pattern.length < expected.length) {
+    if (!pattern.includes("x")) {
+      return expected.endsWith(pattern) || expected.includes(pattern);
+    }
+    return matchesWildcardAt(pattern, expected, expected.length - pattern.length);
+  }
+  return false;
+}
+
+const THAI_PROMPTPAY_MOBILE_COUNTRY_PATTERN_RE = /^66[0-9x]{9}$/;
+
+type ExpectedAccount = {
+  digits: string;
+  isPromptPayMobile: boolean;
+};
+
+function countVisibleDigits(pattern: string): number {
+  return pattern.replace(/x/g, "").length;
+}
+
+function matchesAccountDigits(
+  verifiedAccount: string | null | undefined,
+  expectedAccounts: ExpectedAccount[],
+): FieldMatchStatus {
+  if (expectedAccounts.length === 0) return "unavailable";
+  const pattern = normalizeMaskedAccountPattern(verifiedAccount);
+  if (countVisibleDigits(pattern) < 4) return "unavailable";
+
+  let insufficientMobileEvidence = false;
+  for (const expected of expectedAccounts) {
+    if (matchesMaskedPattern(pattern, expected.digits)) {
+      return "match";
+    }
+    // Support full-length Thai 66-prefixed PromptPay mobile numbers when configured as 0xxxxxxxxx.
+    if (expected.isPromptPayMobile && THAI_PROMPTPAY_MOBILE_COUNTRY_PATTERN_RE.test(pattern)) {
+      const subscriberPattern = pattern.slice(2);
+      if (matchesMaskedPattern(`0${subscriberPattern}`, expected.digits)) {
+        if (countVisibleDigits(subscriberPattern) < 4) {
+          insufficientMobileEvidence = true;
+          continue;
+        }
+        return "match";
+      }
+    }
+  }
+  return insufficientMobileEvidence ? "unavailable" : "mismatch";
 }
 
 const THAI_SCRIPT_RE = /[\u0E00-\u0E7F]/;
@@ -110,10 +162,21 @@ export function compareVerifiedReceiver(
   verified: { receiverAccount?: string | null; receiverName?: string | null },
   expected: ExpectedReceiverSettings,
 ): FieldMatchStatus {
-  const expectedAccounts = [
-    normalizeDigits(expected.promptPayId),
-    normalizeDigits(expected.bankAccountNumber),
-  ].filter((d) => d.length >= 4);
+  const promptPayDigits = normalizeDigits(expected.promptPayId);
+  const bankAccountDigits = normalizeDigits(expected.bankAccountNumber);
+  const expectedAccounts: ExpectedAccount[] = [
+    ...(promptPayDigits.length >= 4
+      ? [
+          {
+            digits: promptPayDigits,
+            isPromptPayMobile: detectPromptPayIdType(promptPayDigits) === "mobile",
+          },
+        ]
+      : []),
+    ...(bankAccountDigits.length >= 4
+      ? [{ digits: bankAccountDigits, isPromptPayMobile: false }]
+      : []),
+  ];
 
   const expectedNames = [
     expected.promptPayRecipientName ?? "",
