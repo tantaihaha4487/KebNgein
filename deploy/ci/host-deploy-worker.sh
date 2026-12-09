@@ -19,11 +19,11 @@ for path in "$stack/deploy/release.sh" "$env_file" "$builds"; do
 done
 
 umask 027
-mkdir -p "$inbox" "$results" "$work"
+mkdir -p "$inbox" "$work"
+# Results must stay traversable for an agent mapped to another host user.
+[[ -d "$results" ]] || install -d -m 755 "$results"
 exec 9>"$work/worker.lock"
 flock -n 9
-
-reject() { echo "$*" >&2; exit 3; }
 
 current_image() {
     # Accept the forms Compose reads: optional export, spaces around =, quotes and CRLF.
@@ -333,6 +333,7 @@ while (( ! stopping )); do
                 echo "Dropped a request that waited ${age}s; start a new deploy." > "$scratch/log"
                 write_result rejected "$name" "$build" '' '' "$(current_digest)" not_needed \
                     "The request expired before the worker picked it up" > "$scratch/result"
+                history "expired request for build $build" '' '' "$(current_digest)"
                 publish "$request" "$scratch"
                 exit 0
             fi
@@ -345,9 +346,11 @@ while (( ! stopping )); do
                 # Nothing was pulled or changed.
                 write_result rejected "$name" "$build" '' '' "$(current_digest)" not_needed \
                     "$(tail -n 1 "$scratch/log")" > "$scratch/result"
+                history "rejected build $build: $(tail -n 1 "$scratch/log")" '' '' "$(current_digest)"
             elif [[ ! -s "$scratch/result" ]]; then
                 write_result error "$name" "$build" '' '' "$(current_digest)" unknown \
                     "Deploy worker error: $(tail -n 1 "$scratch/log")" > "$scratch/result"
+                history "error for build $build: $(tail -n 1 "$scratch/log")" '' '' "$(current_digest)"
             fi
             publish "$request" "$scratch"
         )
