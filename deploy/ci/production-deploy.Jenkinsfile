@@ -48,6 +48,7 @@ pipeline {
                         submitter: 'mashiro'
                     )
                 }
+                script { env.KEBNGEIN_APPROVED_AT = "${System.currentTimeMillis()}" }
             }
             post {
                 // Replaced by the deploy result once the deploy stage finishes.
@@ -59,9 +60,21 @@ pipeline {
         stage('Deploy to production') {
             // The production agent runs only this job (Job Restrictions on the node).
             agent { label 'kebngein-production' }
+            options {
+                // Bounds the wait for the production agent, so an offline agent cannot hold the job.
+                // The check below sends nothing once the approval is 15 minutes old, and the request
+                // itself is limited to 60 minutes, so this can only fire before a request exists.
+                timeout(time: 90, unit: 'MINUTES')
+            }
             steps {
-                // Time only the request, not the wait for the agent. A stage timeout would also count
-                // that wait and could abort the run after the worker had claimed the request.
+                script {
+                    // An approval is for now, not for whenever the agent comes back.
+                    def waited = System.currentTimeMillis() - Long.parseLong(env.KEBNGEIN_APPROVED_AT)
+                    if (waited > 15 * 60 * 1000) {
+                        currentBuild.description = "main #${params.MAIN_BUILD}: approval expired while waiting for the production agent"
+                        error 'The approval is more than 15 minutes old. Start a new run.'
+                    }
+                }
                 // request-deploy.sh gives up after 50 minutes; leave room to report the result.
                 timeout(time: 60, unit: 'MINUTES') {
                     sh label: 'Request deploy', script: '''
@@ -76,7 +89,8 @@ pipeline {
             post {
                 always {
                     archiveArtifacts artifacts: 'deploy-result.json', allowEmptyArchive: true
-                    script { currentBuild.description = readSummary() }
+                    // Keep an earlier description, such as an expired approval, when no request was sent.
+                    script { if (fileExists('deploy-summary.txt')) { currentBuild.description = readSummary() } }
                 }
                 // Aborting withdraws a request the worker has not claimed. A claimed one still runs to
                 // the end on the host, so say where to find what happened.
