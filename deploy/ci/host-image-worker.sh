@@ -57,6 +57,9 @@ while :; do
         scratch="$(mktemp -d "$work/build.XXXXXXXX")"
         (
             trap 'rm -rf -- "$scratch"' EXIT
+            # Keep the lock out of child processes, such as the rootless Podman pause process
+            # started by the first build after boot, so a restarted worker can take it again.
+            exec 9>&-
             # Do not put the subshell in an if-condition. That disables set -e in Bash.
             set +e
             (set -euo pipefail; build_image "$revision" "$scratch") > "$scratch/result" 2> "$scratch/log"
