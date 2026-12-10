@@ -7,7 +7,8 @@ import { AuthorizationError } from "@/lib/auth/session";
 import { decodeSlipQr } from "@/lib/billing/decode-slip-transaction";
 import { SLIP_MAX_SIZE_BYTES } from "@/lib/constants";
 import { dbConnect } from "@/lib/db/connect";
-import { PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
+import { CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
+import { resolveCollectionPaymentDestination } from "@/lib/payment-destination/resolve";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 import { getSettings } from "@/lib/settings/get-settings";
 import { SUPPORTED_ACTIVE_SLIP_PROVIDERS } from "@/lib/slip-verification/types";
@@ -76,13 +77,16 @@ export function createAdminVerifySlipPost(deps: VerifySlipRouteDeps = {}) {
       return NextResponse.json({ error: messages.fileUnavailable }, { status: 404 });
     }
 
-    const decodedQr = await decodeSlipQr(file.buffer);
+    const [decodedQr, collection] = await Promise.all([
+      decodeSlipQr(file.buffer),
+      CollectionModel.findOne({ _id: payment.collectionId, groupId }, { paymentDestination: 1 }).lean(),
+    ]);
     const externalVerification = await verifySlipExternally({
       settings: settings.slipVerification,
       rawQrPayload: decodedQr?.rawPayload ?? null,
       qrTransaction: decodedQr?.transaction ?? activeSlip.qrTransaction ?? null,
       expectedAmountSatang: payment.netAmountDueSatang,
-      cohortSettings,
+      cohortSettings: resolveCollectionPaymentDestination(collection ?? {}, cohortSettings),
       deps: deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : undefined,
     });
 

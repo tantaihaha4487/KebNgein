@@ -2,6 +2,7 @@ import { apiAdminSystemBatchesBatchInputMessages as messages } from "@/i18n/mess
 
 import type { BatchInput } from "@/lib/batches/create-batch";
 import { validateUrgentCollectionInput } from "@/lib/billing/validate-urgent-collection-input";
+import { parseDestinationRequest, parseRequestId } from "@/lib/payment-destination/request";
 
 export type ParsedBatchInput = BatchInput;
 export type BatchInputResult =
@@ -40,6 +41,11 @@ export function parseBatchInput(raw: Record<string, unknown>): BatchInputResult 
     batchId = raw.batchId;
   }
 
+  const destination = parseDestinationRequest(raw);
+  if (!destination.valid) return destination;
+  const requestId = parseRequestId(raw.requestId);
+  if (!requestId.valid) return requestId;
+
   const urgent = validateUrgentCollectionInput({
     title: raw.title,
     reason: raw.reason,
@@ -57,6 +63,12 @@ export function parseBatchInput(raw: Record<string, unknown>): BatchInputResult 
       dueDate: urgent.value.dueDate,
       groupIds,
       batchId,
+      // An explicit source is kept so a resume can be checked against the stored one.
+      ...(raw.paymentDestinationSource !== undefined && {
+        paymentDestinationSource: destination.value.paymentDestinationSource,
+      }),
+      destinationHash: destination.value.destinationHash,
+      ...(requestId.value !== undefined && { requestId: requestId.value }),
     },
   };
 }

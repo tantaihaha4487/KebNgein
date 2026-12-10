@@ -246,3 +246,30 @@ export async function setTestCohortStatus(cohortCode: string, status: "active" |
   await connectE2eDb();
   await CohortGroupModel.updateOne({ cohortCode }, { $set: { status } });
 }
+
+// Older issuance scenarios only need a valid destination to reach the billing flow.
+export async function seedTestReceivingAccount(cohortCode: string): Promise<() => Promise<void>> {
+  const groupId = await ensureTestCohort(cohortCode);
+  const current = await CohortGroupModel.findById(groupId).select("settings").lean();
+  if (!current) throw new Error("Expected a test cohort");
+
+  const values = {
+    promptPayEnabled: false,
+    bankTransferEnabled: true,
+    bankName: "ธนาคารกสิกรไทย",
+    bankAccountNumber: "1234567890",
+    bankAccountName: "บัญชีทดสอบ",
+  } as const;
+  const keys = Object.keys(values) as Array<keyof typeof values>;
+  await CohortGroupModel.updateOne(
+    { _id: groupId },
+    { $set: Object.fromEntries(keys.map((key) => [`settings.${key}`, values[key]])) },
+  );
+  return async () => {
+    const previous = keys.map((key) => [`settings.${key}`, current.settings?.[key]] as const);
+    await CohortGroupModel.updateOne({ _id: groupId }, {
+      $set: Object.fromEntries(previous.filter(([, value]) => value !== undefined)),
+      $unset: Object.fromEntries(previous.filter(([, value]) => value === undefined).map(([key]) => [key, 1])),
+    });
+  };
+}

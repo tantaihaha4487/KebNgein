@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { PaymentChannelLogo } from "@/components/ui/payment-channel-logo";
 import { PromptPayQrPreview } from "@/components/admin/promptpay-qr-preview";
 import { CollectionEmailPreview } from "@/components/admin/collection-email-preview";
 import { BankSelect } from "@/components/admin/bank-select";
@@ -274,7 +275,7 @@ export function SettingsForm({
         <a href="#settings-treasury" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-11")}>{messages.copy3}</a>
       </nav>
 
-      <DataPanel id="settings-promptpay" className="scroll-mt-32 lg:scroll-mt-28" title={messages.promptPay} description={messages.description}>
+      <DataPanel id="settings-promptpay" className="scroll-mt-32 lg:scroll-mt-28" title={<span className="inline-flex items-center gap-2"><PaymentChannelLogo kind="promptpay" />{messages.promptPay}</span>} description={messages.description}>
         <div className="flex flex-col gap-4 p-4 sm:p-6">
           <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-3 sm:p-4">
             <div className="flex items-center justify-between gap-4">

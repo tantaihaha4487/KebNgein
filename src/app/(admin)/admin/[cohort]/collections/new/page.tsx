@@ -10,6 +10,7 @@ import { getCohortSettings } from "@/lib/cohorts";
 import { getEligibleMembers } from "@/lib/billing/collection-snapshot";
 import { AdminPage } from "@/components/admin-ui/admin-page";
 import { AdminPageHeader } from "@/components/admin-ui/page-header";
+import { getPaymentDestinationOptions } from "@/lib/payment-destination/server";
 import { getSettings } from "@/lib/settings/get-settings";
 import { formatCohortLabel } from "@/lib/cohorts/label";
 
@@ -30,11 +31,12 @@ export default async function NewCollectionPage({
 }) {
   const { cohort: cohortCode } = await params;
   const { cohort, groupId, user } = await requireCohortAdminPage(cohortCode);
-  const [{ type }, appSettings, cohortSettings, eligibleMembers] = await Promise.all([
+  const [{ type }, appSettings, cohortSettings, eligibleMembers, paymentDestinationOptions] = await Promise.all([
     searchParams,
     getSettings(),
     cohort.status === "active" ? getCohortSettings(cohort._id) : Promise.resolve(null),
     cohort.status === "active" ? getEligibleMembers(groupId) : Promise.resolve([]),
+    cohort.status === "active" ? getPaymentDestinationOptions(groupId) : Promise.resolve([]),
   ]);
   const defaultTab = type === "recurring" ? "recurring" : "urgent";
   const scope = {
@@ -76,6 +78,7 @@ export default async function NewCollectionPage({
                 cohortCode={cohortCode}
                 defaultUrgentDueBehavior={cohortSettings?.defaultUrgentDueBehavior === "tomorrow" ? "tomorrow" : "today"}
                 expectedMemberCount={eligibleMembers.length}
+                paymentDestinationOptions={paymentDestinationOptions}
               />
             </TabsContent>
             <TabsContent value="recurring">

@@ -12,7 +12,7 @@ import {
   deleteBillingCycle,
   deleteCollectionsByTitle,
 } from "./helpers/billing";
-import { ensureTestCohort, randomTestCohortCode, randomTestStudentId } from "./helpers/db";
+import { ensureTestCohort, randomTestCohortCode, randomTestStudentId, seedTestReceivingAccount } from "./helpers/db";
 import { getEligibleMembers } from "@/lib/billing/collection-snapshot";
 
 function randomStudentId(): string {
@@ -192,6 +192,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
     const groupId = await ensureTestCohort(member.cohortCode);
     await loginAsAdmin(context, member.cohortCode);
     const expectedMemberCount = (await getEligibleMembers(groupId)).length;
+    const restoreReceivingAccount = await seedTestReceivingAccount(member.cohortCode);
 
     try {
       await page.goto(`/admin/${member.cohortCode}/collections/new`);
@@ -226,6 +227,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
       await expect(memberRow).toContainText("ยังไม่จ่าย");
       await expect(memberRow).toContainText("100.00");
     } finally {
+      await restoreReceivingAccount();
       await deleteCollectionsByTitle(title);
       await deleteMockUser(member.email);
       await deleteStudentRecord(member.studentId);
@@ -241,6 +243,8 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
     const secondTitle = `E2E Urgent Second ${randomUUID()}`;
     const member = await seedEligibleMember("E2E Urgent Repeat Member");
     await loginAsAdmin(context, member.cohortCode);
+
+    const restoreReceivingAccount = await seedTestReceivingAccount(member.cohortCode);
 
     async function createUrgentCollection(title: string): Promise<void> {
       await page.goto(`/admin/${member.cohortCode}/collections/new`);
@@ -265,6 +269,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
       await expect(visibleRecord(page, firstTitle)).toBeVisible();
       await expect(visibleRecord(page, secondTitle)).toBeVisible();
     } finally {
+      await restoreReceivingAccount();
       await deleteCollectionsByTitle(firstTitle);
       await deleteCollectionsByTitle(secondTitle);
       await deleteMockUser(member.email);
@@ -277,6 +282,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
     const member = await seedEligibleMember("E2E Urgent Credit Member");
     await loginAsAdmin(context, member.cohortCode);
     await setUserBalance(member.email, 10000); // 100.00 THB credit
+    const restoreReceivingAccount = await seedTestReceivingAccount(member.cohortCode);
 
     try {
       await page.goto(`/admin/${member.cohortCode}/collections/new`);
@@ -293,6 +299,7 @@ test.describe.serial("collection creation (shared eligible-member pool)", () => 
       const memberRow = visibleRecord(page, member.studentId);
       await expect(memberRow).toContainText("จ่ายด้วยเครดิต");
     } finally {
+      await restoreReceivingAccount();
       await deleteCollectionsByTitle(title);
       await deleteMockUser(member.email);
       await deleteStudentRecord(member.studentId);

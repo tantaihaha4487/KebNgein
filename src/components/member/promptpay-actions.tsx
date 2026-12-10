@@ -5,9 +5,10 @@ import { formatMessage } from "@/i18n/format-message";
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { ArrowDownIcon, ClipboardIcon, DownloadIcon, LandmarkIcon, QrCodeIcon } from "lucide-react";
+import { ArrowDownIcon, ClipboardIcon, DownloadIcon } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { PaymentChannelLogo } from "@/components/ui/payment-channel-logo";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatBaht } from "@/lib/validation/amount";
@@ -91,7 +92,7 @@ export function PromptPayActions({
           </div>
         )}
         <p className="flex flex-wrap items-center gap-1.5 text-body-sm text-subtle-foreground">
-          <QrCodeIcon className="size-4" aria-hidden />
+          <PaymentChannelLogo kind="promptpay" />
           {messages.promptPayLabel}
           <span className="font-money text-foreground">{trimmedPromptPayId}</span>
         </p>
@@ -156,10 +157,12 @@ export function PromptPayActions({
       <dl className="flex flex-col gap-2 text-body-sm">
         <div className="flex flex-wrap items-center gap-1.5">
           <dt className="inline-flex items-center gap-1.5 text-subtle-foreground">
-            <LandmarkIcon className="size-4 shrink-0" aria-hidden />
             {messages.bankNameLabel}
           </dt>
-          <dd className="min-w-0 wrap-anywhere font-medium text-foreground">{trimmedBankName}</dd>
+          <dd className="flex min-w-0 items-center gap-1.5 font-medium text-foreground">
+            <PaymentChannelLogo kind="bank_transfer" bankName={trimmedBankName} />
+            <span className="min-w-0 wrap-anywhere">{trimmedBankName}</span>
+          </dd>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <dt className="text-subtle-foreground">{messages.bankAccountNumberLabel}</dt>
@@ -219,8 +222,14 @@ export function PromptPayActions({
           {hasPromptPay && hasBank && (
             <Tabs defaultValue="promptpay" className="w-full">
               <TabsList aria-label={messages.tabListAriaLabel} className="grid w-full grid-cols-2">
-                <TabsTrigger value="promptpay">{messages.tabPromptPay}</TabsTrigger>
-                <TabsTrigger value="bank">{messages.tabBank}</TabsTrigger>
+                <TabsTrigger value="promptpay" className="min-w-0">
+                  <PaymentChannelLogo kind="promptpay" />
+                  <span className="truncate">{messages.tabPromptPay}</span>
+                </TabsTrigger>
+                <TabsTrigger value="bank" className="min-w-0">
+                  <PaymentChannelLogo kind="bank_transfer" bankName={trimmedBankName} />
+                  <span className="truncate">{messages.tabBank}</span>
+                </TabsTrigger>
               </TabsList>
               <TabsContent value="promptpay" className="pt-2">
                 {promptPayPanel}

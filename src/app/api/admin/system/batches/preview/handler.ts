@@ -2,15 +2,16 @@ import { apiAdminSystemBatchesPreviewHandlerMessages as messages } from "@/i18n/
 
 import { NextResponse } from "next/server";
 import { AuthorizationError, requireSuperAdmin } from "@/lib/auth/session";
-import { previewBatch } from "@/lib/batches/create-batch";
+import { previewBatchWithDestinations } from "@/lib/batches/create-batch";
 import { CohortServiceError } from "@/lib/cohorts/service-error";
-import { getEditableCohortSettings, listCohorts, toEffectiveCohortSettings } from "@/lib/cohorts";
-import { renderCollectionNoticeTemplate } from "@/lib/email/collection-notice-template";
+import { listCohorts } from "@/lib/cohorts";
 import { formatDateTime } from "@/lib/format-date";
 import { readJsonBody } from "@/lib/http/request-body";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { renderDestinationEmailPreview } from "@/lib/payment-destination/email-preview";
 import { getSettings } from "@/lib/settings/get-settings";
 import { satangToBaht } from "@/lib/validation/amount";
+import { systemServiceError } from "../../route-helpers";
 import { parseBatchInput } from "../batch-input";
 
 type PreviewPostDependencies = {
@@ -40,9 +41,10 @@ export function createBatchPreviewPostHandler(
     if (!bodyRead.ok) return bodyRead.response;
     const parsed = parseBatchInput(bodyRead.value);
     if (!parsed.valid) return NextResponse.json({ error: parsed.error }, { status: 400 });
+    const source = parsed.value.paymentDestinationSource ?? "cohort";
 
     try {
-      const preview = await previewBatch(parsed.value);
+      const preview = await previewBatchWithDestinations(parsed.value);
       const [cohorts, systemSettings] = await Promise.all([
         listCohorts({ includeArchived: true }),
         getSettings(),
@@ -53,10 +55,9 @@ export function createBatchPreviewPostHandler(
       const rows = await Promise.all(preview.cohorts.map(async (row) => {
         const cohort = cohortById.get(row.groupId);
         if (!cohort) throw new CohortServiceError(messages.notFoundError, 404);
-        const storedSettings = await getEditableCohortSettings(row.groupId);
-        const cohortSettings = toEffectiveCohortSettings(storedSettings);
-        const { subject, text } = renderCollectionNoticeTemplate(
-          { subject: cohortSettings.emailTemplateSubject, body: cohortSettings.emailTemplateBody },
+        const emailPreview = await renderDestinationEmailPreview(
+          row.groupId,
+          { summary: row.paymentDestination, snapshot: preview.snapshots.get(row.groupId) ?? null },
           {
             memberName: messages.memberName,
             amount: amountLabel,
@@ -73,8 +74,6 @@ export function createBatchPreviewPostHandler(
             cycleName: "",
             studentId: messages.studentId,
           },
-          cohortSettings,
-          { preview: true, knownDestinations: [storedSettings] },
         );
 
         return {
@@ -84,7 +83,7 @@ export function createBatchPreviewPostHandler(
             nickname: cohort.nickname,
             status: cohort.status,
           },
-          emailPreview: { subject, body: text },
+          emailPreview,
         };
       }));
 
@@ -92,11 +91,12 @@ export function createBatchPreviewPostHandler(
         cohorts: rows,
         amountPerMemberSatang: parsed.value.amountPerMemberSatang,
         grandTotalSatang: preview.grandTotalSatang,
+        paymentDestinationSource: source,
+        destinationHash: preview.destinationHash,
       });
     } catch (error) {
-      if (error instanceof CohortServiceError) {
-        return NextResponse.json({ error: error.message }, { status: error.status });
-      }
+      const serviceError = systemServiceError(error);
+      if (serviceError) return serviceError;
       throw error;
     }
   };

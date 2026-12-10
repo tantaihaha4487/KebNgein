@@ -10,6 +10,7 @@ import {
   createRandomTestCohort,
   registerTestCohortReservationCleanup,
   randomTestStudentId,
+  seedTestReceivingAccount,
   setTestCohortStatus,
 } from "./helpers/db";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
@@ -141,6 +142,8 @@ test.describe("multi-cohort authorization and workflows", () => {
     const title = `E2E Cross Cohort ${randomUUID()}`;
     const adminEmail = `e2e-batch-super-${randomUUID()}@ubu.ac.th`;
     const groupAdminEmail = `e2e-batch-group-${randomUUID()}@ubu.ac.th`;
+    const restoreAccountA = await seedTestReceivingAccount(cohortA.cohortCode);
+    const restoreAccountB = await seedTestReceivingAccount(cohortB.cohortCode);
 
     try {
       await loginAs(context, { email: adminEmail, name: "E2E Batch Super", isSuperAdmin: true, status: "active" });
@@ -179,7 +182,14 @@ test.describe("multi-cohort authorization and workflows", () => {
         await expect(previewRow).toContainText("25.00");
       }
       await expect(page.getByRole("button", { name: "ยืนยันสร้างรายการข้ามรุ่น" })).toBeEnabled();
-      await page.getByRole("button", { name: "ยืนยันสร้างรายการข้ามรุ่น" }).click();
+      const [createResponse] = await Promise.all([
+        page.waitForResponse((response) =>
+          new URL(response.url()).pathname === "/api/admin/system/batches" &&
+          response.request().method() === "POST",
+        ),
+        page.getByRole("button", { name: "ยืนยันสร้างรายการข้ามรุ่น" }).click(),
+      ]);
+      expect(createResponse.ok()).toBe(true);
       await expect(page.getByText("สร้างรายการข้ามรุ่นเรียบร้อยแล้ว")).toBeVisible();
 
       await connectE2eDb();
@@ -237,6 +247,7 @@ test.describe("multi-cohort authorization and workflows", () => {
         await groupAdminContext.close();
       }
     } finally {
+      await Promise.all([restoreAccountA(), restoreAccountB()]);
       await deleteBatchByTitle(title);
       await deleteMockUser(adminEmail);
       await deleteMockUser(groupAdminEmail);

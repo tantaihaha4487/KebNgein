@@ -8,6 +8,8 @@ import { createCollectionWithPayments, NoEligibleMembersError } from "@/lib/bill
 import { validateUrgentCollectionInput } from "@/lib/billing/validate-urgent-collection-input";
 import { writeAuditLog } from "@/lib/audit/log";
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
+import { checkDestinationConfirmation, parseDestinationRequest } from "@/lib/payment-destination/request";
+import { computeDestinationHash, loadIssuanceDestination } from "@/lib/payment-destination/server";
 
 type CohortGuard = typeof requireCohortAdminForRoute;
 
@@ -43,6 +45,20 @@ export function createUrgentCollectionPost(guard: CohortGuard = requireCohortAdm
     if (!parsed.valid) {
       return NextResponse.json({ error: parsed.error }, { status: 400 });
     }
+    const destinationRequest = parseDestinationRequest(body);
+    if (!destinationRequest.valid) {
+      return NextResponse.json({ error: destinationRequest.error }, { status: 400 });
+    }
+
+    // Re-read the live destination: it must still be usable and match what the preview showed.
+    const destination = await loadIssuanceDestination(groupId, destinationRequest.value.paymentDestinationSource);
+    const confirmation = checkDestinationConfirmation(
+      destination.snapshot ? computeDestinationHash([{ groupId, snapshot: destination.snapshot }]) : null,
+      destinationRequest.value.destinationHash,
+    );
+    if (!confirmation.ok) {
+      return NextResponse.json({ error: confirmation.error, code: confirmation.code }, { status: 409 });
+    }
 
     let result;
     try {
@@ -54,6 +70,7 @@ export function createUrgentCollectionPost(guard: CohortGuard = requireCohortAdm
         amountPerMemberSatang: parsed.value.amountSatang,
         dueDate: parsed.value.dueDate,
         createdBy: admin.id,
+        paymentDestination: destination.snapshot,
       });
     } catch (err) {
       if (err instanceof NoEligibleMembersError) {
@@ -76,10 +93,12 @@ export function createUrgentCollectionPost(guard: CohortGuard = requireCohortAdm
         paidByCreditCount: result.paidByCreditCount,
         notificationsQueued: result.notificationsQueued,
         totalOriginalAmountSatang: result.totalOriginalAmountSatang,
+        paymentDestinationSource: destination.summary.source,
+        paymentChannels: destination.summary.channels,
       },
     });
 
-    return NextResponse.json({ ok: true, ...result });
+    return NextResponse.json({ ok: true, ...result, paymentDestination: destination.summary });
   };
 }
 

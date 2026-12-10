@@ -3,7 +3,8 @@ import { decodeSlipQr } from "@/lib/billing/decode-slip-transaction";
 import { getCohortById } from "@/lib/cohorts";
 import { SLIP_MAX_SIZE_BYTES } from "@/lib/constants";
 import { dbConnect } from "@/lib/db/connect";
-import { PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
+import { CollectionModel, PaymentModel, SlipSubmissionModel } from "@/lib/db/models";
+import { resolveCollectionPaymentDestination } from "@/lib/payment-destination/resolve";
 import { getSettings } from "@/lib/settings/get-settings";
 import { downloadSlipFile } from "@/lib/storage/gridfs";
 import type { ProviderDeps } from "./providers";
@@ -124,7 +125,7 @@ export async function processPendingExternalVerifications(
 
       const payment = await PaymentModel.findOne(
         { _id: claimed.paymentId, groupId: claimed.groupId },
-        { status: 1, activeSlipSubmissionId: 1, netAmountDueSatang: 1 },
+        { status: 1, activeSlipSubmissionId: 1, netAmountDueSatang: 1, collectionId: 1 },
       ).lean();
 
       if (
@@ -165,9 +166,10 @@ export async function processPendingExternalVerifications(
         continue;
       }
 
-      const [decodedQr, cohort] = await Promise.all([
+      const [decodedQr, cohort, collection] = await Promise.all([
         decodeSlipQr(file.buffer),
         getCohortById(claimed.groupId),
+        CollectionModel.findOne({ _id: payment.collectionId, groupId: claimed.groupId }, { paymentDestination: 1 }).lean(),
       ]);
 
       const result = await verifySlipExternally({
@@ -175,7 +177,7 @@ export async function processPendingExternalVerifications(
         rawQrPayload: decodedQr?.rawPayload ?? null,
         qrTransaction: decodedQr?.transaction ?? claimed.qrTransaction ?? null,
         expectedAmountSatang: payment.netAmountDueSatang,
-        cohortSettings: cohort?.settings,
+        cohortSettings: resolveCollectionPaymentDestination(collection ?? {}, cohort?.settings ?? {}),
         deps: options.deps,
       });
 

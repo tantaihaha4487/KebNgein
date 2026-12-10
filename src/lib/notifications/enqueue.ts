@@ -33,11 +33,9 @@ export type EnqueueCollectionNoticeInput = {
 };
 
 /**
- * Enqueues a `collection_notice` NotificationJob for a payment. Settings-
- * dependent values (promptPayId, appName) are deliberately NOT frozen into
- * templateData here — they're resolved from live cohort/system settings
- * when the queue is actually processed (Phase 7), so an admin settings
- * change between enqueue and send is reflected in the email.
+ * Enqueues a `collection_notice` NotificationJob for a payment. At send time the
+ * queue reads the collection's confirmed destination (or the cohort settings for
+ * legacy bills), and uses the current email template and system display name.
  *
  * The unique partial index on {paymentId, type:"collection_notice"} is the
  * real dedup guard — a duplicate-key error here just means a job already
@@ -188,9 +186,7 @@ export type EnqueueAdminSlipSubmittedNoticeInput = {
 /**
  * Requirement §17.6: notify all active admins that a member submitted a slip. Whether this
  * actually sends is governed by CohortGroup.settings.adminSlipEmailsEnabled, checked at send time
- * (Phase 7) rather than here — same deferred-settings-resolution pattern as collection
- * notices defer promptPayId/appName. Recipients (which admins exist right now) ARE snapshot
- * at enqueue time, same as a collection's member list is snapshot at creation time.
+ * (Phase 7). Recipients (which admins exist right now) are saved at enqueue time.
  */
 export async function enqueueAdminSlipSubmittedNotice(input: EnqueueAdminSlipSubmittedNoticeInput): Promise<void> {
   await dbConnect();

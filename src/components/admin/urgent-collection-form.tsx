@@ -28,7 +28,22 @@ import { formatAdminDateInputValue } from "@/components/admin/admin-date-format"
 import { TIMEZONE } from "@/lib/constants";
 import { bahtToSatang, isValidPositiveAmountBaht } from "@/lib/validation/amount";
 
+import { PaymentDestinationChoice, PaymentDestinationDetails } from "@/components/admin/payment-destination-choice";
+import { paymentDestinationUi as destinationCopy } from "@/i18n/messages/th/admin/payment-destination";
+import type { PaymentDestinationSource, PaymentDestinationSummary } from "@/lib/payment-destination/types";
+
+type UrgentRequest = {
+  title: string;
+  reason: string;
+  amountBaht: string;
+  dueDate: string;
+  paymentDestinationSource: PaymentDestinationSource;
+};
+
 type PreviewResult = {
+  request: UrgentRequest;
+  paymentDestination: PaymentDestinationSummary;
+  destinationHash: string | null;
   memberCount: number;
   totalAmountSatang: number;
   emailPreview: { subject: string; body: string };
@@ -50,13 +65,16 @@ export function UrgentCollectionForm({
   cohortCode,
   defaultUrgentDueBehavior,
   expectedMemberCount,
+  paymentDestinationOptions,
 }: {
   cohortCode: string;
   defaultUrgentDueBehavior: "today" | "tomorrow";
   expectedMemberCount: number;
+  paymentDestinationOptions: PaymentDestinationSummary[];
 }) {
   const router = useRouter();
   const [title, setTitle] = useState("");
+  const [paymentDestinationSource, setPaymentDestinationSource] = useState<PaymentDestinationSource>("cohort");
   const [reason, setReason] = useState("");
   const [amountBaht, setAmountBaht] = useState("");
   const [amountError, setAmountError] = useState("");
@@ -82,12 +100,13 @@ export function UrgentCollectionForm({
       return;
     }
     setAmountError("");
+    const request = { title, reason, amountBaht, dueDate, paymentDestinationSource };
     setLoadingPreview(true);
     try {
       const res = await fetch(`/api/admin/${cohortCode}/collections/urgent/preview`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, reason, amountBaht, dueDate }),
+        body: JSON.stringify(request),
       });
       const data = await res.json() as { error?: string };
       if (!res.ok) {
@@ -100,7 +119,7 @@ export function UrgentCollectionForm({
         }
         return;
       }
-      setPreview(data as PreviewResult);
+      setPreview({ ...(data as PreviewResult), request });
       setConfirmOpen(true);
     } catch {
       toast.error(messages.errorToast);
@@ -110,16 +129,22 @@ export function UrgentCollectionForm({
   }
 
   async function handleConfirm() {
+    if (!preview?.destinationHash || !preview.paymentDestination.ready || creating) return;
     setCreating(true);
     try {
       const res = await fetch(`/api/admin/${cohortCode}/collections/urgent`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, reason, amountBaht, dueDate }),
+        body: JSON.stringify({ ...preview.request, destinationHash: preview.destinationHash }),
       });
       const data = await res.json();
       if (!res.ok) {
         toast.error(data.error ?? messages.errorToast2);
+        if (data.code === "PAYMENT_DESTINATION_CHANGED" || data.code === "PAYMENT_DESTINATION_UNAVAILABLE") {
+          setConfirmOpen(false);
+          setPreview(null);
+          router.refresh();
+        }
         return;
       }
       toast.success(formatMessage(messages.successToast, { memberCount: `${data.memberCount}` }));
@@ -190,12 +215,19 @@ export function UrgentCollectionForm({
                 required
               />
             </div>
-            <Button type="submit" disabled={loadingPreview}>{messages.copy7}</Button>
+            <PaymentDestinationChoice
+              name="urgent-payment-destination"
+              value={paymentDestinationSource}
+              onChange={setPaymentDestinationSource}
+              choices={paymentDestinationOptions}
+              disabled={loadingPreview}
+            />
+            <Button type="submit" disabled={creating || loadingPreview}>{messages.copy7}</Button>
           </form>
         </CardContent>
       </Card>
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+      <AlertDialog open={confirmOpen} onOpenChange={(next) => { if (!creating) setConfirmOpen(next); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{messages.confirm}</AlertDialogTitle>
@@ -216,7 +248,11 @@ export function UrgentCollectionForm({
                   <MoneyAmount satang={preview.totalAmountSatang} />
                 </span>
                 <span className="text-muted-foreground">{messages.copy6}</span>
-                <span className="text-right font-medium">{formatAdminDateInputValue(dueDate)}</span>
+                <span className="text-right font-medium">{formatAdminDateInputValue(preview.request.dueDate)}</span>
+              </div>
+              <div className="rounded-lg border p-3">
+                <p className="mb-1 font-medium">{preview.paymentDestination.source === "system_default" ? destinationCopy.system : destinationCopy.cohort}</p>
+                <PaymentDestinationDetails summary={preview.paymentDestination} />
               </div>
               <div className="flex flex-col gap-1 rounded-lg border bg-muted/30 p-3">
                 <p className="font-medium">{messages.copy11}</p>
@@ -226,8 +262,8 @@ export function UrgentCollectionForm({
             </div>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel>{messages.cancel}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void handleConfirm()} disabled={creating}>{messages.confirm2}</AlertDialogAction>
+            <AlertDialogCancel disabled={creating}>{messages.cancel}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void handleConfirm()} disabled={creating || !preview?.destinationHash || !preview.paymentDestination.ready}>{messages.confirm2}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

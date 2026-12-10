@@ -13,6 +13,7 @@ import {
   UserModel,
 } from "@/lib/db/models";
 import type { SendEmailInput } from "@/lib/email/resend-client";
+import { generatePromptPayQrBuffer } from "@/lib/qr/promptpay";
 import { processNotificationQueue } from "@/lib/notifications/process-queue";
 import { createDeadline } from "@/lib/runtime/deadline";
 import {
@@ -64,6 +65,61 @@ describe("processNotificationQueue leases and live payment data", () => {
       ...overrides,
     });
   }
+
+  test("initial and resent notices use the confirmed account and QR after settings change", async (t) => {
+    const confirmedId = "0812345678";
+    const currentCohortId = "0899999876";
+    const currentCentralId = "0822222222";
+    const cohort = await CohortGroupModel.findById(TEST_GROUP_ID).lean();
+    assert.ok(cohort);
+    t.after(async () => {
+      await CohortGroupModel.updateOne({ _id: TEST_GROUP_ID }, { $set: { settings: cohort.settings } });
+    });
+    await CohortGroupModel.updateOne({ _id: TEST_GROUP_ID }, {
+      $set: {
+        "settings.promptPayEnabled": true,
+        "settings.promptPayId": currentCohortId,
+        "settings.emailTemplateBody": `{paymentChannels}\n${currentCohortId} / ${currentCentralId}`,
+      },
+    });
+    await AppSettingsModel.updateOne({}, { $set: { "paymentChannels.promptPayId": currentCentralId } });
+    const collection = await CollectionModel.create({
+      groupId: TEST_GROUP_ID,
+      type: "urgent",
+      title: "Original destination",
+      amountPerMemberSatang: 10000,
+      dueDate: now,
+      status: "active",
+      paymentDestination: {
+        source: "system_default", promptPayEnabled: true, promptPayId: confirmedId,
+        promptPayRecipientName: "บัญชีกลางเดิม", bankTransferEnabled: false,
+      },
+    });
+    for (const type of ["collection_notice", "manual_resend"]) {
+      await makeSimpleJob({
+        type, collectionId: collection._id,
+        templateData: {
+          memberName: "Test member", collectionTitle: "Original destination", reason: "",
+          dueDate: now.toISOString(), originalAmountSatang: 10000,
+          balanceAppliedSatang: 0, netAmountDueSatang: 10000, studentId: "",
+          paymentUrl: "https://example.test/payments/test",
+        },
+      });
+    }
+    const rendered: SendEmailInput[] = [];
+    const result = await processNotificationQueue({
+      now: () => now,
+      send: async (message) => { rendered.push(message); return { providerMessageId: "fake" }; },
+    });
+    assert.equal(result.sent, 2);
+    const expectedQr = await generatePromptPayQrBuffer(confirmedId, 10000);
+    for (const message of rendered) {
+      assert.match(message.text, /0812345678/);
+      assert.match(message.text, /บัญชีกลางเดิม/);
+      assert.doesNotMatch(message.text, /0899999876|0822222222/);
+      assert.deepEqual(message.attachments?.find(({ filename }) => filename === "promptpay-qr.png")?.content, expectedQr);
+    }
+  });
 
   test("reclaims an expired lease and clears it after sending", async () => {
     const job = await makeSimpleJob({

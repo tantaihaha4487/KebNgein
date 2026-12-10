@@ -550,7 +550,9 @@ test.describe("payment workflow improvements", () => {
         { $set: { "settings.promptPayEnabled": true } }
       );
       await page.goto(`/payments/${openPayment._id}`, { waitUntil: "commit" });
-      await expect(page.getByRole("tab", { name: "PromptPay (QR)" })).toBeVisible();
+      const promptPayTab = page.getByRole("tab", { name: "PromptPay (QR)" });
+      await expect(promptPayTab).toBeVisible();
+      await expect(promptPayTab.locator('img[src="/payment-logos/promptpay.png"]')).toBeVisible();
       const bankTab = page.getByRole("tab", { name: "บัญชีธนาคาร" });
       await expect(bankTab).toBeVisible();
       await bankTab.click();
