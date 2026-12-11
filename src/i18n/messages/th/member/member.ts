@@ -49,8 +49,9 @@ export const memberPromptpayActionsMessages = {
   copy5: "คัดลอกยอด",
   copy6: "จำนวนเงินโอน",
   save: "บันทึก QR",
-  copy7: "โอนแล้ว ไปส่งสลิป",
-  copy8: "แสดง",
-  text2: " QR และวิธีโอน",
-  textBankToggle: "บัญชีธนาคารและวิธีโอน",
+  saveHelpTitle: "กดค้างที่รูปเพื่อบันทึก",
+  saveHelp: "ถ้าบันทึกไม่ได้ ให้เปิดหน้านี้ใน Safari หรือ Chrome",
+  collapsedRecipient: "โอนไปที่ {{name}}",
+  showQr: "ดู QR อีกครั้ง",
+  showAccount: "ดูเลขบัญชีอีกครั้ง",
 } as const;

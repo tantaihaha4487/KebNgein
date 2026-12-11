@@ -4,7 +4,7 @@ import { memberSlipUploadFormMessages as messages } from "@/i18n/messages/th/pay
 import { formatMessage } from "@/i18n/format-message";
 
 
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, m } from "motion/react";
 import { toast } from "sonner";
@@ -23,6 +23,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { MoneyAmount } from "@/components/ui/money-amount";
+import { PaymentSheetDone } from "@/components/member/payment-sheet";
 import { parseSlipOcrText } from "@/lib/ocr/parse-slip-text";
 import { bahtToSatang, isValidPositiveAmountBaht, satangToBaht } from "@/lib/validation/amount";
 import { DURATION, EASE_OUT } from "@/lib/motion";
@@ -53,12 +54,18 @@ export function SlipUploadForm({
   paymentId,
   netAmountDueSatang,
   isReplacement = false,
+  openPaymentCount = 1,
+  onFileChange,
 }: {
   paymentId: string;
   netAmountDueSatang: number;
   isReplacement?: boolean;
+  /** Unpaid or rejected payments the member has; the one-slip warning only matters from two. */
+  openPaymentCount?: number;
+  onFileChange?: (hasFile: boolean) => void;
 }) {
   const router = useRouter();
+  const sheetDone = useContext(PaymentSheetDone);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const amountInputRef = useRef<HTMLInputElement>(null);
   const fileSelectionIdRef = useRef(0);
@@ -71,6 +78,7 @@ export function SlipUploadForm({
   const [paidAmountBaht, setPaidAmountBaht] = useState("");
   const [amountTouched, setAmountTouched] = useState(false);
   const [amountSubmitAttempted, setAmountSubmitAttempted] = useState(false);
+  const [editingAmount, setEditingAmount] = useState(false);
   const amountDirtyRef = useRef(false);
   const [note, setNote] = useState("");
   const [ocrRawText, setOcrRawText] = useState<string | null>(null);
@@ -101,12 +109,20 @@ export function SlipUploadForm({
     };
   }, [previewUrl]);
 
+  // A pre-filled amount belongs to the slip it was read from; a typed one is the member's own.
+  function resetPrefill() {
+    setEditingAmount(false);
+    if (!amountDirtyRef.current) setPaidAmountBaht("");
+  }
+
   async function handleFileChange(selected: File | null) {
     const selectionId = ++fileSelectionIdRef.current;
     setOcrError(null);
     setOcrFields(null);
     setOcrRawText(null);
     setFileSizeError(null);
+    resetPrefill();
+    onFileChange?.(selected !== null);
 
     if (!selected) {
       setFile(null);
@@ -147,6 +163,7 @@ export function SlipUploadForm({
       setFile(compressed);
       const message = formatMessage(messages.message, { SLIP_MAX_SIZE_MB: `${SLIP_MAX_SIZE_MB}` });
       setFileSizeError(message);
+      onFileChange?.(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
       showErrorToast(message);
       return;
@@ -226,6 +243,8 @@ export function SlipUploadForm({
     setOcrFields(null);
     setOcrRawText(null);
     setOcrError(null);
+    resetPrefill();
+    onFileChange?.(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
     if (ocrRunning) await cancelOcr();
     if (!isCurrentSlipFileSelection(selectionId, fileSelectionIdRef.current)) return;
@@ -284,7 +303,7 @@ export function SlipUploadForm({
       clearErrorToast();
       setSucceeded(true);
       toast.success(messages.successToast);
-      setTimeout(() => router.refresh(), 900);
+      setTimeout(() => (sheetDone ? sheetDone() : router.refresh()), 900);
     } catch {
       showErrorToast(messages.text);
     } finally {
@@ -307,6 +326,12 @@ export function SlipUploadForm({
   const readSatang = ocrFields?.amountSatang ?? null;
   const ocrAmountSuggestionSatang =
     readSatang != null && (!amountIsValid || bahtToSatang(enteredBaht) !== readSatang) ? readSatang : null;
+  const readingSettled = file !== null && !compressing && !ocrRunning && !fileSizeError;
+  const amountMatched =
+    readingSettled &&
+    !editingAmount &&
+    readSatang === netAmountDueSatang &&
+    paidAmountBaht === String(satangToBaht(netAmountDueSatang));
 
   return (
     <div className="flex flex-col gap-5">
@@ -342,7 +367,7 @@ export function SlipUploadForm({
             accept="image/jpeg,image/png,image/webp"
             onChange={(e) => handleFileChange(e.target.files?.[0] ?? null)}
             className="absolute inset-0 size-full cursor-pointer border-0 bg-transparent opacity-0"
-            aria-describedby="slip-file-hint slip-one-transfer-hint"
+            aria-describedby={openPaymentCount >= 2 ? "slip-file-hint slip-one-transfer-hint" : "slip-file-hint"}
           />
           <UploadCloudIcon
             className={cn("size-7", dragging ? "text-accent" : "text-subtle-foreground")}
@@ -352,7 +377,9 @@ export function SlipUploadForm({
           <p id="slip-file-hint" className="text-caption text-subtle-foreground">{messages.pending}{SLIP_MAX_SIZE_MB}{messages.megabytes}</p>
         </div>
       </div>
-      <p id="slip-one-transfer-hint" className="text-caption text-subtle-foreground">{messages.copy4}</p>
+      {openPaymentCount >= 2 && (
+        <p id="slip-one-transfer-hint" className="text-caption text-subtle-foreground">{messages.copy4}</p>
+      )}
 
       <AnimatePresence mode="popLayout">
         {compressing && (
@@ -446,6 +473,22 @@ export function SlipUploadForm({
         </Alert>
       )}
 
+      {amountMatched && (
+        <div className="flex flex-col items-start gap-1">
+          <p role="status" className="flex w-full items-start gap-2 rounded-md bg-success/10 px-3 py-2 text-body-sm text-success-foreground">
+            <CheckCircle2Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <span>
+              {messages.matchedPrefix}<MoneyAmount satang={netAmountDueSatang} />{messages.matchedSuffix}
+              {ocrFields?.referenceId ? formatMessage(messages.text4, { referenceId: ocrFields.referenceId }) : ""}
+            </span>
+          </p>
+          <Button type="button" variant="link" size="sm" className="min-h-11 px-0" onClick={() => setEditingAmount(true)}>
+            {messages.editAmount}
+          </Button>
+        </div>
+      )}
+
+      {readingSettled && !amountMatched && (
       <div className="flex flex-col gap-2">
         <Label htmlFor="paid-amount">{messages.copy7}</Label>
         <p id="paid-amount-review-hint" className="text-caption text-subtle-foreground">{messages.submit2}</p>
@@ -460,6 +503,7 @@ export function SlipUploadForm({
           onChange={(e) => {
             amountDirtyRef.current = true;
             setAmountTouched(true);
+            setEditingAmount(true);
             setPaidAmountBaht(e.target.value);
             clearErrorToast();
           }}
@@ -492,24 +536,27 @@ export function SlipUploadForm({
                 ) : (
                   messages.notFound
                 )}
-                {ocrFields.referenceId ? formatMessage(messages.text4, { referenceId: `${ocrFields.referenceId}` }) : ""}{messages.copy8}{ocrAmountSuggestionSatang != null && (
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="outline"
-                    className="mt-2"
-                    onClick={() => {
-                      const suggestedAmount = String(satangToBaht(ocrAmountSuggestionSatang));
-                      setPaidAmountBaht(suggestedAmount);
-                      clearErrorToast();
-                    }}
-                  >{messages.copy9}</Button>
-                )}
+                {ocrFields.referenceId ? formatMessage(messages.text4, { referenceId: `${ocrFields.referenceId}` }) : ""}{messages.copy8}
               </AlertDescription>
             </Alert>
           </m.div>
         )}
         <div className="flex flex-col items-start gap-2">
+          {ocrAmountSuggestionSatang != null && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11"
+              onClick={() => {
+                amountDirtyRef.current = true;
+                setEditingAmount(true);
+                setPaidAmountBaht(String(satangToBaht(ocrAmountSuggestionSatang)));
+                clearErrorToast();
+              }}
+            >{messages.useReadAmount}<MoneyAmount satang={ocrAmountSuggestionSatang} />
+            </Button>
+          )}
           <p id="paid-amount-hint" className="text-caption text-subtle-foreground">{messages.copy10}<MoneyAmount satang={netAmountDueSatang} />
           </p>
           <Button
@@ -519,6 +566,7 @@ export function SlipUploadForm({
             className="min-h-11"
             onClick={() => {
               amountDirtyRef.current = true;
+              setEditingAmount(true);
               setAmountTouched(true);
               setAmountSubmitAttempted(false);
               setPaidAmountBaht(String(satangToBaht(netAmountDueSatang)));
@@ -548,11 +596,17 @@ export function SlipUploadForm({
           )}
         </AnimatePresence>
       </div>
+      )}
 
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="note">{messages.copy16}</Label>
-        <Textarea id="note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
-      </div>
+      <details>
+        <summary className="flex min-h-11 cursor-pointer items-center rounded-md text-body-sm font-medium text-accent outline-none focus-visible:ring-3 focus-visible:ring-ring">
+          {messages.noteSummary}
+        </summary>
+        <div className="flex flex-col gap-2 pt-1">
+          <Label htmlFor="note">{messages.copy16}</Label>
+          <Textarea id="note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
+        </div>
+      </details>
 
       <Button onClick={submit} size="lg" disabled={busy || !file || fileSizeError !== null || !amountIsValid}>
         {succeeded ? (
@@ -561,10 +615,11 @@ export function SlipUploadForm({
         ) : submitting ? (
           <>
             <Loader2Icon className="animate-spin" aria-hidden />{messages.loading3}</>
-        ) : isReplacement ? (
-          messages.submit4
         ) : (
-          messages.submit5
+          <>
+            {isReplacement ? messages.submit4 : messages.submit5}
+            {amountIsValid && <MoneyAmount satang={bahtToSatang(enteredBaht)} />}
+          </>
         )}
       </Button>
     </div>

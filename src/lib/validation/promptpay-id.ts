@@ -47,6 +47,15 @@ export function validatePromptPayId(
   return { valid: true, value, type };
 }
 
+/** Dashes for reading only; copy and QR generation use the raw digits. */
+export function formatPromptPayIdForDisplay(raw: string): string {
+  const value = normalizePromptPayId(raw);
+  const type = detectPromptPayIdType(value);
+  if (type === "mobile") return value.replace(/^(\d{3})(\d{3})(\d{4})$/, "$1-$2-$3");
+  if (type === "national_id") return value.replace(/^(\d)(\d{4})(\d{5})(\d{2})(\d)$/, "$1-$2-$3-$4-$5");
+  return raw;
+}
+
 /**
  * Masks the middle digits for confirmation-preview display, keeping enough
  * of the start/end visible for the admin to recognize it's the right ID

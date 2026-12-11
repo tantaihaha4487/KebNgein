@@ -97,7 +97,7 @@ test.describe("QA: member dashboard disclosure keyboard coverage", () => {
         cohortCode: cohort.cohortCode,
       });
       await page.goto("/dashboard", { waitUntil: "commit" });
-      await expect(page.getByRole("heading", { name: "ภาพรวม", level: 1 })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "รายการของฉัน", level: 1 })).toBeVisible();
 
       const paidHistory = page.locator("details").filter({ hasText: "ดูทั้งหมด" });
       await expect(paidHistory).toHaveCount(1);

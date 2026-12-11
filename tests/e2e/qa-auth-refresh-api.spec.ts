@@ -41,7 +41,7 @@ test.describe("QA: auth refresh endpoint", () => {
 
       await page.goto("/api/auth/refresh", { waitUntil: "commit" });
       await expect(page).toHaveURL(/\/dashboard\/?$/);
-      await expect(page.getByRole("heading", { name: "ภาพรวม", level: 1 })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "รายการของฉัน", level: 1 })).toBeVisible();
     } finally {
       await deleteMockUser(email);
       await deleteStudentRecord(studentId);

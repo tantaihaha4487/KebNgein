@@ -87,6 +87,6 @@ test.describe("anti-indexing and LINE link preview", () => {
     });
     await page.goto("/");
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole("heading", { name: "ภาพรวม" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "รายการของฉัน" })).toBeVisible();
   });
 });

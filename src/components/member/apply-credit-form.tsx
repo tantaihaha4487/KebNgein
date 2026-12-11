@@ -3,13 +3,14 @@
 import { memberApplyCreditFormMessages as messages } from "@/i18n/messages/th/member/member";
 
 
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, m } from "motion/react";
 import { toast } from "sonner";
 import { CheckCircle2Icon, Loader2Icon, WalletIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MoneyAmount } from "@/components/ui/money-amount";
+import { PaymentSheetDone } from "@/components/member/payment-sheet";
 import { DURATION, EASE_OUT } from "@/lib/motion";
 
 export function ApplyCreditForm({
@@ -24,6 +25,7 @@ export function ApplyCreditForm({
   creditAppliedSatang: number;
 }) {
   const router = useRouter();
+  const sheetDone = useContext(PaymentSheetDone);
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [succeeded, setSucceeded] = useState(false);
@@ -47,7 +49,7 @@ export function ApplyCreditForm({
       toast.success(
         fullyCovered ? messages.successToast : messages.successToast2
       );
-      setTimeout(() => router.refresh(), 900);
+      setTimeout(() => (sheetDone ? sheetDone() : router.refresh()), 900);
     } catch {
       // A rejected fetch (offline, dropped connection) never reaches the branches above, so
       // without this the panel just sits there and the member cannot tell whether they spent

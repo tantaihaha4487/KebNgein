@@ -64,6 +64,8 @@ function discoverRoutes() {
     for (const entry of readdirSync(dir)) {
       const full = path.join(dir, entry);
       if (statSync(full).isDirectory()) {
+        // Parallel slots only render intercepted navigations, which have no URL of their own.
+        if (entry.startsWith("@")) continue;
         // Route groups don't appear in the URL; dynamic and catch-all segments get a placeholder.
         const segment = /^\(.*\)$/.test(entry)
           ? null

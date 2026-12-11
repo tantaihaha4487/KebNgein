@@ -124,14 +124,14 @@ test.describe("QA: member pending slip replacement", () => {
       });
       await page.goto(`/payments/${paymentId}`, { waitUntil: "commit" });
       await expect(page.getByRole("heading", { name: collectionTitle })).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByText("แอดมินกำลังตรวจสลิป ไม่ต้องทำอะไรเพิ่ม", { exact: true })).toBeVisible();
+      await expect(page.getByText("แอดมินกำลังตรวจสลิป ไม่ต้องโอนซ้ำ", { exact: true })).toBeVisible();
       const latestCard = page.getByRole("heading", { name: "สลิปที่ส่งล่าสุด", exact: true }).locator("xpath=../..");
       await expect(latestCard).toBeVisible();
       await expect(latestCard).toContainText("฿90.00");
 
       const replacementDetails = page.locator("details").filter({ hasText: "สลิปใหม่จะแทนที่สลิปเดิม" });
       await expect(replacementDetails).toBeVisible();
-      await replacementDetails.locator("summary").click();
+      await replacementDetails.locator("summary").first().click();
       await expect(replacementDetails.getByText("สลิปใหม่จะแทนที่สลิปเดิม", { exact: true })).toBeVisible();
 
       const fileInput = replacementDetails.locator("input[type='file']");
@@ -142,6 +142,7 @@ test.describe("QA: member pending slip replacement", () => {
       const amountInput = replacementDetails.getByLabel("ยอดที่จ่ายจริง (฿)");
       await replacementDetails.getByRole("button", { name: /ใช้ยอดค้าง/ }).click();
       await expect(amountInput).toHaveValue("100");
+      await replacementDetails.getByText("เพิ่มหมายเหตุถึงแอดมิน (ถ้ามี)", { exact: true }).click();
       await replacementDetails.getByLabel("หมายเหตุ (ถ้ามี)").fill("สลิปใหม่");
 
       const submitButton = replacementDetails.getByRole("button", { name: "ส่งสลิปใหม่" });

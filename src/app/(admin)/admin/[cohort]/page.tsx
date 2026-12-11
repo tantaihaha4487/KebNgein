@@ -15,6 +15,7 @@ import {
 import { MoneyAmount } from "@/components/ui/money-amount";
 import { buttonVariants } from "@/components/ui/button";
 import { FadeIn } from "@/components/motion/fade-in";
+import { OwnPaymentsNotice } from "@/components/admin/own-payments-notice";
 import { dbConnect } from "@/lib/db/connect";
 import { CollectionModel, NotificationJobModel, PaymentModel, UserModel } from "@/lib/db/models";
 import { cn } from "@/lib/utils";
@@ -144,6 +145,8 @@ export default async function AdminDashboardPage({
           </>
         )}
       />
+
+      <OwnPaymentsNotice user={admin} />
 
       {!hasConfiguredPaymentChannel(cohortSettings) && (
         <Alert className="border-warning/40 bg-warning/[0.08]">

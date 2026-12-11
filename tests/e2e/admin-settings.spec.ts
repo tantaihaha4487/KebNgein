@@ -1,3 +1,4 @@
+import path from "node:path";
 import { randomInt, randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import { test, expect, type Locator } from "@playwright/test";
@@ -319,11 +320,11 @@ test.describe("admin settings", () => {
       await expect(page.getByText("ตรวจสอบชื่อผู้รับเงินให้ตรงกับที่แสดงในแอปธนาคารก่อนยืนยันโอน", { exact: true })).toBeVisible();
       await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
       await page.screenshot({ path: testInfo.outputPath("member-promptpay-recipient-390.png"), fullPage: true, caret: "initial" });
-      await page.getByRole("link", { name: "โอนแล้ว ไปส่งสลิป" }).click();
+      await page.locator("#slip-file").setInputFiles(path.join(__dirname, "..", "..", "src", "app", "icon.png"));
       await expect(page.getByText(`ผู้รับเงิน: ${recipientName}`, { exact: true })).toBeHidden();
       await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
       await page.screenshot({ path: testInfo.outputPath("member-promptpay-recipient-qr-collapsed-390.png"), fullPage: true, caret: "initial" });
-      const showPromptPayButton = page.getByRole("button", { name: "แสดง QR และวิธีโอน" });
+      const showPromptPayButton = page.getByRole("button", { name: /ดู QR อีกครั้ง/ });
       await expect(showPromptPayButton).toBeVisible();
       await showPromptPayButton.click();
       await expect(page.getByText(`ผู้รับเงิน: ${recipientName}`, { exact: true })).toBeVisible();

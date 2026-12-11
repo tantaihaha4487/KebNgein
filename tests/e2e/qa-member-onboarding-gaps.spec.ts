@@ -133,8 +133,8 @@ test.describe("QA: remaining onboarding and member disclosures", () => {
       await page.goto(`/payments/${paymentId}`, { waitUntil: "commit" });
       await expect(page.getByRole("heading", { name: collectionTitle, level: 1 })).toBeVisible();
 
-      const disclosure = page.locator("details").filter({ hasText: "ส่งสลิปใหม่" });
-      const summary = disclosure.locator("summary");
+      const disclosure = page.locator("details").filter({ hasText: "ส่งสลิปใหม่" }).first();
+      const summary = disclosure.locator(":scope > summary");
       await expect(disclosure).not.toHaveAttribute("open", "");
       await summary.focus();
       await expect(summary).toBeFocused();

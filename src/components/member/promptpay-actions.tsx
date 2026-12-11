@@ -5,8 +5,9 @@ import { formatMessage } from "@/i18n/format-message";
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { ArrowDownIcon, ClipboardIcon, DownloadIcon } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { ClipboardIcon, DownloadIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PaymentChannelLogo } from "@/components/ui/payment-channel-logo";
 import { MoneyAmount } from "@/components/ui/money-amount";
@@ -17,6 +18,19 @@ import {
   hasConfiguredBankAccount,
   normalizeBankAccountNumber,
 } from "@/lib/validation/bank-account";
+import { formatPromptPayIdForDisplay } from "@/lib/validation/promptpay-id";
+import { cn } from "@/lib/utils";
+
+const QR_FILE_NAME = "promptpay-qr.png";
+// These in-app browsers ignore both file sharing and downloads.
+const IN_APP_BROWSER = /Line\/|FBAN|FBAV|Instagram/i;
+
+// Decoded by hand, not fetch(): CSP connect-src has no data:, and share() needs the tap's user activation.
+function dataUrlToFile(dataUrl: string): File {
+  const [header, base64] = dataUrl.split(",", 2);
+  const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+  return new File([bytes], QR_FILE_NAME, { type: header.slice(5, header.indexOf(";")) });
+}
 
 export function PromptPayActions({
   promptPayId,
@@ -26,6 +40,8 @@ export function PromptPayActions({
   bankAccountName,
   amountSatang,
   qrDataUrl,
+  collapsed = false,
+  onExpand,
 }: {
   promptPayId: string | null;
   promptPayRecipientName?: string | null;
@@ -34,9 +50,12 @@ export function PromptPayActions({
   bankAccountName?: string | null;
   amountSatang: number;
   qrDataUrl: string | null;
+  /** Below lg only: fold the transfer details to one line once a slip is attached. */
+  collapsed?: boolean;
+  onExpand?: () => void;
 }) {
   const [announcement, setAnnouncement] = useState("");
-  const [transferDetailsOpen, setTransferDetailsOpen] = useState(true);
+  const [saveHelpOpen, setSaveHelpOpen] = useState(false);
   const amount = formatBaht(amountSatang).replaceAll(",", "");
 
   const trimmedPromptPayId = promptPayId?.trim() ?? "";
@@ -61,16 +80,52 @@ export function PromptPayActions({
     }
   }
 
+  async function saveQrImage() {
+    if (!qrDataUrl) return;
+    const file = dataUrlToFile(qrDataUrl);
+    // Phones: the share sheet is the only way into the photo library. Desktop just downloads.
+    if (window.matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+      }
+    }
+    if (IN_APP_BROWSER.test(navigator.userAgent)) {
+      setSaveHelpOpen(true);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = QR_FILE_NAME;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   const promptPayPanel = (
     <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(12rem,0.85fr)_minmax(0,1.15fr)] sm:items-center">
       {qrDataUrl ? (
-        <div className="flex justify-center">
+        <div className="flex flex-col items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={qrDataUrl}
             alt={messages.alt}
             className="size-48 rounded-md border border-border bg-white p-3 shadow-sm sm:size-56"
           />
+          <Button
+            type="button"
+            size="lg"
+            onClick={saveQrImage}
+            className="w-full lg:border-input lg:bg-card lg:text-foreground lg:hover:border-primary lg:hover:bg-secondary"
+          >
+            <DownloadIcon className="size-4 shrink-0" aria-hidden />
+            {messages.save}
+            <span className="sr-only">{messages.promptPay}</span>
+          </Button>
         </div>
       ) : (
         <Alert>
@@ -86,7 +141,7 @@ export function PromptPayActions({
           <div className="flex flex-col gap-1 text-body-sm">
             <p className="text-foreground">
               {messages.copy2}
-              <span className="font-medium">{promptPayRecipientName.trim()}</span>
+              <span className="text-h4 font-semibold wrap-anywhere">{promptPayRecipientName.trim()}</span>
             </p>
             <p className="text-caption text-subtle-foreground">{messages.copy3}</p>
           </div>
@@ -94,9 +149,9 @@ export function PromptPayActions({
         <p className="flex flex-wrap items-center gap-1.5 text-body-sm text-subtle-foreground">
           <PaymentChannelLogo kind="promptpay" />
           {messages.promptPayLabel}
-          <span className="font-money text-foreground">{trimmedPromptPayId}</span>
+          <span className="font-money text-foreground">{formatPromptPayIdForDisplay(trimmedPromptPayId)}</span>
         </p>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <Button
             type="button"
             variant="outline"
@@ -119,21 +174,6 @@ export function PromptPayActions({
             <span>{messages.copy5}</span>
             <span className="sr-only">{messages.copy6}</span>
           </Button>
-          {qrDataUrl && (
-            <a
-              href={qrDataUrl}
-              download="promptpay-qr.png"
-              className={buttonVariants({
-                variant: "outline",
-                size: "lg",
-                className: "w-full min-w-0 gap-1.5 px-2 text-caption",
-              })}
-            >
-              <DownloadIcon className="size-4 shrink-0" aria-hidden />
-              <span>{messages.save}</span>
-              <span className="sr-only">{messages.promptPay}</span>
-            </a>
-          )}
         </div>
       </div>
     </div>
@@ -201,68 +241,72 @@ export function PromptPayActions({
     </div>
   );
 
-  const toggleButtonLabel = !hasPromptPay && hasBank
-    ? `${messages.copy8}${messages.textBankToggle}`
-    : `${messages.copy8}${qrDataUrl ? messages.text2 : messages.ariaLabel}`;
+  const recipient = (hasPromptPay ? promptPayRecipientName?.trim() : "") || trimmedBankAccountName;
 
   return (
     <div className="flex flex-col gap-3">
-      {transferDetailsOpen ? (
-        <>
-          {!hasPromptPay && !hasBank && (
-            <Alert>
-              <AlertDescription>{messages.text}</AlertDescription>
-            </Alert>
-          )}
-
-          {hasPromptPay && !hasBank && promptPayPanel}
-
-          {!hasPromptPay && hasBank && bankPanel}
-
-          {hasPromptPay && hasBank && (
-            <Tabs defaultValue="promptpay" className="w-full">
-              <TabsList aria-label={messages.tabListAriaLabel} className="grid w-full grid-cols-2">
-                <TabsTrigger value="promptpay" className="min-w-0">
-                  <PaymentChannelLogo kind="promptpay" />
-                  <span className="truncate">{messages.tabPromptPay}</span>
-                </TabsTrigger>
-                <TabsTrigger value="bank" className="min-w-0">
-                  <PaymentChannelLogo kind="bank_transfer" bankName={trimmedBankName} />
-                  <span className="truncate">{messages.tabBank}</span>
-                </TabsTrigger>
-              </TabsList>
-              <TabsContent value="promptpay" className="pt-2">
-                {promptPayPanel}
-              </TabsContent>
-              <TabsContent value="bank" className="pt-2">
-                {bankPanel}
-              </TabsContent>
-            </Tabs>
-          )}
-
-          <a
-            href="#slip-upload-step"
-            onClick={() => setTransferDetailsOpen(false)}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-border px-4 text-body-sm font-medium text-foreground outline-none transition-colors hover:bg-secondary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring"
-          >
-            <ArrowDownIcon className="size-4" aria-hidden />
-            {messages.copy7}
-          </a>
-        </>
-      ) : (
-        <Button
+      {collapsed && (
+        <button
           type="button"
-          variant="outline"
-          size="lg"
-          className="w-full"
-          onClick={() => setTransferDetailsOpen(true)}
+          onClick={onExpand}
+          aria-expanded={false}
+          className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-3 rounded-md border border-border bg-secondary/40 px-3 py-2 text-left text-body-sm outline-none transition-colors hover:bg-secondary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring lg:hidden"
         >
-          {toggleButtonLabel}
-        </Button>
+          <span className="min-w-0 wrap-anywhere">
+            {recipient && <>{formatMessage(messages.collapsedRecipient, { name: recipient })} · </>}
+            <MoneyAmount satang={amountSatang} className="font-semibold" />
+          </span>
+          <span className="font-medium text-accent">{hasPromptPay ? messages.showQr : messages.showAccount}</span>
+        </button>
       )}
+      <div className={cn("flex flex-col gap-3", collapsed && "hidden lg:flex")}>
+        {!hasPromptPay && !hasBank && (
+          <Alert>
+            <AlertDescription>{messages.text}</AlertDescription>
+          </Alert>
+        )}
+
+        {hasPromptPay && !hasBank && promptPayPanel}
+
+        {!hasPromptPay && hasBank && bankPanel}
+
+        {hasPromptPay && hasBank && (
+          <Tabs defaultValue="promptpay" className="w-full">
+            <TabsList aria-label={messages.tabListAriaLabel} className="grid w-full grid-cols-2">
+              <TabsTrigger value="promptpay" className="min-w-0">
+                <PaymentChannelLogo kind="promptpay" />
+                <span className="truncate">{messages.tabPromptPay}</span>
+              </TabsTrigger>
+              <TabsTrigger value="bank" className="min-w-0">
+                <PaymentChannelLogo kind="bank_transfer" bankName={trimmedBankName} />
+                <span className="truncate">{messages.tabBank}</span>
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="promptpay" className="pt-2">
+              {promptPayPanel}
+            </TabsContent>
+            <TabsContent value="bank" className="pt-2">
+              {bankPanel}
+            </TabsContent>
+          </Tabs>
+        )}
+      </div>
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {announcement}
       </p>
+
+      <Dialog open={saveHelpOpen} onOpenChange={setSaveHelpOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{messages.saveHelpTitle}</DialogTitle>
+            <DialogDescription>{messages.saveHelp}</DialogDescription>
+          </DialogHeader>
+          {qrDataUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={qrDataUrl} alt={messages.alt} className="mx-auto w-full max-w-72 rounded-md bg-white p-3" />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

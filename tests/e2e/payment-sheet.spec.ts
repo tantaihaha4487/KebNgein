@@ -1,0 +1,185 @@
+import { expect, test, type Page } from "@playwright/test";
+import mongoose from "mongoose";
+import { randomUUID } from "node:crypto";
+import path from "node:path";
+import { CohortGroupModel, CollectionModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
+import { createActiveLinkedMember, deleteMockUser, setUserBalance } from "./helpers/billing";
+import { connectE2eDb, createRandomTestCohort, randomTestStudentId, registerTestCohortReservationCleanup } from "./helpers/db";
+import { loginAs } from "./helpers/login";
+import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
+
+registerTestCohortReservationCleanup();
+
+const SLIP_FIXTURE = path.join(__dirname, "..", "..", "src", "app", "icon.png");
+
+/** A member with `count` open payments in a cohort of their own, signed in. */
+async function memberWithOpenPayments(page: Page, count: number) {
+  const cohort = await createRandomTestCohort();
+  const studentId = randomTestStudentId(cohort.cohortCode);
+  const email = `e2e-payment-sheet-${randomUUID()}@ubu.ac.th`;
+  await connectE2eDb();
+  await CohortGroupModel.updateOne({ _id: cohort.groupId }, {
+    $set: {
+      "settings.promptPayEnabled": true,
+      "settings.promptPayId": "0812345678",
+      "settings.promptPayRecipientName": "สมชาย ใจดี",
+    },
+  });
+  const studentRecordId = await createAvailableStudentRecord({ studentId, fullName: "E2E Sheet Member" });
+  await createActiveLinkedMember({ email, name: "E2E Sheet Member", studentRecordId });
+  const member = await UserModel.findOne({ email }).lean();
+  const groupId = new mongoose.Types.ObjectId(cohort.groupId);
+
+  const payments: { id: string; title: string }[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const title = `E2E sheet ${index + 1} ${randomUUID().slice(0, 8)}`;
+    const collection = await CollectionModel.create({
+      groupId,
+      type: "urgent",
+      title,
+      amountPerMemberSatang: 12_500,
+      dueDate: new Date(Date.now() + (index + 1) * 24 * 60 * 60 * 1000),
+      status: "active",
+      memberSnapshot: [{ userId: member!._id, studentRecordId, studentId, name: "E2E Sheet Member" }],
+    });
+    const payment = await PaymentModel.create({
+      groupId,
+      collectionId: collection._id,
+      userId: member!._id,
+      studentRecordId,
+      originalAmountSatang: 12_500,
+      netAmountDueSatang: 12_500,
+      status: "unpaid",
+    });
+    payments.push({ id: String(payment._id), title });
+  }
+
+  await loginAs(page.context(), { email, name: "E2E Sheet Member", status: "active", studentRecordId, cohortCode: cohort.cohortCode });
+
+  async function cleanup() {
+    await connectE2eDb();
+    await SlipSubmissionModel.deleteMany({ groupId });
+    await PaymentModel.deleteMany({ groupId });
+    await CollectionModel.deleteMany({ groupId });
+    await deleteMockUser(email);
+    await deleteStudentRecord(studentId);
+    await CohortGroupModel.deleteOne({ _id: groupId });
+  }
+
+  return { email, payments, cleanup };
+}
+
+const noHorizontalScroll = async (page: Page) =>
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+
+test("a payment opens as a sheet over the list, and Escape returns to it", async ({ page }) => {
+  const { payments, cleanup } = await memberWithOpenPayments(page, 2);
+  try {
+    await page.goto("/dashboard");
+    await expect(page.getByText(/1 สลิปใช้ชำระได้ 1 รายการ/)).toBeVisible();
+    await noHorizontalScroll(page);
+
+    const card = page.getByRole("link").filter({ hasText: payments[0].title });
+    await card.click();
+    const sheet = page.getByRole("dialog", { name: payments[0].title });
+    await expect(sheet).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/payments/${payments[0].id}$`));
+    await expect(sheet.getByRole("img", { name: "QR PromptPay สำหรับยอดค้าง" })).toBeVisible();
+    await expect(sheet.getByText("081-234-5678", { exact: true })).toBeVisible();
+    await noHorizontalScroll(page);
+
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(sheet).toBeHidden();
+    await expect(card).toBeFocused();
+  } finally {
+    await cleanup();
+  }
+});
+
+test("a direct link renders the full page, without the one-slip warning for a single item", async ({ page }) => {
+  const { email, payments, cleanup } = await memberWithOpenPayments(page, 1);
+  try {
+    await page.goto(`/payments/${payments[0].id}`);
+    await expect(page.getByRole("heading", { name: payments[0].title, level: 1 })).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByText(/หนึ่งสลิปใช้ชำระได้รายการเดียว/)).toHaveCount(0);
+
+    await page.goto("/dashboard");
+    await expect(page.getByText(/1 สลิปใช้ชำระได้ 1 รายการ/)).toHaveCount(0);
+    await expect(page.getByText("เครดิตส่วนตัวสำหรับลดรายการถัดไป")).toHaveCount(0);
+    await setUserBalance(email, 5_000);
+    await page.reload();
+    await expect(page.getByText("เครดิตส่วนตัวสำหรับลดรายการถัดไป")).toBeVisible();
+  } finally {
+    await cleanup();
+  }
+});
+
+test("attaching a slip folds the QR on phones, and submitting returns to the list", async ({ page }) => {
+  test.setTimeout(90_000);
+  const { payments, cleanup } = await memberWithOpenPayments(page, 1);
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/dashboard");
+    await page.getByRole("link").filter({ hasText: payments[0].title }).click();
+    const sheet = page.getByRole("dialog", { name: payments[0].title });
+    const qr = sheet.getByRole("img", { name: "QR PromptPay สำหรับยอดค้าง" });
+    await expect(qr).toBeVisible();
+    await expect(sheet.getByLabel("ยอดที่จ่ายจริง (฿)")).toHaveCount(0);
+
+    await sheet.locator("#slip-file").setInputFiles(SLIP_FIXTURE);
+    await expect(qr).toBeHidden();
+    await sheet.getByRole("button", { name: /ดู QR อีกครั้ง/ }).click();
+    await expect(qr).toBeVisible();
+
+    await sheet.getByRole("button", { name: /ใช้ยอดค้าง/ }).click({ timeout: 45_000 });
+    await sheet.getByRole("button", { name: /^ส่งสลิป/ }).click();
+
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 20_000 });
+    await expect(sheet).toBeHidden();
+    await expect(
+      page.locator('section[aria-labelledby="pending-review-heading"]').getByRole("link").filter({ hasText: payments[0].title })
+    ).toBeVisible();
+    await expect(page.locator('section[aria-labelledby="actionable-payments-heading"]')).toHaveCount(0);
+  } finally {
+    await cleanup();
+  }
+});
+
+test("the QR can be saved: share sheet on phones, download on desktop, instructions in LINE", async ({ page }, testInfo) => {
+  const { payments, cleanup } = await memberWithOpenPayments(page, 1);
+  try {
+    await page.goto(`/payments/${payments[0].id}`);
+    const save = page.getByRole("button", { name: "บันทึก QR PromptPay" });
+
+    if (testInfo.project.name === "mobile-chromium") {
+      await page.evaluate(() => {
+        const shared: string[] = [];
+        Object.assign(window, { sharedFiles: shared });
+        Object.defineProperty(navigator, "canShare", { configurable: true, value: () => true });
+        Object.defineProperty(navigator, "share", {
+          configurable: true,
+          value: async (data: ShareData) => { shared.push(...(data.files ?? []).map((file) => `${file.name} ${file.type}`)); },
+        });
+      });
+      await save.click();
+      expect(await page.evaluate(() => (window as unknown as { sharedFiles: string[] }).sharedFiles))
+        .toEqual(["promptpay-qr.png image/png"]);
+    } else {
+      const download = page.waitForEvent("download");
+      await save.click();
+      expect((await download).suggestedFilename()).toBe("promptpay-qr.png");
+    }
+
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "canShare", { configurable: true, value: undefined });
+      Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Mozilla/5.0 Mobile Line/13.0.0" });
+    });
+    await save.click();
+    const help = page.getByRole("dialog", { name: "กดค้างที่รูปเพื่อบันทึก" });
+    await expect(help.getByRole("img", { name: "QR PromptPay สำหรับยอดค้าง" })).toBeVisible();
+  } finally {
+    await cleanup();
+  }
+});
