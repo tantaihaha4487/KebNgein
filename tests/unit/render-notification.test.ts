@@ -352,7 +352,7 @@ describe("renderPaymentRejectedEmail", () => {
     });
     assert.match(result.text, /ยอดโอนไม่ตรง/);
     assert.match(result.text, /https:\/\/example\.com\/payments\/abc/);
-    assert.match(result.subject, /ถูกปฏิเสธ/);
+    assert.match(result.subject, /ไม่ผ่านการตรวจ/);
   });
 
   test("escapes the rejection reason in the HTML body", () => {

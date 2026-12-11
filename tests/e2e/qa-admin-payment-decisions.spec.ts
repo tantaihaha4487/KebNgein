@@ -385,7 +385,7 @@ test.describe("QA group-admin payment decisions", () => {
 
       await expect(rejectDialog).toBeHidden();
       await page.reload({ waitUntil: "commit" });
-      await expect(page.getByText("ถูกปฏิเสธ", { exact: true })).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByText("สลิปไม่ผ่าน", { exact: true })).toBeVisible({ timeout: 20_000 });
       await expect(page.getByText(`เหตุผลที่ปฏิเสธ: ${rejectionReason}`, { exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "ปฏิเสธ", exact: true })).toHaveCount(0);
 

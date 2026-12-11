@@ -3,7 +3,7 @@ export const chartsCollectionPaymentTimelineMessages = {
   label: "จ่ายด้วยเครดิต",
   pendingReview: "รอตรวจสอบ",
   unpaid: "ยังไม่จ่าย",
-  rejected: "ถูกปฏิเสธ",
+  rejected: "สลิปไม่ผ่าน",
   overdue: "เกินกำหนด",
   formatTimelineTick: "เริ่มเก็บ",
   formatTimelineTick2: "ตอนนี้",

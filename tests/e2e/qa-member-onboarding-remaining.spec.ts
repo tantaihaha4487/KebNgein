@@ -209,7 +209,7 @@ test.describe("QA: remaining member and onboarding interactions", () => {
 
       await expect(page.getByText("ยังไม่จ่าย", { exact: true })).toHaveCount(1);
       await expect(page.getByText("รอตรวจสอบ", { exact: true })).toHaveCount(1);
-      await expect(page.getByText("ถูกปฏิเสธ", { exact: true })).toHaveCount(1);
+      await expect(page.getByText("สลิปไม่ผ่าน", { exact: true })).toHaveCount(1);
       await expect(page.getByText("เกินกำหนด", { exact: true })).toHaveCount(1);
       await expect(page.getByText("จ่ายแล้ว", { exact: true })).toHaveCount(4);
       await expect(page.getByText("จ่ายด้วยเครดิต", { exact: true })).toHaveCount(1);
@@ -265,7 +265,7 @@ test.describe("QA: remaining member and onboarding interactions", () => {
 
       await openDashboardPaymentAndReturn(0, "ยังไม่จ่าย");
       await openDashboardPaymentAndReturn(1, "รอตรวจสอบ");
-      await openDashboardPaymentAndReturn(2, "ถูกปฏิเสธ");
+      await openDashboardPaymentAndReturn(2, "สลิปไม่ผ่าน");
       await openDashboardPaymentAndReturn(3, "เกินกำหนด");
       await openDashboardPaymentAndReturn(4, "จ่ายแล้ว");
 
