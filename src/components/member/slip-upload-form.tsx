@@ -69,7 +69,6 @@ export function SlipUploadForm({
   const [dragging, setDragging] = useState(false);
   const [compressing, setCompressing] = useState(false);
   const [paidAmountBaht, setPaidAmountBaht] = useState("");
-  const [amountDirty, setAmountDirty] = useState(false);
   const [amountTouched, setAmountTouched] = useState(false);
   const [amountSubmitAttempted, setAmountSubmitAttempted] = useState(false);
   const amountDirtyRef = useRef(false);
@@ -196,7 +195,9 @@ export function SlipUploadForm({
       setOcrRawText(rawText);
       const parsed = parseSlipOcrText(rawText);
       setOcrFields(parsed);
-      if (parsed.amountSatang != null && !amountDirtyRef.current) {
+      // Pre-fill only when OCR agrees with the amount due: a misread must not become the
+      // member's reported payment. Any other reading is offered as a button instead.
+      if (parsed.amountSatang === netAmountDueSatang && !amountDirtyRef.current) {
         setPaidAmountBaht(String(satangToBaht(parsed.amountSatang)));
       }
     } catch {
@@ -303,7 +304,9 @@ export function SlipUploadForm({
       ? bahtToSatang(enteredBaht) - netAmountDueSatang
       : 0;
   const busy = compressing || submitting || succeeded;
-  const ocrAmountSuggestionSatang = amountDirty ? ocrFields?.amountSatang ?? null : null;
+  const readSatang = ocrFields?.amountSatang ?? null;
+  const ocrAmountSuggestionSatang =
+    readSatang != null && (!amountIsValid || bahtToSatang(enteredBaht) !== readSatang) ? readSatang : null;
 
   return (
     <div className="flex flex-col gap-5">
@@ -456,7 +459,6 @@ export function SlipUploadForm({
           value={paidAmountBaht}
           onChange={(e) => {
             amountDirtyRef.current = true;
-            setAmountDirty(true);
             setAmountTouched(true);
             setPaidAmountBaht(e.target.value);
             clearErrorToast();
@@ -517,7 +519,6 @@ export function SlipUploadForm({
             className="min-h-11"
             onClick={() => {
               amountDirtyRef.current = true;
-              setAmountDirty(true);
               setAmountTouched(true);
               setAmountSubmitAttempted(false);
               setPaidAmountBaht(String(satangToBaht(netAmountDueSatang)));
