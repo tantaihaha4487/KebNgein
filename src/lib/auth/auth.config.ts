@@ -41,6 +41,8 @@ export const authConfig = {
 
       const isPublic =
         pathname === "/" ||
+        pathname === "/privacy" ||
+        pathname.startsWith("/privacy-docs/") ||
         pathname === PUBLIC_LINK_PREVIEW_IMAGE_PATH ||
         pathname.startsWith("/auth/") ||
         pathname.startsWith("/api/auth/") ||

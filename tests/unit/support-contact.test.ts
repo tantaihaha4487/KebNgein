@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   SUPPORT_CONTACT_MAX_LENGTH,
   parseSupportContact,
+  resolvePrivacyContact,
   validateSupportContact,
 } from "@/lib/settings/support-contact";
 
@@ -42,4 +43,51 @@ test("validation rejects unsafe schemes and over-long values", () => {
   assert.match(validateSupportContact("javascript:alert(1)") ?? "", /https:\/\//);
   assert.match(validateSupportContact("data:text/html,hi") ?? "", /https:\/\//);
   assert.match(validateSupportContact("x".repeat(SUPPORT_CONTACT_MAX_LENGTH + 1)) ?? "", /ไม่เกิน/);
+});
+
+test("resolvePrivacyContact falls back to central email when empty and keeps it visible for non-email channels", () => {
+  assert.deepEqual(resolvePrivacyContact(""), {
+    primaryContact: {
+      kind: "link",
+      href: "mailto:support@otamunic.app",
+      text: "support@otamunic.app",
+    },
+    centralEmailContact: {
+      kind: "link",
+      href: "mailto:support@otamunic.app",
+      text: "support@otamunic.app",
+    },
+    isFallback: true,
+    showSeparateCentralEmail: false,
+  });
+
+  assert.deepEqual(resolvePrivacyContact("https://line.me/ti/g2/abc"), {
+    primaryContact: {
+      kind: "link",
+      href: "https://line.me/ti/g2/abc",
+      text: "https://line.me/ti/g2/abc",
+    },
+    centralEmailContact: {
+      kind: "link",
+      href: "mailto:support@otamunic.app",
+      text: "support@otamunic.app",
+    },
+    isFallback: false,
+    showSeparateCentralEmail: true,
+  });
+
+  assert.deepEqual(resolvePrivacyContact("support@otamunic.app"), {
+    primaryContact: {
+      kind: "link",
+      href: "mailto:support@otamunic.app",
+      text: "support@otamunic.app",
+    },
+    centralEmailContact: {
+      kind: "link",
+      href: "mailto:support@otamunic.app",
+      text: "support@otamunic.app",
+    },
+    isFallback: false,
+    showSeparateCentralEmail: false,
+  });
 });

@@ -17,4 +17,5 @@ export const pageMessages = {
   signIn: "เข้าสู่ระบบ",
   audience: "สำหรับนักศึกษาและบุคลากรมหาวิทยาลัยอุบลราชธานีเท่านั้น (อีเมล @ubu.ac.th)",
   signInWithGoogle: "เข้าสู่ระบบด้วย Google",
+  privacyNoticeLink: "นโยบายความเป็นส่วนตัวและประกาศ PDPA",
 } as const;

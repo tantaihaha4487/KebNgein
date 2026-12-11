@@ -111,7 +111,8 @@ export const AUDIT_LOG_CATEGORIES = [
 ] as const;
 export type AuditLogCategory = (typeof AUDIT_LOG_CATEGORIES)[number];
 
-export const PDPA_CONSENT_VERSION = "1.0";
+export const PDPA_CONSENT_VERSION = "1.1";
+export const DEFAULT_PRIVACY_CONTACT_EMAIL = "support@otamunic.app";
 
 export const PDPA_CONSENT_TEXT_TH = messages.pDPACONSENTTEXTTH;
 
