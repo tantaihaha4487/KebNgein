@@ -134,6 +134,7 @@ test.describe("QA: remaining system API routes", () => {
         emailSendingEnabled: before?.emailSendingEnabled ?? false,
         ocrEnabled: before?.ocrEnabled ?? true,
         automaticCyclesEnabled: before?.automaticCyclesEnabled ?? true,
+        billRetroactivelyOnMemberLink: before?.billRetroactivelyOnMemberLink === true,
         appDisplayName: before?.appDisplayName ?? "KebNgein",
         supportContact: before?.supportContact ?? "",
       });
