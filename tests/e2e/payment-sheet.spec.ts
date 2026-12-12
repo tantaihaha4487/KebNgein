@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import mongoose from "mongoose";
 import { randomUUID } from "node:crypto";
+import sharp from "sharp";
 import path from "node:path";
 import { CohortGroupModel, CollectionModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
 import { createActiveLinkedMember, deleteMockUser, setUserBalance } from "./helpers/billing";
@@ -179,6 +180,54 @@ test("the QR can be saved: share sheet on phones, download on desktop, instructi
     await save.click();
     const help = page.getByRole("dialog", { name: "กดค้างที่รูปเพื่อบันทึก" });
     await expect(help.getByRole("img", { name: "QR PromptPay สำหรับยอดค้าง" })).toBeVisible();
+  } finally {
+    await cleanup();
+  }
+});
+
+/** A synthetic slip image whose only readable amount is `amount`. */
+const slipImage = (amount: string) =>
+  sharp(Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="300"><rect width="900" height="300" fill="white"/>` +
+    `<text x="40" y="180" font-size="90" font-family="Arial, sans-serif">Amount ${amount} THB</text></svg>`,
+  )).png().toBuffer();
+
+test("switching to a second slip drops the amount read from the first", async ({ page }) => {
+  test.setTimeout(120_000);
+  const { payments, cleanup } = await memberWithOpenPayments(page, 1);
+  try {
+    await page.goto(`/payments/${payments[0].id}`);
+    const input = page.locator("#slip-file");
+    const amount = page.getByLabel("ยอดที่จ่ายจริง (฿)");
+
+    await input.setInputFiles({ name: "a.png", mimeType: "image/png", buffer: await slipImage("99.00") });
+    await page.getByRole("button", { name: /ใช้ยอดจากสลิป/ }).click({ timeout: 60_000 });
+    await expect(amount).toHaveValue("99");
+
+    await input.setInputFiles({ name: "b.png", mimeType: "image/png", buffer: await slipImage("77.00") });
+    await expect(page.getByRole("button", { name: /ใช้ยอดจากสลิป.*77\.00/ })).toBeVisible({ timeout: 60_000 });
+    await expect(amount).toHaveValue("");
+  } finally {
+    await cleanup();
+  }
+});
+
+test("closing the sheet right after a successful submit leaves you on the list", async ({ page }) => {
+  test.setTimeout(90_000);
+  const { payments, cleanup } = await memberWithOpenPayments(page, 1);
+  try {
+    await page.goto("/dashboard");
+    await page.getByRole("link").filter({ hasText: payments[0].title }).click();
+    const sheet = page.getByRole("dialog", { name: payments[0].title });
+    await sheet.locator("#slip-file").setInputFiles(SLIP_FIXTURE);
+    await sheet.getByRole("button", { name: /ใช้ยอดค้าง/ }).click({ timeout: 45_000 });
+    await sheet.getByRole("button", { name: /^ส่งสลิป/ }).click();
+    await expect(page.getByText("ส่งสลิปแล้ว รอแอดมินตรวจสอบ", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await page.waitForTimeout(1500); // past the form's 900 ms hold; a second back() would leave the page
+    await expect(page).toHaveURL(/\/dashboard$/);
   } finally {
     await cleanup();
   }

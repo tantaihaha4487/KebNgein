@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useRef } from "react";
+import { createContext, useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
@@ -13,8 +13,13 @@ export function PaymentSheet({ title, children }: { title: string; children: Rea
   // A parallel slot keeps its content after navigating elsewhere, so the path decides.
   const open = usePathname().startsWith("/payments/");
   const popupRef = useRef<HTMLDivElement>(null);
+  // A late "done" (the slip form's delayed callback) must not navigate once the sheet was closed.
+  const openRef = useRef(open);
+  useEffect(() => { openRef.current = open; }, [open]);
 
   function done() {
+    if (!openRef.current) return;
+    openRef.current = false;
     router.back();
     router.refresh();
   }

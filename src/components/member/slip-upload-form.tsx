@@ -80,6 +80,9 @@ export function SlipUploadForm({
   const [amountSubmitAttempted, setAmountSubmitAttempted] = useState(false);
   const [editingAmount, setEditingAmount] = useState(false);
   const amountDirtyRef = useRef(false);
+  // True while the amount field holds a value read from the current slip, not one the member typed.
+  const amountFromOcrRef = useRef(false);
+  const doneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [note, setNote] = useState("");
   const [ocrRawText, setOcrRawText] = useState<string | null>(null);
   const [ocrFields, setOcrFields] = useState<OcrFields | null>(null);
@@ -102,6 +105,10 @@ export function SlipUploadForm({
     errorToastIdRef.current = toast.error(message);
   }
 
+  useEffect(() => () => {
+    if (doneTimerRef.current) clearTimeout(doneTimerRef.current);
+  }, []);
+
   // Revoke the last object URL when the component goes away, not just when it's replaced.
   useEffect(() => {
     return () => {
@@ -112,7 +119,8 @@ export function SlipUploadForm({
   // A pre-filled amount belongs to the slip it was read from; a typed one is the member's own.
   function resetPrefill() {
     setEditingAmount(false);
-    if (!amountDirtyRef.current) setPaidAmountBaht("");
+    if (amountFromOcrRef.current || !amountDirtyRef.current) setPaidAmountBaht("");
+    amountFromOcrRef.current = false;
   }
 
   async function handleFileChange(selected: File | null) {
@@ -215,6 +223,7 @@ export function SlipUploadForm({
       // Pre-fill only when OCR agrees with the amount due: a misread must not become the
       // member's reported payment. Any other reading is offered as a button instead.
       if (parsed.amountSatang === netAmountDueSatang && !amountDirtyRef.current) {
+        amountFromOcrRef.current = true;
         setPaidAmountBaht(String(satangToBaht(parsed.amountSatang)));
       }
     } catch {
@@ -303,7 +312,7 @@ export function SlipUploadForm({
       clearErrorToast();
       setSucceeded(true);
       toast.success(messages.successToast);
-      setTimeout(() => (sheetDone ? sheetDone() : router.refresh()), 900);
+      doneTimerRef.current = setTimeout(() => (sheetDone ? sheetDone() : router.refresh()), 900);
     } catch {
       showErrorToast(messages.text);
     } finally {
@@ -502,6 +511,7 @@ export function SlipUploadForm({
           value={paidAmountBaht}
           onChange={(e) => {
             amountDirtyRef.current = true;
+            amountFromOcrRef.current = false;
             setAmountTouched(true);
             setEditingAmount(true);
             setPaidAmountBaht(e.target.value);
@@ -549,7 +559,7 @@ export function SlipUploadForm({
               size="sm"
               className="min-h-11"
               onClick={() => {
-                amountDirtyRef.current = true;
+                amountFromOcrRef.current = true;
                 setEditingAmount(true);
                 setPaidAmountBaht(String(satangToBaht(ocrAmountSuggestionSatang)));
                 clearErrorToast();
