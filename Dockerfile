@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 
-FROM oven/bun:1.4.3 AS bun
+FROM docker.io/oven/bun:1.4.3 AS bun
 
-FROM node:22-bookworm-slim AS builder
+FROM docker.io/library/node:22-bookworm-slim AS builder
 WORKDIR /app
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 COPY package.json bun.lock ./
@@ -13,7 +13,7 @@ ENV DOCKER_BUILD=1 \
     NEXT_TELEMETRY_DISABLED=1
 RUN bun run build
 
-FROM node:22-bookworm-slim AS runner
+FROM docker.io/library/node:22-bookworm-slim AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production \
