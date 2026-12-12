@@ -50,7 +50,7 @@ export const memberPromptpayActionsMessages = {
   copy6: "จำนวนเงินโอน",
   save: "บันทึก QR",
   saveHelpTitle: "กดค้างที่รูปเพื่อบันทึก",
-  saveHelp: "ถ้าบันทึกไม่ได้ ให้เปิดหน้านี้ใน Safari หรือ Chrome",
+  saveHelp: "แอปนี้ดาวน์โหลดเองไม่ได้ ระบบจึงเปิดรูปในเบราว์เซอร์ของเครื่องให้ ถ้าไม่เปิดขึ้นมา ให้กดค้างที่รูปนี้",
   collapsedRecipient: "โอนไปที่ {{name}}",
   showQr: "ดู QR อีกครั้ง",
   showAccount: "ดูเลขบัญชีอีกครั้ง",

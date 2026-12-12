@@ -1,9 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import mongoose from "mongoose";
 import { randomUUID } from "node:crypto";
+import jsQR from "jsqr";
 import sharp from "sharp";
 import path from "node:path";
 import { CohortGroupModel, CollectionModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
+import { generatePromptPayPayload } from "@/lib/qr/promptpay";
 import { createActiveLinkedMember, deleteMockUser, setUserBalance } from "./helpers/billing";
 import { connectE2eDb, createRandomTestCohort, randomTestStudentId, registerTestCohortReservationCleanup } from "./helpers/db";
 import { loginAs } from "./helpers/login";
@@ -148,39 +150,72 @@ test("attaching a slip folds the QR on phones, and submitting returns to the lis
   }
 });
 
-test("the QR can be saved: share sheet on phones, download on desktop, instructions in LINE", async ({ page }, testInfo) => {
+const decodeQr = async (png: Buffer) => {
+  const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  return jsQR(new Uint8ClampedArray(data), info.width, info.height)?.data ?? null;
+};
+
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+const setUserAgent = (page: Page, userAgent: string) =>
+  page.evaluate((value) => { Object.defineProperty(navigator, "userAgent", { configurable: true, value }); }, userAgent);
+
+test("the QR saves with one tap: download, share sheet on iPhone, the phone's browser from LINE", async ({ page }) => {
   const { payments, cleanup } = await memberWithOpenPayments(page, 1);
   try {
     await page.goto(`/payments/${payments[0].id}`);
     const save = page.getByRole("button", { name: "บันทึก QR PromptPay" });
+    const help = page.getByRole("dialog", { name: "กดค้างที่รูปเพื่อบันทึก" });
 
-    if (testInfo.project.name === "mobile-chromium") {
-      await page.evaluate(() => {
-        const shared: string[] = [];
-        Object.assign(window, { sharedFiles: shared });
-        Object.defineProperty(navigator, "canShare", { configurable: true, value: () => true });
-        Object.defineProperty(navigator, "share", {
-          configurable: true,
-          value: async (data: ShareData) => { shared.push(...(data.files ?? []).map((file) => `${file.name} ${file.type}`)); },
-        });
-      });
-      await save.click();
-      expect(await page.evaluate(() => (window as unknown as { sharedFiles: string[] }).sharedFiles))
-        .toEqual(["promptpay-qr.png image/png"]);
-    } else {
-      const download = page.waitForEvent("download");
-      await save.click();
-      expect((await download).suggestedFilename()).toBe("promptpay-qr.png");
-    }
+    // Desktop and Android browsers: straight to a file, no share sheet in between.
+    let download = page.waitForEvent("download");
+    await save.click();
+    expect((await download).suggestedFilename()).toBe("promptpay-qr.png");
+    await expect(help).toHaveCount(0);
 
+    await setUserAgent(page, `${IPHONE} Version/18.0 Mobile/15E148 Safari/604.1`);
     await page.evaluate(() => {
-      Object.defineProperty(navigator, "canShare", { configurable: true, value: undefined });
-      Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Mozilla/5.0 Mobile Line/13.0.0" });
+      const shared: string[] = [];
+      Object.assign(window, { sharedFiles: shared });
+      Object.defineProperty(navigator, "canShare", { configurable: true, value: () => true });
+      Object.defineProperty(navigator, "share", {
+        configurable: true,
+        value: async (data: ShareData) => { shared.push(...(data.files ?? []).map((file) => `${file.name} ${file.type}`)); },
+      });
     });
     await save.click();
-    const help = page.getByRole("dialog", { name: "กดค้างที่รูปเพื่อบันทึก" });
-    await expect(help.getByRole("img", { name: "QR PromptPay สำหรับยอดค้าง" })).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { sharedFiles: string[] }).sharedFiles))
+      .toEqual(["promptpay-qr.png image/png"]);
+
+    await setUserAgent(page, "Mozilla/5.0 (Linux; Android 13; wv) Chrome/158.0.0.0 Mobile Safari/537.36 Line/26.19.2/IAB");
+    download = page.waitForEvent("download");
+    await save.click();
+    expect(new URL((await download).url()).searchParams.get("openExternalBrowser")).toBe("1");
+    // Long-press needs a real image URL, never an inline data: one.
+    await expect(help.getByRole("img", { name: "QR PromptPay สำหรับยอดค้าง" })).toHaveAttribute("src", /^\/api\/qr\//);
   } finally {
+    await cleanup();
+  }
+});
+
+test("the QR link works without a session, and stops working once altered or paid", async ({ page, playwright, baseURL }) => {
+  const { payments, cleanup } = await memberWithOpenPayments(page, 2);
+  const anonymous = await playwright.request.newContext({ baseURL });
+  try {
+    await page.goto(`/payments/${payments[0].id}`);
+    const path = (await page.getByRole("img", { name: "QR PromptPay สำหรับยอดค้าง" }).getAttribute("src"))!;
+
+    const image = await anonymous.get(path);
+    expect(image.headers()["content-type"]).toBe("image/png");
+    expect(image.headers()["content-disposition"]).toContain("inline");
+    expect(await decodeQr(await image.body())).toBe(generatePromptPayPayload("0812345678", 12_500));
+    expect((await anonymous.get(`${path}&dl=1`)).headers()["content-disposition"]).toContain("attachment");
+
+    expect((await anonymous.get(path.replace(payments[0].id, payments[1].id))).status()).toBe(404);
+    expect((await anonymous.get(path.split("?")[0])).status()).toBe(404);
+    await PaymentModel.updateOne({ _id: payments[0].id }, { $set: { status: "paid" } });
+    expect((await anonymous.get(path)).status()).toBe(404);
+  } finally {
+    await anonymous.dispose();
     await cleanup();
   }
 });

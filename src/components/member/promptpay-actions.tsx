@@ -22,7 +22,7 @@ import { formatPromptPayIdForDisplay } from "@/lib/validation/promptpay-id";
 import { cn } from "@/lib/utils";
 
 const QR_FILE_NAME = "promptpay-qr.png";
-// These in-app browsers ignore both file sharing and downloads.
+// These in-app browsers cannot download, so saving is handed to the phone's own browser.
 const IN_APP_BROWSER = /Line\/|FBAN|FBAV|Instagram/i;
 
 // Decoded by hand, not fetch(): CSP connect-src has no data:, and share() needs the tap's user activation.
@@ -40,6 +40,7 @@ export function PromptPayActions({
   bankAccountName,
   amountSatang,
   qrDataUrl,
+  qrPath,
   collapsed = false,
   onExpand,
 }: {
@@ -49,7 +50,10 @@ export function PromptPayActions({
   bankAccountNumber?: string | null;
   bankAccountName?: string | null;
   amountSatang: number;
+  /** Inline copy: share() needs the bytes inside the tap. */
   qrDataUrl: string | null;
+  /** Real image URL: in-app browsers cannot long-press or download a `data:` image. */
+  qrPath: string | null;
   /** Below lg only: fold the transfer details to one line once a slip is attached. */
   collapsed?: boolean;
   onExpand?: () => void;
@@ -81,38 +85,46 @@ export function PromptPayActions({
   }
 
   async function saveQrImage() {
-    if (!qrDataUrl) return;
-    const file = dataUrlToFile(qrDataUrl);
-    // Phones: the share sheet is the only way into the photo library. Desktop just downloads.
-    if (window.matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file] });
-        return;
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") return;
+    if (!qrDataUrl || !qrPath) return;
+    const ua = navigator.userAgent;
+    const isIos = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const inApp = IN_APP_BROWSER.test(ua);
+
+    // iOS puts downloads in Files, where bank apps don't look: only the share sheet reaches Photos.
+    if (isIos) {
+      const file = dataUrlToFile(qrDataUrl);
+      if (navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file] });
+          return;
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError") return;
+        }
       }
     }
-    if (IN_APP_BROWSER.test(navigator.userAgent)) {
-      setSaveHelpOpen(true);
+
+    // iOS opens the image itself (long-press saves it to Photos); everything else downloads it.
+    const path = isIos ? qrPath : `${qrPath}&dl=1`;
+    if (!isIos && !inApp) {
+      window.location.assign(path);
       return;
     }
-    const url = URL.createObjectURL(file);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = QR_FILE_NAME;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    setSaveHelpOpen(true);
+    if (/Line\//i.test(ua)) {
+      window.location.assign(`${path}&openExternalBrowser=1`);
+    } else if (inApp && !isIos) {
+      window.location.assign(`intent://${window.location.host}${path}#Intent;scheme=https;action=android.intent.action.VIEW;end`);
+    }
   }
 
   const promptPayPanel = (
     <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(12rem,0.85fr)_minmax(0,1.15fr)] sm:items-center">
-      {qrDataUrl ? (
+      {qrPath ? (
         <div className="flex flex-col items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={qrDataUrl}
+            src={qrPath}
             alt={messages.alt}
             className="size-48 rounded-md border border-border bg-white p-3 shadow-sm sm:size-56"
           />
@@ -301,9 +313,9 @@ export function PromptPayActions({
             <DialogTitle>{messages.saveHelpTitle}</DialogTitle>
             <DialogDescription>{messages.saveHelp}</DialogDescription>
           </DialogHeader>
-          {qrDataUrl && (
+          {qrPath && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={qrDataUrl} alt={messages.alt} className="mx-auto w-full max-w-72 rounded-md bg-white p-3" />
+            <img src={qrPath} alt={messages.alt} className="mx-auto w-full max-w-72 rounded-md bg-white p-3" />
           )}
         </DialogContent>
       </Dialog>

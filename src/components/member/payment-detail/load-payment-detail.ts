@@ -9,6 +9,7 @@ import { countOwnOpenPayments } from "@/lib/billing/own-open-payments";
 import { getCohortSettings } from "@/lib/cohorts";
 import { resolveCollectionPaymentDestination } from "@/lib/payment-destination/resolve";
 import { generatePromptPayQrDataUrl } from "@/lib/qr/promptpay";
+import { createPaymentQrPath } from "@/lib/qr/qr-link";
 import { getSlipReviewUploadCount, MAX_SLIP_UPLOADS_PER_REVIEW } from "@/lib/validation/slip-review-limit";
 import type { PaymentStatus } from "@/lib/constants";
 
@@ -63,6 +64,7 @@ export async function loadPaymentDetail(paymentId: string) {
     creditApplication,
     canApplyCredit: canPay && creditApplication.creditAppliedSatang > 0,
     qrDataUrl,
+    qrPath: qrDataUrl ? createPaymentQrPath(paymentId) : null,
     openPaymentCount: canPay ? await countOwnOpenPayments({ userId: user.id, groupId: user.groupId }) : 0,
   };
 }
