@@ -50,27 +50,16 @@ test.describe("payment workflow improvements", () => {
       for (const width of [390, 820, 1440]) {
         await page.setViewportSize({ width, height: width === 820 ? 1180 : width === 1440 ? 1000 : 844 });
         if (width === 390) await page.goto("/dashboard", { waitUntil: "commit" });
-        await expect(page.getByRole("heading", { name: "ภาพรวม" })).toBeVisible({ timeout: 20_000 });
-        await expect(page.getByRole("heading", { name: /เงินกองกลาง · รุ่น/ })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "รายการของฉัน" })).toBeVisible({ timeout: 20_000 });
         const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect(pageOverflow).toBeLessThanOrEqual(1);
-        await expect(page.getByText("ประวัติการปรับเครดิต/หนี้", { exact: true })).toBeVisible();
         await expect(page.getByRole("heading", { name: "ประวัติการจ่ายเงิน", level: 2 })).toBeVisible();
-        await expect(page.getByRole("heading", { name: "รายการที่ต้องทำ", level: 2 })).toBeVisible();
-        await expect(page.getByText("ยังไม่มีรายการเก็บเงิน", { exact: true })).toHaveCount(1);
+        await expect(page.getByText("ไม่มียอดค้างจ่าย", { exact: true })).toBeVisible();
         await expect(page.getByText("ยังไม่มีรายการเก็บเงิน", { exact: true })).toBeVisible();
-        const balanceHistory = page.locator("details[data-balance-history]");
-        await expect(balanceHistory).not.toHaveAttribute("open");
-        await expect(balanceHistory.locator("summary")).toContainText("0 รายการ");
         await expect(page.getByText("ยังไม่มีรายการที่จ่ายแล้ว", { exact: true })).toBeVisible();
-        const headingOrder = await page.getByRole("heading").allTextContents();
-        expect(headingOrder.indexOf("ภาพรวม")).toBeLessThan(headingOrder.findIndex((heading) => heading.startsWith("เงินกองกลาง · รุ่น ")));
-        expect(headingOrder.findIndex((heading) => heading.startsWith("เงินกองกลาง · รุ่น "))).toBeLessThan(headingOrder.indexOf("การเงินของฉัน"));
-        expect(headingOrder.indexOf("การเงินของฉัน")).toBeLessThan(headingOrder.indexOf("รายการที่ต้องทำ"));
-        await balanceHistory.locator("summary").click();
-        await expect(balanceHistory.getByText("ยังไม่มีประวัติการปรับเครดิตหรือหนี้", { exact: true })).toBeVisible();
-        await balanceHistory.locator("summary").click();
-        await expect(balanceHistory).not.toHaveAttribute("open");
+        // Nothing to say about credit, debt, or the cohort fund on an untouched account.
+        await expect(page.locator("details[data-balance-history]")).toHaveCount(0);
+        await expect(page.getByRole("heading", { name: /เงินกองกลาง/ })).toHaveCount(0);
         await page.waitForTimeout(900);
         if (captureScreenshots) {
           await captureUiScreenshot(page, path.join(screenshotDir, `member-empty-dashboard-${width}.png`));
@@ -311,43 +300,21 @@ test.describe("payment workflow improvements", () => {
         await page.setViewportSize({ width, height });
         await page.goto("/dashboard", { waitUntil: "commit" });
         await page.waitForTimeout(900);
-        await expect(page.getByRole("heading", { name: "การเงินของฉัน" })).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByRole("heading", { name: "ต้องจ่าย" })).toBeVisible({ timeout: 20_000 });
         const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect(pageOverflow).toBeLessThanOrEqual(1);
         await expect(page.getByText("จาก 1 รายการ", { exact: true })).toBeVisible();
         await expect(page.getByText("ยอดที่ต้องจ่ายจากรายการปัจจุบัน", { exact: true })).toBeVisible();
         await expect(page.getByText("หนี้ส่วนตัวที่จะนำไปรวมในรายการถัดไป", { exact: true })).toBeVisible();
-        await expect(page.getByText("รอผลตรวจสอบ").locator("xpath=following-sibling::*[1]")).toContainText("ไม่ต้องจ่ายซ้ำ");
-        await expect(page.getByRole("heading", { name: /เงินกองกลาง · รุ่น/ })).toBeVisible();
-        const fundCta = page.getByRole("link", { name: "ดูรายการกองกลาง" });
-        await expect(fundCta).toBeVisible();
-        if (width === 390) {
-          await fundCta.click();
-          await expect(page).toHaveURL(/\/balance$/);
-          await expect(page.getByRole("heading", { name: "เงินกองกลาง", level: 1 })).toBeVisible({ timeout: 20_000 });
-          await expect(page.getByRole("heading", { name: "รายการกองกลาง", level: 2 })).toBeVisible();
-          await page.goto("/dashboard", { waitUntil: "commit" });
-          await expect(page.getByRole("heading", { name: "การเงินของฉัน" })).toBeVisible({ timeout: 20_000 });
-        }
+        await expect(page.getByText("รอผลตรวจสอบ").locator("xpath=following-sibling::*[1]")).toContainText("ไม่ต้องโอนซ้ำ");
         await expect(page.getByText(/฿\s*80\.00/).first()).toBeVisible();
         const headingOrder = await page.getByRole("heading").allTextContents();
-        const fundHeadingIndex = headingOrder.findIndex((heading) => heading.startsWith("เงินกองกลาง · รุ่น "));
-        expect(fundHeadingIndex).toBeGreaterThan(headingOrder.indexOf("ภาพรวม"));
-        expect(fundHeadingIndex).toBeLessThan(headingOrder.indexOf("การเงินของฉัน"));
-        expect(headingOrder.indexOf("การเงินของฉัน")).toBeLessThan(headingOrder.indexOf("รายการที่ต้องทำ"));
-        expect(headingOrder.indexOf("รายการที่ต้องทำ")).toBeLessThan(headingOrder.indexOf("รอผลตรวจสอบ"));
+        expect(headingOrder.indexOf("รายการของฉัน")).toBeLessThan(headingOrder.indexOf("ต้องจ่าย"));
+        expect(headingOrder.indexOf("ต้องจ่าย")).toBeLessThan(headingOrder.indexOf("รอผลตรวจสอบ"));
         expect(headingOrder.indexOf("รอผลตรวจสอบ")).toBeLessThan(headingOrder.indexOf("ประวัติการจ่ายเงิน"));
-        if (width === 1440) {
-          const fundCard = page.locator('main [aria-labelledby="member-fund-heading"]');
-          const fundAmount = fundCard.locator(".font-money").first();
-          const [amountBounds, ctaBounds] = await Promise.all([fundAmount.boundingBox(), fundCta.boundingBox()]);
-          expect(amountBounds).not.toBeNull();
-          expect(ctaBounds).not.toBeNull();
-          expect(amountBounds!.y + amountBounds!.height).toBeLessThanOrEqual(height + 1);
-          expect(ctaBounds!.y + ctaBounds!.height).toBeLessThanOrEqual(height + 1);
-        }
+        await expect(page.getByRole("heading", { name: /เงินกองกลาง/ })).toHaveCount(0);
         if (width === 390) {
-          const paymentRowLayout = await page.locator('a[href^="/payments/"]').first().evaluate((link) => {
+          const paymentRowLayout = await page.locator('section[aria-labelledby="pending-review-heading"] a[href^="/payments/"]').first().evaluate((link) => {
             const title = link.querySelector<HTMLElement>(".line-clamp-2");
             const right = link.children[1] as HTMLElement | undefined;
             const titleRect = title?.getBoundingClientRect();
@@ -392,10 +359,8 @@ test.describe("payment workflow improvements", () => {
       const paymentPageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(paymentPageOverflow).toBeLessThanOrEqual(1);
       await expect(page.getByRole("alert").getByText("ยังไม่ได้ตั้งค่าช่องทางรับเงิน กรุณาติดต่อแอดมิน")).toBeVisible();
-      await expect(page.getByText(/ส่งสลิปแล้วรอแอดมินตรวจ เมื่ออนุมัติแล้ว/)).toBeVisible();
 
-      const amountInput = page.getByLabel("ยอดที่จ่ายจริง (฿)");
-      await amountInput.focus();
+      await page.locator("#slip-file").focus();
       const focusedFieldOffsets = await page.evaluate(() => {
         const header = document.querySelector("header");
         const field = document.activeElement;
@@ -476,14 +441,12 @@ test.describe("payment workflow improvements", () => {
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
       const copyPromptPayButton = page.getByRole("button", { name: "คัดลอกเลข PromptPay" });
       const copyAmountButton = page.getByRole("button", { name: "คัดลอกยอด จำนวนเงินโอน" });
-      const saveQrLink = page.getByRole("link", { name: "บันทึก QR PromptPay" });
-      const [copyIdBounds, copyAmountBounds, saveQrBounds] = await Promise.all([
+      const saveQrButton = page.getByRole("button", { name: "บันทึก QR PromptPay" });
+      const [copyIdBounds, copyAmountBounds] = await Promise.all([
         copyPromptPayButton.boundingBox(),
         copyAmountButton.boundingBox(),
-        saveQrLink.boundingBox(),
       ]);
       expect(Math.abs((copyIdBounds?.y ?? -1) - (copyAmountBounds?.y ?? -2))).toBeLessThanOrEqual(1);
-      expect(Math.abs((copyIdBounds?.y ?? -1) - (saveQrBounds?.y ?? -2))).toBeLessThanOrEqual(1);
 
       await copyPromptPayButton.click();
       await expect(page.locator('p[role="status"][aria-live="polite"]').filter({ hasText: "คัดลอกเลข PromptPayแล้ว" })).toHaveText("คัดลอกเลข PromptPayแล้ว");
@@ -492,23 +455,9 @@ test.describe("payment workflow improvements", () => {
       await expect(page.locator('p[role="status"][aria-live="polite"]').filter({ hasText: "คัดลอกจำนวนเงินแล้ว" })).toHaveText("คัดลอกจำนวนเงินแล้ว");
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("80.00");
       const qrDownloadPromise = page.waitForEvent("download");
-      await saveQrLink.click();
+      await saveQrButton.click();
       expect((await qrDownloadPromise).suggestedFilename()).toBe("promptpay-qr.png");
 
-      await page.getByRole("link", { name: "โอนแล้ว ไปส่งสลิป" }).click();
-      await expect(page).toHaveURL(/#slip-upload-step$/);
-      await expect(page.locator("#slip-upload-step")).toBeInViewport();
-      const uploadCardOffset = await page.locator("#slip-upload-step").evaluate((element) => ({
-        targetTop: element.getBoundingClientRect().top,
-        stickyHeaderBottom: document.querySelector("header")?.getBoundingClientRect().bottom ?? -1,
-      }));
-      expect(uploadCardOffset.targetTop).toBeGreaterThanOrEqual(uploadCardOffset.stickyHeaderBottom - 1);
-      await expect(promptPayQr).not.toBeVisible();
-      const showPromptPayButton = page.getByRole("button", { name: "แสดง QR และวิธีโอน" });
-      await expect(showPromptPayButton).toBeVisible();
-      await showPromptPayButton.click();
-      await expect(promptPayQr).toBeVisible();
-      await page.getByRole("link", { name: "โอนแล้ว ไปส่งสลิป" }).click();
 
       // Bank-account-only view: no QR missing alert, formatted account number, and digits-only copy.
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -574,11 +523,13 @@ test.describe("payment workflow improvements", () => {
       const ocrProgress = page.getByRole("status").filter({ hasText: "กำลังอ่านข้อมูลจากสลิป..." });
       await expect(ocrProgress).toBeVisible({ timeout: 30_000 });
       await expect(ocrProgress).toHaveAttribute("aria-live", "polite");
+      await page.getByRole("button", { name: "ข้าม" }).click();
+      await expect(ocrProgress).toBeHidden();
+      const amountInput = page.getByLabel("ยอดที่จ่ายจริง (฿)");
       await amountInput.fill("0");
       const slipSubmitButton = page.getByRole("button", { name: "ส่งสลิป" });
       await expect(slipSubmitButton).toBeDisabled();
       await expect(page.getByText("กรุณากรอกยอดที่จ่ายมากกว่า ฿0.00 และมีทศนิยมไม่เกิน 2 ตำแหน่ง", { exact: true })).toBeVisible();
-      await expect(ocrProgress).toBeHidden();
       await expect(page.getByText("อ่านข้อมูลจากสลิปได้:")).toBeHidden();
       await expect(page.getByText("อ่านข้อมูลจากสลิปไม่สำเร็จ แต่ยังส่งสลิปได้ กรุณากรอกยอดที่จ่ายเอง")).toBeHidden();
       await expect(amountInput).toHaveAttribute("aria-invalid", "true");

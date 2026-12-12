@@ -2,7 +2,7 @@ export const adminPaymentFiltersMessages = {
   label: "ทุกสถานะ",
   pendingReview: "รอตรวจสอบ",
   unpaid: "ยังไม่จ่าย",
-  rejected: "ถูกปฏิเสธ",
+  rejected: "สลิปไม่ผ่าน",
   paid: "จ่ายแล้ว",
   label2: "จ่ายด้วยเครดิต",
   activeFilterSummary: "คำค้นหา {{q}}",

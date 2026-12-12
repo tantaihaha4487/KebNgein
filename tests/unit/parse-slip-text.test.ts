@@ -107,6 +107,11 @@ describe("parseSlipOcrText", () => {
     assert.equal(parseSlipOcrText("ยอดเงิน 2000 บาท").amountSatang, 200000);
   });
 
+  test("does not take a date or reference number as the amount when the real one is unreadable", () => {
+    assert.equal(parseSlipOcrText("จำนวนเงิน\n??\n11 ธ.ค. 2569 19:24").amountSatang, null);
+    assert.equal(parseSlipOcrText("จำนวนเงิน\nรหัสอ้างอิง: 634519085309I000011B9790").amountSatang, null);
+  });
+
   test("still parses separated amounts, including multi-group ones", () => {
     assert.equal(parseSlipOcrText("จำนวนเงิน 1,500.00 บาท").amountSatang, 150000);
     assert.equal(parseSlipOcrText("จำนวนเงิน 1,234,567.89 บาท").amountSatang, 123456789);

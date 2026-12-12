@@ -18,7 +18,7 @@ test.describe("mock auth", () => {
 
     await page.goto("/");
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole("heading", { name: "ภาพรวม" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "รายการของฉัน" })).toBeVisible();
   });
 
   test("admin can dismiss the logout confirmation with Escape or confirm sign-out", async ({ page, context }) => {

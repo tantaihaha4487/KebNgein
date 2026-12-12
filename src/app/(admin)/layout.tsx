@@ -14,6 +14,7 @@ import { getCohortById, formatCohortLabel, listCohorts } from "@/lib/cohorts";
 import { dbConnect } from "@/lib/db/connect";
 import { UserModel } from "@/lib/db/models";
 import { getSettings } from "@/lib/settings/get-settings";
+import { countOwnOpenPayments } from "@/lib/billing/own-open-payments";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requireActiveMemberPage();
@@ -26,12 +27,16 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
   await dbConnect();
 
-  const [settings, cohortGroups, memberCohort, pendingUsers, reportCounts] = await Promise.all([
+  const [settings, cohortGroups, memberCohort, pendingUsers, reportCounts, ownOpenCount] = await Promise.all([
     getSettings(),
     user.isSuperAdmin ? listCohorts({ includeArchived: true }) : Promise.resolve([]),
     user.isGroupAdmin && user.groupId ? getCohortById(user.groupId) : Promise.resolve(null),
     user.isSuperAdmin ? UserModel.countDocuments({ status: "pending" }) : Promise.resolve(0),
     user.isSuperAdmin ? getReportCounts() : Promise.resolve(null),
+    // null = not a student, so there is no member page to link to.
+    user.groupId && user.studentRecordId
+      ? countOwnOpenPayments({ userId: user.id, groupId: user.groupId })
+      : Promise.resolve(null),
   ]);
 
   const cohorts: CohortSwitcherOption[] = cohortGroups.map((cohort) => ({
@@ -60,6 +65,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       groupCohort={groupCohort}
       cohorts={cohorts}
       pendingUsers={pendingUsers}
+      ownOpenCount={ownOpenCount}
       signOutAction={signOutAction}
     >
       {children}

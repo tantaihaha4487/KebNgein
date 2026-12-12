@@ -50,7 +50,7 @@ test.describe("QA: remaining onboarding and member navigation", () => {
       await page.getByRole("button", { name: "ส่งอีกครั้ง" }).click();
 
       await expect(page).toHaveURL(/\/dashboard$/);
-      await expect(page.getByRole("heading", { name: "ภาพรวม", level: 1 })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "รายการของฉัน", level: 1 })).toBeVisible();
 
       const linkedUser = await UserModel.findById(userId, { status: 1, studentRecordId: 1, groupId: 1 }).lean();
       expect(linkedUser?.status).toBe("active");
@@ -125,7 +125,7 @@ test.describe("QA: remaining onboarding and member navigation", () => {
       await expect(backLink).toHaveAttribute("href", "/dashboard");
       await backLink.click();
       await expect(page).toHaveURL(/\/dashboard$/);
-      await expect(page.getByRole("heading", { name: "ภาพรวม", level: 1 })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "รายการของฉัน", level: 1 })).toBeVisible();
     } finally {
       await connectE2eDb();
       if (paymentId) await PaymentModel.deleteOne({ _id: paymentId });

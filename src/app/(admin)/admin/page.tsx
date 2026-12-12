@@ -7,6 +7,7 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowRightIcon, CheckCircle2Icon, ChevronDownIcon, ChevronRightIcon, Layers3Icon, UserCheckIcon } from "lucide-react";
 import type { Session } from "next-auth";
 import { FadeIn } from "@/components/motion/fade-in";
+import { OwnPaymentsNotice } from "@/components/admin/own-payments-notice";
 import { AdminPage } from "@/components/admin-ui/admin-page";
 import { AdminPageHeader } from "@/components/admin-ui/page-header";
 import { CohortMonogram } from "@/components/admin-ui/cohort-monogram";
@@ -129,6 +130,8 @@ export default async function AdminOverviewPage() {
           </>
         }
       />
+
+      <OwnPaymentsNotice user={admin} />
 
       <FadeIn>
         {queueItems.some((item) => item.count > 0) ? (

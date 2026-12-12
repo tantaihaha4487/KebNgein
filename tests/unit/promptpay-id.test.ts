@@ -1,6 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import {
+  formatPromptPayIdForDisplay,
   detectPromptPayIdType,
   isValidPromptPayId,
   maskPromptPayId,
@@ -55,5 +56,11 @@ describe("PromptPay ID validation", () => {
   test("maskPromptPayId fully masks very short input", () => {
     assert.equal(maskPromptPayId("12345"), "•••••");
     assert.equal(maskPromptPayId("1234567"), "•••••••");
+  });
+
+  test("formatPromptPayIdForDisplay adds dashes and leaves anything else alone", () => {
+    assert.equal(formatPromptPayIdForDisplay("0812345678"), "081-234-5678");
+    assert.equal(formatPromptPayIdForDisplay("1234567890123"), "1-2345-67890-12-3");
+    assert.equal(formatPromptPayIdForDisplay("12345"), "12345");
   });
 });

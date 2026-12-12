@@ -97,7 +97,7 @@ export const adminBulkApproveBarMessages = {
 
 export const adminCollectionEditCancelControlsMessages = {
   unpaid: "ยังไม่จ่าย",
-  rejected: "ถูกปฏิเสธ",
+  rejected: "สลิปไม่ผ่าน",
   pendingReview: "รอตรวจสอบ",
   paidByCredit: "จ่ายด้วยเครดิต",
   errorToast: "ตรวจสอบผลกระทบไม่สำเร็จ",
@@ -127,7 +127,7 @@ export const adminCollectionEditCancelControlsMessages = {
   text6: "ตรวจผลกระทบก่อนบันทึก",
   copy6: "ยอดของสมาชิกที่ยังไม่จ่ายจะเปลี่ยน ",
   entry: " รายการ",
-  copy7: "รายการที่ส่งสลิปแล้ว รอตรวจสอบ จ่ายแล้ว หรือถูกปฏิเสธ จะคงยอดเดิมไว้",
+  copy7: "รายการที่ส่งสลิปแล้ว รอตรวจสอบ จ่ายแล้ว หรือสลิปไม่ผ่าน จะคงยอดเดิมไว้",
   empty: "ไม่มีการส่งอีเมลอัตโนมัติหลังแก้ไข",
   copy8: "กลับไปแก้ข้อมูล",
   loading2: "กำลังบันทึก…",
@@ -172,7 +172,7 @@ export const adminCollectionPaymentRosterMessages = {
   label: "ทุกสถานะ",
   pendingReview: "รอตรวจสอบ",
   unpaid: "ยังไม่จ่าย",
-  rejected: "ถูกปฏิเสธ",
+  rejected: "สลิปไม่ผ่าน",
   overdue: "เกินกำหนด",
   paid: "จ่ายแล้ว",
   label2: "จ่ายด้วยเครดิต",

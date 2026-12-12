@@ -99,20 +99,17 @@ test.describe("smoke", () => {
         await expect(page.getByText("หนี้ส่วนตัวที่จะนำไปรวมในรายการถัดไป", { exact: true })).toBeVisible();
         await paymentLink.click();
         await expect(page.getByRole("heading", { name: collectionTitle })).toBeVisible({ timeout: 30_000 });
+        const paymentPath = new URL(page.url()).pathname;
         const projectViewport = page.viewportSize();
         await page.setViewportSize({ width: 390, height: 844 });
 
         const submitButton = page.getByRole("button", { name: "ส่งสลิป" });
         const paidAmount = page.getByLabel("ยอดที่จ่ายจริง (฿)");
-        await expect(paidAmount).toHaveValue("");
+        // The amount field only appears once a slip has been read.
+        await expect(paidAmount).toHaveCount(0);
         await expect(submitButton).toBeDisabled();
         await expect(page.getByText("1 โอนเงิน", { exact: true })).toBeVisible();
         await expect(page.getByText("2 แนบสลิปโอนเงิน", { exact: true })).toBeVisible();
-        await page.getByRole("link", { name: "โอนแล้ว ไปส่งสลิป" }).click();
-        await expect(page).toHaveURL(/#slip-upload-step$/);
-        await expect(page.locator("#slip-upload-step")).toBeInViewport();
-        await page.getByRole("button", { name: /ใช้ยอดค้าง/ }).click();
-        await expect(paidAmount).toHaveValue("100");
 
         const fileInput = page.locator("#slip-file");
         for (let tab = 0; tab < 30; tab += 1) {
@@ -142,8 +139,10 @@ test.describe("smoke", () => {
         await expect(page.getByRole("img", { name: "ตัวอย่างสลิป" })).toBeVisible({ timeout: 5_000 });
 
         // OCR runs client-side against the (non-slip) fixture image and
-        // finds no amount — advisory-only, so the submit button still
-        // becomes enabled rather than blocking submission.
+        // finds no amount — advisory-only, so the member types or picks one
+        // and submission is not blocked.
+        await page.getByRole("button", { name: /ใช้ยอดค้าง/ }).click();
+        await expect(paidAmount).toHaveValue("100");
         await expect(submitButton).toBeEnabled({ timeout: 30_000 });
 
         const slipRoute = "**/api/member/payments/*/slip";
@@ -166,7 +165,9 @@ test.describe("smoke", () => {
         await expect(submitButton).toBeEnabled({ timeout: 20_000 });
         await submitButton.click();
 
-        await expect(page.getByText("แอดมินกำลังตรวจสลิป ไม่ต้องทำอะไรเพิ่ม")).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByText("แอดมินกำลังตรวจสลิป ไม่ต้องโอนซ้ำ")).toBeVisible({ timeout: 30_000 });
+        // A successful submit closes the sheet back to the dashboard; the slip link lives on the full page.
+        await page.goto(paymentPath);
         const slipLink = page.getByRole("link", { name: /฿\s*100\.00/ });
         await expect(slipLink).toBeVisible();
         const slipHref = await slipLink.getAttribute("href");

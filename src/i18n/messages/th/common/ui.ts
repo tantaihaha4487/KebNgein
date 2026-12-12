@@ -36,7 +36,7 @@ export const uiStatusBadgeMessages = {
   pendingReview: "รอตรวจสอบ",
   paid: "จ่ายแล้ว",
   label: "จ่ายด้วยเครดิต",
-  rejected: "ถูกปฏิเสธ",
+  rejected: "สลิปไม่ผ่าน",
   overdue: "เกินกำหนด",
   label2: "ร่าง",
   loadingLabel: "กำลังเก็บเงิน",

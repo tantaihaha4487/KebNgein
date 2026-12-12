@@ -10,7 +10,7 @@ test.describe("QA: member session and navigation", () => {
 
     try {
       await page.goto("/dashboard");
-      await expect(page.getByRole("heading", { name: "ภาพรวม" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "รายการของฉัน" })).toBeVisible();
 
       const trigger = page.getByRole("button", { name: "ออกจากระบบ", exact: true });
       const dialog = page.getByRole("alertdialog", { name: "ออกจากระบบใช่ไหม?" });
@@ -56,7 +56,7 @@ test.describe("QA: member session and navigation", () => {
     }
   });
 
-  test("member balance page returns to the dashboard through its back link", async ({ page, context }) => {
+  test("member balance page returns to the dashboard through its nav tab", async ({ page, context }) => {
     const email = `e2e-qa-member-balance-back-${randomUUID()}@ubu.ac.th`;
     await loginAs(context, { email, name: "สมาชิกทดสอบย้อนกลับ", status: "active" });
 
@@ -64,12 +64,12 @@ test.describe("QA: member session and navigation", () => {
       await page.goto("/balance");
       await expect(page.getByRole("heading", { name: "เงินกองกลาง", level: 1 })).toBeVisible();
 
-      const backLink = page.getByRole("link", { name: "กลับแดชบอร์ด" });
+      const backLink = page.getByRole("navigation", { name: "เมนูสมาชิก" }).getByRole("link", { name: "รายการของฉัน", exact: true });
       await expect(backLink).toBeVisible();
       await backLink.click();
 
       await expect(page).toHaveURL(/\/dashboard$/);
-      await expect(page.getByRole("heading", { name: "ภาพรวม" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "รายการของฉัน" })).toBeVisible();
     } finally {
       await deleteMockUser(email);
     }

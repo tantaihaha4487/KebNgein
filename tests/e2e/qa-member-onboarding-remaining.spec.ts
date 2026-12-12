@@ -205,11 +205,11 @@ test.describe("QA: remaining member and onboarding interactions", () => {
         cohortCode: cohort.cohortCode,
       });
       await page.goto("/dashboard", { waitUntil: "commit" });
-      await expect(page.getByRole("heading", { name: "ภาพรวม", level: 1 })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "รายการของฉัน", level: 1 })).toBeVisible();
 
       await expect(page.getByText("ยังไม่จ่าย", { exact: true })).toHaveCount(1);
       await expect(page.getByText("รอตรวจสอบ", { exact: true })).toHaveCount(1);
-      await expect(page.getByText("ถูกปฏิเสธ", { exact: true })).toHaveCount(1);
+      await expect(page.getByText("สลิปไม่ผ่าน", { exact: true })).toHaveCount(1);
       await expect(page.getByText("เกินกำหนด", { exact: true })).toHaveCount(1);
       await expect(page.getByText("จ่ายแล้ว", { exact: true })).toHaveCount(4);
       await expect(page.getByText("จ่ายด้วยเครดิต", { exact: true })).toHaveCount(1);
@@ -255,17 +255,19 @@ test.describe("QA: remaining member and onboarding interactions", () => {
         const fixture = paymentFixtures[fixtureIndex];
         await page.getByRole("link").filter({ hasText: fixture.title }).click();
         await expect.poll(() => new URL(page.url()).pathname).toBe(`/payments/${paymentIds[fixtureIndex]}`);
+        // The dashboard link opens the payment sheet; reload for the full detail page.
+        await page.reload();
         await expect(page.getByRole("heading", { name: fixture.title, level: 1 })).toBeVisible();
         await expect(page.getByText("ยอดค้าง", { exact: true })).toBeVisible();
         await expect(page.getByText(expectedStatus, { exact: true })).toBeVisible();
 
         await page.goto("/dashboard", { waitUntil: "commit" });
-        await expect(page.getByRole("heading", { name: "ภาพรวม", level: 1 })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "รายการของฉัน", level: 1 })).toBeVisible();
       };
 
       await openDashboardPaymentAndReturn(0, "ยังไม่จ่าย");
       await openDashboardPaymentAndReturn(1, "รอตรวจสอบ");
-      await openDashboardPaymentAndReturn(2, "ถูกปฏิเสธ");
+      await openDashboardPaymentAndReturn(2, "สลิปไม่ผ่าน");
       await openDashboardPaymentAndReturn(3, "เกินกำหนด");
       await openDashboardPaymentAndReturn(4, "จ่ายแล้ว");
 
@@ -279,6 +281,7 @@ test.describe("QA: remaining member and onboarding interactions", () => {
       await expect(cancelledDetails).toHaveAttribute("open", "");
       await page.getByRole("link").filter({ hasText: cancelledFixture.title }).click();
       await expect(page).toHaveURL(new RegExp(`/payments/${paymentIds[paymentFixtures.indexOf(cancelledFixture)]}$`));
+      await page.reload();
       await expect(page.getByRole("heading", { name: cancelledFixture.title, level: 1 })).toBeVisible();
       await expect(
         page.getByRole("status").getByText("รายการนี้ถูกยกเลิก จ่ายหรือส่งสลิปไม่ได้แล้ว", { exact: true }),

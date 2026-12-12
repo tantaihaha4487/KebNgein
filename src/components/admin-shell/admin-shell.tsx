@@ -1,8 +1,9 @@
-import { adminShellAdminShellMessages as messages } from "@/i18n/messages/th/admin/admin-shell";
+import { adminShellAdminShellMessages as messages, adminShellOwnPaymentsMessages as ownMessages } from "@/i18n/messages/th/admin/admin-shell";
 import { productMessages } from "@/i18n/messages/th/common/product";
 
 import Link from "next/link";
 import type { Session } from "next-auth";
+import { WalletIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { SignOutConfirmation } from "@/components/nav/sign-out-confirmation";
 import { CohortMonogram } from "@/components/admin-ui/cohort-monogram";
@@ -19,6 +20,7 @@ export function AdminShell({
   groupCohort,
   cohorts,
   pendingUsers,
+  ownOpenCount,
   signOutAction,
 }: {
   children: React.ReactNode;
@@ -28,6 +30,8 @@ export function AdminShell({
   groupCohort: CohortSwitcherOption | null;
   cohorts: CohortSwitcherOption[];
   pendingUsers: number;
+  /** The admin's own unpaid items; null when they are not a student. */
+  ownOpenCount: number | null;
   signOutAction: () => Promise<void>;
 }) {
   const displayName = user.name ?? user.email ?? messages.displayName;
@@ -67,6 +71,21 @@ export function AdminShell({
             </div>
           ) : null}
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+            {ownOpenCount !== null && (
+              <Link
+                href="/dashboard"
+                className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2 text-body-sm font-medium text-foreground outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring"
+              >
+                <WalletIcon className="size-4 shrink-0" aria-hidden />
+                <span className="sr-only md:not-sr-only">{ownMessages.link}</span>
+                {ownOpenCount > 0 && (
+                  <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-caption font-semibold text-primary-foreground">
+                    {ownOpenCount}
+                    <span className="sr-only">{ownMessages.pending}</span>
+                  </span>
+                )}
+              </Link>
+            )}
             <Avatar size="sm">
               {user.image && <AvatarImage src={user.image} alt={displayName} />}
               <AvatarFallback>{displayName.slice(0, 1).toUpperCase()}</AvatarFallback>

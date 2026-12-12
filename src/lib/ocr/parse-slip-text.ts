@@ -142,13 +142,20 @@ function bangkokDate(year: number, month: number, day: number, hour = 0, minute 
  */
 const AMOUNT_PATTERN = String.raw`(?<![\d.,])(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)(?![\d,])`;
 
+/**
+ * What may follow a label. Stricter than AMOUNT_PATTERN because the search skips arbitrary text:
+ * a bare integer there is usually the date or reference number (when the real amount was
+ * unreadable), so it needs two decimals or the currency word.
+ */
+const LABELED_AMOUNT_PATTERN = String.raw`(?<![\d.,])((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2}|(?=\s*(?:บาท|thb|baht))))(?![\d,])`;
+
 function extractAmountSatang(text: string): number | null {
   // Primary: a label, then non-greedily skip any OCR garbage between the label and the
   // number (a single logical field routinely gets split across OCR lines). Includes both
   // Unicode spellings of "จำนวนเงิน" — Thai has two ways to encode the sara am vowel and
   // both appear in the wild depending on font rendering.
   const labeled = text.match(
-    new RegExp(`(?:จํานวนเงิน|จำนวนเงิน|ยอดเงิน|ยอดรวม|จำนวน|amount)[:\\s]*[\\s\\S]*?${AMOUNT_PATTERN}`, "i")
+    new RegExp(`(?:จํานวนเงิน|จำนวนเงิน|ยอดเงิน|ยอดรวม|จำนวน|amount)[:\\s]*[\\s\\S]*?${LABELED_AMOUNT_PATTERN}`, "i")
   );
   // Fallback: if the label itself got OCR-mangled beyond recognition, a number immediately
   // followed by the currency word is much more reliable than fuzzy-matching the label.

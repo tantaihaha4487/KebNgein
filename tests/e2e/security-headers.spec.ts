@@ -58,7 +58,7 @@ test.describe("HTTP security headers, CSP compliance, and GridFS hardening", () 
       status: "active",
     });
     await page.goto("/dashboard", { waitUntil: "networkidle" });
-    await expect(page.getByRole("heading", { name: "ภาพรวม" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "รายการของฉัน" })).toBeVisible();
 
     const violations = await page.evaluate(
       () => (window as unknown as { __cspViolations?: string[] }).__cspViolations ?? []

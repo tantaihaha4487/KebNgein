@@ -3,7 +3,7 @@ export const csvExportPaymentsMessages = {
   pendingReview: "รอตรวจสอบ",
   paid: "จ่ายแล้ว",
   paidByCredit: "จ่ายด้วยเครดิต",
-  rejected: "ถูกปฏิเสธ",
+  rejected: "สลิปไม่ผ่าน",
   overdue: "เกินกำหนด",
   draft: "ร่าง",
   active: "กำลังเก็บเงิน",

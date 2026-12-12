@@ -100,7 +100,6 @@ export const adminAdminCohortPaymentsPageMessages = {
 } as const;
 
 export const memberBalancePageMessages = {
-  copy: "กลับแดชบอร์ด",
   copy2: "รายการกองกลาง",
   copy3: "รายการที่ยกเลิกแล้วจะแสดงไว้ แต่ไม่รวมในยอดคงเหลือ",
   copy4: "แสดง ",
@@ -110,7 +109,8 @@ export const memberBalancePageMessages = {
 export const memberPaymentsPaymentIdPageMessages = {
   copy: "กลับหน้าหลัก",
   copy2: "รายการนี้ถูกยกเลิก จ่ายหรือส่งสลิปไม่ได้แล้ว",
-  copy3: "แอดมินกำลังตรวจสลิป ไม่ต้องทำอะไรเพิ่ม",
+  copy3: "แอดมินกำลังตรวจสลิป ไม่ต้องโอนซ้ำ",
+  detailsSummary: "รายละเอียดรายการ",
   copy4: "ยอดค้าง",
   copy5: "ยอดตั้งต้น",
   copy6: "ใช้เครดิต",
@@ -121,7 +121,7 @@ export const memberPaymentsPaymentIdPageMessages = {
   submit: "ส่งเมื่อ",
   copy11: "หมายเหตุที่ส่ง",
   copy12: "เปิดสลิปที่ส่ง",
-  copy13: "เหตุผลที่ถูกปฏิเสธ: ",
+  copy13: "เหตุผลที่สลิปไม่ผ่าน: ",
   copy14: "ใช้เครดิตคงเหลือ",
   text: "เครดิตของคุณครอบคลุมยอดนี้ทั้งหมด ใช้แล้วไม่ต้องโอนเงิน",
   text2: "ใช้เครดิตเพื่อลดยอดที่ต้องโอน แล้วโอนส่วนที่เหลือ",

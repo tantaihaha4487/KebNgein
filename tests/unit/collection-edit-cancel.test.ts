@@ -89,7 +89,7 @@ describe("collection edit and cancellation", () => {
     const fixture = await makeFixture([
       { label: "ยังไม่จ่าย", status: "unpaid", balanceAppliedSatang: 5000 },
       { label: "รอตรวจ", status: "pending_review", balanceAppliedSatang: 2000 },
-      { label: "ถูกปฏิเสธ", status: "rejected", balanceAppliedSatang: -3000 },
+      { label: "สลิปไม่ผ่าน", status: "rejected", balanceAppliedSatang: -3000 },
       { label: "จ่ายแล้ว", status: "paid", balanceAppliedSatang: 1000, paidAmountSatang: 9000 },
     ]);
     const input = {

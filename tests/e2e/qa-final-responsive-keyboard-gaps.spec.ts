@@ -104,7 +104,7 @@ test.describe("QA: final responsive and keyboard gaps", () => {
       });
       await page.setViewportSize({ width: 820, height: 1180 });
       await page.goto("/dashboard");
-      await expect(page.getByRole("heading", { name: "ภาพรวม", level: 1 })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "รายการของฉัน", level: 1 })).toBeVisible();
       await page.waitForLoadState("networkidle");
       await expectNoHorizontalOverflow(page);
       await exerciseSkipLink(page);
@@ -118,7 +118,7 @@ test.describe("QA: final responsive and keyboard gaps", () => {
       await expect(page).toHaveURL(/\/balance\/?$/);
       await expect(page.getByRole("heading", { name: "เงินกองกลาง", level: 1 })).toBeVisible();
       await expectNoHorizontalOverflow(page);
-      await expect(page.getByRole("link", { name: "กลับแดชบอร์ด", exact: true })).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "เมนูสมาชิก" }).getByRole("link", { name: "รายการของฉัน", exact: true })).toBeVisible();
     } finally {
       await deleteMockUser(memberEmail);
       await CohortGroupModel.deleteOne({ _id: cohort.groupId });

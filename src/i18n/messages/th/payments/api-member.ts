@@ -16,3 +16,7 @@ export const apiMemberPaymentsPaymentIdSlipRouteMessages = {
   error6: "รายการนี้เพิ่งถูกอัปเดต กรุณารีเฟรชหน้าแล้วลองใหม่",
   reviewUploadLimit: "ส่งสลิปใหม่ครบจำนวนครั้งแล้ว กรุณารอผลตรวจจากแอดมิน",
 } as const;
+
+export const apiQrRouteMessages = {
+  changed: "ข้อมูลรายการนี้เปลี่ยนแล้ว QR เดิมใช้ไม่ได้ กรุณากลับไปโหลดหน้าจ่ายเงินใหม่",
+} as const;

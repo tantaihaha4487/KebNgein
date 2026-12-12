@@ -44,6 +44,8 @@ export const authConfig = {
         pathname === PUBLIC_LINK_PREVIEW_IMAGE_PATH ||
         pathname.startsWith("/auth/") ||
         pathname.startsWith("/api/auth/") ||
+        // Authorized by its own signature: opened from a browser that has no session.
+        pathname.startsWith("/api/qr/") ||
         pathname.startsWith("/api/cron/");
 
       if (isPublic) return true;

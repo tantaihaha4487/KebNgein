@@ -114,9 +114,9 @@ test("member balance trend tabs expose keyboard panels, data tables, and usable 
     await expect(activePanel.getByRole("img")).toHaveAttribute("aria-label", /^ยอดคงเหลือ \d+ เดือน ยอดล่าสุด/);
     await expectPositiveChartDimensions(activePanel);
 
-    await page.getByRole("link", { name: "กลับแดชบอร์ด" }).click();
+    await page.getByRole("navigation", { name: "เมนูสมาชิก" }).getByRole("link", { name: "รายการของฉัน", exact: true }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole("heading", { name: "ภาพรวม", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "รายการของฉัน", level: 1 })).toBeVisible();
   } finally {
     if (entryIds.length > 0) {
       await TreasuryEntryModel.deleteMany({ _id: { $in: entryIds } });

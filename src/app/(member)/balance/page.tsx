@@ -2,13 +2,12 @@ import { memberBalancePageMessages as messages } from "@/i18n/messages/th/paymen
 
 import { requireActiveMemberPage } from "@/lib/auth/page-session";
 import { notFound } from "next/navigation";
-import Link from "next/link";
 import { TreasuryEntryTable, type TreasuryEntryRow } from "@/components/treasury/treasury-entry-table";
 import { TreasurySummaryCards } from "@/components/treasury/treasury-summary-cards";
 import { FadeIn } from "@/components/motion/fade-in";
 import { IncomeSourceDonut } from "@/components/charts/income-source-donut";
 import { TreasuryTrendChart } from "@/components/charts/treasury-trend-chart";
-import { ArrowLeftIcon, WalletCardsIcon } from "lucide-react";
+import { WalletCardsIcon } from "lucide-react";
 import { listTreasuryEntries } from "@/lib/treasury/entries";
 import { getTreasurySummary } from "@/lib/treasury/summary";
 import { getTreasuryMonthlySeries } from "@/lib/reports/finance-charts";
@@ -38,11 +37,6 @@ export default async function MemberBalancePage() {
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8">
       <FadeIn>
         <div className="flex flex-col gap-3">
-          <Link
-            href="/dashboard"
-            className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-body-sm font-medium text-accent outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring"
-          >
-            <ArrowLeftIcon className="size-4" aria-hidden />{messages.copy}</Link>
           <div className="flex items-start gap-3">
             <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-md bg-primary-soft text-primary-soft-foreground">
               <WalletCardsIcon className="size-5" aria-hidden />
