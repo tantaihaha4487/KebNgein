@@ -32,7 +32,7 @@ export function PaymentDetailView({
   const paymentId = String(payment._id);
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4 tabular-nums">
       <div className="flex flex-col gap-2">
         {showTitle && <h1 className="font-heading text-h2 text-foreground wrap-anywhere">{collection.title}</h1>}
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">

@@ -334,7 +334,7 @@ export function PromptPayActions({
 
         {hasPromptPay && hasBank && (
           <Tabs defaultValue="promptpay" className="w-full">
-            <TabsList aria-label={messages.tabListAriaLabel} className="grid w-full grid-cols-2">
+            <TabsList aria-label={messages.tabListAriaLabel} className="grid w-full grid-cols-2 group-data-horizontal/tabs:h-13">
               <TabsTrigger value="promptpay" className="min-w-0">
                 <PaymentChannelLogo kind="promptpay" />
                 <span className="truncate">{messages.tabPromptPay}</span>

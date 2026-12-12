@@ -123,7 +123,7 @@ export default async function MemberDashboardPage() {
   );
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-6">
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-6 tabular-nums">
       <FadeIn>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-heading text-h2 text-foreground">{messages.copy}</h1>
