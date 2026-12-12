@@ -8,8 +8,7 @@ import { splitBalanceApplied } from "@/lib/billing/balance-breakdown";
 import { countOwnOpenPayments } from "@/lib/billing/own-open-payments";
 import { getCohortSettings } from "@/lib/cohorts";
 import { resolveCollectionPaymentDestination } from "@/lib/payment-destination/resolve";
-import { generatePromptPayQrDataUrl } from "@/lib/qr/promptpay";
-import { createPaymentQrPath } from "@/lib/qr/qr-link";
+import { createPaymentQrPath, paymentQrVersion } from "@/lib/qr/qr-link";
 import { getSlipReviewUploadCount, MAX_SLIP_UPLOADS_PER_REVIEW } from "@/lib/validation/slip-review-limit";
 import type { PaymentStatus } from "@/lib/constants";
 
@@ -43,9 +42,9 @@ export async function loadPaymentDetail(paymentId: string) {
   const balanceSatang = dbUser?.balanceSatang ?? 0;
   const creditApplication = computeCreditApplication(payment.netAmountDueSatang, balanceSatang);
 
-  const qrDataUrl =
+  const qrPath =
     settings.promptPayId && canPay && payment.netAmountDueSatang > 0
-      ? await generatePromptPayQrDataUrl(settings.promptPayId, payment.netAmountDueSatang)
+      ? createPaymentQrPath(paymentId, paymentQrVersion(payment.netAmountDueSatang, settings))
       : null;
 
   return {
@@ -63,8 +62,7 @@ export async function loadPaymentDetail(paymentId: string) {
     balanceSatang,
     creditApplication,
     canApplyCredit: canPay && creditApplication.creditAppliedSatang > 0,
-    qrDataUrl,
-    qrPath: qrDataUrl ? createPaymentQrPath(paymentId) : null,
+    qrPath,
     openPaymentCount: canPay ? await countOwnOpenPayments({ userId: user.id, groupId: user.groupId }) : 0,
   };
 }

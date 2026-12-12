@@ -3,7 +3,8 @@
 import { memberPromptpayActionsMessages as messages } from "@/i18n/messages/th/member/member";
 import { formatMessage } from "@/i18n/format-message";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ClipboardIcon, DownloadIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,12 +26,8 @@ const QR_FILE_NAME = "promptpay-qr.png";
 // These in-app browsers cannot download, so saving is handed to the phone's own browser.
 const IN_APP_BROWSER = /Line\/|FBAN|FBAV|Instagram/i;
 
-// Decoded by hand, not fetch(): CSP connect-src has no data:, and share() needs the tap's user activation.
-function dataUrlToFile(dataUrl: string): File {
-  const [header, base64] = dataUrl.split(",", 2);
-  const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
-  return new File([bytes], QR_FILE_NAME, { type: header.slice(5, header.indexOf(";")) });
-}
+// Returning to the page checks at once; this covers someone scanning it from another phone.
+const QR_CHECK_INTERVAL_MS = 30_000;
 
 export function PromptPayActions({
   promptPayId,
@@ -39,7 +36,6 @@ export function PromptPayActions({
   bankAccountNumber,
   bankAccountName,
   amountSatang,
-  qrDataUrl,
   qrPath,
   collapsed = false,
   onExpand,
@@ -50,9 +46,10 @@ export function PromptPayActions({
   bankAccountNumber?: string | null;
   bankAccountName?: string | null;
   amountSatang: number;
-  /** Inline copy: share() needs the bytes inside the tap. */
-  qrDataUrl: string | null;
-  /** Real image URL: in-app browsers cannot long-press or download a `data:` image. */
+  /**
+   * Real image URL: in-app browsers cannot long-press or download a `data:` image. It is pinned to
+   * the amount and destination shown here, and refused once the bill changes.
+   */
   qrPath: string | null;
   /** Below lg only: fold the transfer details to one line once a slip is attached. */
   collapsed?: boolean;
@@ -60,6 +57,11 @@ export function PromptPayActions({
 }) {
   const [announcement, setAnnouncement] = useState("");
   const [saveHelpOpen, setSaveHelpOpen] = useState(false);
+  const router = useRouter();
+  const [reloading, startReload] = useTransition();
+  const [staleQrPath, setStaleQrPath] = useState<string | null>(null);
+  // Reloading brings a new path, which clears this by itself.
+  const stale = qrPath !== null && staleQrPath === qrPath;
   const amount = formatBaht(amountSatang).replaceAll(",", "");
 
   const trimmedPromptPayId = promptPayId?.trim() ?? "";
@@ -84,15 +86,50 @@ export function PromptPayActions({
     }
   }
 
+  /** The image for what this page shows, or null once the bill no longer matches it. */
+  const loadQr = useCallback(async (): Promise<Blob | null> => {
+    if (!qrPath) return null;
+    const response = await fetch(qrPath, { cache: "no-store" });
+    if (response.status === 404 || response.status === 409) {
+      setStaleQrPath(qrPath);
+      return null;
+    }
+    if (!response.ok) throw new Error(`QR image: ${response.status}`);
+    return response.blob();
+  }, [qrPath]);
+
+  useEffect(() => {
+    if (!qrPath || stale) return;
+    const check = () => {
+      // Offline or a server hiccup says nothing about the bill; the next check decides.
+      if (document.visibilityState === "visible") loadQr().catch(() => {});
+    };
+    check();
+    const timer = setInterval(check, QR_CHECK_INTERVAL_MS);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [qrPath, stale, loadQr]);
+
   async function saveQrImage() {
-    if (!qrDataUrl || !qrPath) return;
+    if (!qrPath) return;
+    let image: Blob | null;
+    try {
+      image = await loadQr();
+    } catch {
+      toast.error(messages.saveFailed);
+      return;
+    }
+    if (!image) return;
     const ua = navigator.userAgent;
     const isIos = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
     const inApp = IN_APP_BROWSER.test(ua);
 
     // iOS puts downloads in Files, where bank apps don't look: only the share sheet reaches Photos.
     if (isIos) {
-      const file = dataUrlToFile(qrDataUrl);
+      const file = new File([image], QR_FILE_NAME, { type: "image/png" });
       if (navigator.canShare?.({ files: [file] })) {
         try {
           await navigator.share({ files: [file] });
@@ -254,6 +291,19 @@ export function PromptPayActions({
   );
 
   const recipient = (hasPromptPay ? promptPayRecipientName?.trim() : "") || trimmedBankAccountName;
+
+  if (stale) {
+    return (
+      <Alert variant="destructive">
+        <AlertDescription className="flex flex-col items-start gap-3">
+          {messages.stale}
+          <Button type="button" size="lg" disabled={reloading} onClick={() => startReload(() => router.refresh())}>
+            {messages.reload}
+          </Button>
+        </AlertDescription>
+      </Alert>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3">

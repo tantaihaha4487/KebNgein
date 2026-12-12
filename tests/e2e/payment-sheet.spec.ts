@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { randomUUID } from "node:crypto";
 import jsQR from "jsqr";
 import sharp from "sharp";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { CohortGroupModel, CollectionModel, PaymentModel, SlipSubmissionModel, UserModel } from "@/lib/db/models";
 import { generatePromptPayPayload } from "@/lib/qr/promptpay";
@@ -69,7 +70,7 @@ async function memberWithOpenPayments(page: Page, count: number) {
     await CohortGroupModel.deleteOne({ _id: groupId });
   }
 
-  return { email, payments, cleanup };
+  return { email, payments, groupId, cleanup };
 }
 
 const noHorizontalScroll = async (page: Page) =>
@@ -183,7 +184,7 @@ test("the QR saves with one tap: download, share sheet on iPhone, the phone's br
       });
     });
     await save.click();
-    expect(await page.evaluate(() => (window as unknown as { sharedFiles: string[] }).sharedFiles))
+    await expect.poll(() => page.evaluate(() => (window as unknown as { sharedFiles: string[] }).sharedFiles))
       .toEqual(["promptpay-qr.png image/png"]);
 
     await setUserAgent(page, "Mozilla/5.0 (Linux; Android 13; wv) Chrome/158.0.0.0 Mobile Safari/537.36 Line/26.19.2/IAB");
@@ -216,6 +217,70 @@ test("the QR link works without a session, and stops working once altered or pai
     expect((await anonymous.get(path)).status()).toBe(404);
   } finally {
     await anonymous.dispose();
+    await cleanup();
+  }
+});
+
+for (const change of ["amount", "recipient"] as const) {
+  test(`an open bill whose ${change} is edited stops its QR until reloaded`, async ({ page }) => {
+    const { payments, groupId, cleanup } = await memberWithOpenPayments(page, 1);
+    const downloads: string[] = [];
+    page.on("download", (download) => downloads.push(download.url()));
+    try {
+      await page.goto("/dashboard");
+      await page.getByRole("link").filter({ hasText: payments[0].title }).click();
+      const sheet = page.getByRole("dialog", { name: payments[0].title });
+      const qr = sheet.getByRole("img", { name: "QR PromptPay สำหรับยอดค้าง" });
+      const save = sheet.getByRole("button", { name: "บันทึก QR PromptPay" });
+      const oldPath = (await qr.getAttribute("src"))!;
+      expect((await page.request.get(oldPath)).status()).toBe(200);
+
+      if (change === "amount") {
+        await PaymentModel.updateOne({ _id: payments[0].id }, { $set: { originalAmountSatang: 20_000, netAmountDueSatang: 20_000 } });
+      } else {
+        await CohortGroupModel.updateOne({ _id: groupId }, { $set: { "settings.promptPayId": "0899999999", "settings.promptPayRecipientName": "ผู้รับใหม่" } });
+      }
+
+      // An already-opened link refuses too, rather than handing out either version silently.
+      const refused = await page.request.get(`${oldPath}&dl=1`);
+      expect(refused.status()).toBe(409);
+      expect(refused.headers()["content-disposition"]).toBeUndefined();
+
+      await save.click();
+      await expect(sheet.getByText(/ข้อมูลรายการนี้เปลี่ยนแล้ว/)).toBeVisible();
+      await expect(qr).toHaveCount(0);
+      await expect(save).toHaveCount(0);
+      expect(downloads).toEqual([]);
+
+      await sheet.getByRole("button", { name: "โหลดข้อมูลใหม่" }).click();
+      await expect(qr).toBeVisible();
+      const [shownAmount, shownId, payload] = change === "amount"
+        ? ["200.00", "081-234-5678", generatePromptPayPayload("0812345678", 20_000)]
+        : ["125.00", "089-999-9999", generatePromptPayPayload("0899999999", 12_500)];
+      await expect(sheet.getByRole("group", { name: "ข้อมูลการโอน" })).toContainText(shownAmount);
+      await expect(sheet.getByText(shownId, { exact: true })).toBeVisible();
+
+      const displayed = await page.request.get((await qr.getAttribute("src"))!);
+      expect(await decodeQr(await displayed.body())).toBe(payload);
+      const download = page.waitForEvent("download");
+      await save.click();
+      expect(await decodeQr(await readFile(await (await download).path()))).toBe(payload);
+    } finally {
+      await cleanup();
+    }
+  });
+}
+
+test("a bill edited while the phone was away is flagged on return, before anything is tapped", async ({ page }) => {
+  const { payments, cleanup } = await memberWithOpenPayments(page, 1);
+  try {
+    await page.goto(`/payments/${payments[0].id}`);
+    await expect(page.getByRole("img", { name: "QR PromptPay สำหรับยอดค้าง" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await PaymentModel.updateOne({ _id: payments[0].id }, { $set: { netAmountDueSatang: 20_000 } });
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(page.getByText(/ข้อมูลรายการนี้เปลี่ยนแล้ว/)).toBeVisible();
+  } finally {
     await cleanup();
   }
 });

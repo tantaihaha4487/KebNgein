@@ -27,7 +27,7 @@ export function PaymentDetailView({
   const {
     payment, collection, slipHistory, activeSlip, settings, status, cancelled, canPay,
     isReplacingPendingSlip, slipReplacementLimitReached, creditAppliedSatang, carriedDebtSatang,
-    balanceSatang, creditApplication, canApplyCredit, qrDataUrl, qrPath, openPaymentCount,
+    balanceSatang, creditApplication, canApplyCredit, qrPath, openPaymentCount,
   } = data;
   const paymentId = String(payment._id);
 
@@ -159,7 +159,6 @@ export function PaymentDetailView({
             bankAccountNumber: settings.bankAccountNumber ?? null,
             bankAccountName: settings.bankAccountName ?? null,
             amountSatang: payment.netAmountDueSatang,
-            qrDataUrl,
             qrPath,
           }}
           slip={{

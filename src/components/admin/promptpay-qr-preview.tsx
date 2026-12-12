@@ -24,7 +24,7 @@ type Result = { id: string; url: string | null };
  * Deliberately generated with no amount pinned: an open-amount QR is the one a bank app will
  * show the recipient for without asking to confirm a transfer, and the amount on a real
  * payment QR differs per member anyway. It goes through the same
- * `generatePromptPayQrDataUrl()` the member payment page uses, so what an admin verifies
+ * `generatePromptPayPayload()` the member payment page uses, so what an admin verifies
  * here is the same generator that bills people.
  */
 export function PromptPayQrPreview({
