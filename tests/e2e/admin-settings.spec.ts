@@ -359,6 +359,8 @@ test.describe("admin settings", () => {
 
     const appNameInput = page.getByLabel("ชื่อแอป PWA");
     const saveRegion = page.getByRole("region", { name: "การบันทึกการตั้งค่าระบบ" });
+    // Exact: the slip verification section has its own "บันทึกการตั้งค่า API" button.
+    const saveButton = saveRegion.getByRole("button", { name: "บันทึกการตั้งค่า", exact: true });
     const original = await appNameInput.inputValue();
     const updated = `${original}-e2e-${Date.now()}`;
     const submitted = `  ${updated}  `;
@@ -366,16 +368,16 @@ test.describe("admin settings", () => {
     try {
       await appNameInput.fill(submitted);
       await expect(saveRegion.getByRole("status")).toHaveText("มีการเปลี่ยนแปลงที่ยังไม่บันทึก");
-      await page.getByRole("button", { name: "บันทึกการตั้งค่า" }).click();
+      await saveButton.click();
       await expect(saveRegion.getByRole("status")).toHaveText("บันทึกการตั้งค่าระบบแล้ว");
-      await expect(saveRegion.getByRole("button", { name: "บันทึกการตั้งค่า" })).toHaveCount(0);
+      await expect(saveButton).toHaveCount(0);
       await expect(appNameInput).toHaveValue(updated);
 
       await page.reload();
       await expect(page.getByLabel("ชื่อแอป PWA")).toHaveValue(updated);
     } finally {
       await appNameInput.fill(original);
-      await page.getByRole("button", { name: "บันทึกการตั้งค่า" }).click();
+      await saveButton.click();
       await expect(saveRegion.getByRole("status")).toHaveText("บันทึกการตั้งค่าระบบแล้ว");
     }
   });

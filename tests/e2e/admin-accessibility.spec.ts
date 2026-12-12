@@ -299,7 +299,8 @@ test.describe("admin accessibility polish", () => {
     await page.goto("/admin/system/settings");
 
     const switches = page.getByRole("switch");
-    await expect(switches).toHaveCount(3);
+    // Every switch on the page, however many sections add one.
+    await expect(switches.first()).toBeVisible();
     for (const control of await switches.all()) {
       const box = await control.boundingBox();
       expect(box?.width).toBeGreaterThanOrEqual(44);
