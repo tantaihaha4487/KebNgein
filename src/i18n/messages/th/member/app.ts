@@ -5,6 +5,7 @@ export const memberDashboardPageMessages = {
   collectionCancelled: "คืนยอดจากรายการที่ยกเลิก",
   adminAdjustment: "แอดมินปรับยอด",
   copy: "รายการของฉัน",
+  backToAdmin: "กลับหน้าแอดมิน",
   ariaLabel: "ข้อมูลรุ่นปัจจุบัน",
   copy8: "ยอดที่ต้องจ่ายจากรายการปัจจุบัน",
   text: " · เกินกำหนด {{overdueCount}}",

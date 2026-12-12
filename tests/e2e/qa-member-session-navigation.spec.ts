@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers/login";
 import { deleteMockUser } from "./helpers/billing";
+import { createRandomTestCohort, randomTestStudentId } from "./helpers/db";
+import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 
 test.describe("QA: member session and navigation", () => {
   test("active member can sign out and no longer reopen a protected page", async ({ page, context }) => {
@@ -56,6 +58,42 @@ test.describe("QA: member session and navigation", () => {
     }
   });
 
+  for (const role of ["group", "super"] as const) {
+    test(`${role} admin can return from My Items to admin after reload`, async ({ page, context }) => {
+      const email = `e2e-admin-dashboard-back-${randomUUID()}@ubu.ac.th`;
+      const name = "แอดมินทดสอบ";
+      const cohort = await createRandomTestCohort();
+      const studentId = randomTestStudentId(cohort.cohortCode);
+
+      try {
+        const studentRecordId = role === "super"
+          ? await createAvailableStudentRecord({ studentId, fullName: name })
+          : undefined;
+        await loginAs(context, {
+          email, name, status: "active",
+          groupId: cohort.groupId,
+          cohortCode: cohort.cohortCode,
+          isGroupAdmin: role === "group",
+          isSuperAdmin: role === "super",
+          ...(studentRecordId ? { studentRecordId } : {}),
+        });
+
+        await page.goto("/dashboard");
+        await page.reload();
+        await expect(page.getByRole("heading", { name: "รายการของฉัน" })).toBeVisible();
+        const backLink = page.getByRole("link", { name: "กลับหน้าแอดมิน", exact: true });
+        await expect(backLink).toBeVisible();
+        const box = await backLink.boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+        await backLink.click();
+        await expect(page).toHaveURL(role === "group" ? `/admin/${cohort.cohortCode}` : "/admin");
+      } finally {
+        await deleteMockUser(email);
+        if (role === "super") await deleteStudentRecord(studentId);
+      }
+    });
+  }
+
   test("member balance page returns to the dashboard through its nav tab", async ({ page, context }) => {
     const email = `e2e-qa-member-balance-back-${randomUUID()}@ubu.ac.th`;
     await loginAs(context, { email, name: "สมาชิกทดสอบย้อนกลับ", status: "active" });
@@ -70,6 +108,7 @@ test.describe("QA: member session and navigation", () => {
 
       await expect(page).toHaveURL(/\/dashboard$/);
       await expect(page.getByRole("heading", { name: "รายการของฉัน" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "กลับหน้าแอดมิน", exact: true })).toHaveCount(0);
     } finally {
       await deleteMockUser(email);
     }

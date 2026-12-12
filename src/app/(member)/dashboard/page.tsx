@@ -3,8 +3,9 @@ import { formatMessage } from "@/i18n/format-message";
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CheckCircle2Icon, ChevronRightIcon, HistoryIcon, InfoIcon, InboxIcon, WalletIcon } from "lucide-react";
+import { ArrowLeftIcon, CheckCircle2Icon, ChevronRightIcon, HistoryIcon, InfoIcon, InboxIcon, WalletIcon } from "lucide-react";
 import { requireActiveMemberPage } from "@/lib/auth/page-session";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MoneyAmount } from "@/components/ui/money-amount";
@@ -127,8 +128,16 @@ export default async function MemberDashboardPage() {
       <FadeIn>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-heading text-h2 text-foreground">{messages.copy}</h1>
-          <div role="region" aria-label={messages.ariaLabel}>
-            <CohortBadge cohort={cohort} currentAcademicYear={settings.currentAcademicYear} />
+          <div className="flex flex-wrap items-center gap-3">
+            <div role="region" aria-label={messages.ariaLabel}>
+              <CohortBadge cohort={cohort} currentAcademicYear={settings.currentAcademicYear} />
+            </div>
+            {(user.isSuperAdmin || user.isGroupAdmin) && (
+              <Link href="/admin" className={buttonVariants({ variant: "outline" })}>
+                <ArrowLeftIcon aria-hidden />
+                {messages.backToAdmin}
+              </Link>
+            )}
           </div>
         </div>
       </FadeIn>
