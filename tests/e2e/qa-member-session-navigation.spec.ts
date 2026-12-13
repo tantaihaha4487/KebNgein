@@ -78,7 +78,10 @@ test.describe("QA: member session and navigation", () => {
           ...(studentRecordId ? { studentRecordId } : {}),
         });
 
-        await page.goto("/dashboard");
+        const adminPath = role === "group" ? `/admin/${cohort.cohortCode}` : "/admin";
+        await page.goto(adminPath);
+        await page.getByRole("link", { name: "รายการของฉัน", exact: true }).click();
+        await expect(page).toHaveURL("/dashboard");
         await page.reload();
         await expect(page.getByRole("heading", { name: "รายการของฉัน" })).toBeVisible();
         const backLink = page.getByRole("link", { name: "กลับหน้าแอดมิน", exact: true });
@@ -86,7 +89,7 @@ test.describe("QA: member session and navigation", () => {
         const box = await backLink.boundingBox();
         expect(box?.height).toBeGreaterThanOrEqual(44);
         await backLink.click();
-        await expect(page).toHaveURL(role === "group" ? `/admin/${cohort.cohortCode}` : "/admin");
+        await expect(page).toHaveURL(adminPath);
       } finally {
         await deleteMockUser(email);
         if (role === "super") await deleteStudentRecord(studentId);

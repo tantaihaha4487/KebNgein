@@ -133,7 +133,10 @@ export default async function MemberDashboardPage() {
               <CohortBadge cohort={cohort} currentAcademicYear={settings.currentAcademicYear} />
             </div>
             {(user.isSuperAdmin || user.isGroupAdmin) && (
-              <Link href="/admin" className={buttonVariants({ variant: "outline" })}>
+              <Link
+                href={user.isSuperAdmin ? "/admin" : `/admin/${cohort.cohortCode}`}
+                className={buttonVariants({ variant: "outline" })}
+              >
                 <ArrowLeftIcon aria-hidden />
                 {messages.backToAdmin}
               </Link>
