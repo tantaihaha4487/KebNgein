@@ -14,6 +14,7 @@ export const adminShellAdminShellMessages = {
 
 export const adminShellOwnPaymentsMessages = {
   link: "รายการของฉัน",
+  mobileLink: "ของฉัน",
   pending: " รายการค้างจ่าย",
   notice: "คุณมี {{count}} รายการค้างจ่าย",
   pay: "ไปจ่ายเงิน",

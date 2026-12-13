@@ -59,7 +59,7 @@ test.describe("QA: member session and navigation", () => {
   });
 
   for (const role of ["group", "super"] as const) {
-    test(`${role} admin can return from My Items to admin after reload`, async ({ page, context }) => {
+    test(`${role} admin can switch from both member pages to the correct admin page`, async ({ page, context }) => {
       const email = `e2e-admin-dashboard-back-${randomUUID()}@ubu.ac.th`;
       const name = "แอดมินทดสอบ";
       const cohort = await createRandomTestCohort();
@@ -80,24 +80,35 @@ test.describe("QA: member session and navigation", () => {
 
         const adminPath = role === "group" ? `/admin/${cohort.cohortCode}` : "/admin";
         await page.goto(adminPath);
-        await page.getByRole("link", { name: "รายการของฉัน", exact: true }).click();
+        const myItemsLink = page.getByRole("banner").getByRole("link", { name: "รายการของฉัน", exact: true });
+        if (test.info().project.use.isMobile) {
+          await expect(myItemsLink.getByText("ของฉัน", { exact: true })).toBeVisible();
+        }
+        await myItemsLink.click();
         await expect(page).toHaveURL("/dashboard");
         await page.reload();
-        const heading = page.getByRole("heading", { name: "รายการของฉัน" });
-        await expect(heading).toBeVisible();
-        const backLink = page.getByRole("link", { name: "กลับหน้าแอดมิน", exact: true });
-        await expect(backLink).toBeVisible();
-        const box = await backLink.boundingBox();
-        const headingBox = await heading.boundingBox();
-        expect(box?.height).toBeGreaterThanOrEqual(44);
-        expect(box!.y + box!.height).toBeLessThanOrEqual(headingBox!.y);
-        const menu = page.getByRole("navigation", { name: "เมนูสมาชิก" });
-        await expect(menu.getByRole("link", { name: "หน้าแอดมิน", exact: true })).toHaveCount(0);
-        await backLink.click();
-        await expect(page).toHaveURL(adminPath);
+        for (const [path, title] of [["/dashboard", "รายการของฉัน"], ["/balance", "เงินกองกลาง"]] as const) {
+          await page.goto(path);
+          await page.reload();
+          await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+          const adminLink = page.getByRole("banner").getByRole("link", { name: "แอดมิน", exact: true });
+          await expect(adminLink).toBeVisible();
+          await expect(adminLink).toHaveAttribute("href", adminPath);
+          const adminBox = await adminLink.boundingBox();
+          const account = page.getByRole("button", { name: "เมนูบัญชี" });
+          const accountBox = await account.boundingBox();
+          expect(adminBox?.height).toBeGreaterThanOrEqual(44);
+          expect(adminBox?.width).toBeGreaterThanOrEqual(44);
+          if (!adminBox || !accountBox) throw new Error("Expected both header actions to be visible");
+          expect(adminBox.x + adminBox.width).toBeLessThanOrEqual(accountBox.x);
 
-        await page.goto("/balance");
-        await expect(menu.getByRole("link", { name: "หน้าแอดมิน", exact: true })).toBeVisible();
+          const menu = page.getByRole("navigation", { name: "เมนูสมาชิก" });
+          const tabs = menu.getByRole("link");
+          await expect(tabs).toHaveCount(2);
+          expect((await tabs.nth(0).boundingBox())?.y).toEqual((await tabs.nth(1).boundingBox())?.y);
+          await adminLink.click();
+          await expect(page).toHaveURL(adminPath);
+        }
       } finally {
         await deleteMockUser(email);
         if (role === "super") await deleteStudentRecord(studentId);
@@ -113,13 +124,14 @@ test.describe("QA: member session and navigation", () => {
       await page.goto("/balance");
       await expect(page.getByRole("heading", { name: "เงินกองกลาง", level: 1 })).toBeVisible();
 
+      await expect(page.getByRole("banner").getByRole("link", { name: "แอดมิน", exact: true })).toHaveCount(0);
       const backLink = page.getByRole("navigation", { name: "เมนูสมาชิก" }).getByRole("link", { name: "รายการของฉัน", exact: true });
       await expect(backLink).toBeVisible();
       await backLink.click();
 
       await expect(page).toHaveURL(/\/dashboard$/);
       await expect(page.getByRole("heading", { name: "รายการของฉัน" })).toBeVisible();
-      await expect(page.getByRole("link", { name: "กลับหน้าแอดมิน", exact: true })).toHaveCount(0);
+      await expect(page.getByRole("banner").getByRole("link", { name: "แอดมิน", exact: true })).toHaveCount(0);
     } finally {
       await deleteMockUser(email);
     }

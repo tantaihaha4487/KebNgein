@@ -2,10 +2,10 @@ import { navTopNavMessages as messages } from "@/i18n/messages/th/admin/nav";
 
 import Link from "next/link";
 import type { Session } from "next-auth";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, ShieldIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { NavLinks, type NavItem } from "@/components/nav/nav-links";
 import { SignOutConfirmation } from "@/components/nav/sign-out-confirmation";
 import { signOut } from "@/auth";
@@ -19,6 +19,7 @@ export function TopNav({
   navMobileLayout,
   homeHref = "/dashboard",
   accountLink,
+  adminLink,
 }: {
   title: string;
   user: Session["user"];
@@ -27,6 +28,7 @@ export function TopNav({
   mobilePrimaryHref?: string;
   navMobileLayout?: "dropdown" | "links";
   homeHref?: string;
+  adminLink?: { href: string; label: string };
   accountLink?: { href: string; label: string; menuLabel: string };
 }) {
   const displayName = user.name ?? user.email ?? "";
@@ -51,11 +53,21 @@ export function TopNav({
             href={homeHref}
             className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring"
           >
-            <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-md bg-primary font-heading text-base font-bold text-primary-foreground">{messages.copy2}</span>
+            <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary font-heading text-base font-bold text-primary-foreground">{messages.copy2}</span>
             <span className="truncate font-heading text-h4 text-foreground">{title}</span>
           </Link>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          {adminLink && (
+            <Link
+              href={adminLink.href}
+              aria-label={adminLink.label}
+              className={buttonVariants({ variant: "outline", size: "sm", className: "min-h-11 min-w-11 whitespace-nowrap px-2 sm:px-3" })}
+            >
+              <ShieldIcon aria-hidden />
+              {adminLink.label}
+            </Link>
+          )}
           {accountLink ? (
             <DropdownMenu>
               <DropdownMenuTrigger

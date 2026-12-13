@@ -5,7 +5,6 @@ export type NavItem = {
   badgeLabel?: string;
   activePathPrefixes?: string[];
   exact?: boolean;
-  hideOnPath?: string;
 };
 
 /** Select the most specific matching navigation item for the current URL. */

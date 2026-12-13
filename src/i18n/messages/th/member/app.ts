@@ -5,7 +5,6 @@ export const memberDashboardPageMessages = {
   collectionCancelled: "คืนยอดจากรายการที่ยกเลิก",
   adminAdjustment: "แอดมินปรับยอด",
   copy: "รายการของฉัน",
-  backToAdmin: "กลับหน้าแอดมิน",
   ariaLabel: "ข้อมูลรุ่นปัจจุบัน",
   copy8: "ยอดที่ต้องจ่ายจากรายการปัจจุบัน",
   text: " · เกินกำหนด {{overdueCount}}",
@@ -43,5 +42,5 @@ export const memberLayoutMessages = {
   navLabel: "เมนูสมาชิก",
   label: "เงินกองกลาง",
   label2: "รายการของฉัน",
-  adminLink: "หน้าแอดมิน",
+  adminLink: "แอดมิน",
 } as const;

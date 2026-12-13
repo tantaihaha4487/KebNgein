@@ -21,7 +21,7 @@ import { resolveActiveItem, type NavItem } from "@/components/nav/nav-active";
 export type { NavItem } from "@/components/nav/nav-active";
 
 export function NavLinks({
-  items: allItems,
+  items,
   label = messages.text,
   mobilePrimaryHref,
   mobileLayout = "dropdown",
@@ -32,7 +32,6 @@ export function NavLinks({
   mobileLayout?: "dropdown" | "links";
 }) {
   const pathname = usePathname();
-  const items = allItems.filter((item) => item.hideOnPath !== pathname);
   const activeItem = resolveActiveItem(items, pathname);
   const pendingCount = items.reduce((total, item) => total + (item.badge ?? 0), 0);
   const mobilePrimaryItem = items.find((item) => item.href === mobilePrimaryHref);

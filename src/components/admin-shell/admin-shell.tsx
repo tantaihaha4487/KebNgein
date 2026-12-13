@@ -43,7 +43,7 @@ export function AdminShell({
           href="#main-content"
           className="sr-only z-50 rounded-md bg-primary px-4 py-3 text-body-sm text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-3"
         >{messages.copy}</a>
-        <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-3 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
           <Link
             href="/admin"
             className="flex min-h-11 shrink-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring"
@@ -77,7 +77,9 @@ export function AdminShell({
                 className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2 text-body-sm font-medium text-foreground outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring"
               >
                 <WalletIcon className="size-4 shrink-0" aria-hidden />
-                <span className="sr-only md:not-sr-only">{ownMessages.link}</span>
+                <span className="sr-only">{ownMessages.link}</span>
+                <span aria-hidden className="md:hidden">{ownMessages.mobileLink}</span>
+                <span aria-hidden className="hidden md:inline">{ownMessages.link}</span>
                 {ownOpenCount > 0 && (
                   <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-caption font-semibold text-primary-foreground">
                     {ownOpenCount}
