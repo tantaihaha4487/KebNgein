@@ -83,13 +83,21 @@ test.describe("QA: member session and navigation", () => {
         await page.getByRole("link", { name: "รายการของฉัน", exact: true }).click();
         await expect(page).toHaveURL("/dashboard");
         await page.reload();
-        await expect(page.getByRole("heading", { name: "รายการของฉัน" })).toBeVisible();
+        const heading = page.getByRole("heading", { name: "รายการของฉัน" });
+        await expect(heading).toBeVisible();
         const backLink = page.getByRole("link", { name: "กลับหน้าแอดมิน", exact: true });
         await expect(backLink).toBeVisible();
         const box = await backLink.boundingBox();
+        const headingBox = await heading.boundingBox();
         expect(box?.height).toBeGreaterThanOrEqual(44);
+        expect(box!.y + box!.height).toBeLessThanOrEqual(headingBox!.y);
+        const menu = page.getByRole("navigation", { name: "เมนูสมาชิก" });
+        await expect(menu.getByRole("link", { name: "หน้าแอดมิน", exact: true })).toHaveCount(0);
         await backLink.click();
         await expect(page).toHaveURL(adminPath);
+
+        await page.goto("/balance");
+        await expect(menu.getByRole("link", { name: "หน้าแอดมิน", exact: true })).toBeVisible();
       } finally {
         await deleteMockUser(email);
         if (role === "super") await deleteStudentRecord(studentId);

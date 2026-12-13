@@ -126,21 +126,23 @@ export default async function MemberDashboardPage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-6 tabular-nums">
       <FadeIn>
+        {(user.isSuperAdmin || user.isGroupAdmin) && (
+          <Link
+            href={user.isSuperAdmin ? "/admin" : `/admin/${cohort.cohortCode}`}
+            className={buttonVariants({
+              variant: "ghost",
+              size: "sm",
+              className: "-ml-2 mb-1.5 min-h-11 w-fit px-2 font-semibold text-primary hover:text-primary",
+            })}
+          >
+            <ArrowLeftIcon aria-hidden />
+            {messages.backToAdmin}
+          </Link>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-heading text-h2 text-foreground">{messages.copy}</h1>
-          <div className="flex flex-wrap items-center gap-3">
-            <div role="region" aria-label={messages.ariaLabel}>
-              <CohortBadge cohort={cohort} currentAcademicYear={settings.currentAcademicYear} />
-            </div>
-            {(user.isSuperAdmin || user.isGroupAdmin) && (
-              <Link
-                href={user.isSuperAdmin ? "/admin" : `/admin/${cohort.cohortCode}`}
-                className={buttonVariants({ variant: "outline" })}
-              >
-                <ArrowLeftIcon aria-hidden />
-                {messages.backToAdmin}
-              </Link>
-            )}
+          <div role="region" aria-label={messages.ariaLabel}>
+            <CohortBadge cohort={cohort} currentAcademicYear={settings.currentAcademicYear} />
           </div>
         </div>
       </FadeIn>

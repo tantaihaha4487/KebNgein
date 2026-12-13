@@ -21,7 +21,7 @@ export default async function MemberLayout({ children, modal }: { children: Reac
       <TopNav title={productMessages.shortName} user={user} navLabel={messages.navLabel} navMobileLayout="links" navItems={[
         { href: "/dashboard", label: messages.label2, activePathPrefixes: ["/payments"] },
         { href: "/balance", label: messages.label },
-        ...(user.role === "admin" ? [{ href: "/admin", label: messages.adminLink }] : []),
+        ...(user.role === "admin" ? [{ href: "/admin", label: messages.adminLink, hideOnPath: "/dashboard" }] : []),
       ]} accountLink={{ href: memberReportsPath, label: problemReportMessages.memberMenu, menuLabel: problemReportMessages.accountMenu }} />
       <PageTransition className="scroll-mt-32">{children}</PageTransition>
       {modal}
