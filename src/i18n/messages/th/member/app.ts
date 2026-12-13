@@ -42,5 +42,5 @@ export const memberLayoutMessages = {
   navLabel: "เมนูสมาชิก",
   label: "เงินกองกลาง",
   label2: "รายการของฉัน",
-  adminLink: "หน้าแอดมิน",
+  adminLink: "แอดมิน",
 } as const;

@@ -43,12 +43,12 @@ export function AdminShell({
           href="#main-content"
           className="sr-only z-50 rounded-md bg-primary px-4 py-3 text-body-sm text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-3"
         >{messages.copy}</a>
-        <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-3 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-1 px-2 min-[375px]:gap-2 min-[375px]:px-4 sm:gap-3 sm:px-6 lg:px-8">
           <Link
             href="/admin"
             className="flex min-h-11 shrink-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring"
           >
-            <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-md bg-primary font-heading text-base font-bold text-primary-foreground">{messages.copy2}</span>
+            <span aria-hidden="true" className="flex size-8 items-center justify-center min-[375px]:size-9 rounded-md bg-primary font-heading text-base font-bold text-primary-foreground">{messages.copy2}</span>
             <span className="hidden leading-tight sm:block">
               <span className="block font-heading text-h4 text-foreground">{productMessages.shortName}</span>
               <span className="block text-caption text-subtle-foreground">{isSuperAdmin ? messages.displayName : messages.text}</span>
@@ -74,10 +74,12 @@ export function AdminShell({
             {ownOpenCount !== null && (
               <Link
                 href="/dashboard"
-                className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2 text-body-sm font-medium text-foreground outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring"
+                className="flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md px-1 text-body-sm min-[375px]:gap-1.5 min-[375px]:px-2 font-medium text-foreground outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring"
               >
                 <WalletIcon className="size-4 shrink-0" aria-hidden />
-                <span className="sr-only md:not-sr-only">{ownMessages.link}</span>
+                <span className="sr-only">{ownMessages.link}</span>
+                <span aria-hidden className="hidden min-[375px]:inline md:hidden">{ownMessages.mobileLink}</span>
+                <span aria-hidden className="hidden md:inline">{ownMessages.link}</span>
                 {ownOpenCount > 0 && (
                   <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-caption font-semibold text-primary-foreground">
                     {ownOpenCount}
