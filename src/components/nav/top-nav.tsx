@@ -51,10 +51,11 @@ export function TopNav({
         <div className="flex min-w-0 items-center gap-2">
           <Link
             href={homeHref}
+            aria-label={title}
             className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring"
           >
-            <span aria-hidden="true" className={`flex size-9 shrink-0 items-center justify-center rounded-md bg-primary font-heading text-base font-bold text-primary-foreground ${adminLink ? "max-[400px]:hidden" : ""}`}>{messages.copy2}</span>
-            <span className={`truncate font-heading text-h4 text-foreground ${adminLink ? "max-[400px]:text-base" : ""}`}>{title}</span>
+            <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary font-heading text-base font-bold text-primary-foreground">{messages.copy2}</span>
+            <span className="hidden truncate font-heading text-h4 text-foreground min-[400px]:inline">{title}</span>
           </Link>
         </div>
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">

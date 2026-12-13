@@ -83,11 +83,18 @@ for (const role of ["group", "super"] as const) {
       await expect(page.getByRole("link").filter({ hasText: title })).toBeVisible();
 
       if (role === "super") {
-        const wordmark = header.getByText("KebNgein", { exact: true });
+        const brand = header.getByRole("link", { name: "KebNgein", exact: true });
+        const wordmark = brand.getByText("KebNgein", { exact: true });
         for (const width of [320, 375, 400]) {
           await page.setViewportSize({ width, height: 720 });
-          await expect(wordmark).toBeVisible();
-          await expect.poll(() => wordmark.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+          await expect(brand).toHaveAttribute("href", "/dashboard");
+          await expect(brand.getByText("฿", { exact: true })).toBeVisible();
+          if (width < 400) {
+            await expect(wordmark).toBeHidden();
+          } else {
+            await expect(wordmark).toBeVisible();
+            await expect.poll(() => wordmark.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+          }
           await expect(signOut).toBeInViewport({ ratio: 1 });
         }
       }
