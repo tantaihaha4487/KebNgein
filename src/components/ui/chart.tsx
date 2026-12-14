@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { cn } from "@/lib/utils"
+import { useHydrated } from "@/lib/use-hydrated"
 import * as RechartsPrimitive from "recharts"
 import type { TooltipValueType } from "recharts"
 import { StaticChart } from "./chart-static"
@@ -10,9 +11,6 @@ import { StaticChart } from "./chart-static"
 const THEMES = { light: "", dark: ".dark" } as const
 
 const INITIAL_DIMENSION = { width: 320, height: 200 } as const
-const subscribeToHydration = () => () => {}
-const clientSnapshot = () => true
-const serverSnapshot = () => false
 type TooltipNameType = number | string
 
 export type ChartConfig = Record<
@@ -60,7 +58,7 @@ function ChartContainer({
   }
 }) {
   const uniqueId = React.useId()
-  const hydrated = React.useSyncExternalStore(subscribeToHydration, clientSnapshot, serverSnapshot)
+  const hydrated = useHydrated()
   const chartId = `chart-${id ?? uniqueId.replace(/:/g, "")}`
 
   return (

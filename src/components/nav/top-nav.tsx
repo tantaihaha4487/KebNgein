@@ -2,10 +2,10 @@ import { navTopNavMessages as messages } from "@/i18n/messages/th/admin/nav";
 
 import Link from "next/link";
 import type { Session } from "next-auth";
-import { ChevronDownIcon, ShieldIcon } from "lucide-react";
+import { ShieldIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { AccountMenu } from "@/components/nav/account-menu";
 import { NavLinks, type NavItem } from "@/components/nav/nav-links";
 import { SignOutConfirmation } from "@/components/nav/sign-out-confirmation";
 import { signOut } from "@/auth";
@@ -70,20 +70,7 @@ export function TopNav({
             </Link>
           )}
           {accountLink ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                aria-label={accountLink.menuLabel}
-                render={<Button variant="ghost" size="sm" className="min-h-11 px-2" />}
-              >
-                {accountIdentity}
-                <ChevronDownIcon aria-hidden />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem render={<Link href={accountLink.href} />} className="min-h-11 px-3">
-                  {accountLink.label}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <AccountMenu {...accountLink}>{accountIdentity}</AccountMenu>
           ) : <div className="flex items-center gap-2">{accountIdentity}</div>}
           <SignOutConfirmation
             className="size-11 px-0 sm:size-auto sm:px-3.5"
