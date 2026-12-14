@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { posix } from "node:path";
 import test from "node:test";
 import ts from "typescript";
 
@@ -20,7 +20,7 @@ test("Thai product copy stays in the catalog, not in application files", () => {
 
   function scan(dir: string) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const path = join(dir, entry.name);
+      const path = posix.join(dir, entry.name);
       if (entry.isDirectory()) {
         if (path !== "src/i18n") scan(path);
         continue;

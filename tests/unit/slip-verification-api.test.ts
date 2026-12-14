@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test, { after, before, beforeEach } from "node:test";
+import test, { after, afterEach, before, beforeEach } from "node:test";
 import mongoose from "mongoose";
 import {
   createSlipVerificationSettingsGet,
@@ -30,10 +30,17 @@ import { makeSlipQrImage } from "../setup/slip-qr-fixture";
 import { clearCollections, connectTestDb, disconnectTestDb, TEST_GROUP_ID } from "../setup/test-db";
 
 const ENCRYPTION_KEY = "unit-test-slip-encryption-key-32-bytes!";
+const originalKey = process.env.SLIP_API_ENCRYPTION_KEY;
 
 before(connectTestDb);
 after(disconnectTestDb);
+afterEach(() => {
+  if (originalKey === undefined) delete process.env.SLIP_API_ENCRYPTION_KEY;
+  else process.env.SLIP_API_ENCRYPTION_KEY = originalKey;
+});
 beforeEach(async () => {
+  process.env.SLIP_API_ENCRYPTION_KEY = ENCRYPTION_KEY;
+
   await clearCollections(
     "appsettings",
     "auditlogs",
@@ -59,6 +66,22 @@ const superAdmin = async () => ({
   status: "active" as const,
   studentRecordId: null,
 });
+
+async function enableEasySlip() {
+  const patch = createSlipVerificationSettingsPatch({ authorize: superAdmin });
+  const response = await patch(
+    new Request("http://localhost/api/admin/system/settings/slip-verification", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        provider: "easyslip",
+        apiKey: "easyslip-secret-token-1234",
+        timeoutMs: 5000,
+      }),
+    }),
+  );
+  assert.equal(response.status, 200, "EasySlip fixture setup failed");
+}
 
 const denyNonSuper = async () => {
   throw new AuthorizationError("Forbidden", 403);
@@ -90,14 +113,8 @@ test("non-Super-Admin is rejected with 403 on GET, PATCH, and test POST", async 
   assert.equal(res3.status, 403);
 });
 
-test("PATCH & test POST reject custom endpoint, scope credentials to provider, require fresh key on switch, and never leak secrets", async (t) => {
-  const prev = process.env.SLIP_API_ENCRYPTION_KEY;
+test("PATCH & test POST reject custom endpoint, scope credentials to provider, require fresh key on switch, and never leak secrets", async () => {
   delete process.env.SLIP_API_ENCRYPTION_KEY;
-  t.after(() => {
-    if (prev === undefined) delete process.env.SLIP_API_ENCRYPTION_KEY;
-    else process.env.SLIP_API_ENCRYPTION_KEY = prev;
-  });
-
   let testFetchCalled = false;
   const get = createSlipVerificationSettingsGet({ authorize: superAdmin });
   const patch = createSlipVerificationSettingsPatch({ authorize: superAdmin });
@@ -226,14 +243,7 @@ test("PATCH & test POST reject custom endpoint, scope credentials to provider, r
   assert.equal(JSON.stringify(audit).includes("easyslip-secret-token-7788"), false);
 });
 
-test("member slip upload returns immediately without calling external API; background worker processes queue with retry and manual reverify clears queue", async (t) => {
-  const prev = process.env.SLIP_API_ENCRYPTION_KEY;
-  process.env.SLIP_API_ENCRYPTION_KEY = ENCRYPTION_KEY;
-  t.after(() => {
-    if (prev === undefined) delete process.env.SLIP_API_ENCRYPTION_KEY;
-    else process.env.SLIP_API_ENCRYPTION_KEY = prev;
-  });
-
+test("member slip upload returns immediately without calling external API; background worker processes queue with retry and manual reverify clears queue", async () => {
   await CohortGroupModel.updateOne(
     { _id: TEST_GROUP_ID },
     {
@@ -431,26 +441,8 @@ test("member slip upload returns immediately without calling external API; backg
   assert.equal(paymentAfterReverify?.status, "pending_review");
 });
 
-test("background worker skips superseded slips without calling external API", async (t) => {
-  const prev = process.env.SLIP_API_ENCRYPTION_KEY;
-  process.env.SLIP_API_ENCRYPTION_KEY = ENCRYPTION_KEY;
-  t.after(() => {
-    if (prev === undefined) delete process.env.SLIP_API_ENCRYPTION_KEY;
-    else process.env.SLIP_API_ENCRYPTION_KEY = prev;
-  });
-
-  const patch = createSlipVerificationSettingsPatch({ authorize: superAdmin });
-  await patch(
-    new Request("http://localhost/api/admin/system/settings/slip-verification", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        provider: "easyslip",
-        apiKey: "easyslip-secret-token-1234",
-        timeoutMs: 5000,
-      }),
-    }),
-  );
+test("background worker skips superseded slips without calling external API", async () => {
+  await enableEasySlip();
 
   const now = new Date();
   const supersededSlip = await SlipSubmissionModel.create({
@@ -507,18 +499,7 @@ async function setupPendingSlipFixture() {
       },
     },
   );
-  const patch = createSlipVerificationSettingsPatch({ authorize: superAdmin });
-  await patch(
-    new Request("http://localhost/api/admin/system/settings/slip-verification", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        provider: "easyslip",
-        apiKey: "easyslip-secret-token-1234",
-        timeoutMs: 5000,
-      }),
-    }),
-  );
+  await enableEasySlip();
 
   const studentRecordId = new mongoose.Types.ObjectId();
   const member = await UserModel.create({
@@ -590,14 +571,7 @@ function makeDeferred() {
   return { promise, resolve };
 }
 
-test("queue/manual overlap preserves manual reverify result across stale terminal and retry writes", async (t) => {
-  const prev = process.env.SLIP_API_ENCRYPTION_KEY;
-  process.env.SLIP_API_ENCRYPTION_KEY = ENCRYPTION_KEY;
-  t.after(() => {
-    if (prev === undefined) delete process.env.SLIP_API_ENCRYPTION_KEY;
-    else process.env.SLIP_API_ENCRYPTION_KEY = prev;
-  });
-
+test("queue/manual overlap preserves manual reverify result across stale terminal and retry writes", async () => {
   // Case A: manual reverify wins while worker is in-flight, stale worker returns conflicting verified_mismatch
   {
     const { payment, slip, cohortDoc, now } = await setupPendingSlipFixture();
@@ -751,14 +725,7 @@ test("queue/manual overlap preserves manual reverify result across stale termina
   }
 });
 
-test("stale worker cannot overwrite a reclaimed claim after lease expiry", async (t) => {
-  const prev = process.env.SLIP_API_ENCRYPTION_KEY;
-  process.env.SLIP_API_ENCRYPTION_KEY = ENCRYPTION_KEY;
-  t.after(() => {
-    if (prev === undefined) delete process.env.SLIP_API_ENCRYPTION_KEY;
-    else process.env.SLIP_API_ENCRYPTION_KEY = prev;
-  });
-
+test("stale worker cannot overwrite a reclaimed claim after lease expiry", async () => {
   const { slip, now } = await setupPendingSlipFixture();
   const entered = makeDeferred();
   const release = makeDeferred();
@@ -821,14 +788,7 @@ test("stale worker cannot overwrite a reclaimed claim after lease expiry", async
   assert.equal(finalSlip?.pendingExternalVerification, undefined);
 });
 
-test("scheduler overlapping an in-progress upload never drops its job, and flushSlipUploadEffects publishes idempotently", async (t) => {
-  const prev = process.env.SLIP_API_ENCRYPTION_KEY;
-  process.env.SLIP_API_ENCRYPTION_KEY = ENCRYPTION_KEY;
-  t.after(() => {
-    if (prev === undefined) delete process.env.SLIP_API_ENCRYPTION_KEY;
-    else process.env.SLIP_API_ENCRYPTION_KEY = prev;
-  });
-
+test("scheduler overlapping an in-progress upload never drops its job, and flushSlipUploadEffects publishes idempotently", async () => {
   await CohortGroupModel.updateOne(
     { _id: TEST_GROUP_ID },
     {
@@ -838,18 +798,7 @@ test("scheduler overlapping an in-progress upload never drops its job, and flush
       },
     },
   );
-  const patch = createSlipVerificationSettingsPatch({ authorize: superAdmin });
-  await patch(
-    new Request("http://localhost/api/admin/system/settings/slip-verification", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        provider: "easyslip",
-        apiKey: "easyslip-secret-token-1234",
-        timeoutMs: 5000,
-      }),
-    }),
-  );
+  await enableEasySlip();
 
   const studentRecordId = new mongoose.Types.ObjectId();
   const member = await UserModel.create({
@@ -1095,8 +1044,8 @@ test("transient write failure on last attempt keeps pending job recoverable inst
       update: Parameters<typeof origUpdateOne>[1],
       options?: Parameters<typeof origUpdateOne>[2],
     ) => {
-      const f = filter as Record<string, unknown>;
-      if (f["externalVerification.status"] === "pending" && !rejectedTerminalWrite) {
+      if (filter && "externalVerification.status" in filter &&
+          filter["externalVerification.status"] === "pending" && !rejectedTerminalWrite) {
         rejectedTerminalWrite = true;
         return Promise.reject(new Error("transient write failure"));
       }
@@ -1204,14 +1153,7 @@ test("last-attempt error preserves prior non-pending result via guarded fallback
   assert.equal(updatedSlip?.externalVerification?.status, "timeout");
 });
 
-test("queued and manual EasySlip verification compare the receiving account saved on the bill", async (t) => {
-  const previousKey = process.env.SLIP_API_ENCRYPTION_KEY;
-  process.env.SLIP_API_ENCRYPTION_KEY = ENCRYPTION_KEY;
-  t.after(() => {
-    if (previousKey === undefined) delete process.env.SLIP_API_ENCRYPTION_KEY;
-    else process.env.SLIP_API_ENCRYPTION_KEY = previousKey;
-  });
-
+test("queued and manual EasySlip verification compare the receiving account saved on the bill", async () => {
   const { collection, payment, slip, cohortDoc, now } = await setupPendingSlipFixture();
   await CollectionModel.updateOne({ _id: collection._id, groupId: TEST_GROUP_ID }, {
     $set: {
