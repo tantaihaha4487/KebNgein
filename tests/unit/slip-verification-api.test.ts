@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test, { after, before, beforeEach } from "node:test";
+import test, { after, afterEach, before, beforeEach } from "node:test";
 import mongoose from "mongoose";
 import {
   createSlipVerificationSettingsGet,
@@ -30,16 +30,16 @@ import { makeSlipQrImage } from "../setup/slip-qr-fixture";
 import { clearCollections, connectTestDb, disconnectTestDb, TEST_GROUP_ID } from "../setup/test-db";
 
 const ENCRYPTION_KEY = "unit-test-slip-encryption-key-32-bytes!";
+const originalKey = process.env.SLIP_API_ENCRYPTION_KEY;
 
 before(connectTestDb);
 after(disconnectTestDb);
-beforeEach(async (t) => {
-  const previousKey = process.env.SLIP_API_ENCRYPTION_KEY;
+afterEach(() => {
+  if (originalKey === undefined) delete process.env.SLIP_API_ENCRYPTION_KEY;
+  else process.env.SLIP_API_ENCRYPTION_KEY = originalKey;
+});
+beforeEach(async () => {
   process.env.SLIP_API_ENCRYPTION_KEY = ENCRYPTION_KEY;
-  t.after(() => {
-    if (previousKey === undefined) delete process.env.SLIP_API_ENCRYPTION_KEY;
-    else process.env.SLIP_API_ENCRYPTION_KEY = previousKey;
-  });
 
   await clearCollections(
     "appsettings",
@@ -1044,8 +1044,8 @@ test("transient write failure on last attempt keeps pending job recoverable inst
       update: Parameters<typeof origUpdateOne>[1],
       options?: Parameters<typeof origUpdateOne>[2],
     ) => {
-      const f = filter as Record<string, unknown>;
-      if (f["externalVerification.status"] === "pending" && !rejectedTerminalWrite) {
+      if (filter && "externalVerification.status" in filter &&
+          filter["externalVerification.status"] === "pending" && !rejectedTerminalWrite) {
         rejectedTerminalWrite = true;
         return Promise.reject(new Error("transient write failure"));
       }
