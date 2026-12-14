@@ -175,6 +175,10 @@ export const systemStudentRowActionsMessages = {
 } as const;
 
 export const systemSystemSettingsFormMessages = {
+  reviewLabel: "แจ้งผลการตรวจรหัสนักศึกษาทางอีเมล",
+  reviewDescription: "ส่งผลอนุมัติหรือเหตุผลที่ไม่ผ่านไปยังอีเมลที่ใช้เข้าสู่ระบบ แม้ผู้ใช้ยังไม่มีรุ่น",
+  reviewWarning: "อีเมลแจ้งผลยังไม่ถูกส่ง เพราะปิดการส่งอีเมลของระบบอยู่",
+  reviewHistory: "อีเมลแจ้งผลการตรวจรหัสนักศึกษาล่าสุด",
   label: "เปิดการส่งอีเมล",
   description: "อนุญาตให้คิวแจ้งเตือนส่งอีเมลถึงสมาชิก",
   label2: "เปิดอ่านข้อความจากสลิป",

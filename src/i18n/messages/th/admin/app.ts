@@ -146,6 +146,7 @@ export const adminAdminCohortNotificationsPageMessages = {
   notRetryable: "รายการนี้ลองส่งใหม่ไม่ได้ในสถานะปัจจุบัน",
   collectionNotice: "แจ้งรายการเก็บเงิน",
   paymentRejected: "แจ้งปฏิเสธสลิป",
+  studentReview: "ผลตรวจรหัสนักศึกษา",
   adminSlipSubmitted: "แจ้งแอดมิน (สลิปใหม่)",
   creditAvailable: "แจ้งเครดิต",
   manualResend: "ส่งซ้ำโดยแอดมิน",

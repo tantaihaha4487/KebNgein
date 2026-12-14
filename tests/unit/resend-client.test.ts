@@ -20,6 +20,7 @@ test("Resend SDK serializes the QR's inline CID, MIME type, and base64 content",
   const fetchMock = t.mock.method(globalThis, "fetch", async (url: string | URL | Request, options?: RequestInit) => {
     assert.equal(String(url), "https://api.resend.com/emails");
     assert.equal(options?.method, "POST");
+    assert.equal(new Headers(options?.headers).get("Idempotency-Key"), "offline-test-1");
     const body = JSON.parse(String(options?.body));
     assert.equal(body.html, html);
     assert.deepEqual(body.attachments, [{
@@ -33,6 +34,7 @@ test("Resend SDK serializes the QR's inline CID, MIME type, and base64 content",
     });
   });
   const result = await sendEmail({
+    idempotencyKey: "offline-test-1",
     to: "member@example.com", subject: "QR", html, text: "PromptPay",
     attachments: [{ filename: "promptpay-qr.png", content: png, content_type: "image/png", content_id: PROMPTPAY_QR_CID }],
   });

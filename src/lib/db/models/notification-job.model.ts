@@ -7,7 +7,14 @@ import {
 
 const notificationJobSchema = new Schema(
   {
-    groupId: { type: Schema.Types.ObjectId, ref: "CohortGroup", required: true, index: true },
+    groupId: {
+      type: Schema.Types.ObjectId,
+      ref: "CohortGroup",
+      index: true,
+      required(this: { type: string }) {
+        return this.type !== "student_review";
+      },
+    },
     type: { type: String, enum: NOTIFICATION_JOB_TYPES, required: true },
     status: { type: String, enum: NOTIFICATION_JOB_STATUSES, default: "queued" },
     recipientEmail: { type: String, required: true },

@@ -27,6 +27,7 @@ const ERROR_MESSAGES: Record<string, string> = {
 const TYPE_LABELS: Record<NotificationJobType, string> = {
   collection_notice: messages.collectionNotice,
   payment_rejected: messages.paymentRejected,
+  student_review: messages.studentReview,
   admin_slip_submitted: messages.adminSlipSubmitted,
   credit_available: messages.creditAvailable,
   manual_resend: messages.manualResend,

@@ -16,6 +16,8 @@ import { getEditableCohortSettings, toEffectiveCohortSettings } from "@/lib/coho
 import { resolveCollectionPaymentDestination } from "@/lib/payment-destination/resolve";
 import { sendEmail } from "@/lib/email/resend-client";
 import {
+  renderStudentReviewEmail,
+  type RenderedEmail,
   renderAdminSlipSubmittedEmail,
   renderCollectionNoticeEmail,
   renderManualResendEmail,
@@ -121,9 +123,6 @@ export async function processNotificationQueue({
     );
     if (!job) break;
     result.claimed++;
-    const storedSettings = await getEditableCohortSettings(job.groupId);
-    const settings = toEffectiveCohortSettings(storedSettings);
-
     if (job.attempts > job.maxAttempts) {
       job.status = "failed";
       job.leaseExpiresAt = null;
@@ -139,136 +138,170 @@ export async function processNotificationQueue({
       continue;
     }
 
-    const isAdminSlipNotice = job.type === "admin_slip_submitted";
-    if (isAdminSlipNotice && !settings.adminSlipEmailsEnabled) {
-      job.status = "cancelled";
-      job.leaseExpiresAt = null;
-      await job.save();
-      result.cancelled++;
-      continue;
-    }
-
     try {
-      let templateData = job.templateData;
-      let collectionId = job.collectionId;
-      const isCollectionNotice = job.type === "collection_notice" || job.type === "manual_resend";
-      if (isAdminSlipNotice) {
-        const queuedNotice = templateData as AdminSlipSubmittedTemplateData;
-        const payment = job.paymentId ? await PaymentModel.findOne(
-          { _id: job.paymentId, groupId: job.groupId, status: "pending_review" },
-          { activeSlipSubmissionId: 1, collectionId: 1, pendingSlipReview: 1 },
-        ).lean() : null;
-        const sameReview = !queuedNotice.reviewWindowId ||
-          queuedNotice.reviewWindowId === String(payment?.pendingSlipReview?.initialSlipSubmissionId);
-        const [slip, collection] = sameReview && payment?.activeSlipSubmissionId
-          ? await Promise.all([
-            SlipSubmissionModel.findOne(
-              { _id: payment.activeSlipSubmissionId, paymentId: payment._id, groupId: job.groupId },
-              { submittedPaidAmountSatang: 1 },
-            ).lean(),
-            CollectionModel.exists({ _id: payment.collectionId, groupId: job.groupId, status: { $ne: "cancelled" } }),
-          ])
-          : [null, null];
-        if (!slip || !collection) {
+      let email: RenderedEmail;
+      if (job.type === "student_review") {
+        const [current, recipient] = await Promise.all([
+          getSettings(),
+          UserModel.findOne(
+            { _id: job.recipientUserId, studentReviewId: job._id },
+            { status: 1, email: 1, rejectionReason: 1 },
+          ).lean(),
+        ]);
+        if (!current.studentReviewEmailsEnabled || !recipient?.email ||
+            recipient.status !== job.templateData?.status ||
+            !(recipient.status === "active" || (recipient.status === "rejected" && recipient.rejectionReason))) {
           job.status = "cancelled";
           job.leaseExpiresAt = null;
-          job.lastError = messages.slipNoLongerPending;
+          job.lastError = null;
           await job.save();
           result.cancelled++;
           continue;
         }
-        templateData = { ...queuedNotice, submittedPaidAmountSatang: slip.submittedPaidAmountSatang };
-      }
-      if (isCollectionNotice && job.paymentId) {
-        const payment = await PaymentModel.findOne(
-          { _id: job.paymentId, groupId: job.groupId },
-          { status: 1, netAmountDueSatang: 1, balanceAppliedSatang: 1, balanceInitializationPending: 1, groupId: 1, collectionId: 1 }
-        ).lean();
-        if (payment?.balanceInitializationPending) {
+        if (!current.emailSendingEnabled) {
           job.status = "queued";
           job.leaseExpiresAt = null;
-          job.attempts = Math.max(0, job.attempts - 1);
-          job.scheduledFor = new Date(claimTime.getTime() + 30_000);
+          job.attempts--;
           await job.save();
+          break;
+        }
+        job.recipientEmail = recipient.email;
+        email = renderStudentReviewEmail(current.appDisplayName,
+          recipient.status === "rejected" ? recipient.rejectionReason! : null);
+      } else {
+        if (!job.groupId) throw new Error("Missing cohort for notification");
+        const storedSettings = await getEditableCohortSettings(job.groupId);
+        const settings = toEffectiveCohortSettings(storedSettings);
+
+        const isAdminSlipNotice = job.type === "admin_slip_submitted";
+        if (isAdminSlipNotice && !settings.adminSlipEmailsEnabled) {
+          job.status = "cancelled";
+          job.leaseExpiresAt = null;
+          await job.save();
+          result.cancelled++;
           continue;
         }
-        if (
-          job.type === "collection_notice" &&
-          payment?.groupId && String(payment.groupId) === String(job.groupId) &&
-          (payment.status === "paid" || payment.status === "paid_by_credit" || payment.netAmountDueSatang <= 0)
+
+        let templateData = job.templateData;
+        let collectionId = job.collectionId;
+        const isCollectionNotice = job.type === "collection_notice" || job.type === "manual_resend";
+        if (isAdminSlipNotice) {
+          const queuedNotice = templateData as AdminSlipSubmittedTemplateData;
+          const payment = job.paymentId ? await PaymentModel.findOne(
+            { _id: job.paymentId, groupId: job.groupId, status: "pending_review" },
+            { activeSlipSubmissionId: 1, collectionId: 1, pendingSlipReview: 1 },
+          ).lean() : null;
+          const sameReview = !queuedNotice.reviewWindowId ||
+            queuedNotice.reviewWindowId === String(payment?.pendingSlipReview?.initialSlipSubmissionId);
+          const [slip, collection] = sameReview && payment?.activeSlipSubmissionId
+            ? await Promise.all([
+              SlipSubmissionModel.findOne(
+                { _id: payment.activeSlipSubmissionId, paymentId: payment._id, groupId: job.groupId },
+                { submittedPaidAmountSatang: 1 },
+              ).lean(),
+              CollectionModel.exists({ _id: payment.collectionId, groupId: job.groupId, status: { $ne: "cancelled" } }),
+            ])
+            : [null, null];
+          if (!slip || !collection) {
+            job.status = "cancelled";
+            job.leaseExpiresAt = null;
+            job.lastError = messages.slipNoLongerPending;
+            await job.save();
+            result.cancelled++;
+            continue;
+          }
+          templateData = { ...queuedNotice, submittedPaidAmountSatang: slip.submittedPaidAmountSatang };
+        }
+        if (isCollectionNotice && job.paymentId) {
+          const payment = await PaymentModel.findOne(
+            { _id: job.paymentId, groupId: job.groupId },
+            { status: 1, netAmountDueSatang: 1, balanceAppliedSatang: 1, balanceInitializationPending: 1, groupId: 1, collectionId: 1 }
+          ).lean();
+          if (payment?.balanceInitializationPending) {
+            job.status = "queued";
+            job.leaseExpiresAt = null;
+            job.attempts = Math.max(0, job.attempts - 1);
+            job.scheduledFor = new Date(claimTime.getTime() + 30_000);
+            await job.save();
+            continue;
+          }
+          if (
+            job.type === "collection_notice" &&
+            payment?.groupId && String(payment.groupId) === String(job.groupId) &&
+            (payment.status === "paid" || payment.status === "paid_by_credit" || payment.netAmountDueSatang <= 0)
+          ) {
+            job.status = "cancelled";
+            job.leaseExpiresAt = null;
+            await job.save();
+            result.cancelled++;
+            continue;
+          }
+          if (payment) {
+            collectionId = payment.collectionId;
+            templateData = {
+              ...(job.templateData as CollectionNoticeTemplateData),
+              balanceAppliedSatang: payment.balanceAppliedSatang,
+              netAmountDueSatang: payment.netAmountDueSatang,
+            };
+          }
+        }
+
+        const collection = isCollectionNotice && collectionId
+          ? await CollectionModel.findOne(
+            { _id: collectionId, groupId: job.groupId }, { paymentDestination: 1, type: 1, billingCycleId: 1 },
+          ).lean()
+          : null;
+        if (collection?.type === "recurring" && collection.billingCycleId &&
+          (settings.emailTemplateSubject?.includes("{cycleName}") || settings.emailTemplateBody?.includes("{cycleName}"))
         ) {
-          job.status = "cancelled";
-          job.leaseExpiresAt = null;
-          await job.save();
-          result.cancelled++;
-          continue;
+          const cycle = await BillingCycleModel.findOne(
+            { _id: collection.billingCycleId, groupId: job.groupId }, { name: 1 },
+          ).lean();
+          templateData = { ...(templateData as CollectionNoticeTemplateData), cycleName: cycle?.name ?? "" };
         }
-        if (payment) {
-          collectionId = payment.collectionId;
-          templateData = {
-            ...(job.templateData as CollectionNoticeTemplateData),
-            balanceAppliedSatang: payment.balanceAppliedSatang,
-            netAmountDueSatang: payment.netAmountDueSatang,
-          };
-        }
-      }
 
-      const collection = isCollectionNotice && collectionId
-        ? await CollectionModel.findOne(
-          { _id: collectionId, groupId: job.groupId }, { paymentDestination: 1, type: 1, billingCycleId: 1 },
-        ).lean()
-        : null;
-      if (collection?.type === "recurring" && collection.billingCycleId &&
-        (settings.emailTemplateSubject?.includes("{cycleName}") || settings.emailTemplateBody?.includes("{cycleName}"))
-      ) {
-        const cycle = await BillingCycleModel.findOne(
-          { _id: collection.billingCycleId, groupId: job.groupId }, { name: 1 },
-        ).lean();
-        templateData = { ...(templateData as CollectionNoticeTemplateData), cycleName: cycle?.name ?? "" };
-      }
-
-      const noticeSettings = resolveCollectionPaymentDestination(collection ?? {}, settings);
-      const hasSnapshot = Boolean(collection?.paymentDestination);
-      const knownDestinations = [storedSettings, ...(hasSnapshot && systemSettings.paymentChannels ? [systemSettings.paymentChannels] : [])];
-      const email = await renderJobEmail(
-        job.type,
-        templateData,
-        { ...noticeSettings, appDisplayName: systemSettings.appDisplayName },
-        knownDestinations,
-        hasSnapshot,
-      );
-      let recipientEmail = job.recipientEmail;
-      if (job.recipientUserId || isAdminSlipNotice) {
-        const recipient = job.recipientUserId ? await UserModel.findById(job.recipientUserId, {
-          email: 1,
-          status: 1,
-          isSuperAdmin: 1,
-          superAdminSource: 1,
-          isGroupAdmin: 1,
-          groupId: 1,
-        }).lean() : null;
-        const currentEmail = recipient?.email?.trim();
-        // Environment grants may still be stored when the former admin has
-        // never signed in since their address was removed from ADMIN_EMAILS.
-        const isCurrentSuperAdmin = recipient?.isSuperAdmin && (
-          recipient.superAdminSource !== "env" || Boolean(currentEmail && getAdminEmails().has(currentEmail.toLowerCase()))
+        const noticeSettings = resolveCollectionPaymentDestination(collection ?? {}, settings);
+        const hasSnapshot = Boolean(collection?.paymentDestination);
+        const knownDestinations = [storedSettings, ...(hasSnapshot && systemSettings.paymentChannels ? [systemSettings.paymentChannels] : [])];
+        email = await renderJobEmail(
+          job.type,
+          templateData,
+          { ...noticeSettings, appDisplayName: systemSettings.appDisplayName },
+          knownDestinations,
+          hasSnapshot,
         );
-        const canReviewSlip = recipient?.status === "active" &&
-          (isCurrentSuperAdmin || (recipient.isGroupAdmin && String(recipient.groupId) === String(job.groupId)));
-        if (!currentEmail || (isAdminSlipNotice && !canReviewSlip)) {
-          job.status = "cancelled";
-          job.leaseExpiresAt = null;
-          job.lastError = isAdminSlipNotice ? messages.slipRecipientUnauthorized : "Recipient account is unavailable";
-          await job.save();
-          result.cancelled++;
-          continue;
+        if (job.recipientUserId || isAdminSlipNotice) {
+          const recipient = job.recipientUserId ? await UserModel.findById(job.recipientUserId, {
+            email: 1,
+            status: 1,
+            isSuperAdmin: 1,
+            superAdminSource: 1,
+            isGroupAdmin: 1,
+            groupId: 1,
+          }).lean() : null;
+          const currentEmail = recipient?.email?.trim();
+          // Environment grants may still be stored when the former admin has
+          // never signed in since their address was removed from ADMIN_EMAILS.
+          const isCurrentSuperAdmin = recipient?.isSuperAdmin && (
+            recipient.superAdminSource !== "env" || Boolean(currentEmail && getAdminEmails().has(currentEmail.toLowerCase()))
+          );
+          const canReviewSlip = recipient?.status === "active" &&
+            (isCurrentSuperAdmin || (recipient.isGroupAdmin && String(recipient.groupId) === String(job.groupId)));
+          if (!currentEmail || (isAdminSlipNotice && !canReviewSlip)) {
+            job.status = "cancelled";
+            job.leaseExpiresAt = null;
+            job.lastError = isAdminSlipNotice ? messages.slipRecipientUnauthorized : "Recipient account is unavailable";
+            await job.save();
+            result.cancelled++;
+            continue;
+          }
+          job.recipientEmail = currentEmail;
         }
-        recipientEmail = currentEmail;
-        job.recipientEmail = currentEmail;
       }
 
       const sent = await send({
-        to: recipientEmail,
+        ...(job.type === "student_review" ? { idempotencyKey: `student-review/${job._id}` } : {}),
+        to: job.recipientEmail,
         subject: email.subject,
         html: email.html,
         text: email.text,
@@ -279,12 +312,18 @@ export async function processNotificationQueue({
       job.lastError = null;
       job.leaseExpiresAt = null;
       await job.save();
-      await NotificationLogModel.create({
-        notificationJobId: job._id,
-        attemptNumber: job.attempts,
-        status: "sent",
-        providerMessageId: sent.providerMessageId,
-      });
+      try {
+        await NotificationLogModel.create({
+          notificationJobId: job._id,
+          attemptNumber: job.attempts,
+          status: "sent",
+          providerMessageId: sent.providerMessageId,
+        });
+      } catch (error) {
+        if (job.type !== "student_review") throw error;
+        // The sent result is already durable. Never resend a decision to repair its log.
+        console.error("Could not log sent student review", job._id);
+      }
       result.sent++;
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : String(err);

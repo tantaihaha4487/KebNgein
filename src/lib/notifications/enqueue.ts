@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import mongoose, { type Types } from "mongoose";
+import { getSettings } from "@/lib/settings/get-settings";
 import { dbConnect } from "@/lib/db/connect";
 import { NotificationJobModel, UserModel } from "@/lib/db/models";
 import { isDuplicateKeyError } from "@/lib/db/duplicate-key-error";
@@ -242,4 +243,26 @@ export async function enqueueAdminSlipSubmittedNotice(input: EnqueueAdminSlipSub
   }));
   const failed = outcomes.find((outcome) => outcome.status === "rejected");
   if (failed) throw failed.reason;
+}
+
+// The winning transition allocates the job's unique key, even for repeated identical decisions.
+export async function enqueueStudentReview(user: {
+  _id: Types.ObjectId;
+  studentReviewId?: Types.ObjectId | null;
+  email: string;
+  status: string;
+}) {
+  try {
+    if (!user.studentReviewId || !(await getSettings()).studentReviewEmailsEnabled) return;
+    await NotificationJobModel.create({
+      _id: user.studentReviewId,
+      type: "student_review",
+      groupId: null,
+      recipientUserId: user._id,
+      recipientEmail: user.email,
+      templateData: { status: user.status },
+    });
+  } catch (error) {
+    if (!isDuplicateKeyError(error)) console.error("Could not queue student review email");
+  }
 }

@@ -264,3 +264,41 @@ export function renderAdminSlipSubmittedEmail(data: AdminSlipSubmittedTemplateDa
     html: emailLayout({ preheader: formatMessage(messages.preheader4, { memberName: `${data.memberName}`, collectionTitle: `${data.collectionTitle}` }), eyebrow: messages.eyebrow4, title: messages.title3, bodyHtml: `${amountPanel(messages.bodyHtml4, formatBaht(data.submittedPaidAmountSatang))}${detailRows([[messages.members, data.memberName], [messages.entry, data.collectionTitle]])}<p style="margin:${space.lg}px 0 0">${escapeHtml(messages.reviewSlipReminder)}</p>`, actionUrl: data.reviewUrl, actionLabel: messages.actionLabel4 }),
   };
 }
+
+function studentReviewUrl(path: string): string {
+  for (const value of [process.env.APP_URL, process.env.AUTH_URL]) {
+    if (!value) continue;
+    try {
+      const url = new URL(value);
+      if (url.protocol === "https:" || url.protocol === "http:") {
+        return new URL(path, url.origin).href;
+      }
+    } catch {
+      // Try the next configured origin. A queue worker has no request URL to fall back to.
+    }
+  }
+  return "";
+}
+
+export function renderStudentReviewEmail(appName: string, reason: string | null): RenderedEmail {
+  const rejected = reason !== null;
+  const subject = rejected ? messages.rejectedTitle : messages.approvedTitle;
+  const body = rejected ? messages.rejectedBody : messages.approvedBody;
+  const actionLabel = rejected ? messages.rejectedAction : messages.approvedAction;
+  const actionUrl = studentReviewUrl(rejected ? "/onboarding/rejected" : "/");
+  return {
+    subject,
+    text: [subject, body, rejected && `${messages.reviewReason}: ${reason}`, actionUrl && `${actionLabel}: ${actionUrl}`]
+      .filter(Boolean).join("\n\n"),
+    html: emailLayout({
+      appName,
+      preheader: body,
+      treatment: rejected ? "slip" : "member",
+      title: subject,
+      bodyHtml: `<p style="margin:0">${escapeHtml(body)}</p>` +
+        (rejected ? slipReasonPanel(messages.reviewReason, reason) : ""),
+      actionUrl,
+      actionLabel,
+    }),
+  };
+}

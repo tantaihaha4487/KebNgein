@@ -14,7 +14,32 @@ import {
   renderManualResendEmail,
   PROMPTPAY_QR_CID,
   renderPaymentRejectedEmail,
+  renderStudentReviewEmail,
 } from "@/lib/email/render-notification";
+
+test("student review links use a valid configured web origin or omit the action", (t) => {
+  for (const key of ["APP_URL", "AUTH_URL"]) {
+    const original = process.env[key];
+    t.after(() => {
+      if (original === undefined) delete process.env[key];
+      else process.env[key] = original;
+    });
+  }
+  process.env.AUTH_URL = "https://login.example.test/api/auth";
+  for (const invalid of [undefined, "", "broken", "ftp://files.example.test"]) {
+    if (invalid === undefined) delete process.env.APP_URL;
+    else process.env.APP_URL = invalid;
+    const result = renderStudentReviewEmail("Test", "ลองใหม่");
+    const url = "https://login.example.test/onboarding/rejected";
+    assert.ok(result.text.includes(url));
+    assert.ok(result.html.includes(`href="${url}"`));
+  }
+  process.env.AUTH_URL = "javascript:invalid";
+  const result = renderStudentReviewEmail("Test", null);
+  assert.match(result.text, /ผ่านการตรวจแล้ว/);
+  assert.doesNotMatch(result.text, /ftp:|javascript:/);
+  assert.doesNotMatch(result.html, /href=/);
+});
 
 describe("escapeHtml", () => {
   test("escapes HTML-significant characters", () => {

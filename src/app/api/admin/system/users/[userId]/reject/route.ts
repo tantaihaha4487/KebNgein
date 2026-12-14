@@ -1,3 +1,5 @@
+import { Types } from "mongoose";
+import { enqueueStudentReview } from "@/lib/notifications/enqueue";
 import { readFormBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import { AuthorizationError, requireSuperAdmin } from "@/lib/auth/session";
@@ -43,12 +45,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   // concurrent approve (or a second reject) racing on the same pending user.
   const rejectedUser = await UserModel.findOneAndUpdate(
     { _id: userId, status: "pending" },
-    { $set: { status: "rejected", rejectionReason: reason } },
+    { $set: { status: "rejected", studentReviewId: new Types.ObjectId(), rejectionReason: reason } },
     { returnDocument: "after" }
   );
   if (!rejectedUser) {
     return errorRedirect("not-pending");
   }
+
+  await enqueueStudentReview(rejectedUser);
 
   await writeAuditLog({
     actorUserId: admin.id,

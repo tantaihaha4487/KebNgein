@@ -1,3 +1,5 @@
+import { Types } from "mongoose";
+import { enqueueStudentReview } from "@/lib/notifications/enqueue";
 import { readFormBody } from "@/lib/http/request-body";
 import { NextResponse } from "next/server";
 import { AuthorizationError, requireSuperAdmin } from "@/lib/auth/session";
@@ -127,6 +129,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     {
       $set: {
         status: "active",
+        studentReviewId: new Types.ObjectId(),
         studentRecordId: owned._id,
         groupId: owned.groupId,
         submittedStudentId: studentIdValidation.value,
@@ -148,6 +151,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     }
     return errorRedirect("not-pending");
   }
+
+  await enqueueStudentReview(activatedUser);
 
   await writeAuditLog({
     actorUserId: admin.id,
