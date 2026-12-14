@@ -60,6 +60,7 @@ const userSchema = new Schema(
     },
     submittedStudentId: { type: String, default: null },
     submittedCohortCode: { type: String, default: null },
+    studentReviewId: { type: Schema.Types.ObjectId, default: null },
     rejectionReason: { type: String, default: null },
     balanceSatang: { type: Number, default: 0 },
     balanceRevision: { type: Number, default: 0 },

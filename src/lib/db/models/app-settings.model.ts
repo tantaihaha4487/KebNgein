@@ -61,6 +61,7 @@ const appSettingsSchema = new Schema(
       type: Number,
       default: () => Number(new Intl.DateTimeFormat("en", { year: "numeric", timeZone: TIMEZONE }).format(new Date())) + 543,
     },
+    studentReviewEmailsEnabled: { type: Boolean, default: false },
     emailSendingEnabled: { type: Boolean, default: false },
     ocrEnabled: { type: Boolean, default: true },
     automaticCyclesEnabled: { type: Boolean, default: true },

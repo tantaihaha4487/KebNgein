@@ -80,6 +80,7 @@ export const NOTIFICATION_JOB_TYPES = [
   "collection_notice",
   "payment_rejected",
   "admin_slip_submitted",
+  "student_review",
   "credit_available",
   "manual_resend",
 ] as const;

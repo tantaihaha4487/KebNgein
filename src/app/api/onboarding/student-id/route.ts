@@ -87,6 +87,7 @@ export async function POST(request: Request) {
   });
 
   dbUser.submittedStudentId = validation.value;
+  dbUser.studentReviewId = null;
   dbUser.rejectionReason = null;
 
   if (outcome.outcome === "matched") {
