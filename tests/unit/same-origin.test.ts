@@ -90,17 +90,19 @@ describe("every cookie-authorized mutation route applies the guard first", () =>
     return relative.startsWith("auth/") || relative.startsWith("cron/");
   };
 
-  test("found mutation routes to check", () => {
-    assert.ok(routeFiles.filter((file) => !exempt(file)).length > 20);
-  });
-
+  let handlerCount = 0;
   for (const file of routeFiles.filter((f) => !exempt(f))) {
-    const source = readFileSync(file, "utf8");
+    const source = readFileSync(file, "utf8").replaceAll("\r\n", "\n");
     const handlers = [...source.matchAll(/export async function (POST|PUT|PATCH|DELETE)\([\s\S]*?\) \{\n([\s\S]*?)\n/g)];
     for (const [, method, firstLine] of handlers) {
+      handlerCount++;
       test(`${path.relative(apiRoot, file)} ${method}`, () => {
         assert.match(firstLine, /const crossSite = rejectCrossSiteRequest\(request\);/);
       });
     }
   }
+
+  test("found mutation handlers to check", () => {
+    assert.ok(handlerCount > 20, `Only found ${handlerCount} mutation handlers`);
+  });
 });
