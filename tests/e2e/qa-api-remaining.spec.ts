@@ -132,6 +132,7 @@ test.describe("QA: remaining system API routes", () => {
       const body = (await response.json()) as Record<string, unknown>;
       expect(body).toEqual({
         emailSendingEnabled: before?.emailSendingEnabled ?? false,
+        studentReviewEmailsEnabled: before?.studentReviewEmailsEnabled === true,
         ocrEnabled: before?.ocrEnabled ?? true,
         automaticCyclesEnabled: before?.automaticCyclesEnabled ?? true,
         billRetroactivelyOnMemberLink: before?.billRetroactivelyOnMemberLink === true,

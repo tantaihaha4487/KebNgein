@@ -265,15 +265,30 @@ export function renderAdminSlipSubmittedEmail(data: AdminSlipSubmittedTemplateDa
   };
 }
 
+function studentReviewUrl(path: string): string {
+  for (const value of [process.env.APP_URL, process.env.AUTH_URL]) {
+    if (!value) continue;
+    try {
+      const url = new URL(value);
+      if (url.protocol === "https:" || url.protocol === "http:") {
+        return new URL(path, url.origin).href;
+      }
+    } catch {
+      // Try the next configured origin. A queue worker has no request URL to fall back to.
+    }
+  }
+  return "";
+}
+
 export function renderStudentReviewEmail(appName: string, reason: string | null): RenderedEmail {
   const rejected = reason !== null;
   const subject = rejected ? messages.rejectedTitle : messages.approvedTitle;
   const body = rejected ? messages.rejectedBody : messages.approvedBody;
   const actionLabel = rejected ? messages.rejectedAction : messages.approvedAction;
-  const actionUrl = new URL(rejected ? "/onboarding/rejected" : "/", process.env.APP_URL).href;
+  const actionUrl = studentReviewUrl(rejected ? "/onboarding/rejected" : "/");
   return {
     subject,
-    text: [subject, body, rejected && `${messages.reviewReason}: ${reason}`, `${actionLabel}: ${actionUrl}`]
+    text: [subject, body, rejected && `${messages.reviewReason}: ${reason}`, actionUrl && `${actionLabel}: ${actionUrl}`]
       .filter(Boolean).join("\n\n"),
     html: emailLayout({
       appName,

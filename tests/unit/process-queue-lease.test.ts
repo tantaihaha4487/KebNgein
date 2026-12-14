@@ -1,4 +1,4 @@
-import { after, before, beforeEach, describe, test } from "node:test";
+import { after, before, beforeEach, describe, test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import {
@@ -82,7 +82,17 @@ describe("processNotificationQueue leases and live payment data", () => {
     await AppSettingsModel.updateOne({}, { studentReviewEmailsEnabled: true, emailSendingEnabled });
   }
 
-  test("default off, duplicate enqueue and master pause preserve one approval", async () => {
+  function useReviewOrigin(t: TestContext) {
+    const original = process.env.APP_URL;
+    process.env.APP_URL = "https://review.example.test";
+    t.after(() => {
+      if (original === undefined) delete process.env.APP_URL;
+      else process.env.APP_URL = original;
+    });
+  }
+
+  test("default off, duplicate enqueue and master pause preserve one approval", async (t) => {
+    useReviewOrigin(t);
     const user = await reviewUser("active");
     await enqueueStudentReview(user);
     assert.equal(await NotificationJobModel.countDocuments(), 0);
@@ -95,11 +105,12 @@ describe("processNotificationQueue leases and live payment data", () => {
     await processNotificationQueue({ send: async input => { sent.push(input); return send(); } });
     assert.equal(sent.length, 1);
     assert.match(sent[0].subject, /ผ่านการตรวจแล้ว/);
-    assert.ok(sent[0].html.includes(new URL("/", process.env.APP_URL).href));
+    assert.ok(sent[0].html.includes('href="https://review.example.test/"'));
     assert.match(sent[0].text, /เข้าใช้งาน/);
   });
 
-  test("groupless rejection goes to the current account and the next cohort job runs", async () => {
+  test("groupless rejection goes to the current account and the next cohort job runs", async (t) => {
+    useReviewOrigin(t);
     await enableReviews();
     const user = await reviewUser();
     await enqueueStudentReview(user);
@@ -116,9 +127,61 @@ describe("processNotificationQueue leases and live payment data", () => {
     assert.ok(sent[0].text.includes(user.rejectionReason!));
     assert.match(sent[0].html, /&lt;script&gt; &amp; ตรวจสอบรหัส/);
     assert.doesNotMatch(sent[0].html, /<script>/);
-    assert.ok(sent[0].html.includes(new URL("/onboarding/rejected", process.env.APP_URL).href));
+    assert.ok(sent[0].html.includes('href="https://review.example.test/onboarding/rejected"'));
     await assert.rejects(makeSimpleJob({ groupId: null }), /groupId/);
   });
+
+  test("master switched off during processing pauses the next review without consuming an attempt", async () => {
+    await enableReviews();
+    await makeSimpleJob();
+    const user = await reviewUser();
+    await enqueueStudentReview(user);
+    const result = await processNotificationQueue({ send: async () => {
+      await enableReviews(false);
+      return send();
+    } });
+    assert.equal(result.sent, 1);
+    const job = await NotificationJobModel.findById(user.studentReviewId);
+    assert.equal(job?.status, "queued");
+    assert.equal(job?.attempts, 0);
+    assert.equal(job?.leaseExpiresAt, null);
+  });
+
+  test("review retries keep one provider key and a failed sent log does not cause a third send", async (t) => {
+    await enableReviews();
+    const user = await reviewUser();
+    await enqueueStudentReview(user);
+    await makeSimpleJob({ scheduledFor: new Date(Date.now() + 1000) });
+    const keys: (string | undefined)[] = [];
+    const result = await processNotificationQueue({
+      now: () => new Date(Date.now() + 2000),
+      send: async input => {
+        keys.push(input.idempotencyKey);
+        if (keys.length === 1) throw new Error("provider timeout");
+        if (keys.length === 2) {
+          t.mock.method(NotificationLogModel, "create", async () => {
+            throw new Error("log unavailable");
+          }, { times: 1 });
+        }
+        return send();
+      },
+    });
+    const key = `student-review/${user.studentReviewId}`;
+    assert.deepEqual(keys, [key, key, undefined]);
+    assert.equal(result.sent, 2);
+    assert.equal((await NotificationJobModel.findById(user.studentReviewId))?.status, "sent");
+  });
+
+  for (const change of ["disabled", "deleted"]) {
+    test(`cancel approval for a ${change} account`, async () => {
+      await enableReviews();
+      const user = await reviewUser("active");
+      await enqueueStudentReview(user);
+      if (change === "deleted") await UserModel.deleteOne({ _id: user._id });
+      else await UserModel.updateOne({ _id: user._id }, { status: "disabled" });
+      assert.equal((await processNotificationQueue({ send })).cancelled, 1);
+    });
+  }
 
   for (const change of ["resubmit", "same result again", "status changed", "feature off"]) {
     test(`cancel stale review: ${change}`, async () => {

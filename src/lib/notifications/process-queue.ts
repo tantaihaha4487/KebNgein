@@ -300,6 +300,7 @@ export async function processNotificationQueue({
       }
 
       const sent = await send({
+        ...(job.type === "student_review" ? { idempotencyKey: `student-review/${job._id}` } : {}),
         to: job.recipientEmail,
         subject: email.subject,
         html: email.html,
@@ -311,12 +312,18 @@ export async function processNotificationQueue({
       job.lastError = null;
       job.leaseExpiresAt = null;
       await job.save();
-      await NotificationLogModel.create({
-        notificationJobId: job._id,
-        attemptNumber: job.attempts,
-        status: "sent",
-        providerMessageId: sent.providerMessageId,
-      });
+      try {
+        await NotificationLogModel.create({
+          notificationJobId: job._id,
+          attemptNumber: job.attempts,
+          status: "sent",
+          providerMessageId: sent.providerMessageId,
+        });
+      } catch (error) {
+        if (job.type !== "student_review") throw error;
+        // The sent result is already durable. Never resend a decision to repair its log.
+        console.error("Could not log sent student review", job._id);
+      }
       result.sent++;
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : String(err);

@@ -2,6 +2,7 @@ import { Resend, type Attachment } from "resend";
 import type { EmailAttachment } from "@/lib/email/render-notification";
 
 export type SendEmailInput = {
+  idempotencyKey?: string;
   to: string;
   subject: string;
   html: string;
@@ -45,7 +46,7 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
       contentType: attachment.content_type,
       contentId: attachment.content_id,
     } satisfies Attachment)),
-  });
+  }, input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : undefined);
 
   if (error || !data) {
     throw new Error(error?.message ?? "Resend returned no data and no error");

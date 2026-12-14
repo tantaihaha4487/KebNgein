@@ -7,7 +7,8 @@ import { visibleRecord } from "./helpers/ui";
 import { deleteMockUser } from "./helpers/billing";
 import { deleteStudentRecord } from "./helpers/student-record";
 
-test("student review email switches, rejection, resubmission and approval", async ({ page, browser }) => {
+test("student review email switches, rejection, resubmission and approval", async ({ page, browser }, testInfo) => {
+  test.skip(testInfo.config.workers !== 1, "singleton AppSettings fixture requires --workers=1");
   test.setTimeout(180_000);
   const emails: string[] = [];
   const admin = `admin-${randomUUID()}@ubu.ac.th`;
@@ -21,10 +22,11 @@ test("student review email switches, rejection, resubmission and approval", asyn
   const history = page.getByText("อีเมลแจ้งผลการตรวจรหัสนักศึกษาล่าสุด");
   try {
     expect((await page.request.patch(api, { data: { studentReviewEmailsEnabled: "true" } })).status()).toBe(400);
-    await page.request.patch(api, { data: { studentReviewEmailsEnabled: false, emailSendingEnabled: false } });
+    expect((await page.request.patch(api, { data: { studentReviewEmailsEnabled: false, emailSendingEnabled: false } })).ok()).toBe(true);
     await page.goto("/admin/system/settings");
     await expect(review).not.toBeChecked();
     await expect(description).toHaveCount(0);
+    await expect(warning).toHaveCount(0);
     await review.click();
     await expect(warning).toBeVisible();
     await expect(description).toHaveCount(0);
@@ -44,7 +46,7 @@ test("student review email switches, rejection, resubmission and approval", asyn
       await page.reload();
       await expect(review).toBeChecked({ checked: enabled });
       await expect(description).toHaveCount(enabled ? 1 : 0);
-      await expect(history).toHaveCount(0);
+      if (!enabled) await expect(history).toHaveCount(0);
       expect(await AuditLogModel.exists({ actorUserId: adminId, "metadata.changedFields": "studentReviewEmailsEnabled" })).toBeTruthy();
 
       const context = await browser.newContext();
@@ -67,7 +69,8 @@ test("student review email switches, rejection, resubmission and approval", asyn
         await expect(page).toHaveURL(/\/admin\/system\/pending$/);
         const jobs = { recipientUserId: id, type: "student_review", groupId: null } as const;
         expect(await NotificationJobModel.countDocuments(jobs)).toBe(enabled ? 1 : 0);
-        await member.getByRole("button", { name: "ตรวจสอบสถานะอีกครั้ง" }).click();
+        if (enabled) await member.goto("/onboarding/rejected");
+        else await member.getByRole("button", { name: "ตรวจสอบสถานะอีกครั้ง" }).click();
         await expect(member.getByText(reason, { exact: false })).toBeVisible();
         await member.getByLabel("รหัสนักศึกษา").fill(studentId);
         await member.getByRole("button", { name: "ส่งอีกครั้ง" }).click();
@@ -79,7 +82,8 @@ test("student review email switches, rejection, resubmission and approval", asyn
         await dialog.getByRole("button", { name: "ยืนยันอนุมัติ" }).click();
         await expect(page).toHaveURL(/\/admin\/system\/pending$/);
         expect(await NotificationJobModel.countDocuments(jobs)).toBe(enabled ? 2 : 0);
-        await member.getByRole("button", { name: "ตรวจสอบสถานะอีกครั้ง" }).click();
+        if (enabled) await member.goto("/");
+        else await member.getByRole("button", { name: "ตรวจสอบสถานะอีกครั้ง" }).click();
         await expect(member).toHaveURL(/\/dashboard$/);
         expect((await member.request.patch(api, { data: { studentReviewEmailsEnabled: true } })).status()).toBe(403);
         await page.goto("/admin/system/settings");
