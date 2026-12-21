@@ -37,6 +37,34 @@ Record the active and previous healthy app image references. Pull the candidate 
 
 To roll back, pull the previously recorded digest and run the same command using that ref. Verify the app digest, Nginx response and representative data. Plan schema or data changes with separate migration and rollback procedures.
 
+## Start the production stack after a host reboot
+
+`deploy/systemd/kebngein-prod.service` is an optional boot-time Compose start helper, not a prerequisite for releases or cutovers. On the current rootless Podman deployment, the Compose `restart: unless-stopped` policy alone does not bring the full stack up after a host reboot. Use the user unit with lingering enabled unless another boot service already starts this Compose project.
+
+The unit starts the default Compose services with `--no-build --pull never`. Confirm that the production `.env.docker`, the checked-out stack and all required images (including the locally built scheduler image) are in place before enabling it. If the stack is installed elsewhere, update `WorkingDirectory` and keep `.env.docker` and `docker-compose.yml` together in that directory.
+
+Install it as the same production user that owns the rootless stack:
+
+```bash
+install -D -m 0644 deploy/systemd/kebngein-prod.service \
+  ~/.config/systemd/user/kebngein-prod.service
+systemctl --user daemon-reload
+loginctl enable-linger "$USER"
+systemctl --user enable kebngein-prod.service
+```
+
+`enable` registers the unit for future boots without running Compose now. For a provisioned but stopped stack, use `systemctl --user start kebngein-prod.service` in an approved startup window. If the host already has an enabled local unit for this stack, compare the definitions rather than enabling a second manager. Lingering lets the user manager run after logout and start at boot. A oneshot unit's `active (exited)` state only confirms the Compose start command returned successfully; check the containers and Nginx separately:
+
+```bash
+docker compose --env-file .env.docker -f docker-compose.yml ps
+address="$(docker compose --env-file .env.docker -f docker-compose.yml port nginx 8080)"
+curl --fail --silent --show-error "http://$address/" >/dev/null
+```
+
+To back out the boot registration without stopping the app, use `systemctl --user disable kebngein-prod.service` (without `--now`). `stop` or `restart` would act on the running stack; schedule that separately. Do not disable lingering as part of this rollback because other user services may depend on it.
+
+The unit is not a health monitor or deploy mechanism. Continue to use `deploy/release.sh` for app releases and `deploy/cutover.sh` for cutovers. Do not operate the unit while either is changing the stack.
+
 ## Deploy to staging from Jenkins
 
 The `KebNgein-Deploy-Staging` job deploys a published `main` build without SSH or copying digests. Start it with `MAIN_BUILD` set to a build number of `KebNgein » main`, or leave it empty for the last stable (`SUCCESS`) build. To roll back, pick an older build. Each deploy:
