@@ -18,7 +18,7 @@ import { REPORT_SCREENSHOT_LIFETIME_MAX_BYTES } from "./screenshot-contract";
 import { verifyProblemReportQuotaIndex } from "./quota-index";
 import { reportIdFromReference, type SystemReportFilters } from "./system-filters";
 
-type Member = Pick<Session["user"], "id" | "groupId">;
+type Member = Pick<Session["user"], "id" | "groupId" | "email">;
 type MemberReportUsage = { reportCount: number; screenshotBytes: number };
 type CreateMemberReportResult =
   | { id: string }
@@ -114,7 +114,24 @@ export async function createMemberReport(
         details: input.details,
         ...(screenshotBytes ? { hasScreenshot: true, screenshotBytes } : {}),
         creationQuota: { reportCount, screenshotBytes: attachmentBytes },
+        // Persist the audit intent with the report so a temporary central-audit
+        // outage cannot silently lose the creation event.
+        pendingAudit: {
+          operationId: new Types.ObjectId(),
+          action: "problem_report_created",
+          actorUserId: new Types.ObjectId(user.id),
+          actorEmail: user.email ?? "",
+          reportCategory: input.category,
+          hasScreenshot: Boolean(screenshotBytes),
+          occurredAt: new Date(),
+          nextAttemptAt: new Date(),
+        },
       });
+      // The durable intent remains on the report if the central write fails.
+      // The scheduled audit processor retries it without affecting member success.
+      if (report.pendingAudit) {
+        await flushProblemReportAudit(String(report._id), report.groupId, report.pendingAudit);
+      }
       return { id: String(report._id) };
     } catch (error) {
       const duplicate = error as { keyPattern?: Record<string, number> };

@@ -5,15 +5,48 @@ import { AuditLogModel } from "@/lib/db/models";
 import { ProblemReportModel } from "@/lib/db/models/problem-report.model";
 import { processProblemReportAudits, flushProblemReportAudit } from "@/lib/problem-reports/audit-outbox";
 import { REPORT_REPLY_LIMIT } from "@/lib/problem-reports/contract";
-import { updateSystemReport } from "@/lib/problem-reports/service";
+import { createMemberReport, updateSystemReport } from "@/lib/problem-reports/service";
 import { connectTestDb, disconnectTestDb, TEST_GROUP_ID } from "../setup/test-db";
 
 const actor = { id: String(new Types.ObjectId()), email: "moderator@example.invalid" };
+const member = { id: String(new Types.ObjectId()), groupId: String(TEST_GROUP_ID), email: "member@example.invalid" };
 const fixture = () => ProblemReportModel.create({ userId: new Types.ObjectId(), groupId: TEST_GROUP_ID, category: "other", details: "Fixture report" });
 const withAudit = (id: string) => ProblemReportModel.findById(id).select("+pendingAudit").lean();
 
 before(async () => { await connectTestDb(); });
 after(async () => { await disconnectTestDb(); });
+
+test("member report creation writes a safe audit with the member and cohort", async () => {
+  const details = "private report details must not reach the audit";
+  const result = await createMemberReport(member, { category: "other", details });
+  assert.ok("id" in result);
+  const entry = await AuditLogModel.findOne({ entityId: result.id, action: "problem_report_created" }).lean();
+  assert.ok(entry);
+  assert.equal(entry.category, "admin");
+  assert.equal(entry.entityType, "problem_report");
+  assert.equal(String(entry.actorUserId), member.id);
+  assert.equal(entry.actorEmail, member.email);
+  assert.equal(String(entry.groupId), member.groupId);
+  assert.deepEqual(entry.metadata, { reportCategory: "other", hasScreenshot: false });
+  assert.ok(!JSON.stringify(entry.metadata).includes(details));
+});
+
+test("member report creation keeps its audit intent if central audit is unavailable", async (t) => {
+  const audit = t.mock.method(AuditLogModel, "updateOne", async () => { throw new Error("fixture audit write failed"); });
+  const result = await createMemberReport(member, { category: "payment", details: "do not store in audit" });
+  assert.ok("id" in result);
+  let report = await withAudit(result.id);
+  assert.equal(report?.pendingAudit?.action, "problem_report_created");
+  assert.equal(report?.pendingAudit?.actorEmail, member.email);
+  assert.deepEqual(await processProblemReportAudits(), { delivered: 0, deferred: 1 });
+  audit.mock.restore();
+  await ProblemReportModel.updateOne({ _id: result.id }, { $set: { "pendingAudit.nextAttemptAt": new Date(0) } });
+  assert.deepEqual(await processProblemReportAudits(), { delivered: 1, deferred: 0 });
+  report = await withAudit(result.id);
+  assert.equal(report?.pendingAudit, undefined);
+  const entry = await AuditLogModel.findOne({ entityId: result.id, action: "problem_report_created" }).lean();
+  assert.deepEqual(entry?.metadata, { reportCategory: "payment", hasScreenshot: false });
+});
 
 test("a committed reply succeeds while audit is down and the cron recovers the saved audit intent", async (t) => {
   const id = String((await fixture())._id);
