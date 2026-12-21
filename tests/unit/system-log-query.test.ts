@@ -43,6 +43,8 @@ test("date boundaries are local Bangkok calendar dates, and reversed ranges reje
   assert.equal(parsed.value.toExclusive?.toISOString(), "2026-12-22T17:00:00.000Z");
   assert.equal(parseSystemLogQuery(new URLSearchParams("from=2026-12-23&to=2026-12-22")).ok, false);
   assert.equal(parseSystemLogQuery(new URLSearchParams("from=2026-02-30")).ok, false);
+  assert.equal(parseSystemLogQuery(new URLSearchParams("from=2026-01-01&to=2027-01-01")).ok, true);
+  assert.equal(parseSystemLogQuery(new URLSearchParams("from=2026-01-01&to=2027-01-02")).ok, false);
 });
 
 test("search literal escapes regex metacharacters", () => {

@@ -94,7 +94,7 @@ export function parseSystemLogQuery(searchParams: URLSearchParams): ParsedSystem
   const toStart = rawTo ? localDateBoundary(rawTo) : null;
   if ((rawFrom && !fromDate) || (rawTo && !toStart)) return { ok: false, error: messages.invalidDate };
   if (fromDate && toStart && fromDate > toStart) return { ok: false, error: messages.reversedDates };
-  if (fromDate && toStart && toStart.getTime() - fromDate.getTime() > MAX_RANGE_DAYS * 86_400_000) {
+  if (fromDate && toStart && toStart.getTime() - fromDate.getTime() > (MAX_RANGE_DAYS - 1) * 86_400_000) {
     return { ok: false, error: messages.dateRangeLimit };
   }
   const toExclusive = toStart ? new Date(toStart.getTime() + 86_400_000) : null;
@@ -141,8 +141,7 @@ const METADATA_STRING_KEYS = new Set([
   "status", "previousStatus", "nextStatus", "stage", "source", "provider", "errorCode",
   "reportCategory", "cohortCode", "nickname", "name", "title", "oldAcademicYear", "newAcademicYear",
   "paymentDestinationSource", "slipTransactionSource", "slipTransactionReason", "type",
-  "archivedAt", "studentId", "studentRecordId", "userId", "groupId", "oldGroupId", "newGroupId",
-  "linkedUserId", "slipSubmissionId", "replacedSlipSubmissionId",
+  "archivedAt",
 ]);
 const METADATA_NUMBER_KEYS = new Set([
   "amountSatang", "amountDeltaSatang", "balanceAfterSatang", "fromSatang", "toSatang",
@@ -158,7 +157,7 @@ const METADATA_BOOLEAN_KEYS = new Set([
   "sentReply", "groupAdmin", "apiKeyUpdated", "apiKeyCleared", "previousEnabled", "nextEnabled", "ok",
   "viaAdminLink", "selfServiceOnboarding",
 ]);
-const METADATA_STRING_ARRAY_KEYS = new Set(["changedFields", "fields", "cohortCodes", "groupIds"]);
+const METADATA_STRING_ARRAY_KEYS = new Set(["changedFields", "fields", "cohortCodes"]);
 const METADATA_OBJECT_KEYS = new Set(["before", "after", "previous", "next"]);
 const PAYMENT_STATUSES = new Set(["pending_review", "paid", "paid_by_credit", "overdue", "unpaid", "rejected"]);
 const REPORT_STATUSES = new Set(["new", "acknowledged", "in_progress", "resolved"]);
