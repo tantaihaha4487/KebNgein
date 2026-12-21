@@ -74,6 +74,10 @@ The application's schema changes between the old production branch and `main` on
 5. Ask whoever controls the old hostname to redirect it to the new one.
 6. Production deploys now go through the `KebNgein-Deploy-Production` job. Once the old host no longer deploys from it, the old `production` branch can be tagged and deleted.
 
+## Boot recovery after cutover
+
+After the checks in [After the cutover](#after-the-cutover) pass, the optional user unit described in the [deployment README](README.md#start-the-production-stack-after-a-host-reboot) can provide a Compose start on a later host boot. The cutover script still owns its own stop/start sequence; do not start, stop or restart the unit while a cutover is running. The unit's `active (exited)` state is not a health check, so verify the service containers and HTTP response as described in the README.
+
 ## If the cutover fails
 
 The script prints the step it stopped at.
