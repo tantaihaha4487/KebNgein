@@ -102,7 +102,7 @@ export function AdminNavBar({
 
   return (
     <nav aria-label={model.label} className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
-      <div className="-mb-px hidden items-stretch gap-1 overflow-x-auto [scrollbar-width:none] lg:flex">
+      <div className={cn("-mb-px hidden items-stretch gap-1 overflow-x-auto [scrollbar-width:none] lg:flex", !inCohortScope && "gap-0.5")}>
         {model.groups.map((group, groupIndex) => (
           <Fragment key={group.label ?? `ungrouped-${groupIndex}`}>
             {groupIndex > 0 && <span aria-hidden="true" className="mx-0.5 my-3 w-px shrink-0 bg-border" />}
@@ -116,11 +116,12 @@ export function AdminNavBar({
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
                     "relative inline-flex min-h-11 shrink-0 items-center gap-2 rounded-t-md px-2.5 text-body-sm whitespace-nowrap outline-none transition-colors duration-150 focus-visible:ring-3 focus-visible:ring-ring",
+                    !inCohortScope && "px-1.5 2xl:px-2.5",
                     isActive ? "font-medium text-foreground" : "text-subtle-foreground hover:bg-secondary/60 hover:text-foreground",
                   )}
                 >
                   {/* Ten cohort tabs only fit 1024px without icons; icons return from 1280px. */}
-                  <Icon aria-hidden className="hidden size-4 shrink-0 xl:block" />
+                  <Icon aria-hidden className={cn("hidden size-4 shrink-0", inCohortScope ? "xl:block" : "2xl:block")} />
                   {item.label}
                   {Boolean(item.badge && item.badge > 0) && (
                     <>

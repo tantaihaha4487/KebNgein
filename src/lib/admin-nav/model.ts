@@ -14,6 +14,7 @@ import {
   MailIcon,
   MessageSquareWarningIcon,
   Settings2Icon,
+  ScrollTextIcon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
   SplitIcon,
@@ -123,6 +124,7 @@ export function getAdminNav({
       items: [
         { href: "/admin/system/admins", label: messages.admin, icon: ShieldCheckIcon },
         { href: "/admin/system/settings", label: messages.systemSettings, icon: Settings2Icon },
+        { href: "/admin/system/logs", label: messages.systemAuditLogs, icon: ScrollTextIcon },
       ],
     },
   ];
