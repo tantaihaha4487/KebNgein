@@ -41,7 +41,9 @@ To roll back, pull the previously recorded digest and run the same command using
 
 `deploy/systemd/kebngein-prod.service` is an optional boot-time Compose start helper, not a prerequisite for releases or cutovers. On the current rootless Podman deployment, the Compose `restart: unless-stopped` policy alone does not bring the full stack up after a host reboot. Use the user unit with lingering enabled unless another boot service already starts this Compose project.
 
-The unit starts the default Compose services with `--no-build --pull never`. Confirm that the production `.env.docker`, the checked-out stack and all required images (including the locally built scheduler image) are in place before enabling it. If the stack is installed elsewhere, update `WorkingDirectory` and keep `.env.docker` and `docker-compose.yml` together in that directory.
+The unit starts the default Compose services with `--no-build --pull never --no-recreate`. It preserves existing containers, including an app container left by a manual release that did not update `.env.docker`. If the app container is missing, Compose uses the image configured in `.env.docker` rather than discovering the last deployed digest. Keep that file aligned with the intended app digest and confirm that the checked-out stack and all required images (including the locally built scheduler image) are in place. If the stack is installed elsewhere, update `WorkingDirectory` and keep `.env.docker` and `docker-compose.yml` together in that directory.
+
+If the Compose start command fails, systemd retries after 15 seconds. This does not monitor container health after a successful start. Before installing on production, validate a real reboot on rootless Podman staging: confirm the running app digest and HTTP response, then check outbound dependencies such as Google sign-in and email. Check for an existing production boot unit for this stack before enabling another.
 
 Install it as the same production user that owns the rootless stack:
 

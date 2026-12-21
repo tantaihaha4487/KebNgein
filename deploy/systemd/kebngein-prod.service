@@ -7,8 +7,10 @@ Description=KebNgein production Compose stack
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+Restart=on-failure
+RestartSec=15
 WorkingDirectory=%h/app/kebngein-prod
-ExecStart=/usr/bin/docker compose --env-file .env.docker -f docker-compose.yml up --detach --no-build --pull never
+ExecStart=/usr/bin/docker compose --env-file .env.docker -f docker-compose.yml up --detach --no-build --pull never --no-recreate
 ExecStop=/usr/bin/docker compose --env-file .env.docker -f docker-compose.yml stop
 TimeoutStartSec=300
 TimeoutStopSec=120
