@@ -54,12 +54,14 @@ export async function POST(request: Request) {
 
   const bodyRead = await readFormBody(request, CSV_IMPORT_MAX_BYTES + UPLOAD_FORM_OVERHEAD_BYTES);
   if (!bodyRead.ok) {
+    await auditImportFailure(admin, "read_file");
     const error = await bodyRead.response.json() as { error: string };
     return NextResponse.json({ errors: [{ row: 0, message: error.error }] }, { status: bodyRead.response.status });
   }
   const formData = bodyRead.value;
   const file = formData.get("file");
   if (!(file instanceof File)) {
+    await auditImportFailure(admin, "read_file");
     return NextResponse.json({ errors: [{ row: 0, message: messages.pleaseMessage }] }, { status: 400 });
   }
 

@@ -35,6 +35,8 @@ export const systemAuditLogMessages = {
   dateToday: "วันนี้",
   dateWeek: "7 วันล่าสุด",
   dateMonth: "30 วันล่าสุด",
+  pageOutOfRange: "ไม่มีรายการในหน้านี้",
+  firstPage: "กลับไปหน้าแรก",
   noResults: "ไม่พบกิจกรรมตามตัวกรองนี้",
   loading: "กำลังโหลดบันทึกกิจกรรม…",
   loadError: "โหลดบันทึกกิจกรรมไม่สำเร็จ",

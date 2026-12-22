@@ -14,7 +14,7 @@ type Preset = DateRange & { label: string };
 type Props = DateRange & {
   search: string;
   cohort: string;
-  cohorts: Array<{ id: string; cohortCode: string; nickname?: string | null }>;
+  cohorts: Array<{ id: string; cohortCode: string; label: string; nickname?: string | null }>;
   hasFilters: boolean;
   dateHelp: string;
   presets: Preset[];
@@ -54,14 +54,13 @@ export function SystemAuditLogFilterToolbar({
         <Input aria-label={messages.search} aria-describedby="audit-log-visible-search-help" placeholder={messages.searchPlaceholder}
           className="pl-8 @lg/page:h-9 @lg/page:py-1"
           value={search} onChange={(event) => onSearch(event.currentTarget.value)} />
-        <p id="audit-log-visible-search-help" className="sr-only">{dateHelp}</p>
       </div>
       <select aria-label={messages.cohort}
         className="h-11 min-w-0 rounded-md border border-input bg-card px-3 text-base text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring @lg/page:h-9 @lg/page:max-w-40 @lg/page:text-body-sm"
         value={cohort} onChange={(event) => onCohort(event.currentTarget.value)}>
         <option value="all">{messages.allCohorts}</option>
         <option value="system">{messages.systemOnly}</option>
-        {cohorts.map((entry) => <option key={entry.id} value={entry.cohortCode}>{entry.nickname ? `${entry.cohortCode} · ${entry.nickname}` : entry.cohortCode}</option>)}
+        {cohorts.map((entry) => <option key={entry.id} value={entry.cohortCode}>{entry.label}</option>)}
       </select>
       <Popover.Root>
         <Popover.Trigger render={<Button type="button" variant={hasDates ? "primary-soft" : "outline"} size="sm"
@@ -94,6 +93,7 @@ export function SystemAuditLogFilterToolbar({
       {hasFilters && <Button type="button" variant="ghost" size="sm"
         className="col-span-2 h-11 justify-self-end px-2.5 @lg/page:h-9" onClick={onReset}>{messages.clear}</Button>}
     </div>
+    <p id="audit-log-visible-search-help" className={((Boolean(search.trim()) && !from && !to) || Boolean(from) !== Boolean(to)) ? "px-3 pb-2 text-caption text-subtle-foreground" : "sr-only"}>{dateHelp}</p>
     <div className="flex min-w-0 flex-wrap items-center gap-1.5 border-t border-border px-2.5 py-2 @lg/page:px-3"
       role="group" aria-label={messages.categories}>
       <span aria-hidden className="mr-1 text-caption font-medium text-subtle-foreground">{messages.categoryShort}</span>

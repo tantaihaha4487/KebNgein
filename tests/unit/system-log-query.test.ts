@@ -116,3 +116,14 @@ test("either single date bounds the results to at most 366 days", () => {
     assert.equal(dates.toExclusive!.getTime() - dates.from!.getTime(), 366 * day);
   }
 });
+
+test("detail projection drops free text at every level, but retains enum evidence and reviewed field names", () => {
+  const text = "ข้อความส่วนตัวของผู้ใช้";
+  assert.deepEqual(sanitizeAuditMetadata({ title: text, name: text, nickname: text, reason: text,
+    after: { title: text, source: text, provider: text, archivedAt: text, errorCode: text, cohortCode: text },
+    before: { status: "paid", provider: "slipok" }, changedFields: ["nickname", text],
+    fields: ["googleProfileName", text], slipTransactionSource: "qr", slipTransactionReason: text,
+    cohortCodes: ["69", text], oldAcademicYear: 2569, newAcademicYear: 2570,
+  }), { before: { status: "paid", provider: "slipok" }, changedFields: ["nickname"],
+    fields: ["googleProfileName"], slipTransactionSource: "qr", cohortCodes: ["69"], oldAcademicYear: 2569, newAcademicYear: 2570 });
+});

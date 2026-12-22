@@ -6,7 +6,7 @@ import { APP_SETTINGS_ID, AppSettingsModel, AuditLogModel, CohortGroupModel, Use
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 import { escapeRegexLiteral, getAuditLogGroup, parseSystemLogQuery, sanitizeAuditMetadata } from "@/lib/audit/system-log-query";
 import { systemAuditLogApiMessages as messages } from "@/i18n/messages/th/admin/system-audit-log-api";
-import { normalizeAuditEntityType } from "@/lib/audit/system-log-display";
+import { auditActionSearchTerms, normalizeAuditEntityType } from "@/lib/audit/system-log-display";
 import { formatCohortLabel } from "@/lib/cohorts/label";
 
 type Dependencies = { authorize: typeof requireSuperAdmin; connect: typeof dbConnect };
@@ -65,10 +65,11 @@ export function createSystemLogsGetHandler(overrides: Partial<Dependencies> = {}
         { action: literal },
         { entityType: literal },
         { entityId: query.search },
+        ...auditActionSearchTerms(query.search),
       ];
       if (mongoose.Types.ObjectId.isValid(query.search) && /^[a-f\d]{24}$/i.test(query.search)) {
         const objectId = new mongoose.Types.ObjectId(query.search);
-        searchFilter.push({ entityId: objectId });
+        searchFilter.push({ entityId: objectId }, { _id: objectId });
       }
       filter.$or = searchFilter;
     }
@@ -105,6 +106,7 @@ export function createSystemLogsGetHandler(overrides: Partial<Dependencies> = {}
     const userById = new Map(users.map((user) => [String(user._id), user]));
     const groupById = new Map(groups.map((group) => [String(group._id), group]));
     const memberById = new Map(relatedMembers.map((member) => [String(member._id), member]));
+    const academicYear = settings?.currentAcademicYear ?? currentAcademicYear();
     const items = rows.map((row) => {
       const actor = row.actorUserId ? userById.get(String(row.actorUserId)) : null;
       const group = row.groupId ? groupById.get(String(row.groupId)) : null;
@@ -127,7 +129,7 @@ export function createSystemLogsGetHandler(overrides: Partial<Dependencies> = {}
           id: groupRef,
           cohortCode: group?.cohortCode ?? null,
           nickname: group?.nickname ?? null,
-          label: group ? formatCohortLabel(group, settings?.currentAcademicYear ?? currentAcademicYear()) : messages.unknownCohort,
+          label: group ? formatCohortLabel(group, academicYear) : messages.unknownCohort,
         } : { id: null, cohortCode: null, nickname: null, label: messages.system },
         groupId: groupRef,
         action: row.action,
@@ -145,6 +147,7 @@ export function createSystemLogsGetHandler(overrides: Partial<Dependencies> = {}
       cohorts: cohortOptions.map((cohort) => ({
         id: String(cohort._id),
         cohortCode: cohort.cohortCode,
+        label: formatCohortLabel(cohort, academicYear),
         nickname: cohort.nickname ?? null,
         status: cohort.status,
       })),

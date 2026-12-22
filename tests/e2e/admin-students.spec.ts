@@ -313,6 +313,10 @@ test.describe("admin student records", () => {
         entityType: "StudentRecord",
       });
       expect(audits[0].metadata).toEqual({ stage: "duplicate_student", errorCount: 1 });
+      const missing = await page.request.post("/api/admin/system/students/import", { form: { file: "not-a-file" } });
+      expect(missing.status()).toBe(400);
+      const failedRead = await AuditLogModel.findOne({ actorEmail: adminEmail, action: "students_import_failed", "metadata.stage": "read_file" }).lean();
+      expect(failedRead?.metadata).toEqual({ stage: "read_file" });
     } finally {
       await AuditLogModel.deleteMany({ actorEmail: adminEmail, action: "students_import_failed" });
       await deleteStudentRecord(existingId);

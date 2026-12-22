@@ -1,5 +1,8 @@
-import { TIMEZONE, TREASURY_ENTRY_TYPES, type AuditLogCategory } from "@/lib/constants";
-import { FIELD_MATCH_STATUSES } from "@/lib/slip-verification/types";
+import { TIMEZONE, TREASURY_ENTRY_TYPES, NOTIFICATION_JOB_TYPES, PAYMENT_STATUSES, SUPER_ADMIN_SOURCES, type AuditLogCategory } from "@/lib/constants";
+import { EXPORT_FIELD_DEFINITIONS } from "@/lib/csv/export-payments";
+import { REPORT_CATEGORIES, REPORT_STATUSES } from "@/lib/problem-reports/contract";
+import { PAYMENT_DESTINATION_SOURCES } from "@/lib/payment-destination/types";
+import { EXTERNAL_SLIP_PROVIDERS, EXTERNAL_VERIFICATION_STATUSES, FIELD_MATCH_STATUSES } from "@/lib/slip-verification/types";
 import { systemAuditLogApiMessages as messages } from "@/i18n/messages/th/admin/system-audit-log-api";
 
 export const AUDIT_LOG_GROUPS = {
@@ -148,16 +151,8 @@ export function getAuditLogGroup(category: string): { key: AuditLogGroupKey } | 
 
 const MAX_METADATA_DEPTH = 6;
 const MAX_METADATA_ARRAY = 100;
-const MAX_METADATA_STRING = 2_000;
-
-// Mixed metadata predates this screen. Project only reviewed, structured evidence; a
-// denylist alone would expose an unknown legacy field merely because it lacks a secret-like name.
-const METADATA_STRING_KEYS = new Set([
-  "status", "previousStatus", "nextStatus", "stage", "source", "provider", "errorCode",
-  "reportCategory", "cohortCode", "nickname", "name", "title", "oldAcademicYear", "newAcademicYear",
-  "paymentDestinationSource", "slipTransactionSource", "slipTransactionReason", "type",
-  "archivedAt",
-]);
+// Mixed legacy rows can carry user text even under familiar keys. Never return a
+// string merely because its property name is recognized: validate the value too.
 const METADATA_NUMBER_KEYS = new Set([
   "amountSatang", "amountDeltaSatang", "balanceAfterSatang", "fromSatang", "toSatang",
   "cachedSatang", "ledgerTotalSatang", "deltaSatang", "creditAppliedSatang", "netAmountDueSatang",
@@ -180,41 +175,41 @@ const METADATA_BOOLEAN_KEYS = new Set([
   "sentReply", "groupAdmin", "apiKeyUpdated", "apiKeyCleared", "previousEnabled", "nextEnabled", "ok",
   "viaAdminLink", "selfServiceOnboarding",
 ]);
-const METADATA_STRING_ARRAY_KEYS = new Set(["changedFields", "fields", "cohortCodes"]);
 const METADATA_OBJECT_KEYS = new Set(["before", "after", "previous", "next"]);
-const PAYMENT_STATUSES = new Set(["pending_review", "paid", "paid_by_credit", "overdue", "unpaid", "rejected"]);
-const REPORT_STATUSES = new Set(["new", "acknowledged", "in_progress", "resolved"]);
-const REPORT_CATEGORIES = new Set(["payment", "account", "other"]);
-const CSV_IMPORT_STAGES = new Set(["read_file", "validate_csv", "validate_cohort", "duplicate_student", "write_records"]);
+const PAYMENT_STATUS_SET: ReadonlySet<string> = new Set(PAYMENT_STATUSES);
+const AUDIT_STATUSES = new Set([...PAYMENT_STATUSES, ...EXTERNAL_VERIFICATION_STATUSES, ...REPORT_STATUSES]);
+const METADATA_ENUMS = new Map<string, ReadonlySet<string>>([
+  ...DETAIL_ENUMS,
+  ["status", AUDIT_STATUSES], ["previousStatus", AUDIT_STATUSES], ["nextStatus", AUDIT_STATUSES],
+  ["stage", new Set(["read_file", "validate_csv", "validate_cohort", "duplicate_student", "write_records"])],
+  ["reportCategory", new Set(REPORT_CATEGORIES)],
+  ["provider", new Set(EXTERNAL_SLIP_PROVIDERS)], ["paymentDestinationSource", new Set(PAYMENT_DESTINATION_SOURCES)],
+  ["type", new Set(NOTIFICATION_JOB_TYPES)], ["source", new Set(SUPER_ADMIN_SOURCES)],
+  ["slipTransactionSource", new Set(["qr", "admin", "without_reference"])],
+]);
+const EXPORT_FIELD_NAMES: ReadonlySet<string> = new Set(EXPORT_FIELD_DEFINITIONS.map(({ key }) => key));
+const FIELD_NAMES = new Set([
+  "name", "title", "description", "nickname", "fullName", "rosterEmail", "studentId", "amountSatang",
+  "collectionTitleTemplate", "intervalDays", "dueInDays", "paymentDestinationSource", "promptPayId", "promptPayEnabled",
+  "promptPayRecipientName", "bankTransferEnabled", "bankName", "bankAccountNumber", "bankAccountName",
+  "provider", "slipOkBranchId", "customEndpointUrl", "customAuthHeaderName", "timeoutMs", "apiKey", "apiKeyCleared",
+  "appDisplayName", "supportContact", "emailSendingEnabled", "studentReviewEmailsEnabled", "ocrEnabled",
+  "automaticCyclesEnabled", "billRetroactivelyOnMemberLink",
+]);
 
-export function sanitizeAuditMetadata(value: unknown, depth = 0): unknown {
-  // Audit metadata is Mixed, including historical rows. Never pass a top-level primitive,
-  // array, BSON wrapper, or other arbitrary value through as displayable content.
-  if (depth === 0 && (!value || typeof value !== "object" || Array.isArray(value)
-    || value instanceof Date || value instanceof Uint8Array || value instanceof ArrayBuffer
-    || value instanceof Map || value instanceof Set)) return {};
-  if (value === null || typeof value === "boolean" || typeof value === "number") {
-    return typeof value !== "number" || Number.isSafeInteger(value) ? value : undefined;
-  }
-  if (typeof value === "string") return value.length > MAX_METADATA_STRING ? `${value.slice(0, MAX_METADATA_STRING)}…` : value;
-  if (depth >= MAX_METADATA_DEPTH) return undefined;
-  if (Array.isArray(value)) return value.slice(0, MAX_METADATA_ARRAY).map((entry) => sanitizeAuditMetadata(entry, depth + 1)).filter((entry) => entry !== undefined);
-  if (typeof value !== "object") return null;
-
-  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString();
-  if (value instanceof Uint8Array || value instanceof ArrayBuffer || value instanceof Map || value instanceof Set) return undefined;
-
-  const record = value as Record<string, unknown>;
+export function sanitizeAuditMetadata(value: unknown, depth = 0): Record<string, unknown> {
+  if (depth >= MAX_METADATA_DEPTH || !value || typeof value !== "object" ||
+    (Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null)) return {};
   const result: Record<string, unknown> = {};
-  for (const [key, entry] of Object.entries(record)) {
+  for (const [key, entry] of Object.entries(value)) {
     let clean: unknown;
-    if (METADATA_STRING_KEYS.has(key) && typeof entry === "string") {
-      if (/[\u0000-\u001f\u007f]/.test(entry)) continue;
-      if (key === "stage" && !CSV_IMPORT_STAGES.has(entry)) continue;
-      if ((key === "status" || key === "previousStatus" || key === "nextStatus") && !REPORT_STATUSES.has(entry) && !PAYMENT_STATUSES.has(entry)) continue;
-      if (key === "reportCategory" && !REPORT_CATEGORIES.has(entry)) continue;
-      clean = entry.length > MAX_METADATA_STRING ? `${entry.slice(0, MAX_METADATA_STRING)}.` : entry;
-    } else if (DETAIL_ENUMS.has(key) && typeof entry === "string" && DETAIL_ENUMS.get(key)?.has(entry)) {
+    if (typeof entry === "string" && METADATA_ENUMS.get(key)?.has(entry)) {
+      clean = entry;
+    } else if (key === "cohortCode" && typeof entry === "string" && /^\d{2}$/.test(entry)) {
+      clean = entry;
+    } else if (key === "archivedAt" && typeof entry === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(entry) && Number.isFinite(Date.parse(entry))) {
+      clean = entry;
+    } else if ((key === "oldAcademicYear" || key === "newAcademicYear") && typeof entry === "number" && Number.isInteger(entry) && entry >= 2400 && entry <= 3000) {
       clean = entry;
     } else if (METADATA_COUNT_KEYS.has(key) && typeof entry === "number" && Number.isSafeInteger(entry) && entry >= 0) {
       clean = entry;
@@ -222,19 +217,16 @@ export function sanitizeAuditMetadata(value: unknown, depth = 0): unknown {
       clean = entry;
     } else if (METADATA_BOOLEAN_KEYS.has(key) && typeof entry === "boolean") {
       clean = entry;
-    } else if (METADATA_STRING_ARRAY_KEYS.has(key) && Array.isArray(entry)) {
-      clean = entry.slice(0, MAX_METADATA_ARRAY).filter((item): item is string => typeof item === "string" && !/[\u0000-\u001f\u007f]/.test(item)).map((item) => item.slice(0, 100));
+    } else if ((key === "changedFields" || key === "fields" || key === "cohortCodes") && Array.isArray(entry)) {
+      clean = entry.slice(0, MAX_METADATA_ARRAY).filter((item) => typeof item === "string"
+        && (key === "cohortCodes" ? /^\d{2}$/.test(item) : key === "fields" ? EXPORT_FIELD_NAMES.has(item) : FIELD_NAMES.has(item)));
     } else if (key === "countsByStatus" && entry && typeof entry === "object" && !Array.isArray(entry)) {
-      clean = Object.fromEntries(Object.entries(entry as Record<string, unknown>)
-        .filter(([status, count]) => PAYMENT_STATUSES.has(status) && typeof count === "number" && Number.isSafeInteger(count) && count >= 0));
-    } else if (METADATA_OBJECT_KEYS.has(key) && entry && typeof entry === "object" && !Array.isArray(entry)) {
+      clean = Object.fromEntries(Object.entries(entry).filter(([status, count]) =>
+        PAYMENT_STATUS_SET.has(status) && typeof count === "number" && Number.isSafeInteger(count) && count >= 0));
+    } else if (METADATA_OBJECT_KEYS.has(key)) {
       clean = sanitizeAuditMetadata(entry, depth + 1);
-    } else {
-      continue;
     }
-    if (clean !== undefined && clean !== null &&
-      !(Array.isArray(clean) && clean.length === 0) &&
-      !(typeof clean === "object" && Object.keys(clean).length === 0)) result[key] = clean;
+    if (clean !== undefined && clean !== null && (typeof clean !== "object" || Object.keys(clean).length)) result[key] = clean;
   }
   return result;
 }

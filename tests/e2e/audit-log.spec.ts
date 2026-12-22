@@ -90,12 +90,21 @@ test.describe("QA: system Audit Log", () => {
       await expect(collectionRow).toBeVisible();
 
       const search = page.getByRole("textbox", { name: "ค้นหากิจกรรม" });
+      await search.fill("อนุมัติการชำระเงิน");
+      await expect(paymentRow).toBeVisible();
+      await expect(collectionRow).toBeHidden();
+      await expect(page.getByText(/ค้นหาย้อนหลัง 366 วัน/).first()).toBeVisible();
+      await search.fill(String(paymentEvent._id));
+      await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(String(paymentEvent._id));
+      await expect(paymentRow).toBeVisible();
+      await expect(collectionRow).toBeHidden();
       await search.fill(`e2e-collection-${suffix}`);
       await expect(collectionRow).toBeVisible();
       await expect(paymentRow).toBeHidden();
       await search.clear();
 
       const cohortFilter = page.getByRole("combobox", { name: "ขอบเขตกลุ่ม" });
+      await expect(cohortFilter.locator(`option[value="${cohortCode}"]`)).toContainText("รุ่น");
       await cohortFilter.selectOption(cohortCode);
       await expect(paymentRow).toBeVisible();
       await expect(systemRow).toBeHidden();
@@ -107,6 +116,12 @@ test.describe("QA: system Audit Log", () => {
 
       // Scope by the unique entity id because the UI intentionally localizes
       // unknown action codes to a neutral fallback label.
+      await page.goto(`/admin/system/logs?cohort=${cohortCode}&q=${encodeURIComponent(adminEmail)}&page=999`, { waitUntil: "domcontentloaded" });
+      await page.getByRole("button", { name: "กลับไปหน้าแรก" }).click();
+      await expect(paymentRow).toBeVisible();
+      expect(new URL(page.url()).searchParams.get("cohort")).toBe(cohortCode);
+      expect(new URL(page.url()).searchParams.get("q")).toBe(adminEmail);
+      await cohortFilter.selectOption("all");
       await search.fill(`e2e-payment-${suffix}`);
       await expect(paymentRow).toBeVisible();
       const detailButton = paymentRow.getByRole("button", { name: /ดูรายละเอียดกิจกรรม/ });
@@ -141,6 +156,14 @@ test.describe("QA: system Audit Log", () => {
 
       await page.keyboard.press("Escape");
       await expect(detail).toBeHidden();
+      await search.fill("อนุมัติการชำระเงิน");
+      await expect(paymentRow).toBeVisible();
+      await expect(collectionRow).toBeHidden();
+      await expect(page.getByText(/ค้นหาย้อนหลัง 366 วัน/).first()).toBeVisible();
+      await search.fill(String(paymentEvent._id));
+      await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(String(paymentEvent._id));
+      await expect(paymentRow).toBeVisible();
+      await expect(collectionRow).toBeHidden();
       await search.fill(`e2e-collection-${suffix}`);
       await collectionRow.getByRole("button", { name: /สร้างรายการเก็บเงินจากชุด/ }).click();
       await expect(detail.getByText("รายการเก็บเงิน", { exact: true })).toBeVisible();

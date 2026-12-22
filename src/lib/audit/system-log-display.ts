@@ -8,6 +8,18 @@ export function auditActionLabel(category: string, action: string): string {
     ?? messages.unknownAction;
 }
 
+/** Expand translated display labels to stored keys, never match the same action in unrelated categories. */
+export function auditActionSearchTerms(query: string): Array<{ category?: string; action: string }> {
+  const needle = query.trim().toLocaleLowerCase("th");
+  if (!needle) return [];
+  const matches = (label: string) => label.toLocaleLowerCase("th").includes(needle);
+  const specific = Object.entries(messages.actionSpecific).filter(([, label]) => matches(label))
+    .map(([key]) => { const [category, action] = key.split(":"); return { category, action }; });
+  const legacy = Object.entries(messages.legacyActions).filter(([, label]) => matches(label))
+    .map(([action]) => ({ action }));
+  return [...specific, ...legacy];
+}
+
 export function normalizeAuditEntityType(value?: string | null): string {
   return value?.trim().replace(/[_-]/g, "").toLowerCase() ?? "";
 }

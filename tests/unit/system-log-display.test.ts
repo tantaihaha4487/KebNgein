@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { posix } from "node:path";
 import test from "node:test";
 import ts from "typescript";
 import { systemAuditLogMessages as messages } from "@/i18n/messages/th/admin/system-audit-logs";
-import { auditActionLabel, auditMetadataFields, auditRelatedRecord } from "@/lib/audit/system-log-display";
+import { auditActionLabel, auditActionSearchTerms, auditMetadataFields, auditRelatedRecord } from "@/lib/audit/system-log-display";
 import { sanitizeAuditMetadata } from "@/lib/audit/system-log-query";
 
 function source(path: string) {
@@ -12,7 +12,8 @@ function source(path: string) {
 }
 function filePaths(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
+    // Forward slashes work for FS reads on Windows and match our repository path inventory.
+    const path = posix.join(dir, entry.name);
     return entry.isDirectory() ? filePaths(path) : path.endsWith(".ts") ? [path] : [];
   });
 }
@@ -74,6 +75,13 @@ test("every production audit writer has an explicit Thai category/action label",
   }
   assert.equal(auditActionLabel("legacy", "unknown"), messages.unknownAction);
   assert.equal(auditActionLabel("collection", "CREATED"), messages.actionSpecific["collection:created"]);
+});
+
+test("Thai action search uses the labels users see, retaining category and supporting legacy codes", () => {
+  assert.deepEqual(auditActionSearchTerms("รับแจ้งปัญหา"), [{ category: "admin", action: "problem_report_created" }]);
+  assert.deepEqual(auditActionSearchTerms("สร้างรอบเก็บ"), [{ category: "billing", action: "created" }]);
+  assert.ok(auditActionSearchTerms("อนุมัติการชำระเงิน").some((term) => term.action === "payment_approved"));
+  assert.deepEqual(auditActionSearchTerms("  "), []);
 });
 
 test("summary accepts only verified count and enum values; an empty record has no display rows", () => {

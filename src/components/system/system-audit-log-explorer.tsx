@@ -36,7 +36,7 @@ type AuditItem = {
   relatedName?: string | null;
   metadata?: unknown;
 };
-type AuditResponse = { items: AuditItem[]; page: number; limit: number; total: number; totalPages: number; cohorts?: Array<{ id: string; cohortCode: string; nickname?: string | null }> };
+type AuditResponse = { items: AuditItem[]; page: number; limit: number; total: number; totalPages: number; cohorts?: Array<{ id: string; cohortCode: string; label: string; nickname?: string | null }> };
 
 const GROUPS = ["finance", "billing", "members", "admin", "settings", "notifications"] as const satisfies readonly GroupId[];
 const ICONS: Record<string, LucideIcon> = {
@@ -240,7 +240,7 @@ function Explorer() {
     </SystemAuditLogFilterToolbar>
 
     <DataPanel title={messages.results}>
-      {error ? <div className="flex min-h-32 flex-col items-center justify-center gap-3 p-6 text-center" role="alert"><p className="text-body-sm text-destructive">{error.message}</p>{error.canRetry && <Button variant="outline" onClick={() => setRetryVersion((value) => value + 1)}>{messages.retry}</Button>}</div> : loading && !data ? <div className="min-h-32 p-6 text-body-sm text-subtle-foreground" role="status">{messages.loading}</div> : !data?.items.length ? <div className="flex min-h-32 flex-col items-center justify-center gap-2 p-6 text-body-sm text-subtle-foreground">{messages.noResults}{hasFilters && <Button variant="outline" size="sm" onClick={reset}>{messages.clear}</Button>}</div> : <>
+      {error ? <div className="flex min-h-32 flex-col items-center justify-center gap-3 p-6 text-center" role="alert"><p className="text-body-sm text-destructive">{error.message}</p>{error.canRetry && <Button variant="outline" onClick={() => setRetryVersion((value) => value + 1)}>{messages.retry}</Button>}</div> : loading && !data ? <div className="min-h-32 p-6 text-body-sm text-subtle-foreground" role="status">{messages.loading}</div> : !data?.items.length ? <div className="flex min-h-32 flex-col items-center justify-center gap-2 p-6 text-body-sm text-subtle-foreground">{total > 0 && page > pageCount ? <>{messages.pageOutOfRange}<Button variant="outline" size="sm" onClick={() => update({ page: null }, false)}>{messages.firstPage}</Button></> : messages.noResults}{hasFilters && <Button variant="outline" size="sm" onClick={reset}>{messages.clear}</Button>}</div> : <>
         <div className="hidden @xl/page:block">
           <Table>
             <TableHeader><TableRow><TableHead>{messages.action}</TableHead><TableHead>{messages.time}</TableHead><TableHead>{messages.category}</TableHead><TableHead>{messages.actor}</TableHead><TableHead>{messages.group}</TableHead><TableHead className="text-right">{messages.details}</TableHead></TableRow></TableHeader>
