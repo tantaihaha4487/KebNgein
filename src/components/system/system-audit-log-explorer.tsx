@@ -1,8 +1,8 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   BellIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CircleHelpIcon,
   LandmarkIcon, LayersIcon, ReceiptTextIcon, Settings2Icon,
@@ -10,11 +10,12 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SystemAuditLogFilterToolbar } from "./system-audit-log-filter-toolbar";
 import { Badge } from "@/components/ui/badge";
 import { DataPanel } from "@/components/admin-ui/data-panel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { systemAuditLogApiMessages as apiMessages } from "@/i18n/messages/th/admin/system-audit-log-api";
 import { systemAuditLogMessages as messages } from "@/i18n/messages/th/admin/system-audit-logs";
 import { formatBahtWithUnit } from "@/lib/validation/amount";
 import { cn } from "@/lib/utils";
@@ -126,8 +127,6 @@ export function SystemAuditLogExplorer() {
 }
 
 function Explorer() {
-  const router = useRouter();
-  const pathname = usePathname();
   const params = useSearchParams();
   const queryKey = params.toString();
   const query = useMemo(() => new URLSearchParams(queryKey), [queryKey]);
@@ -138,33 +137,57 @@ function Explorer() {
   const to = query.get("to") ?? "";
   const page = Math.max(1, Number(query.get("page") ?? "1") || 1);
   const searchQuery = query.get("q") ?? "";
-  const [searchDraft, setSearchDraft] = useState({ key: searchQuery, value: searchQuery });
-  const searchText = searchDraft.key === searchQuery ? searchDraft.value : searchQuery;
-  const [resource, setResource] = useState<{ key: string; data: AuditResponse | null; error: boolean }>({ key: "", data: null, error: false });
+  const [searchDraft, setSearchDraft] = useState<{ key: string; value: string } | null>(null);
+  const searchText = searchDraft?.key === searchQuery ? searchDraft.value : searchQuery;
+  const pendingSearch = useRef<number | null>(null);
+  const hasFilters = selectedGroups.length > 0 || cohort !== "all" || Boolean(searchQuery || searchText || from || to);
+  const [resource, setResource] = useState<{ key: string; data: AuditResponse | null; error: { message: string; canRetry: boolean } | null }>({ key: "", data: null, error: null });
   const [retryVersion, setRetryVersion] = useState(0);
   const requestKey = `${queryKey}|${retryVersion}`;
   const loading = resource.key !== requestKey;
-  const error = !loading && resource.error;
+  const error = loading ? null : resource.error;
   const data = !loading && !error ? resource.data : null;
   const cohorts = resource.data?.cohorts ?? [];
   const [selectedItem, setSelectedItem] = useState<AuditItem | null>(null);
 
   const update = useCallback((patch: Record<string, string | null>, resetPage = true) => {
-    const next = new URLSearchParams(queryKey);
+    // Native history synchronizes useSearchParams without a queued route navigation.
+    // Read the live URL so a deferred search composes with the latest chip/date edit.
+    const url = new URL(window.location.href);
     for (const [key, value] of Object.entries(patch)) {
-      if (value === null || value === "") next.delete(key);
-      else next.set(key, value);
+      if (value === null || value === "") url.searchParams.delete(key);
+      else url.searchParams.set(key, value);
     }
-    if (resetPage) next.delete("page");
-    const suffix = next.toString();
-    router.replace(`${pathname}${suffix ? `?${suffix}` : ""}`, { scroll: false });
-  }, [pathname, queryKey, router]);
+    if (resetPage) url.searchParams.delete("page");
+    if (url.href !== window.location.href) window.history.replaceState(null, "", url);
+  }, []);
 
+  const cancelSearch = useCallback(() => {
+    if (pendingSearch.current !== null) window.clearTimeout(pendingSearch.current);
+    pendingSearch.current = null;
+  }, []);
+  const changeSearch = (value: string) => {
+    cancelSearch();
+    const key = new URLSearchParams(window.location.search).get("q") ?? "";
+    setSearchDraft({ key, value });
+    if (value === key) return;
+    const path = window.location.pathname;
+    pendingSearch.current = window.setTimeout(() => {
+      pendingSearch.current = null;
+      if (window.location.pathname === path) update({ q: value || null });
+    }, 300);
+  };
   useEffect(() => {
-    if (searchText === searchQuery) return;
-    const timer = window.setTimeout(() => update({ q: searchText || null }), 300);
-    return () => window.clearTimeout(timer);
-  }, [searchText, searchQuery, update]);
+    const onPopState = () => {
+      cancelSearch();
+      setSearchDraft(null);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      cancelSearch();
+      window.removeEventListener("popstate", onPopState);
+    };
+  }, [cancelSearch]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -175,25 +198,39 @@ function Explorer() {
     if (to) request.set("to", to);
     void fetch(`/api/admin/system/logs?${request.toString()}`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
-        if (!response.ok) throw new Error("Request failed");
-        return await response.json() as AuditResponse;
+        if (response.ok) {
+          const result = await response.json() as AuditResponse;
+          if (!controller.signal.aborted) setResource({ key: requestKey, data: result, error: null });
+          return;
+        }
+        const payload = await response.json().catch(() => null) as { error?: unknown } | null;
+        const validation = response.status === 400 &&
+          [apiMessages.invalidDate, apiMessages.reversedDates, apiMessages.dateRangeLimit, apiMessages.invalidSearch]
+            .find((message) => message === payload?.error);
+        const timedOut = response.status === 503 && payload?.error === apiMessages.searchTimedOut;
+        if (!controller.signal.aborted) setResource((previous) => ({
+          ...previous, key: requestKey, error: { message: validation || (timedOut ? apiMessages.searchTimedOut : messages.loadError), canRetry: !validation },
+        }));
       })
-      .then((result) => setResource({ key: requestKey, data: result, error: false }))
-      .catch((cause: unknown) => {
-        if (cause instanceof DOMException && cause.name === "AbortError") return;
-        setResource({ key: requestKey, data: null, error: true });
+      .catch(() => {
+        if (!controller.signal.aborted) setResource((previous) => ({
+          ...previous, key: requestKey, error: { message: messages.loadError, canRetry: true },
+        }));
       });
     return () => controller.abort();
   }, [selectedGroups, cohort, page, searchQuery, from, to, retryVersion, requestKey]);
 
   const toggleGroup = (id: GroupId) => {
-    const next = selectedGroups.includes(id) ? selectedGroups.filter((group) => group !== id) : [...selectedGroups, id];
+    const current = (new URLSearchParams(window.location.search).get("groups") ?? "").split(",").filter((group) => GROUPS.includes(group as GroupId));
+    const next = current.includes(id) ? current.filter((group) => group !== id) : [...current, id];
     update({ groups: next.length === 0 ? null : next.join(",") });
   };
   const reset = () => {
-    setSearchDraft({ key: searchQuery, value: "" });
-    router.replace(pathname, { scroll: false });
+    cancelSearch();
+    setSearchDraft(null);
+    update({ groups: null, cohort: null, from: null, to: null, q: null });
   };
+  const compactDateHelp = from && !to ? messages.dateHelpFrom : to && !from ? messages.dateHelpTo : messages.dateHelpSearch;
   const total = data?.total ?? 0;
   const pageCount = Math.max(1, data?.totalPages ?? 1);
   const stats = [
@@ -208,51 +245,39 @@ function Explorer() {
   return <div className="flex min-w-0 flex-col gap-5">
     <dl aria-label={messages.stats} aria-live="polite" className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border @xl/page:grid-cols-4">
       {stats.map(({ icon: Icon, label, value, scope }) => <div className="min-w-0 bg-card px-4 py-3" key={label}>
-        <dt className="flex items-center gap-1.5 text-caption font-medium text-subtle-foreground"><Icon aria-hidden className="size-4 shrink-0 text-primary" />{label}</dt>
-        <dd className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5"><span className="font-heading text-h3 tabular-nums text-foreground">{value?.toLocaleString("th-TH") ?? "—"}</span><span className="text-caption text-subtle-foreground">{scope ?? messages.total}</span></dd>
+        <dt className="flex flex-wrap items-center gap-1.5 text-caption font-medium text-subtle-foreground"><Icon aria-hidden className="size-4 shrink-0 text-primary" />{label}{scope && <span className="rounded-[4px] bg-secondary px-1.5 py-0.5 text-caption text-subtle-foreground">{scope}</span>}</dt>
+        <dd className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5"><span className="font-heading text-h3 tabular-nums text-foreground">{value?.toLocaleString("th-TH") ?? "—"}</span><span className="text-caption text-subtle-foreground">{messages.total}</span></dd>
       </div>)}
     </dl>
 
-    <DataPanel title={messages.filters}>
-      <div className="grid gap-4 p-4 sm:p-5">
-        <div className="grid gap-3 @lg/page:grid-cols-2 @4xl/page:grid-cols-[minmax(17rem,1fr)_minmax(11rem,0.75fr)_repeat(2,minmax(9rem,0.5fr))]">
-          <label className="flex min-w-0 flex-col gap-1.5 text-caption font-medium text-foreground">{messages.search}
-            <Input aria-label={messages.search} placeholder={messages.searchPlaceholder} value={searchText} onChange={(event) => setSearchDraft({ key: searchQuery, value: event.currentTarget.value })} />
-          </label>
-          <label className="flex min-w-0 flex-col gap-1.5 text-caption font-medium text-foreground">{messages.cohort}
-            <select aria-label={messages.cohort} className="h-11 min-w-0 rounded-md border border-input bg-card px-3 text-base text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring md:text-sm" value={cohort} onChange={(event) => update({ cohort: event.currentTarget.value === "all" ? null : event.currentTarget.value })}>
-              <option value="all">{messages.allCohorts}</option><option value="system">{messages.systemOnly}</option>{cohorts.map((entry) => <option key={entry.id} value={entry.cohortCode}>{entry.nickname ? `${entry.cohortCode} · ${entry.nickname}` : entry.cohortCode}</option>)}
-            </select>
-          </label>
-          <label className="flex min-w-0 flex-col gap-1.5 text-caption font-medium text-foreground">{messages.from}<Input aria-label={messages.from} type="date" value={from} onChange={(event) => update({ from: event.currentTarget.value || null })} /></label>
-          <label className="flex min-w-0 flex-col gap-1.5 text-caption font-medium text-foreground">{messages.to}<Input aria-label={messages.to} type="date" value={to} onChange={(event) => update({ to: event.currentTarget.value || null })} /></label>
-        </div>
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={messages.datePresets}>
-          <span className="text-caption text-subtle-foreground">{messages.datePresets}</span>
-          {([[1, messages.dateToday], [7, messages.dateWeek], [30, messages.dateMonth]] as const).map(([days, label]) => (
-            <Button type="button" variant="outline" size="sm" className="min-h-11 rounded-[4px] @xl/page:min-h-8" key={days} onClick={() => update(datePreset(days))}>{label}</Button>
-          ))}
-        </div>
-        <div className="flex min-w-0 flex-col gap-2 border-t border-border pt-4">
-          <div className="flex items-center justify-between gap-3"><p className="text-caption font-medium text-foreground">{messages.categories}</p><Button variant="ghost" size="sm" className="min-h-11" onClick={reset}>{messages.clear}</Button></div>
-          <div className="flex flex-wrap gap-2" role="group" aria-label={messages.categories}>
-            {messages.categoriesList.map((item) => {
-              const id = item.id as GroupId;
-              const active = selectedGroups.includes(id);
-              const Icon = ICONS[id];
-              return <button key={id} type="button" aria-label={`${messages.filterCategory}: ${item.label}`} aria-pressed={active} onClick={() => toggleGroup(id)} className={cn("inline-flex min-h-11 items-center gap-2 rounded-[4px] border px-3 py-2 text-caption font-medium transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring", active ? TONES[id].selected : TONES[id].neutral)}>
-                <Icon aria-hidden className={cn("size-4 shrink-0", ICON_TONES[id])} />
-                <span>{item.label}</span>
-                {active && <CheckIcon aria-hidden className="size-3.5 shrink-0" />}
-              </button>;
-            })}
-          </div>
-        </div>
-      </div>
-    </DataPanel>
+    <SystemAuditLogFilterToolbar
+      search={searchText}
+      cohort={cohort}
+      cohorts={cohorts}
+      from={from}
+      to={to}
+      hasFilters={hasFilters}
+      dateHelp={compactDateHelp}
+      presets={([[1, messages.dateToday], [7, messages.dateWeek], [30, messages.dateMonth]] as const)
+        .map(([days, label]) => ({ ...datePreset(days), label }))}
+      onSearch={changeSearch}
+      onCohort={(value) => update({ cohort: value === "all" ? null : value })}
+      onDates={(values) => update(values)}
+      onReset={reset}>
+      {messages.categoriesList.map((item) => {
+        const id = item.id as GroupId;
+        const active = selectedGroups.includes(id);
+        const Icon = ICONS[id];
+        return <button key={id} type="button" aria-label={`${messages.filterCategory}: ${item.label}`} aria-pressed={active} onClick={() => toggleGroup(id)} className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-[4px] border px-2 py-1 @lg/page:min-h-8 text-caption font-medium transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring", active ? TONES[id].selected : TONES[id].neutral)}>
+          <Icon aria-hidden className={cn("size-4 shrink-0", ICON_TONES[id])} />
+          <span>{item.label}</span>
+          {active && <CheckIcon aria-hidden className="size-3.5 shrink-0" />}
+        </button>;
+      })}
+    </SystemAuditLogFilterToolbar>
 
     <DataPanel title={messages.results}>
-      {error ? <div className="flex min-h-32 flex-col items-center justify-center gap-3 p-6 text-center" role="alert"><p className="text-body-sm text-destructive">{messages.loadError}</p><Button variant="outline" onClick={() => setRetryVersion((value) => value + 1)}>{messages.retry}</Button></div> : loading && !data ? <div className="min-h-32 p-6 text-body-sm text-subtle-foreground" role="status">{messages.loading}</div> : !data?.items.length ? <div className="flex min-h-32 items-center justify-center p-6 text-body-sm text-subtle-foreground">{messages.noResults}</div> : <>
+      {error ? <div className="flex min-h-32 flex-col items-center justify-center gap-3 p-6 text-center" role="alert"><p className="text-body-sm text-destructive">{error.message}</p>{error.canRetry && <Button variant="outline" onClick={() => setRetryVersion((value) => value + 1)}>{messages.retry}</Button>}</div> : loading && !data ? <div className="min-h-32 p-6 text-body-sm text-subtle-foreground" role="status">{messages.loading}</div> : !data?.items.length ? <div className="flex min-h-32 flex-col items-center justify-center gap-2 p-6 text-body-sm text-subtle-foreground">{messages.noResults}{hasFilters && <Button variant="outline" size="sm" onClick={reset}>{messages.clear}</Button>}</div> : <>
         <div className="hidden @xl/page:block">
           <Table>
             <TableHeader><TableRow><TableHead>{messages.action}</TableHead><TableHead>{messages.time}</TableHead><TableHead>{messages.category}</TableHead><TableHead>{messages.actor}</TableHead><TableHead>{messages.group}</TableHead><TableHead className="text-right">{messages.details}</TableHead></TableRow></TableHeader>
