@@ -22,7 +22,7 @@ test("compact Audit Log retains quick date, clear and rapid search/chip interact
   await page.goto("/admin/system/logs", { waitUntil: "domcontentloaded", timeout: 90000 });
   const region = page.getByRole("region", { name: "ตัวกรองกิจกรรม" });
   const search = region.getByRole("textbox", { name: "ค้นหากิจกรรม" });
-  const finance = region.getByRole("button", { name: "กรองตามหมวดหมู่: การเงิน" });
+  const finance = region.getByRole("button", { name: "กรองตามหมวด: การเงิน" });
   const clear = region.getByRole("button", { name: "ล้างตัวกรอง" });
   const date = region.getByRole("button", { name: /^ช่วงวันที่/ });
   const narrow = test.info().project.name === "mobile-chromium";
@@ -37,7 +37,7 @@ test("compact Audit Log retains quick date, clear and rapid search/chip interact
   }
   await expect(clear).toHaveCount(0);
   await expect(date).toHaveAttribute("aria-expanded", "false");
-  await expect(region.getByRole("button", { name: /^กรองตามหมวดหมู่:/ })).toHaveCount(6);
+  await expect(region.getByRole("button", { name: /^กรองตามหมวด:/ })).toHaveCount(6);
 
   await date.click();
   const popover = page.getByRole("dialog", { name: "ช่วงวันที่ (เวลาไทย)" });
@@ -55,10 +55,10 @@ test("compact Audit Log retains quick date, clear and rapid search/chip interact
   const originalTo = await to.inputValue();
   await from.fill("2099-01-01");
   await expect(week).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByRole("alert").getByText("วันที่เริ่มต้องไม่อยู่หลังวันที่สิ้นสุด")).toBeVisible();
+  await expect(page.getByRole("alert").getByText("วันเริ่มต้องมาก่อนหรือเป็นวันเดียวกับวันสิ้นสุด")).toBeVisible();
   await from.fill(originalFrom);
   await to.fill("");
-  await expect(popover.getByText("ระบุเฉพาะวันเริ่ม: แสดงได้สูงสุด 366 วัน นับรวมวันเริ่ม")).toBeVisible();
+  await expect(popover.getByText("ถ้าระบุเฉพาะวันเริ่ม ระบบจะแสดงสูงสุด 366 วัน รวมวันเริ่ม")).toBeVisible();
   await to.fill(originalTo);
   const buddhistYear = Number(originalTo.slice(0, 4)) + 543;
   await expect(popover.getByText(new RegExp(`วันที่ที่เลือก.*${buddhistYear}`))).toBeVisible();
@@ -68,7 +68,7 @@ test("compact Audit Log retains quick date, clear and rapid search/chip interact
   await expect(popover).toBeHidden();
   await expect(date).toBeFocused();
 
-  await region.getByRole("combobox", { name: "ขอบเขตกลุ่ม" }).selectOption(cohort);
+  await region.getByRole("combobox", { name: "กรองตามรุ่น" }).selectOption(cohort);
   // Combine the keystroke and click in one browser task, so the assertion really
   // exercises the old sub-300ms regression even on slow CI.
   const inputAndClick = async (value: string, target: "finance" | "clear") => {
@@ -77,7 +77,7 @@ test("compact Audit Log retains quick date, clear and rapid search/chip interact
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
       field.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: value }));
       const action = [...node.querySelectorAll("button")].find((button) => target === "finance"
-        ? button.getAttribute("aria-label") === "กรองตามหมวดหมู่: การเงิน" : button.textContent?.trim() === "ล้างตัวกรอง");
+        ? button.getAttribute("aria-label") === "กรองตามหมวด: การเงิน" : button.textContent?.trim() === "ล้างตัวกรอง");
       action!.click();
     }, { value, target });
   };

@@ -64,7 +64,7 @@ test.describe("QA: system Audit Log", () => {
         await page.screenshot({ path: testInfo.outputPath("audit-log-desktop.png"), fullPage: true });
       }
 
-      const paymentChip = page.getByRole("button", { name: "กรองตามหมวดหมู่: การเงิน" });
+      const paymentChip = page.getByRole("button", { name: "กรองตามหมวด: การเงิน" });
       await expect(paymentChip).toHaveAttribute("aria-pressed", "false");
       await paymentChip.click();
       await expect(paymentChip).toHaveAttribute("aria-pressed", "true");
@@ -75,7 +75,7 @@ test.describe("QA: system Audit Log", () => {
         await page.screenshot({ path: testInfo.outputPath("audit-log-payment-filtered.png"), fullPage: true });
       }
 
-      const billingChip = page.getByRole("button", { name: "กรองตามหมวดหมู่: เรียกเก็บเงิน" });
+      const billingChip = page.getByRole("button", { name: "กรองตามหมวด: เรียกเก็บเงิน" });
       await billingChip.click();
       await expect(billingChip).toHaveAttribute("aria-pressed", "true");
       await expect(paymentRow).toBeVisible();
@@ -93,7 +93,7 @@ test.describe("QA: system Audit Log", () => {
       await search.fill("อนุมัติการชำระเงิน");
       await expect(paymentRow).toBeVisible();
       await expect(collectionRow).toBeHidden();
-      await expect(page.getByText(/ค้นหาย้อนหลัง 366 วัน/).first()).toBeVisible();
+      await expect(page.getByText(/ค้นจาก 366 วันล่าสุด/).first()).toBeVisible();
       await search.fill(String(paymentEvent._id));
       await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(String(paymentEvent._id));
       await expect(paymentRow).toBeVisible();
@@ -103,7 +103,7 @@ test.describe("QA: system Audit Log", () => {
       await expect(paymentRow).toBeHidden();
       await search.clear();
 
-      const cohortFilter = page.getByRole("combobox", { name: "ขอบเขตกลุ่ม" });
+      const cohortFilter = page.getByRole("combobox", { name: "กรองตามรุ่น" });
       await expect(cohortFilter.locator(`option[value="${cohortCode}"]`)).toContainText("รุ่น");
       await cohortFilter.selectOption(cohortCode);
       await expect(paymentRow).toBeVisible();
@@ -159,7 +159,7 @@ test.describe("QA: system Audit Log", () => {
       await search.fill("อนุมัติการชำระเงิน");
       await expect(paymentRow).toBeVisible();
       await expect(collectionRow).toBeHidden();
-      await expect(page.getByText(/ค้นหาย้อนหลัง 366 วัน/).first()).toBeVisible();
+      await expect(page.getByText(/ค้นจาก 366 วันล่าสุด/).first()).toBeVisible();
       await search.fill(String(paymentEvent._id));
       await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(String(paymentEvent._id));
       await expect(paymentRow).toBeVisible();

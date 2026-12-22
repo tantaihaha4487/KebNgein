@@ -27,7 +27,7 @@ test.describe("mock auth", () => {
 
     await page.goto("/admin");
     const trigger = page.getByRole("button", { name: "ออกจากระบบ", exact: true });
-    const dialog = page.getByRole("alertdialog", { name: "ออกจากระบบใช่ไหม?" });
+    const dialog = page.getByRole("alertdialog", { name: "ออกจากระบบตอนนี้" });
     await trigger.focus();
     await page.keyboard.press("Enter");
     await expect(dialog).toBeVisible();

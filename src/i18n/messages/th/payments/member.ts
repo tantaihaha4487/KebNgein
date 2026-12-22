@@ -27,7 +27,7 @@ export const memberSlipUploadFormMessages = {
   useReadAmount: "ใช้ยอดจากสลิป ",
   matchedPrefix: "อ่านยอดจากสลิปได้ ",
   matchedSuffix: " ตรงกับยอดค้าง",
-  editAmount: "โอนไม่ตรงยอด? แก้ไขยอดที่จ่ายจริง",
+  editAmount: "โอนไม่ตรงยอดใช่ไหม แก้เป็นยอดที่จ่ายจริง",
   noteSummary: "เพิ่มหมายเหตุถึงแอดมิน (ถ้ามี)",
   copy10: "ยอดค้างตามรายการ ",
   copy11: "ใช้ยอดค้าง ",
