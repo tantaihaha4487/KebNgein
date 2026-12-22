@@ -41,9 +41,9 @@ export function SystemAuditLogFilterToolbar({
   const activePreset = presets.find((preset) => from === preset.from && to === preset.to);
   const hasDates = Boolean(from || to);
   const dateSummary = activePreset?.label ?? (
-    from && to ? `${shortDate(from)} ถึง ${shortDate(to)}` :
-    from ? `ตั้งแต่ ${shortDate(from)}` :
-    to ? `ถึง ${shortDate(to)}` : messages.dateRange
+    from && to ? messages.dateRangeBetween(shortDate(from), shortDate(to)) :
+    from ? messages.dateRangeFrom(shortDate(from)) :
+    to ? messages.dateRangeTo(shortDate(to)) : messages.dateRange
   );
 
   return <section aria-label={messages.filters} className="min-w-0 rounded-lg border border-border bg-card">
