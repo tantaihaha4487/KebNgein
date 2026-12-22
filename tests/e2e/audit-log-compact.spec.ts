@@ -60,6 +60,9 @@ test("compact Audit Log retains quick date, clear and rapid search/chip interact
   await to.fill("");
   await expect(popover.getByText("ระบุเฉพาะวันเริ่ม: แสดงได้สูงสุด 366 วัน นับรวมวันเริ่ม")).toBeVisible();
   await to.fill(originalTo);
+  const buddhistYear = Number(originalTo.slice(0, 4)) + 543;
+  await expect(popover.getByText(new RegExp(`วันที่ที่เลือก.*${buddhistYear}`))).toBeVisible();
+  await expect(to).toHaveValue(originalTo);
   await expect(week).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
   await expect(popover).toBeHidden();

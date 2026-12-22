@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  BellIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CircleHelpIcon,
+  BellIcon, CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, CircleHelpIcon, ClipboardIcon,
   LandmarkIcon, LayersIcon, ReceiptTextIcon, Settings2Icon,
   ShieldCheckIcon, UsersIcon, ZapIcon,
 } from "lucide-react";
@@ -17,7 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { systemAuditLogApiMessages as apiMessages } from "@/i18n/messages/th/admin/system-audit-log-api";
 import { systemAuditLogMessages as messages } from "@/i18n/messages/th/admin/system-audit-logs";
-import { formatBahtWithUnit } from "@/lib/validation/amount";
+import { auditActionLabel, auditMetadataFields, auditRelatedRecord, type AuditDetailField } from "@/lib/audit/system-log-display";
 import { cn } from "@/lib/utils";
 
 type GroupId = "finance" | "billing" | "members" | "admin" | "settings" | "notifications";
@@ -33,6 +33,7 @@ type AuditItem = {
   action: string;
   entityType?: string | null;
   entityId?: string | null;
+  relatedName?: string | null;
   metadata?: unknown;
 };
 type AuditResponse = { items: AuditItem[]; page: number; limit: number; total: number; totalPages: number; cohorts?: Array<{ id: string; cohortCode: string; nickname?: string | null }> };
@@ -72,28 +73,7 @@ function formatTime(value: string | null) {
   const date = new Date(value);
   return Number.isNaN(date.valueOf()) ? "—" : new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" }).format(date);
 }
-function safeMetadata(value: unknown, depth = 0): unknown {
-  if (depth > 4) return "…";
-  if (Array.isArray(value)) return value.slice(0, 30).map((entry) => safeMetadata(entry, depth + 1));
-  if (!value || typeof value !== "object") {
-    if (typeof value === "string") return value.slice(0, 500);
-    return value;
-  }
-  return Object.fromEntries(Object.entries(value as Record<string, unknown>)
-    .filter(([key]) => !/(secret|token|credential|raw|password|authorization|cookie|private|binary|bytes)/i.test(key))
-    .slice(0, 40)
-    .map(([key, child]) => [key.slice(0, 100), safeMetadata(child, depth + 1)]));
-}
-function labelAction({ action, category }: AuditItem) {
-  const code = action.toLowerCase();
-  const byCategory = `${category}:${code}`;
-  const specific: Record<string, string> = messages.actionSpecific;
-  const general: Record<string, string> = messages.actionLabels;
-  if (Object.hasOwn(specific, byCategory)) return specific[byCategory];
-  if (Object.hasOwn(specific, code)) return specific[code];
-  if (Object.hasOwn(general, code)) return general[code];
-  return messages.unknownAction;
-}
+function labelAction({ action, category }: AuditItem) { return auditActionLabel(category, action); }
 function groupLabel(item: AuditItem) { return item.group?.label ?? item.group?.nickname ?? item.group?.cohortCode ?? messages.noGroup; }
 
 function datePreset(days: number) {
@@ -103,23 +83,6 @@ function datePreset(days: number) {
   const start = new Date(`${to}T00:00:00Z`);
   start.setUTCDate(start.getUTCDate() - days + 1);
   return { from: start.toISOString().slice(0, 10), to };
-}
-
-function moneyLabel(item: AuditItem) {
-  const metadata = item.metadata;
-  if (!metadata || typeof metadata !== "object" || !("amountSatang" in metadata)) return null;
-  const amount = metadata.amountSatang;
-  return typeof amount === "number" && Number.isSafeInteger(amount) ? formatBahtWithUnit(amount) : null;
-}
-
-function relatedHref({ entityType, entityId, group }: AuditItem): string | null {
-  if (!entityId || !/^[a-f\d]{24}$/i.test(entityId)) return null;
-  if (entityType === "ProblemReport" || entityType === "problem_report") return `/admin/system/problem-reports/${entityId}`;
-  const cohortCode = group?.cohortCode;
-  if (!cohortCode || !/^\d{2}$/.test(cohortCode)) return null;
-  if (entityType === "Payment") return `/admin/${cohortCode}/payments/${entityId}`;
-  if (entityType === "Collection") return `/admin/${cohortCode}/collections/${entityId}`;
-  return null;
 }
 
 export function SystemAuditLogExplorer() {
@@ -239,8 +202,8 @@ function Explorer() {
     { icon: Settings2Icon, label: messages.systemEvents, value: data?.items.filter((item) => item.groupId === null).length, scope: messages.statsPageOnly },
     { icon: ShieldCheckIcon, label: messages.adminEvents, value: data?.items.filter((item) => getGroup(item) === "admin").length, scope: messages.statsPageOnly },
   ];
-  const selectedAmount = selectedItem ? moneyLabel(selectedItem) : null;
-  const selectedRelatedHref = selectedItem ? relatedHref(selectedItem) : null;
+  const related = selectedItem ? auditRelatedRecord(selectedItem) : null;
+  const detailFields = selectedItem ? auditMetadataFields(selectedItem.metadata) : [];
 
   return <div className="flex min-w-0 flex-col gap-5">
     <dl aria-label={messages.stats} aria-live="polite" className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border @xl/page:grid-cols-4">
@@ -290,24 +253,78 @@ function Explorer() {
     </DataPanel>
 
     <Dialog open={selectedItem !== null} onOpenChange={(open) => { if (!open) setSelectedItem(null); }}>
-      {selectedItem && <DialogContent className="max-w-2xl gap-0 p-0" aria-label={messages.detailTitle}>
-        <DialogHeader className="border-b border-border px-5 py-4 pr-12"><DialogTitle>{messages.detailTitle}</DialogTitle><DialogDescription>{messages.detailDescription}</DialogDescription></DialogHeader>
+      {selectedItem && <DialogContent className="gap-0 p-0 sm:max-w-xl" aria-label={messages.detailTitle}>
+        <DialogHeader className="border-b border-border px-5 py-4 pr-12">
+          <DialogTitle className="text-caption text-subtle-foreground">{messages.detailTitle}</DialogTitle>
+          <p className="break-words font-heading text-h3">{labelAction(selectedItem)}</p>
+          <DialogDescription className="sr-only">{messages.detailDescription}</DialogDescription>
+        </DialogHeader>
         <div className="grid gap-4 p-5 sm:grid-cols-2">
+          <Detail label={messages.actor} value={<Actor item={selectedItem} emphasize />} />
+          <Detail label={messages.entity} value={<span className="font-medium">{related?.label ?? "—"}</span>} />
           <Detail label={messages.time} value={formatTime(selectedItem.createdAt)} />
-          <Detail label={messages.category} value={<CategoryBadge item={selectedItem} />} />
-          <Detail label={messages.action} value={labelAction(selectedItem)} />
-          <Detail label={messages.actor} value={<Actor item={selectedItem} />} />
           <Detail label={messages.group} value={groupLabel(selectedItem)} />
-          <Detail label={messages.entity} value={[selectedItem.entityType, selectedItem.entityId].filter(Boolean).join(" · ") || "—"} />
-          <Detail label={messages.eventId} value={<code className="break-all">{selectedItem.id}</code>} />
-          <Detail label={messages.actionCode} value={<code className="break-all">{selectedItem.action}</code>} />
-          {selectedAmount !== null && <Detail label={messages.amount} value={<span className="font-money tabular-nums">{selectedAmount}</span>} />}
-          <div className="min-w-0 sm:col-span-2"><p className="mb-2 text-caption font-medium text-foreground">{messages.details}</p><pre className="max-h-64 overflow-auto rounded-md border border-border bg-secondary/40 p-3 text-caption whitespace-pre-wrap break-words">{JSON.stringify(safeMetadata(selectedItem.metadata) ?? messages.noMetadata, null, 2)}</pre></div>
-          <div className="flex flex-wrap items-center gap-3 sm:col-span-2"><Badge variant="outline" className="rounded-sm">{messages.readOnly}</Badge>{selectedRelatedHref && <Button render={<Link href={selectedRelatedHref} />} nativeButton={false} variant="outline" className="min-h-11">{messages.openRelated}</Button>}</div>
+          <Detail label={messages.category} value={<CategoryBadge item={selectedItem} />} />
+          <section aria-label={messages.details} className="min-w-0 sm:col-span-2">
+            <p className="mb-2 text-caption font-medium text-foreground">{messages.details}</p>
+            {detailFields.length ? <MetadataList fields={detailFields} /> : <p className="text-caption text-subtle-foreground">{messages.noMetadata}</p>}
+          </section>
+          <div className="flex flex-wrap items-center gap-3 sm:col-span-2"><Badge variant="outline" className="rounded-sm">{messages.readOnly}</Badge>{related?.href && <Button render={<Link href={related.href} />} nativeButton={false} variant="outline" className="min-h-11">{messages.openRelated}</Button>}</div>
+          <AuditReferences key={selectedItem.id} item={selectedItem} />
         </div>
       </DialogContent>}
     </Dialog>
   </div>;
+}
+
+function AuditReferences({ item }: { item: AuditItem }) {
+  return <details className="group/reference min-w-0 border-t border-border pt-1 sm:col-span-2">
+    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md px-1 text-caption font-medium text-subtle-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+      {messages.references}
+      <ChevronDownIcon aria-hidden className="size-4 transition-transform group-open/reference:rotate-180" />
+    </summary>
+    <dl className="grid divide-y divide-border text-caption text-subtle-foreground">
+      <ReferenceId label={messages.eventId} value={item.id} />
+      {item.entityId && <ReferenceId label={messages.relatedId} value={item.entityId} />}
+      <div className="min-w-0 py-2"><dt>{messages.actionCode}</dt><dd className="mt-0.5 break-all font-mono">{item.action}</dd></div>
+    </dl>
+  </details>;
+}
+
+function ReferenceId({ label, value }: { label: string; value: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "error">("idle");
+  const copyLabel = messages.copyReference(label);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setState("copied");
+    } catch {
+      setState("error");
+    }
+  }
+  return <div className="min-w-0 py-2">
+    <dt>{label}</dt>
+    <dd className="flex min-w-0 items-center gap-2">
+      <code className="min-w-0 flex-1 select-text break-all font-mono">{value}</code>
+      <Button type="button" size="icon-sm" variant="ghost" aria-label={copyLabel} title={copyLabel} onClick={copy}>
+        {state === "copied" ? <CheckIcon aria-hidden className="size-3.5" /> : <ClipboardIcon aria-hidden className="size-3.5" />}
+      </Button>
+    </dd>
+    <dd role="status" className={cn(state === "idle" ? "sr-only" : "mt-0.5", state === "error" && "text-destructive")}>
+      {state === "copied" ? messages.referenceCopied : state === "error" ? messages.referenceCopyFailed : ""}
+    </dd>
+  </div>;
+}
+
+function MetadataList({ fields }: { fields: AuditDetailField[] }) {
+  return <dl className="grid gap-x-4 gap-y-2 rounded-md border border-border bg-secondary/40 p-3 sm:grid-cols-2">
+    {fields.map(({ key, label, value }) => <div key={key} className={cn("min-w-0", typeof value !== "string" && "sm:col-span-2")}>
+      <dt className="text-caption text-subtle-foreground">{label}</dt>
+      <dd className="mt-1 break-words text-body-sm text-foreground">
+        {typeof value === "string" ? value : <MetadataList fields={value} />}
+      </dd>
+    </div>)}
+  </dl>;
 }
 
 function Detail({ label, value }: { label: string; value: React.ReactNode }) { return <div className="min-w-0"><p className="text-caption text-subtle-foreground">{label}</p><div className="mt-1 break-words text-body-sm text-foreground">{value}</div></div>; }
@@ -318,10 +335,10 @@ function CategoryBadge({ item }: { item: AuditItem }) {
   const tone = group ? TONES[group].badge : "border-border bg-secondary/50 text-subtle-foreground";
   return <Badge variant="outline" className={cn("h-7 max-w-full gap-1.5 rounded-[4px] px-2.5 font-medium", tone)}><Icon aria-hidden className={cn("size-3.5 shrink-0", group && ICON_TONES[group])} /><span className="truncate">{config?.label ?? messages.unknownCategory}</span></Badge>;
 }
-function Actor({ item }: { item: AuditItem }) {
+function Actor({ item, emphasize = false }: { item: AuditItem; emphasize?: boolean }) {
   const email = item.actor?.email ?? item.actorEmail;
   const name = item.actor?.name;
-  return <><span className="block break-words">{item.actor?.system ? messages.systemActor : name ?? email ?? messages.unknownActor}</span>{!item.actor?.system && name && email && name !== email && <span className="block break-all text-caption text-subtle-foreground">{email}</span>}</>;
+  return <><span className={cn("block break-words", emphasize && "font-medium")}>{item.actor?.system ? messages.systemActor : name ?? email ?? messages.unknownActor}</span>{!item.actor?.system && name && email && name !== email && <span className="block break-all text-caption text-subtle-foreground">{email}</span>}</>;
 }
 function LogRow({ item, onOpen }: { item: AuditItem; onOpen: (item: AuditItem) => void }) {
   return <TableRow><TableCell className="max-w-72 whitespace-normal font-medium">{labelAction(item)}</TableCell><TableCell className="text-caption tabular-nums text-subtle-foreground"><time dateTime={item.createdAt ?? undefined}>{formatTime(item.createdAt)}</time></TableCell><TableCell><CategoryBadge item={item} /></TableCell><TableCell className="max-w-52 whitespace-normal"><Actor item={item} /></TableCell><TableCell className="max-w-40 whitespace-normal text-subtle-foreground">{groupLabel(item)}</TableCell><TableCell className="text-right"><Button variant="ghost" size="sm" className="min-h-11" aria-label={`${messages.viewDetails} ${labelAction(item)}`} onClick={() => onOpen(item)}>{messages.details}</Button></TableCell></TableRow>;

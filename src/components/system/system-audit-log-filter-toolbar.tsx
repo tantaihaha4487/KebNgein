@@ -25,8 +25,8 @@ type Props = DateRange & {
   children: ReactNode;
 };
 
-const thaiDate = new Intl.DateTimeFormat("th-TH", {
-  timeZone: "Asia/Bangkok", day: "numeric", month: "short", year: "2-digit",
+const thaiDate = new Intl.DateTimeFormat("th-TH-u-ca-buddhist", {
+  timeZone: "Asia/Bangkok", day: "numeric", month: "short", year: "numeric",
 });
 
 function shortDate(value: string) {
@@ -40,11 +40,12 @@ export function SystemAuditLogFilterToolbar({
 }: Props) {
   const activePreset = presets.find((preset) => from === preset.from && to === preset.to);
   const hasDates = Boolean(from || to);
-  const dateSummary = activePreset?.label ?? (
+  const selectedRange = (
     from && to ? messages.dateRangeBetween(shortDate(from), shortDate(to)) :
     from ? messages.dateRangeFrom(shortDate(from)) :
     to ? messages.dateRangeTo(shortDate(to)) : messages.dateRange
   );
+  const dateSummary = activePreset?.label ?? selectedRange;
 
   return <section aria-label={messages.filters} className="min-w-0 rounded-lg border border-border bg-card">
     <div className="grid grid-cols-2 items-center gap-2 px-2.5 py-2.5 @lg/page:flex @lg/page:px-3">
@@ -84,6 +85,7 @@ export function SystemAuditLogFilterToolbar({
                 <label className="flex min-w-0 flex-col gap-1 text-caption font-medium">{messages.from}<Input type="date" value={from} onChange={(event) => onDates({ from: event.currentTarget.value })} /></label>
                 <label className="flex min-w-0 flex-col gap-1 text-caption font-medium">{messages.to}<Input type="date" value={to} onChange={(event) => onDates({ to: event.currentTarget.value })} /></label>
               </div>
+              {hasDates && <p className="text-caption text-foreground">{messages.selectedDateRange}: {selectedRange}</p>}
               <Popover.Description className="text-caption text-subtle-foreground">{dateHelp}</Popover.Description>
             </Popover.Popup>
           </Popover.Positioner>

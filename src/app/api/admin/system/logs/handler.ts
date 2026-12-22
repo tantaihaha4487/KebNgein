@@ -6,6 +6,7 @@ import { APP_SETTINGS_ID, AppSettingsModel, AuditLogModel, CohortGroupModel, Use
 import { rejectCrossSiteRequest } from "@/lib/http/same-origin";
 import { escapeRegexLiteral, getAuditLogGroup, parseSystemLogQuery, sanitizeAuditMetadata } from "@/lib/audit/system-log-query";
 import { systemAuditLogApiMessages as messages } from "@/i18n/messages/th/admin/system-audit-log-api";
+import { normalizeAuditEntityType } from "@/lib/audit/system-log-display";
 import { formatCohortLabel } from "@/lib/cohorts/label";
 
 type Dependencies = { authorize: typeof requireSuperAdmin; connect: typeof dbConnect };
@@ -91,17 +92,25 @@ export function createSystemLogsGetHandler(overrides: Partial<Dependencies> = {}
     if (!result) return jsonNoStore({ error: messages.searchTimedOut }, 503);
     const [rows, total, cohortOptions, settings] = result;
     const actorIds = [...new Set(rows.flatMap((row) => row.actorUserId ? [String(row.actorUserId)] : []))];
+    const relatedMemberIds = [...new Set(rows.flatMap((row) => {
+      const id = String(row.entityId ?? "");
+      return row.groupId && normalizeAuditEntityType(row.entityType) === "user" && /^[a-f\d]{24}$/i.test(id) ? [id.toLowerCase()] : [];
+    }))];
     const groupIds = [...new Set(rows.flatMap((row) => row.groupId ? [String(row.groupId)] : []))];
-    const [users, groups] = await Promise.all([
+    const [users, groups, relatedMembers] = await Promise.all([
       actorIds.length ? UserModel.find({ _id: { $in: actorIds } }).select("_id name email").lean() : [],
       groupIds.length ? CohortGroupModel.find({ _id: { $in: groupIds } }).select("_id cohortCode nickname").lean() : [],
+      relatedMemberIds.length ? UserModel.find({ _id: { $in: relatedMemberIds }, groupId: { $in: groupIds } }).select("_id name groupId").lean() : [],
     ]);
     const userById = new Map(users.map((user) => [String(user._id), user]));
     const groupById = new Map(groups.map((group) => [String(group._id), group]));
+    const memberById = new Map(relatedMembers.map((member) => [String(member._id), member]));
     const items = rows.map((row) => {
       const actor = row.actorUserId ? userById.get(String(row.actorUserId)) : null;
       const group = row.groupId ? groupById.get(String(row.groupId)) : null;
       const groupRef = row.groupId ? String(row.groupId) : null;
+      const relatedMember = normalizeAuditEntityType(row.entityType) === "user" && groupRef
+        ? memberById.get(String(row.entityId ?? "").toLowerCase()) : undefined;
       return {
         id: String(row._id),
         createdAt: toIsoOrNull(row.createdAt),
@@ -124,6 +133,8 @@ export function createSystemLogsGetHandler(overrides: Partial<Dependencies> = {}
         action: row.action,
         entityType: row.entityType,
         entityId: row.entityId === null || row.entityId === undefined ? null : String(row.entityId),
+        // Only the name visible on a member page in the event's own cohort. Never join another cohort's profile.
+        relatedName: relatedMember && String(relatedMember.groupId) === groupRef ? relatedMember.name || null : null,
         metadata: sanitizeAuditMetadata(row.metadata ?? {}),
         displayGroup: getAuditLogGroup(row.category)?.key ?? null,
       };

@@ -26,7 +26,7 @@ test.describe("QA: system Audit Log", () => {
         status: "active",
         groupId: String(groupId),
       });
-      await AuditLogModel.insertMany([
+      const [paymentEvent] = await AuditLogModel.insertMany([
         {
           actorUserId: new mongoose.Types.ObjectId(adminId), actorEmail: adminEmail, groupId,
           category: "payment", action: "approved", entityType: "Payment", entityId: `e2e-payment-${suffix}`,
@@ -34,8 +34,8 @@ test.describe("QA: system Audit Log", () => {
         },
         {
           actorUserId: new mongoose.Types.ObjectId(adminId), actorEmail: adminEmail, groupId,
-          category: "collection", action: "updated", entityType: "Collection", entityId: `e2e-collection-${suffix}`,
-          metadata: { description: "Collection updated in E2E fixture" },
+          category: "collection", action: "batch_collection_created", entityType: "collection", entityId: `e2e-collection-${suffix}`,
+          metadata: { description: "Private fixture text", memberCount: 12, paidByCreditCount: 0 },
         },
         {
           actorUserId: new mongoose.Types.ObjectId(adminId), actorEmail: adminEmail, groupId: null,
@@ -115,13 +115,51 @@ test.describe("QA: system Audit Log", () => {
       const detail = page.getByRole("dialog", { name: "รายละเอียดกิจกรรม" });
       await expect(detail).toBeVisible();
       await expect(detail.getByText("อนุมัติการชำระเงิน", { exact: true })).toBeVisible();
-      await expect(detail.getByText(new RegExp(`e2e-payment-${suffix}`))).toBeVisible();
+      await expect(detail.getByText("ผู้ดูแลระบบ QA", { exact: true })).toBeVisible();
+      const entityId = `e2e-payment-${suffix}`;
+      const eventId = String(paymentEvent._id);
+      await expect(detail.getByText(entityId, { exact: true })).toBeHidden();
+      await expect(detail.getByRole("button", { name: "คัดลอกรหัสกิจกรรม" })).toHaveCount(0);
+      await detail.getByText("ข้อมูลอ้างอิง", { exact: true }).click();
+      await expect(detail.getByText(entityId, { exact: true })).toBeVisible();
+      await expect(detail.getByText(eventId, { exact: true })).toBeVisible();
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      await detail.getByRole("button", { name: "คัดลอกรหัสกิจกรรม" }).click();
+      await expect(detail.getByText("คัดลอกแล้ว", { exact: true })).toHaveCount(1);
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(eventId);
+      await detail.getByRole("button", { name: "คัดลอกรหัสรายการที่เกี่ยวข้อง" }).click();
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(entityId);
+      if (testInfo.project.name === "desktop-chromium") {
+        await page.screenshot({ path: testInfo.outputPath("audit-log-references.png"), animations: "disabled" });
+      }
       await expect(detail.getByRole("button", { name: /แก้ไข|ลบ|อนุมัติ/ })).toHaveCount(0);
       if (testInfo.project.name === "desktop-chromium") {
         await page.screenshot({ path: testInfo.outputPath("audit-log-detail.png"), fullPage: true });
       } else {
         await page.screenshot({ path: testInfo.outputPath("audit-log-mobile-detail.png"), fullPage: true });
       }
+
+      await page.keyboard.press("Escape");
+      await expect(detail).toBeHidden();
+      await search.fill(`e2e-collection-${suffix}`);
+      await collectionRow.getByRole("button", { name: /สร้างรายการเก็บเงินจากชุด/ }).click();
+      await expect(detail.getByText("รายการเก็บเงิน", { exact: true })).toBeVisible();
+      await expect(detail.getByText("จำนวนสมาชิก", { exact: true })).toBeVisible();
+      await expect(detail.getByText("12", { exact: true })).toBeVisible();
+      await expect(detail.getByText("0", { exact: true })).toBeVisible();
+      await expect(detail.getByText("Private fixture text")).toHaveCount(0);
+      if (testInfo.project.name === "desktop-chromium") {
+        await page.screenshot({ path: testInfo.outputPath("audit-log-summary.png"), animations: "disabled" });
+      }
+      await page.keyboard.press("Escape");
+      await search.fill(`e2e-system-${suffix}`);
+      await systemRow.getByRole("button", { name: /แก้ไขการตั้งค่า/ }).click();
+      await expect(detail.getByText("ไม่มีรายละเอียดเพิ่มเติม", { exact: true })).toBeVisible();
+      await expect(detail.getByText("{}", { exact: true })).toHaveCount(0);
+      if (testInfo.project.name === "desktop-chromium") {
+        await page.screenshot({ path: testInfo.outputPath("audit-log-empty-detail.png"), animations: "disabled" });
+      }
+      await page.keyboard.press("Escape");
 
       for (const account of [
         { email: groupAdminEmail, isGroupAdmin: true },

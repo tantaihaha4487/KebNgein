@@ -1,4 +1,5 @@
-import { TIMEZONE, type AuditLogCategory } from "@/lib/constants";
+import { TIMEZONE, TREASURY_ENTRY_TYPES, type AuditLogCategory } from "@/lib/constants";
+import { FIELD_MATCH_STATUSES } from "@/lib/slip-verification/types";
 import { systemAuditLogApiMessages as messages } from "@/i18n/messages/th/admin/system-audit-log-api";
 
 export const AUDIT_LOG_GROUPS = {
@@ -166,6 +167,14 @@ const METADATA_NUMBER_KEYS = new Set([
   "count", "rowCount", "queuedCount", "skippedCount", "skippedExisting", "skippedNotEnrolled",
   "remainingActiveSuperAdmins", "settingsRevision", "intervalDays", "statusCode",
 ]);
+const METADATA_COUNT_KEYS = new Set([
+  "cyclesEvaluated", "collectionsCreated", "skipped", "errors", "memberCount", "paidByCreditCount",
+]);
+const DETAIL_ENUMS = new Map<string, ReadonlySet<string>>([
+  ["amountMatch", new Set(FIELD_MATCH_STATUSES)],
+  ["receiverMatch", new Set(FIELD_MATCH_STATUSES)],
+  ["entryType", new Set(TREASURY_ENTRY_TYPES)],
+]);
 const METADATA_BOOLEAN_KEYS = new Set([
   "enabled", "fullyCovered", "duplicateWarning", "confirmedDistinctReference", "hasScreenshot",
   "sentReply", "groupAdmin", "apiKeyUpdated", "apiKeyCleared", "previousEnabled", "nextEnabled", "ok",
@@ -205,6 +214,10 @@ export function sanitizeAuditMetadata(value: unknown, depth = 0): unknown {
       if ((key === "status" || key === "previousStatus" || key === "nextStatus") && !REPORT_STATUSES.has(entry) && !PAYMENT_STATUSES.has(entry)) continue;
       if (key === "reportCategory" && !REPORT_CATEGORIES.has(entry)) continue;
       clean = entry.length > MAX_METADATA_STRING ? `${entry.slice(0, MAX_METADATA_STRING)}.` : entry;
+    } else if (DETAIL_ENUMS.has(key) && typeof entry === "string" && DETAIL_ENUMS.get(key)?.has(entry)) {
+      clean = entry;
+    } else if (METADATA_COUNT_KEYS.has(key) && typeof entry === "number" && Number.isSafeInteger(entry) && entry >= 0) {
+      clean = entry;
     } else if (METADATA_NUMBER_KEYS.has(key) && typeof entry === "number" && Number.isSafeInteger(entry)) {
       clean = entry;
     } else if (METADATA_BOOLEAN_KEYS.has(key) && typeof entry === "boolean") {
@@ -219,7 +232,9 @@ export function sanitizeAuditMetadata(value: unknown, depth = 0): unknown {
     } else {
       continue;
     }
-    if (clean !== undefined) result[key] = clean;
+    if (clean !== undefined && clean !== null &&
+      !(Array.isArray(clean) && clean.length === 0) &&
+      !(typeof clean === "object" && Object.keys(clean).length === 0)) result[key] = clean;
   }
   return result;
 }
