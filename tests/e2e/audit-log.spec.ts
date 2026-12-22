@@ -134,12 +134,12 @@ test.describe("QA: system Audit Log", () => {
       const entityId = `e2e-payment-${suffix}`;
       const eventId = String(paymentEvent._id);
       await expect(detail.getByText(entityId, { exact: true })).toBeHidden();
-      await expect(detail.getByRole("button", { name: "คัดลอกรหัสกิจกรรม" })).toHaveCount(0);
+      await expect(detail.getByRole("button", { name: "คัดลอกรหัสเหตุการณ์" })).toHaveCount(0);
       await detail.getByText("ข้อมูลอ้างอิง", { exact: true }).click();
       await expect(detail.getByText(entityId, { exact: true })).toBeVisible();
       await expect(detail.getByText(eventId, { exact: true })).toBeVisible();
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-      await detail.getByRole("button", { name: "คัดลอกรหัสกิจกรรม" }).click();
+      await detail.getByRole("button", { name: "คัดลอกรหัสเหตุการณ์" }).click();
       await expect(detail.getByText("คัดลอกแล้ว", { exact: true })).toHaveCount(1);
       await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(eventId);
       await detail.getByRole("button", { name: "คัดลอกรหัสรายการที่เกี่ยวข้อง" }).click();
