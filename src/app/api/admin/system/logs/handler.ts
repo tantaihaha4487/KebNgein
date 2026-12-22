@@ -8,10 +8,12 @@ import { escapeRegexLiteral, getAuditLogGroup, parseSystemLogQuery, sanitizeAudi
 import { systemAuditLogApiMessages as messages } from "@/i18n/messages/th/admin/system-audit-log-api";
 import { formatCohortLabel } from "@/lib/cohorts/label";
 
-type Dependencies = { authorize: typeof requireSuperAdmin };
+type Dependencies = { authorize: typeof requireSuperAdmin; connect: typeof dbConnect };
+const SEARCH_MAX_TIME_MS = 4_000;
 
 export function createSystemLogsGetHandler(overrides: Partial<Dependencies> = {}) {
   const authorize = overrides.authorize ?? requireSuperAdmin;
+  const connect = overrides.connect ?? dbConnect;
   const jsonNoStore = (body: unknown, status = 200) => NextResponse.json(body, {
     status,
     headers: { "Cache-Control": "private, no-store, max-age=0", Pragma: "no-cache" },
@@ -37,7 +39,7 @@ export function createSystemLogsGetHandler(overrides: Partial<Dependencies> = {}
     const parsed = parseSystemLogQuery(url.searchParams);
     if (!parsed.ok) return jsonNoStore({ error: parsed.error }, 400);
     const query = parsed.value;
-    await dbConnect();
+    await connect();
 
     const filter: Record<string, unknown> = {};
     if (query.categories) filter.category = { $in: query.categories };
@@ -71,12 +73,23 @@ export function createSystemLogsGetHandler(overrides: Partial<Dependencies> = {}
     }
 
     const skip = (query.page - 1) * query.limit;
-    const [rows, total, cohortOptions, settings] = await Promise.all([
-      AuditLogModel.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(query.limit).lean(),
-      AuditLogModel.countDocuments(filter),
+    const pageQuery = AuditLogModel.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(query.limit).lean();
+    const countQuery = AuditLogModel.countDocuments(filter);
+    if (query.search) {
+      pageQuery.maxTimeMS(SEARCH_MAX_TIME_MS);
+      countQuery.maxTimeMS(SEARCH_MAX_TIME_MS);
+    }
+    const result = await Promise.all([
+      pageQuery,
+      countQuery,
       CohortGroupModel.find({}).select("_id cohortCode nickname status").sort({ cohortCode: 1 }).lean(),
       AppSettingsModel.findById(APP_SETTINGS_ID).select("currentAcademicYear").lean(),
-    ]);
+    ]).catch((error: unknown) => {
+      if (query.search && error instanceof mongoose.mongo.MongoServerError && error.code === 50) return null;
+      throw error;
+    });
+    if (!result) return jsonNoStore({ error: messages.searchTimedOut }, 503);
+    const [rows, total, cohortOptions, settings] = result;
     const actorIds = [...new Set(rows.flatMap((row) => row.actorUserId ? [String(row.actorUserId)] : []))];
     const groupIds = [...new Set(rows.flatMap((row) => row.groupId ? [String(row.groupId)] : []))];
     const [users, groups] = await Promise.all([

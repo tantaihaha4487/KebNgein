@@ -25,6 +25,13 @@ export type ParsedSystemLogQuery = { ok: true; value: SystemLogQuery } | { ok: f
 const groupKeys = Object.keys(AUDIT_LOG_GROUPS) as AuditLogGroupKey[];
 const MAX_PAGE = 1_000_000;
 const MAX_RANGE_DAYS = 366;
+const DAY_MS = 86_400_000;
+const bangkokCalendar = new Intl.DateTimeFormat("en-CA", { timeZone: TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit" });
+
+function bangkokToday(now: Date): Date {
+  const parts = Object.fromEntries(bangkokCalendar.formatToParts(now).map(({ type, value }) => [type, value]));
+  return localDateBoundary(`${parts.year}-${parts.month}-${parts.day}`)!;
+}
 
 function localDateBoundary(value: string): Date | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
@@ -59,7 +66,7 @@ function localDateBoundary(value: string): Date | null {
 }
 
 /** Parse a strict, bounded query. Invalid filters return 400 rather than broadening the result. */
-export function parseSystemLogQuery(searchParams: URLSearchParams): ParsedSystemLogQuery {
+export function parseSystemLogQuery(searchParams: URLSearchParams, now = new Date()): ParsedSystemLogQuery {
   const allowed = new Set(["groups", "cohort", "q", "from", "to", "page", "limit"]);
   for (const key of searchParams.keys()) {
     if (!allowed.has(key)) return { ok: false, error: messages.unsupportedParameter };
@@ -94,10 +101,17 @@ export function parseSystemLogQuery(searchParams: URLSearchParams): ParsedSystem
   const toStart = rawTo ? localDateBoundary(rawTo) : null;
   if ((rawFrom && !fromDate) || (rawTo && !toStart)) return { ok: false, error: messages.invalidDate };
   if (fromDate && toStart && fromDate > toStart) return { ok: false, error: messages.reversedDates };
-  if (fromDate && toStart && toStart.getTime() - fromDate.getTime() > (MAX_RANGE_DAYS - 1) * 86_400_000) {
+  if (fromDate && toStart && toStart.getTime() - fromDate.getTime() > (MAX_RANGE_DAYS - 1) * DAY_MS) {
     return { ok: false, error: messages.dateRangeLimit };
   }
-  const toExclusive = toStart ? new Date(toStart.getTime() + 86_400_000) : null;
+  let from = fromDate;
+  let toExclusive = toStart ? new Date(toStart.getTime() + DAY_MS) : null;
+  const windowMs = MAX_RANGE_DAYS * DAY_MS;
+  // Keep all-history browsing without text/date filters. A text search always
+  // carries an indexed createdAt predicate, even when the user omits dates.
+  if (!from && !toExclusive && search) toExclusive = new Date(bangkokToday(now).getTime() + DAY_MS);
+  if (!from && toExclusive) from = new Date(toExclusive.getTime() - windowMs);
+  if (from && !toExclusive) toExclusive = new Date(from.getTime() + windowMs);
 
   const rawPage = searchParams.get("page") ?? "1";
   const rawLimit = searchParams.get("limit") ?? "25";
@@ -116,7 +130,7 @@ export function parseSystemLogQuery(searchParams: URLSearchParams): ParsedSystem
       categories,
       cohort,
       search,
-      from: fromDate,
+      from,
       toExclusive,
       page,
       limit: Math.min(requestedLimit, 100),

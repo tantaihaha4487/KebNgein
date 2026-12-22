@@ -90,3 +90,29 @@ test("metadata projection preserves reviewed report/import evidence and drops un
   assert.deepEqual(sanitizeAuditMetadata("arbitrary top-level string"), {});
   assert.deepEqual(sanitizeAuditMetadata(["arbitrary top-level array"]), {});
 });
+
+test("search without dates uses 366 Bangkok calendar days ending after today", () => {
+  const parsed = parseSystemLogQuery(new URLSearchParams("q=needle"), new Date("2026-12-21T17:01:00Z"));
+  assert.ok(parsed.ok);
+  assert.equal(parsed.value.toExclusive?.toISOString(), "2026-12-22T17:00:00.000Z");
+  assert.equal(parsed.value.from?.toISOString(), "2025-12-21T17:00:00.000Z");
+  assert.equal(parsed.value.search, "needle");
+  const all = parseSystemLogQuery(new URLSearchParams());
+  assert.ok(all.ok);
+  assert.equal(all.value.from, null);
+  assert.equal(all.value.toExclusive, null);
+});
+
+test("either single date bounds the results to at most 366 days", () => {
+  const day = 86_400_000;
+  const from = parseSystemLogQuery(new URLSearchParams("from=2026-12-22"));
+  const to = parseSystemLogQuery(new URLSearchParams("to=2026-12-22"));
+  assert.ok(from.ok);
+  assert.ok(to.ok);
+  assert.ok(from.value.from && from.value.toExclusive && to.value.from && to.value.toExclusive);
+  assert.equal(from.value.from.toISOString(), "2026-12-21T17:00:00.000Z");
+  assert.equal(to.value.toExclusive.toISOString(), "2026-12-22T17:00:00.000Z");
+  for (const dates of [from.value, to.value]) {
+    assert.equal(dates.toExclusive!.getTime() - dates.from!.getTime(), 366 * day);
+  }
+});
