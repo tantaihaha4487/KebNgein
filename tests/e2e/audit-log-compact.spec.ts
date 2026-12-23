@@ -107,3 +107,66 @@ test("compact Audit Log retains quick date, clear and rapid search/chip interact
     return new URL(page.url()).search;
   }).toBe("");
 });
+
+
+test("quick date presets toggle without clearing other audit filters", async ({ context, page }) => {
+  test.setTimeout(100_000);
+  const cohort = "69";
+  const email = `audit-date-toggle-${test.info().project.name}@ubu.ac.th`;
+  const entityId = `date-toggle-${test.info().project.name}`;
+  const groupId = new mongoose.Types.ObjectId(await ensureTestCohort(cohort));
+  const userId = new mongoose.Types.ObjectId(await loginAs(context, {
+    email, name: "ผู้ดูแลระบบตัวอย่าง", status: "active", isSuperAdmin: true, groupId: String(groupId),
+  }));
+  await AuditLogModel.deleteMany({ actorUserId: userId });
+  await AuditLogModel.create({
+    actorUserId: userId, actorEmail: email, groupId, category: "payment", action: "approved",
+    entityType: "Payment", entityId, metadata: { amountSatang: 35000 },
+  });
+
+  const params = new URLSearchParams({ q: entityId, cohort, groups: "finance" });
+  await page.goto(`/admin/system/logs?${params}`, { waitUntil: "domcontentloaded", timeout: 90000 });
+  const region = page.getByRole("region", { name: "ตัวกรองกิจกรรม" });
+  const search = region.getByRole("textbox", { name: "ค้นหากิจกรรม" });
+  const finance = region.getByRole("button", { name: "กรองตามหมวดหมู่: การเงิน" });
+  const date = region.getByRole("button", { name: /^ช่วงวันที่/ });
+  const narrow = test.info().project.name === "mobile-chromium";
+  const resultRows = page.getByRole(narrow ? "listitem" : "row").filter({ hasText: email });
+  await expect(resultRows).toHaveCount(1, { timeout: 30000 });
+  await date.click();
+  const popover = page.getByRole("dialog", { name: "ช่วงวันที่ (เวลาไทย)" });
+  const from = popover.getByLabel("ตั้งแต่วันที่");
+  const to = popover.getByLabel("ถึงวันที่");
+  const today = popover.getByRole("button", { name: "วันนี้", exact: true });
+  const week = popover.getByRole("button", { name: "7 วันล่าสุด", exact: true });
+  const month = popover.getByRole("button", { name: "30 วันล่าสุด", exact: true });
+
+  for (const preset of [today, week, month]) {
+    await expect(preset).toHaveAttribute("aria-pressed", "false");
+    await preset.click();
+    await expect(preset).toHaveAttribute("aria-pressed", "true");
+    await expect(page).toHaveURL(/from=.*to=/);
+    await preset.click();
+    await expect(preset).toHaveAttribute("aria-pressed", "false");
+    await expect(from).toHaveValue("");
+    await expect(to).toHaveValue("");
+    await expect(date).toHaveAccessibleName("ช่วงวันที่");
+    await expect.poll(() => {
+      const current = new URL(page.url()).searchParams;
+      return [current.has("from"), current.has("to"), current.get("q"), current.get("cohort"), current.get("groups")];
+    }).toEqual([false, false, entityId, cohort, "finance"]);
+    await expect(finance).toHaveAttribute("aria-pressed", "true");
+    await expect(search).toHaveValue(entityId);
+    await expect(resultRows).toHaveCount(1);
+  }
+
+  // Selecting another preset replaces the range instead of clearing it.
+  await today.click();
+  await month.click();
+  await expect(today).toHaveAttribute("aria-pressed", "false");
+  await expect(month).toHaveAttribute("aria-pressed", "true");
+  await expect(date).toHaveAccessibleName(/30 วันล่าสุด/);
+  await expect(page).toHaveURL(/from=.*to=/);
+  await month.click();
+  await expect(date).toHaveAccessibleName("ช่วงวันที่");
+});
