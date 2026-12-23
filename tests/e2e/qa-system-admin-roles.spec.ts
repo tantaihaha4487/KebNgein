@@ -75,6 +75,16 @@ test.describe("QA: super-admin role management", () => {
       await expect(page.locator("[data-sonner-toast]").filter({ hasText: "แต่งตั้งซูเปอร์แอดมินแล้ว" }).last()).toBeVisible();
       const appointedTargetRow = page.locator('tr:visible, article[data-slot="row-card"]:visible').filter({ hasText: targetEmail });
       await expect(appointedTargetRow.getByText("แต่งตั้งโดยซูเปอร์แอดมิน", { exact: true })).toBeVisible();
+      if (test.info().project.name === "mobile-chromium") {
+        const source = appointedTargetRow.getByText("แต่งตั้งโดยซูเปอร์แอดมิน", { exact: true });
+        const demote = appointedTargetRow.getByRole("button", { name: "ลดสิทธิ์", exact: true });
+        const [statusBox, actionBox] = await Promise.all([source.boundingBox(), demote.boundingBox()]);
+        expect(statusBox).not.toBeNull();
+        expect(actionBox).not.toBeNull();
+        expect(Math.abs(statusBox!.height - actionBox!.height)).toBeLessThanOrEqual(1);
+        expect(actionBox!.height).toBeGreaterThanOrEqual(44);
+      }
+
 
       const persisted = await UserModel.findById(target._id, {
         isSuperAdmin: 1,

@@ -215,3 +215,49 @@ test.describe("QA: system Audit Log", () => {
     }
   });
 });
+
+test("audit detail localizes safe values and aligns the status with the related link", async ({ page, context }, testInfo) => {
+  test.setTimeout(90_000);
+  const suffix = randomUUID();
+  const adminEmail = `audit-alignment-${suffix}@ubu.ac.th`;
+  const cohortCode = randomTestCohortCode();
+  const groupId = new mongoose.Types.ObjectId(await ensureTestCohort(cohortCode));
+  const entityId = new mongoose.Types.ObjectId().toString();
+  let adminId: string | null = null;
+  try {
+    adminId = await loginAs(context, {
+      email: adminEmail, name: "ผู้ดูแลระบบ QA", isSuperAdmin: true, status: "active", groupId: String(groupId),
+    });
+    const event = await AuditLogModel.create({
+      actorUserId: new mongoose.Types.ObjectId(adminId), actorEmail: adminEmail, groupId,
+      category: "collection", action: "batch_collection_created", entityType: "collection", entityId,
+      metadata: { description: "Private fixture text", memberCount: 12, paidByCreditCount: 0, changedFields: ["promptPayId"], status: "paid" },
+    });
+    await page.goto(`/admin/system/logs?q=${event._id}`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: /สร้างรายการเก็บเงินจากชุด/ }).click();
+    const detail = page.getByRole("dialog", { name: "รายละเอียดกิจกรรม" });
+    await expect(detail.getByText("หมายเลขพร้อมเพย์", { exact: true })).toBeVisible();
+    await expect(detail.getByText("ชำระแล้ว", { exact: true })).toBeVisible();
+    await expect(detail.getByText("promptPayId", { exact: true })).toHaveCount(0);
+    await expect(detail.getByText("paid", { exact: true })).toHaveCount(0);
+    await expect(detail.getByText("Private fixture text")).toHaveCount(0);
+    const readOnly = detail.getByText("ดูอย่างเดียว", { exact: true });
+    const relatedAction = detail.getByRole("link", { name: "เปิดรายการที่เกี่ยวข้อง" });
+    await expect(readOnly).toBeVisible();
+    await expect(relatedAction).toBeVisible();
+    await expect(relatedAction).toHaveAttribute("href", `/admin/${cohortCode}/collections/${entityId}`);
+    expect(await readOnly.evaluate((node) => node.tagName)).toBe("SPAN");
+    const [badgeBox, actionBox] = await Promise.all([readOnly.boundingBox(), relatedAction.boundingBox()]);
+    expect(badgeBox).not.toBeNull();
+    expect(actionBox).not.toBeNull();
+    expect(Math.abs(badgeBox!.height - actionBox!.height)).toBeLessThanOrEqual(1);
+    const actionBorder = await relatedAction.evaluate((node) => getComputedStyle(node).borderTopColor);
+    expect(actionBorder).not.toBe("rgba(0, 0, 0, 0)");
+    if (testInfo.project.name === "mobile-chromium") expect(actionBox!.height).toBeGreaterThanOrEqual(44);
+    expect(await detail.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath("audit-log-aligned-action.png"), animations: "disabled" });
+  } finally {
+    if (adminId) await AuditLogModel.deleteMany({ actorUserId: new mongoose.Types.ObjectId(adminId) });
+    await deleteMockUser(adminEmail);
+  }
+});

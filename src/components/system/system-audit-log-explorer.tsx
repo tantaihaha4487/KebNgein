@@ -9,7 +9,8 @@ import {
   ShieldCheckIcon, UsersIcon, ZapIcon,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { StatusActionRow } from "@/components/ui/status-action-row";
 import { SystemAuditLogFilterToolbar } from "./system-audit-log-filter-toolbar";
 import { Badge } from "@/components/ui/badge";
 import { DataPanel } from "@/components/admin-ui/data-panel";
@@ -269,7 +270,10 @@ function Explorer() {
             <p className="mb-2 text-caption font-medium text-foreground">{messages.details}</p>
             {detailFields.length ? <MetadataList fields={detailFields} /> : <p className="text-caption text-subtle-foreground">{messages.noMetadata}</p>}
           </section>
-          <div className="flex flex-wrap items-center gap-3 sm:col-span-2"><Badge variant="outline" className="rounded-sm">{messages.readOnly}</Badge>{related?.href && <Button render={<Link href={related.href} />} nativeButton={false} variant="outline" className="min-h-11">{messages.openRelated}</Button>}</div>
+          <StatusActionRow className="sm:col-span-2"
+            status={<Badge variant="secondary">{messages.readOnly}</Badge>}
+            action={related?.href ? <Link href={related.href} data-slot="button" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>{messages.openRelated}</Link> : undefined}
+          />
           <AuditReferences key={selectedItem.id} item={selectedItem} />
         </div>
       </DialogContent>}
