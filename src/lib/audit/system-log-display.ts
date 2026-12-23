@@ -1,4 +1,5 @@
 import { systemAuditLogMessages as messages } from "@/i18n/messages/th/admin/system-audit-logs";
+import { EXPORT_FIELD_DEFINITIONS } from "@/lib/csv/export-payments";
 import { formatBahtWithUnit } from "@/lib/validation/amount";
 
 export function auditActionLabel(category: string, action: string): string {
@@ -44,6 +45,7 @@ export function auditRelatedRecord({ entityType, entityId, relatedName, group }:
 export type AuditDetailField = { key: string; label: string; value: string | AuditDetailField[] };
 
 const numberFormat = new Intl.NumberFormat("th-TH");
+const exportFieldLabels = Object.fromEntries(EXPORT_FIELD_DEFINITIONS.map(({ key, label }) => [key, label]));
 function ownLabel(labels: Readonly<Record<string, string>>, key: string) {
   return Object.hasOwn(labels, key) ? labels[key] : null;
 }
@@ -58,8 +60,15 @@ export function auditMetadataFields(record: unknown, depth = 0): AuditDetailFiel
     if (typeof raw === "boolean") value = raw ? messages.detailValues.yes : messages.detailValues.no;
     else if (typeof raw === "number" && Number.isSafeInteger(raw)) {
       value = key.toLowerCase().endsWith("satang") ? formatBahtWithUnit(raw) : numberFormat.format(raw);
-    } else if (typeof raw === "string") value = ownLabel(messages.detailValues, raw) ?? raw.slice(0, 500);
-    else if (Array.isArray(raw)) value = raw.slice(0, 30).filter((item): item is string => typeof item === "string").join(", ");
+    } else if (typeof raw === "string") {
+      value = key === "cohortCode" || key === "archivedAt"
+        ? raw.slice(0, 500)
+        : ownLabel(messages.detailValues, raw) ?? messages.unknownDetailValue;
+    } else if (Array.isArray(raw)) {
+      const labels = key === "changedFields" ? messages.changedFieldLabels : key === "fields" ? exportFieldLabels : null;
+      value = raw.slice(0, 30).filter((item): item is string => typeof item === "string")
+        .map((item) => labels ? ownLabel(labels, item) ?? messages.unknownDetailValue : item).join(", ");
+    }
     else value = auditMetadataFields(raw, depth + 1);
     return value.length ? [{ key, label, value }] : [];
   });

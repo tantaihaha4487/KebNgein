@@ -3,9 +3,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { posix } from "node:path";
 import test from "node:test";
 import ts from "typescript";
+import { EXPORT_FIELD_DEFINITIONS } from "@/lib/csv/export-payments";
 import { systemAuditLogMessages as messages } from "@/i18n/messages/th/admin/system-audit-logs";
 import { auditActionLabel, auditActionSearchTerms, auditMetadataFields, auditRelatedRecord } from "@/lib/audit/system-log-display";
-import { sanitizeAuditMetadata } from "@/lib/audit/system-log-query";
+import { FIELD_NAMES, METADATA_ENUMS, sanitizeAuditMetadata } from "@/lib/audit/system-log-query";
 
 function source(path: string) {
   return ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
@@ -125,4 +126,33 @@ test("related labels normalize legacy aliases and link only recognized records i
   assert.equal(auditRelatedRecord({ entityType: "user", entityId, relatedName: "Fixture" })?.href, null);
   assert.equal(auditRelatedRecord({ entityType: "Payment", entityId: "invalid", group })?.href, null);
   assert.equal(auditRelatedRecord({ entityType: "problem_report", entityId })?.href, `/admin/system/problem-reports/${entityId}`);
+});
+
+test("all allowlisted metadata enum values and named fields have Thai display labels", () => {
+  for (const [key, values] of METADATA_ENUMS) {
+    for (const raw of values) {
+      const record = sanitizeAuditMetadata({ [key]: raw });
+      assert.equal(record[key], raw, "stored values stay unchanged");
+      const field = auditMetadataFields(record)[0];
+      assert.ok(field, key);
+      assert.equal(typeof field.value, "string");
+      assert.match(field.value as string, /[ก-๙]/u, `${key}:${raw}`);
+      assert.notEqual(field.value, messages.unknownDetailValue, `${key}:${raw}`);
+    }
+  }
+  for (const field of FIELD_NAMES) {
+    const raw = sanitizeAuditMetadata({ changedFields: [field] });
+    const [display] = auditMetadataFields(raw);
+    assert.equal(typeof display.value, "string");
+    assert.match(display.value as string, /[ก-๙]/u, field);
+    assert.notEqual(display.value, messages.unknownDetailValue, field);
+  }
+  for (const { key, label } of EXPORT_FIELD_DEFINITIONS) {
+    assert.equal(auditMetadataFields(sanitizeAuditMetadata({ fields: [key] }))[0].value, label);
+  }
+  assert.equal(auditMetadataFields({ changedFields: ["promptPayId"] })[0].value, "หมายเลขพร้อมเพย์");
+  assert.equal(auditMetadataFields({ status: "paid" })[0].value, "ชำระแล้ว");
+  assert.equal(auditMetadataFields({ status: "new_unmapped_enum" })[0].value, messages.unknownDetailValue);
+  assert.equal(auditMetadataFields({ cohortCodes: ["69", "70"] })[0].value, "69, 70");
+  assert.deepEqual(sanitizeAuditMetadata({ promptPayId: "0812345678" }), {});
 });

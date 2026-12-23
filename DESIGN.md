@@ -356,6 +356,11 @@ Polymorphism uses Base UI's **`render` prop**, not Radix's `asChild`:
 `<Button render={<Link href="/x" />}>` (see AGENTS.md). For a bare link that must look like
 a button, `cn(buttonVariants({ size: "lg" }), "w-full")` is the established pattern.
 
+Use `StatusActionRow` for a passive status badge directly beside a compact action.
+Both share a 44px row height on phones and 32px at `sm`, with centered labels and
+wrapping when needed. A badge remains a non-interactive status, not a second button.
+Do not resize badges used alone or in tables.
+
 ### Card (`card.tsx`)
 
 24px padding (`--card-spacing`, 16px at `size="sm"`), 8px radius, hairline border, no

@@ -14,6 +14,7 @@ import { RowCard, RowCardList } from "@/components/admin-ui/responsive-rows";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { StatusActionRow } from "@/components/ui/status-action-row";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -138,7 +139,8 @@ export function AdminsManager({ superAdmins, cohorts, currentUserId }: { superAd
               <RowCardList>{superAdmins.map((user) => {
                 const reason = demotionBlock(user, currentUserId, activeSuperCount);
                 return <RowCard key={user.id} title={user.name} subtitle={user.email} status={<UserStatusBadge status={user.status} />}>
-                  <div className="flex flex-wrap items-center justify-between gap-2"><SourceBadge source={user.superAdminSource} /><Button size="sm" variant="outline" className="text-destructive hover:text-destructive" disabled={Boolean(reason) || Boolean(busyUser)} onClick={() => setDemoteTarget(user)}>{messages.copy6}</Button></div>
+                  <StatusActionRow className="justify-between" status={<SourceBadge source={user.superAdminSource} />}
+                    action={<Button size="sm" variant="outline" className="text-destructive hover:text-destructive" disabled={Boolean(reason) || Boolean(busyUser)} onClick={() => setDemoteTarget(user)}>{messages.copy6}</Button>} />
                   {reason && <p className="mt-2 text-caption text-subtle-foreground">{reason}</p>}
                 </RowCard>;
               })}</RowCardList>

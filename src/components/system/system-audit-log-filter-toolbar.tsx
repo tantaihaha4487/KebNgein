@@ -77,7 +77,7 @@ export function SystemAuditLogFilterToolbar({
                   const active = from === start && to === end;
                   return <Button key={label} type="button" size="sm" variant="outline" aria-pressed={active}
                     className={cn("rounded-[4px] px-2.5", active && "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15")}
-                    onClick={() => onDates({ from: start, to: end })}>{active && <CheckIcon aria-hidden />}{label}</Button>;
+                    onClick={() => onDates(active ? { from: "", to: "" } : { from: start, to: end })}>{active && <CheckIcon aria-hidden />}{label}</Button>;
                 })}
               </div>
               <div className="grid grid-cols-2 gap-2">

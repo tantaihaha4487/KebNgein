@@ -178,7 +178,7 @@ const METADATA_BOOLEAN_KEYS = new Set([
 const METADATA_OBJECT_KEYS = new Set(["before", "after", "previous", "next"]);
 const PAYMENT_STATUS_SET: ReadonlySet<string> = new Set(PAYMENT_STATUSES);
 const AUDIT_STATUSES = new Set([...PAYMENT_STATUSES, ...EXTERNAL_VERIFICATION_STATUSES, ...REPORT_STATUSES]);
-const METADATA_ENUMS = new Map<string, ReadonlySet<string>>([
+export const METADATA_ENUMS: ReadonlyMap<string, ReadonlySet<string>> = new Map<string, ReadonlySet<string>>([
   ...DETAIL_ENUMS,
   ["status", AUDIT_STATUSES], ["previousStatus", AUDIT_STATUSES], ["nextStatus", AUDIT_STATUSES],
   ["stage", new Set(["read_file", "validate_csv", "validate_cohort", "duplicate_student", "write_records"])],
@@ -188,7 +188,7 @@ const METADATA_ENUMS = new Map<string, ReadonlySet<string>>([
   ["slipTransactionSource", new Set(["qr", "admin", "without_reference"])],
 ]);
 const EXPORT_FIELD_NAMES: ReadonlySet<string> = new Set(EXPORT_FIELD_DEFINITIONS.map(({ key }) => key));
-const FIELD_NAMES = new Set([
+export const FIELD_NAMES: ReadonlySet<string> = new Set([
   "name", "title", "description", "nickname", "fullName", "rosterEmail", "studentId", "amountSatang",
   "collectionTitleTemplate", "intervalDays", "dueInDays", "paymentDestinationSource", "promptPayId", "promptPayEnabled",
   "promptPayRecipientName", "bankTransferEnabled", "bankName", "bankAccountNumber", "bankAccountName",
