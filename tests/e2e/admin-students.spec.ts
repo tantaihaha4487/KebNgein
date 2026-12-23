@@ -6,7 +6,7 @@ import { visibleRecord } from "./helpers/ui";
 import { createAvailableStudentRecord, deleteStudentRecord } from "./helpers/student-record";
 import { createActiveLinkedMember, deleteMockUser } from "./helpers/billing";
 import { connectE2eDb, createRandomTestCohort, ensureTestCohortForStudentId, randomTestStudentId, registerTestCohortReservationCleanup } from "./helpers/db";
-import { StudentRecordModel } from "@/lib/db/models";
+import { AuditLogModel, StudentRecordModel, UserModel } from "@/lib/db/models";
 
 registerTestCohortReservationCleanup();
 
@@ -302,7 +302,23 @@ test.describe("admin student records", () => {
 
       await connectE2eDb();
       expect(await StudentRecordModel.findOne({ studentId: newId }).lean()).toBeNull();
+      const actor = await UserModel.findOne({ email: adminEmail }).select("_id").lean();
+      expect(actor).not.toBeNull();
+      const audits = await AuditLogModel.find({ actorEmail: adminEmail, action: "students_import_failed" }).lean();
+      expect(audits).toHaveLength(1);
+      expect(audits[0]).toMatchObject({
+        actorUserId: actor?._id,
+        groupId: null,
+        category: "import_export",
+        entityType: "StudentRecord",
+      });
+      expect(audits[0].metadata).toEqual({ stage: "duplicate_student", errorCount: 1 });
+      const missing = await page.request.post("/api/admin/system/students/import", { form: { file: "not-a-file" } });
+      expect(missing.status()).toBe(400);
+      const failedRead = await AuditLogModel.findOne({ actorEmail: adminEmail, action: "students_import_failed", "metadata.stage": "read_file" }).lean();
+      expect(failedRead?.metadata).toEqual({ stage: "read_file" });
     } finally {
+      await AuditLogModel.deleteMany({ actorEmail: adminEmail, action: "students_import_failed" });
       await deleteStudentRecord(existingId);
       await deleteStudentRecord(newId);
       await deleteMockUser(adminEmail);

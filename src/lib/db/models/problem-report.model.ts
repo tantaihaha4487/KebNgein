@@ -11,11 +11,15 @@ const replySchema = new Schema({
 
 const pendingAuditSchema = new Schema({
   operationId: { type: Schema.Types.ObjectId, required: true },
+  // Older pending entries predate an action discriminator and are interpreted as updates.
+  action: { type: String, enum: ["problem_report_created", "problem_report_updated"] as const },
   actorUserId: { type: Schema.Types.ObjectId, required: true },
   actorEmail: { type: String, default: "" },
-  previousStatus: { type: String, enum: REPORT_STATUSES, required: true },
-  status: { type: String, enum: REPORT_STATUSES, required: true },
-  sentReply: { type: Boolean, required: true },
+  previousStatus: { type: String, enum: REPORT_STATUSES },
+  status: { type: String, enum: REPORT_STATUSES },
+  sentReply: { type: Boolean },
+  reportCategory: { type: String, enum: REPORT_CATEGORIES },
+  hasScreenshot: { type: Boolean },
   occurredAt: { type: Date, required: true },
   nextAttemptAt: { type: Date, required: true },
 }, { _id: false });

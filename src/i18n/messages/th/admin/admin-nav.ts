@@ -24,5 +24,6 @@ export const adminNavModelMessages = {
   accessAndSystem: "สิทธิ์และระบบ",
   admin: "แอดมิน",
   systemSettings: "ตั้งค่าระบบ",
+  systemAuditLogs: "บันทึกกิจกรรม",
   systemMenu: "เมนูระบบ",
 } as const;

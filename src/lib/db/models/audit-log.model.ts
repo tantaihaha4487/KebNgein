@@ -17,6 +17,8 @@ const auditLogSchema = new Schema(
 
 auditLogSchema.index({ groupId: 1, category: 1, createdAt: -1 });
 auditLogSchema.index({ entityType: 1, entityId: 1 });
+auditLogSchema.index({ createdAt: -1, _id: -1 });
+auditLogSchema.index({ category: 1, createdAt: -1, _id: -1 });
 
 export type AuditLogDoc = InferSchemaType<typeof auditLogSchema>;
 

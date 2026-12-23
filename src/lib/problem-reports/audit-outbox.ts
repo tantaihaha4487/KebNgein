@@ -12,13 +12,21 @@ export async function flushProblemReportAudit(id: string, groupId: Types.ObjectI
   try {
     // The durable operation ID makes concurrent delivery and retries safe even if the
     // central audit was written but clearing the embedded entry failed.
+    const action = pending.action ?? "problem_report_updated";
+    const metadata = action === "problem_report_created"
+      ? { reportCategory: pending.reportCategory ?? "other", hasScreenshot: pending.hasScreenshot ?? false }
+      : {
+          previousStatus: pending.previousStatus ?? "new",
+          status: pending.status ?? "new",
+          sentReply: pending.sentReply ?? false,
+        };
     await writeAuditLog({
       operationId: pending.operationId, occurredAt: pending.occurredAt,
       actorUserId: String(pending.actorUserId),
       actorEmail: pending.actorEmail ?? "",
-      groupId, category: "admin", action: "problem_report_updated",
+      groupId, category: "admin", action,
       entityType: "problem_report", entityId: id,
-      metadata: { previousStatus: pending.previousStatus, status: pending.status, sentReply: pending.sentReply },
+      metadata,
     });
     await ProblemReportModel.updateOne(pendingFilter, { $unset: { pendingAudit: 1 } }, { timestamps: false });
     return true;
