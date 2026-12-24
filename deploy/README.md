@@ -67,6 +67,8 @@ To back out the boot registration without stopping the app, use `systemctl --use
 
 The unit is not a health monitor or deploy mechanism. Continue to use `deploy/release.sh` for app releases and `deploy/cutover.sh` for cutovers. Do not operate the unit while either is changing the stack.
 
+`tests/unit/production-boot-service.test.ts`, part of `bun run test:unit`, guards these properties: a oneshot that stays active and retries a failed start, the stack directory, one absolute CLI with the same `.env.docker` and `docker-compose.yml` for start and stop, `up` detached without build, pull or recreation, `stop` rather than `down`, and `default.target`. It also runs a copy of `release.sh` in a temporary directory against fake `docker` and `curl`, and skips that part on Windows or without bash. On a Linux host, `systemd-analyze --user verify --man=no deploy/systemd/kebngein-prod.service` checks the unit statically. It may need a user session, and it can report a missing `/usr/bin/docker` on a machine without the stack. To check a copy instead, keep the file name `kebngein-prod.service` in a temporary directory. Neither check reboots anything. Acceptance stays open until a separately approved reboot of a disposable or maintenance host brings the stack back. Check the app digest, the Nginx response, sign-in and email separately, as described above.
+
 ## Deploy to staging from Jenkins
 
 The `KebNgein-Deploy-Staging` job deploys a published `main` build without SSH or copying digests. Start it with `MAIN_BUILD` set to a build number of `KebNgein » main`, or leave it empty for the last stable (`SUCCESS`) build. To roll back, pick an older build. Each deploy:
