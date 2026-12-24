@@ -15,7 +15,7 @@ test.describe("QA: member session and navigation", () => {
       await expect(page.getByRole("heading", { name: "รายการของฉัน" })).toBeVisible();
 
       const trigger = page.getByRole("button", { name: "ออกจากระบบ", exact: true });
-      const dialog = page.getByRole("alertdialog", { name: "ออกจากระบบตอนนี้" });
+      const dialog = page.getByRole("alertdialog", { name: "ออกจากระบบใช่ไหม?" });
       await trigger.click();
       await expect(dialog).toBeVisible();
       const cancel = dialog.getByRole("button", { name: "ยกเลิก" });

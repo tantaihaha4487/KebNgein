@@ -57,7 +57,7 @@ export const adminAdminCohortPaymentsPaymentIdPageMessages = {
   empty2: "ไม่มีข้อความที่อ่านได้",
   title4: "ประวัติการส่งสลิป",
   extHeading: "ผลตรวจสลิปผ่าน API ภายนอก (ช่วยตรวจเท่านั้น)",
-  extDescription: "ผลนี้ช่วยแอดมินตรวจสลิป ระบบไม่อนุมัติสลิปให้อัตโนมัติ",
+  extDescription: "ผลนี้ช่วยแอดมินตัดสินใจ ยังไม่อนุมัติอัตโนมัติ",
   extProviderLabel: "ผู้ให้บริการ",
   extCheckedAtLabel: "ตรวจเมื่อ",
   extAmountLabel: "ยอดจาก API",

@@ -35,7 +35,7 @@ export const problemReportMessages = {
   memberReplySubmit: "ส่งข้อความ",
   memberReplySent: "ส่งข้อความแล้ว",
   memberReplyClosed: "เรื่องนี้ปิดแล้ว จึงส่งข้อความเพิ่มไม่ได้",
-  memberReplyLimit: "ส่งข้อความเพิ่มไม่ได้ เพราะเรื่องนี้มีข้อความครบจำนวนสูงสุดแล้ว",
+  memberReplyLimit: "เรื่องนี้มีข้อความครบจำนวนสูงสุดแล้ว",
   memberReplyInvalid: "กรอกข้อความความยาว 1–1,000 ตัวอักษร",
   status: "สถานะ",
   reply: "คำตอบถึงสมาชิก (ถ้ามี)",

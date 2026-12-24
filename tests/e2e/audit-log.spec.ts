@@ -64,7 +64,7 @@ test.describe("QA: system Audit Log", () => {
         await page.screenshot({ path: testInfo.outputPath("audit-log-desktop.png"), fullPage: true });
       }
 
-      const paymentChip = page.getByRole("button", { name: "กรองตามหมวด: การเงิน" });
+      const paymentChip = page.getByRole("button", { name: "กรองตามหมวดหมู่: การเงิน" });
       await expect(paymentChip).toHaveAttribute("aria-pressed", "false");
       await paymentChip.click();
       await expect(paymentChip).toHaveAttribute("aria-pressed", "true");
@@ -75,7 +75,7 @@ test.describe("QA: system Audit Log", () => {
         await page.screenshot({ path: testInfo.outputPath("audit-log-payment-filtered.png"), fullPage: true });
       }
 
-      const billingChip = page.getByRole("button", { name: "กรองตามหมวด: เรียกเก็บเงิน" });
+      const billingChip = page.getByRole("button", { name: "กรองตามหมวดหมู่: เรียกเก็บเงิน" });
       await billingChip.click();
       await expect(billingChip).toHaveAttribute("aria-pressed", "true");
       await expect(paymentRow).toBeVisible();
@@ -93,7 +93,7 @@ test.describe("QA: system Audit Log", () => {
       await search.fill("อนุมัติการชำระเงิน");
       await expect(paymentRow).toBeVisible();
       await expect(collectionRow).toBeHidden();
-      await expect(page.getByText(/ค้นจาก 366 วันล่าสุด/).first()).toBeVisible();
+      await expect(page.getByText(/ค้นด้วยคำค้นโดยไม่เลือกวันที่: 366 วันล่าสุดรวมวันนี้/).first()).toBeVisible();
       await search.fill(String(paymentEvent._id));
       await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(String(paymentEvent._id));
       await expect(paymentRow).toBeVisible();
@@ -134,12 +134,12 @@ test.describe("QA: system Audit Log", () => {
       const entityId = `e2e-payment-${suffix}`;
       const eventId = String(paymentEvent._id);
       await expect(detail.getByText(entityId, { exact: true })).toBeHidden();
-      await expect(detail.getByRole("button", { name: "คัดลอกรหัสเหตุการณ์" })).toHaveCount(0);
+      await expect(detail.getByRole("button", { name: "คัดลอกรหัสกิจกรรม" })).toHaveCount(0);
       await detail.getByText("ข้อมูลอ้างอิง", { exact: true }).click();
       await expect(detail.getByText(entityId, { exact: true })).toBeVisible();
       await expect(detail.getByText(eventId, { exact: true })).toBeVisible();
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-      await detail.getByRole("button", { name: "คัดลอกรหัสเหตุการณ์" }).click();
+      await detail.getByRole("button", { name: "คัดลอกรหัสกิจกรรม" }).click();
       await expect(detail.getByText("คัดลอกแล้ว", { exact: true })).toHaveCount(1);
       await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(eventId);
       await detail.getByRole("button", { name: "คัดลอกรหัสรายการที่เกี่ยวข้อง" }).click();
@@ -159,7 +159,7 @@ test.describe("QA: system Audit Log", () => {
       await search.fill("อนุมัติการชำระเงิน");
       await expect(paymentRow).toBeVisible();
       await expect(collectionRow).toBeHidden();
-      await expect(page.getByText(/ค้นจาก 366 วันล่าสุด/).first()).toBeVisible();
+      await expect(page.getByText(/ค้นด้วยคำค้นโดยไม่เลือกวันที่: 366 วันล่าสุดรวมวันนี้/).first()).toBeVisible();
       await search.fill(String(paymentEvent._id));
       await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(String(paymentEvent._id));
       await expect(paymentRow).toBeVisible();

@@ -1,6 +1,6 @@
 export const emailRenderNotificationMessages = {
   approvedTitle: "รหัสนักศึกษาของคุณผ่านการตรวจแล้ว",
-  approvedBody: "ใช้บัญชีที่คุณส่งรหัสนักศึกษาเข้าสู่ระบบได้เลย",
+  approvedBody: "เข้าสู่ระบบด้วยบัญชีที่คุณใช้ส่งรหัสนักศึกษาได้เลย",
   approvedAction: "เข้าใช้งาน",
   rejectedTitle: "รหัสนักศึกษาของคุณยังไม่ผ่านการตรวจ",
   rejectedBody: "ดูเหตุผลด้านล่าง แล้วแก้รหัสนักศึกษาและส่งใหม่",

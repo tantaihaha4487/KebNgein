@@ -479,7 +479,7 @@ export const adminNotifyUnpaidButtonMessages = {
   dialogTitle: "ส่งอีเมลเตือนผู้ค้างจ่าย",
   dialogDescription: "จะเพิ่มอีเมลเข้าคิวให้ {{count}} คนที่ยังไม่จ่ายหรือสลิปไม่ผ่าน และยังไม่เคยเข้าคิวรับอีเมลของรายการนี้",
   emailDisabledHint: "เปิดการส่งอีเมลในหน้าตั้งค่าระบบก่อน",
-  noRecipientsHint: "ไม่มีผู้ค้างจ่ายที่ยังไม่ได้เข้าคิวของรายการนี้",
+  noRecipientsHint: "ไม่มีผู้ค้างจ่ายที่ยังไม่เคยเข้าคิวอีเมลของรายการนี้",
   cancel: "ยกเลิก",
   confirm: "ส่งอีเมลเตือน",
   successToast: "เพิ่มอีเมลเข้าคิวแล้ว {{queued}} คน",
