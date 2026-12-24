@@ -1,26 +1,29 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 // Regression checks for the boot-start unit (issue #55). They pin the safety properties of
-// deploy/systemd/kebngein-prod.service and its contract with release.sh and cutover.sh. They
-// do not replace systemd-analyze or a real reboot; see "Start the production stack after a
-// host reboot" in deploy/README.md.
+// deploy/systemd/kebngein-prod.service and its contract with release.sh and cutover.sh, and feed
+// synthetic unsafe edits of the unit to the same checks. They do not replace systemd-analyze or a
+// real reboot; see "Start the production stack after a host reboot" in deploy/README.md.
 
 const repo = process.cwd();
 const read = (rel: string) => readFileSync(path.join(repo, rel), "utf8").replaceAll("\r\n", "\n");
 
 type Unit = Map<string, Map<string, string[]>>;
 
-// Minimal systemd unit parser: sections, comments, line continuations, repeated keys, and an
-// empty assignment resetting a list (as systemd does for ExecStart= and friends).
+// Minimal systemd unit parser: sections, comments, repeated keys, and an empty assignment
+// resetting a list (as systemd does for ExecStart= and friends). systemd joins a line ending in a
+// backslash with the next one and skips comment lines in between. Rather than model that, refuse
+// continuations, so a comment can never hide a line from these checks.
 function parseUnit(source: string): Unit {
+  assert.doesNotMatch(source, /\\[ \t]*(\n|$)/, "unit must not use line continuations");
   const unit: Unit = new Map();
   let section: Map<string, string[]> | undefined;
-  for (const raw of source.replace(/\\\n/g, " ").split("\n")) {
+  for (const raw of source.split("\n")) {
     const line = raw.trim();
     if (line === "" || line.startsWith("#") || line.startsWith(";")) continue;
     const header = /^\[(.+)\]$/.exec(line);
@@ -44,112 +47,252 @@ function only(unit: Unit, sectionName: string, key: string): string {
   return values[0];
 }
 
-const COMPOSE_GLOBAL_VALUE_FLAGS = new Set(["--env-file", "-f", "--file", "-p", "--project-name", "--project-directory", "--profile", "--ansi", "--progress", "--parallel"]);
-const COMPOSE_UP_VALUE_FLAGS = new Set(["--pull", "-t", "--timeout", "--wait-timeout", "--scale", "--exit-code-from", "--attach", "--no-attach"]);
+type ComposeCommand = { key: string; cli: string; envFile: string; composeFile: string; sub: string; args: string[] };
 
-type ComposeCommand = { cli: string; envFiles: string[]; files: string[]; globals: string[]; sub: string; args: string[] };
-
-// Split an Exec line into the docker CLI, Compose global options, subcommand and its arguments.
-function parseCompose(exec: string): ComposeCommand {
-  // Quotes, escapes and $VAR expansion would change systemd's argv; keep the split exact.
-  assert.doesNotMatch(exec, /["'\\$]/, `Exec line must be plain words: ${exec}`);
-  const [cli, compose, ...rest] = exec.split(/\s+/);
-  assert.equal(compose, "compose", `expected "<docker> compose …": ${exec}`);
-  const result: ComposeCommand = { cli, envFiles: [], files: [], globals: [], sub: "", args: [] };
-  while (rest.length > 0 && rest[0].startsWith("-")) {
+// Split "<docker> compose [globals] <subcommand> [args]". The only accepted global options are
+// --env-file and -f/--file, once each, as a separate word or a long "--flag=value". Anything else,
+// such as -p/--project-name, --project-directory or --profile, fails.
+function parseCompose(key: string, exec: string): ComposeCommand {
+  const words = exec.split(/\s+/);
+  // Quotes, escapes, $VAR and %-specifiers would change systemd's argv; keep the split exact.
+  for (const word of words) assert.match(word, /^[\w./=:-]+$/, `${key} must be plain words: ${exec}`);
+  const [cli, compose, ...rest] = words;
+  // Absolute path: no PATH lookup at boot, and no "-" prefix that would hide a failure from Restart=.
+  assert.ok(path.posix.isAbsolute(cli), `${key} CLI must be an absolute path: ${cli}`);
+  assert.equal(compose, "compose", `${key} must run "<docker> compose …": ${exec}`);
+  const globals = new Map<string, string>();
+  while (rest[0]?.startsWith("-")) {
     const token = rest.shift()!;
-    const [flag, inline] = token.includes("=") ? token.split(/=(.*)/s, 2) : [token, undefined];
-    const value = inline ?? (COMPOSE_GLOBAL_VALUE_FLAGS.has(flag) ? rest.shift() : undefined);
-    if (flag === "--env-file") result.envFiles.push(value!);
-    else if (flag === "-f" || flag === "--file") result.files.push(value!);
-    else result.globals.push(flag);
+    const eq = token.startsWith("--") ? token.indexOf("=") : -1;
+    const flag = eq > 0 ? token.slice(0, eq) : token;
+    const name = flag === "--env-file" ? "--env-file" : flag === "-f" || flag === "--file" ? "--file" : undefined;
+    assert.ok(name, `${key} must not pass the Compose global option ${token}`);
+    const value = eq > 0 ? token.slice(eq + 1) : rest.shift();
+    assert.ok(value && !value.startsWith("-"), `${key} ${flag} needs a value`);
+    assert.equal(globals.has(name), false, `${key} must not repeat ${flag}`);
+    globals.set(name, value);
   }
-  result.sub = rest.shift() ?? "";
-  result.args = rest;
-  return result;
+  const envFile = globals.get("--env-file");
+  const composeFile = globals.get("--file");
+  assert.ok(envFile && composeFile, `${key} must pass --env-file and -f`);
+  return { key, cli, envFile, composeFile, sub: rest.shift() ?? "", args: rest };
 }
 
-describe("kebngein-prod.service", () => {
-  const unit = parseUnit(read("deploy/systemd/kebngein-prod.service"));
-  const service = unit.get("Service");
-  const workdir = only(unit, "Service", "WorkingDirectory");
-  const start = parseCompose(only(unit, "Service", "ExecStart"));
-  const stop = parseCompose(only(unit, "Service", "ExecStop"));
-  const inWorkdir = (file: string) => path.posix.resolve(workdir, file);
+// The complete ExecStart argument list, each exactly once. --pull takes "never" inline or as the next word.
+const UP_FLAGS = new Map([
+  ["--detach", "--detach"],
+  ["-d", "--detach"],
+  ["--no-build", "--no-build"],
+  ["--pull=never", "--pull never"],
+  ["--no-recreate", "--no-recreate"],
+]);
 
-  test("is a oneshot that stays active after Compose returns and retries a failed start", () => {
+const ALLOWED_DIRECTIVES = new Map([
+  ["Unit", new Set(["Description"])],
+  ["Service", new Set(["Type", "RemainAfterExit", "Restart", "RestartSec", "WorkingDirectory", "ExecStart", "ExecStop", "TimeoutStartSec", "TimeoutStopSec"])],
+  ["Install", new Set(["WantedBy"])],
+]);
+
+// The checked-in Docker CLI. A host with docker elsewhere edits its installed copy.
+const DOCKER_CLI = "/usr/bin/docker";
+
+const startCommand = (unit: Unit) => parseCompose("ExecStart", only(unit, "Service", "ExecStart"));
+const stopCommand = (unit: Unit) => parseCompose("ExecStop", only(unit, "Service", "ExecStop"));
+
+const bootUnitChecks = {
+  lifecycle(unit: Unit) {
     assert.equal(only(unit, "Service", "Type"), "oneshot");
     assert.match(only(unit, "Service", "RemainAfterExit"), /^(yes|true|on|1)$/i);
     // Restart=always is not allowed for oneshot; on-failure is the retry this unit relies on.
     assert.equal(only(unit, "Service", "Restart"), "on-failure");
-    const restartSec = service?.get("RestartSec")?.at(-1);
-    if (restartSec !== undefined) assert.match(restartSec, /^[1-9]\d*s?$/, "RestartSec must be a positive delay");
-  });
+    // The README promises 15 seconds; without RestartSec systemd would retry after 100 ms.
+    assert.match(only(unit, "Service", "RestartSec"), /^15(s|sec)?$/, "RestartSec must be 15 seconds");
+  },
 
-  test("runs in the stack directory under the owning user's home, as a user unit", () => {
+  location(unit: Unit) {
     // The checked-in default. A host with another path edits its installed copy.
-    assert.equal(workdir, "%h/app/kebngein-prod");
+    assert.equal(only(unit, "Service", "WorkingDirectory"), "%h/app/kebngein-prod");
     // User units always run as their owner; User=/Group= would not apply there.
-    assert.equal(service?.has("User"), false);
-    assert.equal(service?.has("Group"), false);
-  });
+    assert.equal(unit.get("Service")?.has("User"), false);
+    assert.equal(unit.get("Service")?.has("Group"), false);
+  },
 
-  test("starts and stops through the same absolute CLI, .env.docker and docker-compose.yml", () => {
+  commands(unit: Unit) {
+    // ExecStartPre/Post, ExecStopPost, ExecReload and ExecCondition would run outside the checks below.
+    for (const [name, section] of unit) {
+      for (const key of section.keys()) {
+        if (!key.startsWith("Exec")) continue;
+        assert.ok(name === "Service" && (key === "ExecStart" || key === "ExecStop"), `[${name}] must not set ${key}`);
+      }
+    }
+  },
+
+  sharedCompose(unit: Unit) {
+    // Compose resolves relative paths against WorkingDirectory.
+    const workdir = only(unit, "Service", "WorkingDirectory");
+    const inWorkdir = (file: string) => path.posix.resolve("/", workdir, file);
+    const start = startCommand(unit);
+    const stop = stopCommand(unit);
     for (const command of [start, stop]) {
-      // Absolute path: no PATH lookup at boot, and no "-" prefix that would hide a failure from Restart=.
-      assert.ok(path.posix.isAbsolute(command.cli), `CLI must be an absolute path: ${command.cli}`);
-      assert.deepEqual(command.envFiles.map(inWorkdir), [inWorkdir(".env.docker")]);
-      assert.deepEqual(command.files.map(inWorkdir), [inWorkdir("docker-compose.yml")]);
-      // Project name and directory must match release.sh/cutover.sh, which derive them the same way.
-      assert.deepEqual(command.globals, [], `unexpected Compose global options: ${command.globals}`);
+      assert.equal(command.cli, DOCKER_CLI, `${command.key} CLI must be ${DOCKER_CLI}`);
+      assert.equal(inWorkdir(command.envFile), inWorkdir(".env.docker"), `${command.key} must use .env.docker`);
+      assert.equal(inWorkdir(command.composeFile), inWorkdir("docker-compose.yml"), `${command.key} must use docker-compose.yml`);
     }
-    assert.equal(stop.cli, start.cli);
-  });
+    // No project option: like release.sh and cutover.sh, Compose derives the project from the directory and .env.docker.
+    assert.equal(stop.cli, start.cli, "ExecStart and ExecStop must use the same CLI");
+  },
 
-  test("ExecStart brings up the default services detached, without build, pull or recreation", () => {
-    assert.equal(start.sub, "up");
-    const flags = new Set<string>();
-    const positional: string[] = [];
+  start(unit: Unit) {
+    const start = startCommand(unit);
+    assert.equal(start.sub, "up", "ExecStart must run up");
+    // Anything else is refused, including service names (the default set must start), --scale,
+    // --no-start, --force-recreate and global options placed after the subcommand.
+    const seen = new Set<string>();
     for (let i = 0; i < start.args.length; i++) {
-      const token = start.args[i];
-      if (COMPOSE_UP_VALUE_FLAGS.has(token)) flags.add(`${token}=${start.args[++i]}`);
-      else if (token.startsWith("-")) flags.add(token);
-      else positional.push(token);
+      const token = start.args[i] === "--pull" ? `--pull=${start.args[++i] ?? ""}` : start.args[i];
+      const flag = UP_FLAGS.get(token);
+      assert.ok(flag, `ExecStart must not pass ${token}`);
+      assert.equal(seen.has(flag), false, `ExecStart must not repeat ${flag}`);
+      seen.add(flag);
     }
-    assert.ok(flags.has("--detach") || flags.has("-d"), "must run detached");
-    assert.ok(flags.has("--no-build"), "must not build");
-    assert.ok(flags.has("--pull=never"), "must not pull");
-    assert.ok(flags.has("--no-recreate"), "must keep existing containers, such as a released app");
-    for (const forbidden of ["--build", "--force-recreate", "--always-recreate-deps", "--renew-anon-volumes", "-V", "--remove-orphans"]) {
-      assert.equal(flags.has(forbidden), false, `must not pass ${forbidden}`);
-    }
-    assert.deepEqual([...flags].filter((flag) => flag.startsWith("--pull=") && flag !== "--pull=never"), []);
-    assert.deepEqual(positional, [], "must start the default service set");
-  });
+    assert.deepEqual([...seen].sort(), [...new Set(UP_FLAGS.values())].sort(), "ExecStart must pass --detach --no-build --pull never --no-recreate");
+  },
 
-  test("ExecStop stops containers and never removes containers, volumes or images", () => {
-    assert.equal(stop.sub, "stop");
-    const destructive = new Set(["down", "rm", "kill", "-v", "--volumes", "--rmi", "--remove-orphans"]);
-    for (const [key, values] of service ?? []) {
-      if (!key.startsWith("Exec")) continue;
-      for (const value of values) {
-        const hits = value.split(/\s+/).filter((token) => destructive.has(token));
-        assert.deepEqual(hits, [], `${key} must not run ${hits.join(" ")}`);
-      }
-    }
-  });
+  stop(unit: Unit) {
+    const stop = stopCommand(unit);
+    assert.equal(stop.sub, "stop", "ExecStop must run stop, never down, rm or kill");
+    // Without service names or options every service stops and nothing is removed.
+    assert.deepEqual(stop.args, [], `ExecStop must not pass ${stop.args.join(" ")}`);
+  },
 
-  test("leaves image and project selection to .env.docker", () => {
-    // A unit-level variable would override the file that release tooling keeps up to date.
-    for (const key of ["Environment", "EnvironmentFile"]) {
-      for (const value of service?.get(key) ?? []) {
-        assert.doesNotMatch(value, /KEBNGEIN_APP_IMAGE|COMPOSE_[A-Z_]+/, `${key} must not set ${value}`);
-      }
+  directives(unit: Unit) {
+    // Only the directives the checked-in unit uses. Anything else, such as Environment= (which could
+    // point DOCKER_HOST elsewhere or override .env.docker), SuccessExitStatus=, StartLimit*= or
+    // BindPaths=, changes behaviour these checks do not model.
+    for (const [name, section] of unit) {
+      const allowed = ALLOWED_DIRECTIVES.get(name);
+      assert.ok(allowed, `unit must not have a [${name}] section`);
+      for (const key of section.keys()) assert.ok(allowed.has(key), `[${name}] must not set ${key}`);
     }
-  });
+  },
 
-  test("is wanted by the user manager's default.target", () => {
+  install(unit: Unit) {
     assert.deepEqual(unit.get("Install")?.get("WantedBy"), ["default.target"]);
+  },
+};
+
+function validateBootUnit(source: string) {
+  const unit = parseUnit(source);
+  for (const check of Object.values(bootUnitChecks)) check(unit);
+}
+
+describe("kebngein-prod.service", () => {
+  const unit = parseUnit(read("deploy/systemd/kebngein-prod.service"));
+
+  test("is a oneshot that stays active after Compose returns and retries a failed start after 15 seconds", () => bootUnitChecks.lifecycle(unit));
+  test("runs in the stack directory under the owning user's home, as a user unit", () => bootUnitChecks.location(unit));
+  test("runs no commands besides ExecStart and ExecStop", () => bootUnitChecks.commands(unit));
+  test("starts and stops through the same absolute CLI, .env.docker and docker-compose.yml", () => bootUnitChecks.sharedCompose(unit));
+  test("ExecStart brings up the default services detached, without build, pull or recreation", () => bootUnitChecks.start(unit));
+  test("ExecStop stops every service and never removes containers, volumes or images", () => bootUnitChecks.stop(unit));
+  test("sets only the sections and directives it needs, with no environment", () => bootUnitChecks.directives(unit));
+  test("is wanted by the user manager's default.target", () => bootUnitChecks.install(unit));
+});
+
+// Synthetic edits of the unit text. Each must be rejected by the check named in its expected message.
+describe("the boot unit checks reject unsafe edits", () => {
+  const source = read("deploy/systemd/kebngein-prod.service");
+  const edit = (key: string, change: (value: string) => string) => (text: string) => {
+    const pattern = new RegExp(`^${key}=(.*)$`, "m");
+    assert.match(text, pattern, `fixture has no ${key}=`);
+    return text.replace(pattern, (_line, value: string) => `${key}=${change(value)}`);
+  };
+  const append = (suffix: string) => (value: string) => `${value} ${suffix}`;
+  const addLine = (line: string) => (text: string) => {
+    assert.ok(text.includes("\n\n[Install]"), "fixture has no [Install] section after [Service]");
+    return text.replace("\n\n[Install]", `\n${line}\n\n[Install]`);
+  };
+  const addUnitLine = (line: string) => (text: string) => {
+    assert.ok(text.includes("\n\n[Service]"), "fixture has no [Service] section after [Unit]");
+    return text.replace("\n\n[Service]", `\n${line}\n\n[Service]`);
+  };
+
+  function rejection(text: string): string {
+    try {
+      validateBootUnit(text);
+    } catch (error) {
+      return (error as Error).message;
+    }
+    return assert.fail("the edited unit was accepted");
+  }
+
+  test("accepts the checked-in unit", () => validateBootUnit(source));
+
+  const mutants: [string, (text: string) => string, string][] = [
+    ["--no-start", edit("ExecStart", append("--no-start")), "ExecStart must not pass --no-start"],
+    ["--scale app=0", edit("ExecStart", append("--scale app=0")), "ExecStart must not pass --scale"],
+    ["--scale=app=0", edit("ExecStart", append("--scale=app=0")), "ExecStart must not pass --scale=app=0"],
+    ["--env-file after up", edit("ExecStart", append("--env-file=/tmp/other.env")), "ExecStart must not pass --env-file=/tmp/other.env"],
+    ["-p after up", edit("ExecStart", append("-p other")), "ExecStart must not pass -p"],
+    ["a service name", edit("ExecStart", append("app")), "ExecStart must not pass app"],
+    ["--force-recreate", edit("ExecStart", append("--force-recreate")), "ExecStart must not pass --force-recreate"],
+    ["--pull missing", edit("ExecStart", (v) => v.replace("--pull never", "--pull missing")), "ExecStart must not pass --pull=missing"],
+    ["a repeated detach", edit("ExecStart", append("-d")), "ExecStart must not repeat --detach"],
+    ["a missing --no-recreate", edit("ExecStart", (v) => v.replace(" --no-recreate", "")), "ExecStart must pass --detach --no-build --pull never --no-recreate"],
+    ["up replaced by down", edit("ExecStart", (v) => v.replace(" up ", " down ")), "ExecStart must run up"],
+    ["--project-name before up", edit("ExecStart", (v) => v.replace(" compose ", " compose --project-name other ")), "ExecStart must not pass the Compose global option --project-name"],
+    ["inline --project-name before stop", edit("ExecStop", (v) => v.replace(" compose ", " compose --project-name=other ")), "ExecStop must not pass the Compose global option --project-name=other"],
+    ["--project-directory", edit("ExecStart", (v) => v.replace(" compose ", " compose --project-directory /tmp ")), "global option --project-directory"],
+    ["--profile tunnel", edit("ExecStart", (v) => v.replace(" compose ", " compose --profile tunnel ")), "global option --profile"],
+    ["inline short -f", edit("ExecStart", (v) => v.replace("-f docker-compose.yml", "-f=docker-compose.yml")), "global option -f=docker-compose.yml"],
+    ["a second env file", edit("ExecStart", (v) => v.replace(" -f ", " --env-file /tmp/other.env -f ")), "ExecStart must not repeat --env-file"],
+    ["another env file", edit("ExecStop", (v) => v.replace(".env.docker", "/tmp/other.env")), "ExecStop must use .env.docker"],
+    ["another compose file", edit("ExecStart", (v) => v.replace("docker-compose.yml", "/tmp/other.yml")), "ExecStart must use docker-compose.yml"],
+    ["--project-name after stop", edit("ExecStop", append("--project-name=other")), "ExecStop must not pass --project-name=other"],
+    ["a partial stop", edit("ExecStop", append("app")), "ExecStop must not pass app"],
+    ["a stop timeout", edit("ExecStop", append("--timeout 0")), "ExecStop must not pass --timeout 0"],
+    ["down -v as ExecStop", edit("ExecStop", (v) => v.replace(/ stop$/, " down -v")), "ExecStop must run stop"],
+    ["a different stop CLI", edit("ExecStop", (v) => v.replace("/usr/bin/docker", "/usr/local/bin/docker")), "ExecStop CLI must be /usr/bin/docker"],
+    ["both CLIs replaced by /usr/bin/true", (text) => text.replaceAll("/usr/bin/docker", "/usr/bin/true"), "ExecStart CLI must be /usr/bin/docker"],
+    ["a relative CLI", edit("ExecStart", (v) => v.replace("/usr/bin/docker", "docker")), "ExecStart CLI must be an absolute path"],
+    ["an ignore-failure prefix", edit("ExecStart", (v) => `-${v}`), "ExecStart CLI must be an absolute path"],
+    ["a variable", edit("ExecStart", (v) => v.replace(".env.docker", "$ENV_FILE")), "ExecStart must be plain words"],
+    ["a specifier", edit("ExecStop", (v) => v.replace(".env.docker", "%h/.env.docker")), "ExecStop must be plain words"],
+    ["a second ExecStart", addLine("ExecStart=/usr/bin/docker compose --env-file .env.docker -f docker-compose.yml down"), "[Service] ExecStart must be set exactly once"],
+    ["ExecStopPost", addLine("ExecStopPost=/usr/bin/docker compose --env-file .env.docker -f docker-compose.yml down --volumes"), "[Service] must not set ExecStopPost"],
+    ["ExecStartPre", addLine("ExecStartPre=/usr/bin/docker system prune --force"), "[Service] must not set ExecStartPre"],
+    ["EnvironmentFile", addLine("EnvironmentFile=/tmp/other.env"), "[Service] must not set EnvironmentFile"],
+    ["PassEnvironment", addLine("PassEnvironment=KEBNGEIN_APP_IMAGE"), "[Service] must not set PassEnvironment"],
+    ["an image variable", addLine("Environment=KEBNGEIN_APP_IMAGE=registry.invalid/kebngein:latest"), "[Service] must not set Environment"],
+    ["a DOCKER_HOST variable", addLine("Environment=DOCKER_HOST=tcp://127.0.0.1:9"), "[Service] must not set Environment"],
+    ["SuccessExitStatus", addLine("SuccessExitStatus=1"), "[Service] must not set SuccessExitStatus"],
+    ["RestartPreventExitStatus", addLine("RestartPreventExitStatus=1"), "[Service] must not set RestartPreventExitStatus"],
+    ["StartLimitIntervalSec", addUnitLine("StartLimitIntervalSec=0"), "[Unit] must not set StartLimitIntervalSec"],
+    ["StartLimitBurst", addUnitLine("StartLimitBurst=1"), "[Unit] must not set StartLimitBurst"],
+    ["BindPaths", addLine("BindPaths=/tmp/other:%h/app/kebngein-prod"), "[Service] must not set BindPaths"],
+    ["RootDirectory", addLine("RootDirectory=/tmp/other"), "[Service] must not set RootDirectory"],
+    ["an unexpected section", (text) => `${text}\n[X-Extra]\nDescription=other\n`, "unit must not have a [X-Extra] section"],
+    ["a missing RestartSec", (text) => text.replace(/^RestartSec=.*\n/m, ""), "[Service] RestartSec must be set exactly once"],
+    ["a reset RestartSec", addLine("RestartSec="), "[Service] RestartSec must be set exactly once"],
+    ["RestartSec=0", edit("RestartSec", () => "0"), "RestartSec must be 15 seconds"],
+    ["a comment continued onto a command", addLine("# cleanup \\\nExecStopPost=/usr/bin/docker compose down"), "unit must not use line continuations"],
+  ];
+
+  for (const [name, mutate, expected] of mutants) {
+    test(`rejects ${name}`, () => {
+      const message = rejection(mutate(source));
+      assert.ok(message.includes(expected), `expected "${expected}", got: ${message}`);
+    });
+  }
+
+  test("rejects the combined review mutant", () => {
+    const mutated = [
+      edit("ExecStart", append("--no-start --scale app=0 --env-file=/tmp/other.env")),
+      edit("ExecStop", append("--project-name=other")),
+      addLine("EnvironmentFile=/tmp/other.env"),
+      addLine("ExecStopPost=/usr/bin/docker compose --env-file .env.docker -f docker-compose.yml down --volumes"),
+    ].reduce((text, change) => change(text), source);
+    rejection(mutated);
   });
 });
 
@@ -162,45 +305,55 @@ describe("release and cutover stay compatible with the boot unit", () => {
     }
   });
 
-  test("release tooling uses the stack's .env.docker and docker-compose.yml", () => {
-    const [[, release], [, cutover], [, worker]] = scripts;
-    assert.match(release, /env_file="\$\{DEPLOY_ENV_FILE:-\$root\/\.env\.docker\}"/);
-    assert.match(release, /compose=\(docker compose --env-file "\$env_file" -f "\$root\/docker-compose\.yml"\)/);
+  test("cutover and the deploy worker use the stack's .env.docker and docker-compose.yml", () => {
+    // release.sh's Compose arguments are checked by running it against fake docker below.
+    const [, [, cutover], [, worker]] = scripts;
     assert.match(cutover, /live_env="\$root\/\.env\.docker"/);
     assert.match(cutover, /compose=\(docker compose --env-file "\$live_env" -f "\$root\/docker-compose\.yml"\)/);
     assert.match(worker, /env_file="\$stack\/\.env\.docker"/);
   });
 
-  test("the image the unit starts comes from KEBNGEIN_APP_IMAGE, which release tooling records", () => {
+  test("the image the unit creates comes from KEBNGEIN_APP_IMAGE, which cutover and the deploy worker record", () => {
     const [, [, cutover], [, worker]] = scripts;
-    const compose = read("docker-compose.yml");
-    assert.match(compose, /\n {2}app:\n {4}image: "\$\{KEBNGEIN_APP_IMAGE:\?[^"]*\}"\n {4}pull_policy: never\n/);
+    const appService = /^ {2}app:\n((?:(?: {4}.*)?\n)*)/m.exec(read("docker-compose.yml"))?.[1] ?? "";
+    assert.match(appService, /^ {4}image: "\$\{KEBNGEIN_APP_IMAGE:\?[^}"]*\}"$/m);
+    assert.match(appService, /^ {4}pull_policy: never$/m);
     // cutover.sh writes the running digest into the swapped .env.docker; the worker records it after a release.
     assert.match(cutover, /printf 'KEBNGEIN_APP_IMAGE=%s\\n' "\$image" >> "\$new_env"/);
-    assert.match(worker, /if release "\$image"; then\n\s+if record_image "\$image"; then/);
+    const released = worker.indexOf('if release "$image"; then');
+    assert.ok(released >= 0 && worker.indexOf('record_image "$image"', released) > released, "the worker must record the image after release succeeds");
   });
 });
 
-// Run a copy of release.sh against fake docker and curl in a private temporary directory.
-// Nothing here reaches a container engine, systemd, the network, a real .env or MongoDB.
-const bashSkip =
-  process.platform === "win32"
-    ? "release.sh integration needs Linux/macOS bash"
-    : spawnSync("bash", ["-c", "exit 0"], { stdio: "ignore", timeout: 5000 }).status !== 0
-      ? "bash is not available"
-      : false;
+// Run a copy of release.sh against fake docker and curl in a private temporary directory. PATH holds
+// only the fakes and a link to the host's dirname, so an unexpected command fails as not found
+// instead of reaching the host. The fakes intercept lookups by name only: an absolute executable
+// path in release.sh would bypass them, which the first test below rejects.
+type HostTools = { bash: string; dirname: string };
+
+function findHostTools(): HostTools | string {
+  if (process.platform === "win32") return "release.sh integration needs Linux/macOS bash";
+  const probe = spawnSync("bash", ["-c", "command -v bash dirname"], { encoding: "utf8", timeout: 5000 });
+  const [bash = "", dirname = ""] = probe.status === 0 ? probe.stdout.trim().split("\n") : [];
+  return path.isAbsolute(bash) && path.isAbsolute(dirname) ? { bash, dirname } : "bash or dirname is not available";
+}
+
+const hostTools = findHostTools();
+const bashSkip = typeof hostTools === "string" ? hostTools : false;
 
 describe("release.sh with fake docker and curl", { skip: bashSkip }, () => {
+  const tools = hostTools as HostTools;
   const imageId = "a".repeat(64);
   const image = `registry.invalid/kebngein@sha256:${"b".repeat(64)}`;
   let tmp = "";
   let stack = "";
   let bin = "";
 
-  // Each fake appends "<tool>\x1f<KEBNGEIN_APP_IMAGE>\x1f<arg>…" to $FAKE_LOG.
-  const logLine = `{ printf '%s\\037%s' "$(basename "$0")" "\${KEBNGEIN_APP_IMAGE-}"; for a in "$@"; do printf '\\037%s' "$a"; done; printf '\\n'; } >> "$FAKE_LOG"`;
+  // Each fake appends "<tool>\x1f<KEBNGEIN_APP_IMAGE>\x1f<arg>…" to $FAKE_LOG using shell builtins only.
+  const logLine = (tool: string) =>
+    `{ printf '%s\\037%s' '${tool}' "\${KEBNGEIN_APP_IMAGE-}"; for a in "$@"; do printf '\\037%s' "$a"; done; printf '\\n'; } >> "$FAKE_LOG"`;
   const fakeDocker = `#!/bin/sh
-${logLine}
+${logLine("docker")}
 case "$1" in
   image) [ "$2" = inspect ] && { echo "sha256:$FAKE_IMAGE_ID"; exit 0; } ;;
   inspect) echo "sha256:\${FAKE_CONTAINER_IMAGE_ID:-$FAKE_IMAGE_ID}"; exit 0 ;;
@@ -229,10 +382,12 @@ exit 97
     // The copy resolves its stack root to the temporary directory, never this checkout.
     copyFileSync(path.join(repo, "deploy/release.sh"), path.join(stack, "deploy/release.sh"));
     writeFileSync(path.join(bin, "docker"), fakeDocker, { mode: 0o755 });
-    writeFileSync(path.join(bin, "curl"), `#!/bin/sh\n${logLine}\nexit 0\n`, { mode: 0o755 });
+    writeFileSync(path.join(bin, "curl"), `#!/bin/sh\n${logLine("curl")}\nexit 0\n`, { mode: 0o755 });
+    // release.sh resolves its own directory with dirname, the only host command it needs.
+    symlinkSync(tools.dirname, path.join(bin, "dirname"));
     // Tripwires: release.sh must not reach for any of these.
     for (const tool of ["podman", "systemctl", "loginctl", "ssh"]) {
-      writeFileSync(path.join(bin, tool), `#!/bin/sh\n${logLine}\nexit 99\n`, { mode: 0o755 });
+      writeFileSync(path.join(bin, tool), `#!/bin/sh\n${logLine(tool)}\nexit 99\n`, { mode: 0o755 });
     }
   });
 
@@ -243,13 +398,13 @@ exit 97
   function runRelease(name: string, ref: string, extraEnv: Record<string, string> = {}) {
     const log = path.join(tmp, `${name}.log`);
     writeFileSync(log, "");
-    // An explicit environment: no inherited DOCKER_HOST, DEPLOY_ENV_FILE or .env values.
-    const result = spawnSync("bash", [path.join(stack, "deploy/release.sh"), ref], {
+    // An explicit environment: no inherited PATH, DOCKER_HOST, DEPLOY_ENV_FILE or .env values.
+    const result = spawnSync(tools.bash, [path.join(stack, "deploy/release.sh"), ref], {
       cwd: tmp,
       encoding: "utf8",
       timeout: 20_000,
       env: {
-        PATH: `${bin}${path.delimiter}${process.env.PATH ?? "/usr/bin:/bin"}`,
+        PATH: bin,
         HOME: path.join(tmp, "home"),
         FAKE_LOG: log,
         FAKE_IMAGE_ID: imageId,
@@ -265,6 +420,14 @@ exit 97
       });
     return { ...result, calls };
   }
+
+  test("release.sh calls external commands by name, so they resolve to the fakes", () => {
+    // Line 1 is the shebang; the test runs the script with bash directly.
+    const [, ...body] = read("deploy/release.sh").split("\n");
+    for (const line of body) {
+      assert.doesNotMatch(line, /(^|[\s;|&(`"'=])\/(usr|bin|sbin|opt|snap)\//, `an absolute executable path would bypass the fakes: ${line}`);
+    }
+  });
 
   test("replaces only the app with the pinned image, verifies it, and checks HTTP through Nginx", () => {
     const run = runRelease("success", image);
