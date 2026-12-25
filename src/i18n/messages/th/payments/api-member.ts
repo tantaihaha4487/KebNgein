@@ -18,5 +18,5 @@ export const apiMemberPaymentsPaymentIdSlipRouteMessages = {
 } as const;
 
 export const apiQrRouteMessages = {
-  changed: "ข้อมูลรายการนี้เปลี่ยนแล้ว QR เดิมใช้ไม่ได้ กรุณากลับไปโหลดหน้าจ่ายเงินใหม่",
+  changed: "ข้อมูลรายการนี้เปลี่ยนแล้ว QR เดิมใช้ไม่ได้ กลับไปโหลดหน้าจ่ายเงินใหม่ก่อนโอน",
 } as const;

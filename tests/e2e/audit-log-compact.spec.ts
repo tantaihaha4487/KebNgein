@@ -55,10 +55,10 @@ test("compact Audit Log retains quick date, clear and rapid search/chip interact
   const originalTo = await to.inputValue();
   await from.fill("2099-01-01");
   await expect(week).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByRole("alert").getByText("วันที่เริ่มต้องไม่อยู่หลังวันที่สิ้นสุด")).toBeVisible();
+  await expect(page.getByRole("alert").getByText("วันเริ่มต้องมาก่อนหรือเป็นวันเดียวกับวันสิ้นสุด")).toBeVisible();
   await from.fill(originalFrom);
   await to.fill("");
-  await expect(popover.getByText("ระบุเฉพาะวันเริ่ม: แสดงได้สูงสุด 366 วัน นับรวมวันเริ่ม")).toBeVisible();
+  await expect(popover.getByText("ถ้าระบุเฉพาะวันเริ่ม ระบบจะแสดงสูงสุด 366 วัน รวมวันเริ่ม")).toBeVisible();
   await to.fill(originalTo);
   const buddhistYear = Number(originalTo.slice(0, 4)) + 543;
   await expect(popover.getByText(new RegExp(`วันที่ที่เลือก.*${buddhistYear}`))).toBeVisible();
@@ -68,7 +68,7 @@ test("compact Audit Log retains quick date, clear and rapid search/chip interact
   await expect(popover).toBeHidden();
   await expect(date).toBeFocused();
 
-  await region.getByRole("combobox", { name: "ขอบเขตกลุ่ม" }).selectOption(cohort);
+  await region.getByRole("combobox", { name: "กรองตามรุ่น" }).selectOption(cohort);
   // Combine the keystroke and click in one browser task, so the assertion really
   // exercises the old sub-300ms regression even on slow CI.
   const inputAndClick = async (value: string, target: "finance" | "clear") => {
