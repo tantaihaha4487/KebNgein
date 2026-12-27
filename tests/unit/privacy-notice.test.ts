@@ -12,7 +12,7 @@ import {
 } from "@/lib/constants";
 import { shouldBlockCrawlerRequest } from "@/lib/security/bot-guard";
 
-describe("PDPA v1.1 notice and reference PDFs", () => {
+describe("PDPA v1.2 public notice, billing consent v1.1 and reference PDFs", () => {
   test("PDPA consent version is 1.1 and cites statute, retention, third parties, and rights", () => {
     assert.equal(PDPA_CONSENT_VERSION, "1.1");
     assert.equal(DEFAULT_PRIVACY_CONTACT_EMAIL, "support@otamunic.app");
@@ -26,6 +26,20 @@ describe("PDPA v1.1 notice and reference PDFs", () => {
     assert.match(PDPA_CONSENT_TEXT_TH, /pdpc\.or\.th/);
     assert.match(PDPA_CONSENT_TEXT_TH, /ubu\.ac\.th\/web\/ubuprivacy/);
     assert.match(commonPrivacyMessages.sec6HowToExercise, /support@otamunic\.app/);
+  });
+
+  test("optional DSSI activities are a separate purpose, not covered by billing consent", () => {
+    assert.match(commonPrivacyMessages.versionBadge, /เวอร์ชัน 1\.2/);
+    assert.equal(PDPA_CONSENT_VERSION, "1.1", "Public notice revision must not widen billing consent");
+    assert.match(PDPA_CONSENT_TEXT_TH, /ไม่ครอบคลุมกิจกรรมอื่นของสาขา/);
+    assert.match(PDPA_CONSENT_TEXT_TH, /จะไม่กระทบสิทธิ์การใช้ KebNgein/);
+    assert.match(commonPrivacyMessages.sec3ActivityBody, /มาตรา 21–23/);
+    assert.match(commonPrivacyMessages.sec3ActivityBody, /ขอความยินยอมแยกต่างหาก/);
+    assert.match(commonPrivacyMessages.sec3ActivityBody, /ผู้รับ และระยะเวลาเก็บรักษาเป็นรายกิจกรรม/);
+    assert.match(commonPrivacyMessages.sec3ActivityBody, /จะไม่กระทบสิทธิ์การใช้ KebNgein/);
+    assert.match(commonPrivacyMessages.sec3ActivityLimit, /ไม่รวมข้อมูลการเงินหรือหลักฐานสลิป/);
+    assert.match(commonPrivacyMessages.sec3ActivityLimit, /ไม่ใช่การอนุญาตให้ส่งออกรายชื่อโดยอัตโนมัติ/);
+    assert.match(commonPrivacyMessages.sec3ActivityLimit, /ยังไม่มีระบบรับความยินยอมสำหรับกิจกรรมแยกในแอป/);
   });
 
   test("all three official PDPA reference PDFs exist locally with valid PDF headers", () => {

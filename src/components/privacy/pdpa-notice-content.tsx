@@ -116,6 +116,11 @@ export function PdpaNoticeContent({
             <li>{messages.sec3Item3}</li>
           </ul>
           <p className="font-medium text-foreground">{messages.sec3Consequence}</p>
+          <div className="flex flex-col gap-2 border-t border-border pt-3">
+            <h3 className="font-medium text-foreground">{messages.sec3ActivityTitle}</h3>
+            <p>{messages.sec3ActivityBody}</p>
+            <p>{messages.sec3ActivityLimit}</p>
+          </div>
         </CardContent>
       </Card>
 

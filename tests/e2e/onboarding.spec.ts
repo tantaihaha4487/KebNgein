@@ -64,6 +64,7 @@ test.describe("onboarding", () => {
     await expect(consentRegion).toBeVisible();
     await expect(consentRegion).toContainText("ระบบ KebNgein");
     await expect(consentRegion).toContainText("มาตรา 23");
+    await expect(consentRegion).toContainText("ความยินยอมนี้จำกัดเฉพาะการใช้ระบบเก็บเงิน ไม่ครอบคลุมกิจกรรมอื่นของสาขา");
     await expect(consentRegion).toContainText("pdpc.or.th");
     await expect(page.getByRole("link", { name: "เปิดหน้านโยบายความเป็นส่วนตัวและเอกสารอ้างอิง PDPA" })).toBeVisible();
     const regionBox = await consentRegion.evaluate((element) => ({
@@ -368,7 +369,7 @@ test.describe("onboarding", () => {
     }
   });
 
-  test("public /privacy page displays PDPA v1.1 notice, real references, central email fallback, and local PDF downloads without login", async ({
+  test("public /privacy page displays PDPA v1.2 notice, real references, central email fallback, and local PDF downloads without login", async ({
     page,
     request,
   }) => {
@@ -384,7 +385,10 @@ test.describe("onboarding", () => {
 
       await expect(page).toHaveURL(/\/privacy$/);
       await expect(page.getByRole("heading", { name: "นโยบายความเป็นส่วนตัว (PDPA)" })).toBeVisible();
-      await expect(page.getByText("เวอร์ชัน 1.1 · อัปเดต 9 ธันวาคม 2569")).toBeVisible();
+      await expect(page.getByText("เวอร์ชัน 1.2 · อัปเดต 27 ธันวาคม 2569")).toBeVisible();
+      await expect(page.getByRole("heading", { name: "กิจกรรมการศึกษาและกิจกรรมภายในสาขา DSSI (วัตถุประสงค์แยก)" })).toBeVisible();
+      await expect(page.getByText(/ความยินยอมเพื่อใช้ระบบเก็บเงินไม่ครอบคลุมกิจกรรมอื่นของสาขา/)).toBeVisible();
+      await expect(page.getByText(/ไม่ใช่การอนุญาตให้ส่งออกรายชื่อโดยอัตโนมัติ/)).toBeVisible();
       await expect(page.getByText("1. ผู้ควบคุมข้อมูลส่วนบุคคล (Data Controller — มาตรา 23(5))")).toBeVisible();
       await expect(page.locator('a[href="mailto:support@otamunic.app"]').first()).toBeVisible();
       await expect(page.getByText("support@otamunic.app", { exact: true }).first()).toBeVisible();
