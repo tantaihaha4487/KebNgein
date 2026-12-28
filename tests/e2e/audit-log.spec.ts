@@ -93,7 +93,7 @@ test.describe("QA: system Audit Log", () => {
       await search.fill("อนุมัติการชำระเงิน");
       await expect(paymentRow).toBeVisible();
       await expect(collectionRow).toBeHidden();
-      await expect(page.getByText(/ค้นหาย้อนหลัง 366 วัน/).first()).toBeVisible();
+      await expect(page.getByText(/ค้นด้วยคำค้นโดยไม่เลือกวันที่: 366 วันล่าสุดรวมวันนี้/).first()).toBeVisible();
       await search.fill(String(paymentEvent._id));
       await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(String(paymentEvent._id));
       await expect(paymentRow).toBeVisible();
@@ -103,7 +103,7 @@ test.describe("QA: system Audit Log", () => {
       await expect(paymentRow).toBeHidden();
       await search.clear();
 
-      const cohortFilter = page.getByRole("combobox", { name: "ขอบเขตกลุ่ม" });
+      const cohortFilter = page.getByRole("combobox", { name: "กรองตามรุ่น" });
       await expect(cohortFilter.locator(`option[value="${cohortCode}"]`)).toContainText("รุ่น");
       await cohortFilter.selectOption(cohortCode);
       await expect(paymentRow).toBeVisible();
@@ -159,7 +159,7 @@ test.describe("QA: system Audit Log", () => {
       await search.fill("อนุมัติการชำระเงิน");
       await expect(paymentRow).toBeVisible();
       await expect(collectionRow).toBeHidden();
-      await expect(page.getByText(/ค้นหาย้อนหลัง 366 วัน/).first()).toBeVisible();
+      await expect(page.getByText(/ค้นด้วยคำค้นโดยไม่เลือกวันที่: 366 วันล่าสุดรวมวันนี้/).first()).toBeVisible();
       await search.fill(String(paymentEvent._id));
       await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(String(paymentEvent._id));
       await expect(paymentRow).toBeVisible();
@@ -241,7 +241,7 @@ test("audit detail localizes safe values and aligns the status with the related 
     await expect(detail.getByText("promptPayId", { exact: true })).toHaveCount(0);
     await expect(detail.getByText("paid", { exact: true })).toHaveCount(0);
     await expect(detail.getByText("Private fixture text")).toHaveCount(0);
-    const readOnly = detail.getByText("ดูอย่างเดียว", { exact: true });
+    const readOnly = detail.getByText("ดูได้อย่างเดียว", { exact: true });
     const relatedAction = detail.getByRole("link", { name: "เปิดรายการที่เกี่ยวข้อง" });
     await expect(readOnly).toBeVisible();
     await expect(relatedAction).toBeVisible();

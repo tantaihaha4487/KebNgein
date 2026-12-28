@@ -1,9 +1,9 @@
 export const emailRenderNotificationMessages = {
   approvedTitle: "รหัสนักศึกษาของคุณผ่านการตรวจแล้ว",
-  approvedBody: "เข้าใช้งานได้แล้วด้วยบัญชีที่คุณใช้ส่งรหัสนักศึกษา",
+  approvedBody: "เข้าสู่ระบบด้วยบัญชีที่คุณใช้ส่งรหัสนักศึกษาได้เลย",
   approvedAction: "เข้าใช้งาน",
   rejectedTitle: "รหัสนักศึกษาของคุณยังไม่ผ่านการตรวจ",
-  rejectedBody: "ตรวจสอบเหตุผลด้านล่าง แล้วแก้ไขรหัสนักศึกษาและส่งอีกครั้ง",
+  rejectedBody: "ดูเหตุผลด้านล่าง แล้วแก้รหัสนักศึกษาและส่งใหม่",
   rejectedAction: "แก้ไขรหัสนักศึกษา",
   reviewReason: "เหตุผลจากแอดมิน",
   paymentQrAlt: "QR สำหรับจ่ายผ่าน PromptPay",

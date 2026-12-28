@@ -163,7 +163,7 @@ export const apiAdminSystemSlipVerificationRouteMessages = {
   testTimeout: "การทดสอบการเชื่อมต่อหมดเวลา (Timeout)",
   testRedirectBlocked: "ปลายทางตอบกลับเป็น Redirect ซึ่งระบบไม่อนุญาตเพื่อความปลอดภัย",
   testFailedHttp: "การเชื่อมต่อล้มเหลว (HTTP {{statusCode}})",
-  testFailedNetwork: "ไม่สามารถเชื่อมต่อปลายทางได้ กรุณาตรวจสอบ URL หรือเครือข่าย",
+  testFailedNetwork: "เชื่อมต่อปลายทางไม่ได้ ตรวจ URL หรือเครือข่ายแล้วลองอีกครั้ง",
 } as const;
 
 export const apiAdminSystemStudentsStudentRecordIdMoveRouteMessages = {
