@@ -187,8 +187,7 @@ test("admin member balance and slip decision stay clear at desktop and mobile wi
         await expect(page.getByText("ผู้รับโอน (OCR)", { exact: true })).toBeVisible();
         await expect(page.getByText("วันเวลาจากสลิป (OCR)", { exact: true })).toBeVisible();
         await expect(page.getByText("เลขจาก OCR", { exact: true })).toBeVisible();
-        await expect(page.getByText("ยอดนี้ต่ำกว่ายอดที่ต้องจ่าย", { exact: false })).toBeVisible();
-        await expect(page.getByText("เพิ่มยอดค้างส่วนตัว", { exact: false })).toBeVisible();
+        await expect(page.getByText("เพิ่มยอดค้างของสมาชิก", { exact: false })).toContainText("10.00");
         await expect(page.getByText("ยอดที่จะอนุมัติ", { exact: true })).toBeVisible();
         await expect(page.getByText("ข้อมูลช่วยตรวจ (OCR)", { exact: true })).toBeVisible();
         await expect(page.getByRole("link", { name: "เปิดไฟล์ขนาดเต็ม" })).toHaveAttribute("target", "_blank");
@@ -227,15 +226,14 @@ test("admin member balance and slip decision stay clear at desktop and mobile wi
       const approveDialog = page.getByRole("dialog");
       await expect(approveDialog).toBeVisible();
       const approveAmount = approveDialog.getByLabel("ยอดที่จ่ายจริง (฿)");
-      const editAmount = approveDialog.getByRole("button", { name: "แก้ไขยอดที่จ่ายจริง" });
+      const editAmount = approveDialog.getByRole("button", { name: "แก้ไขยอด" });
       await expect(approveAmount).toHaveCount(0);
-      await expect(approveDialog.getByRole("heading", { name: "อนุมัติการชำระเงิน" })).toBeFocused();
+      await expect(approveDialog.getByRole("heading", { name: "อนุมัติสลิป" })).toBeFocused();
       await page.keyboard.press("Space");
       await page.keyboard.press("Enter");
       await expect(approveAmount).toHaveCount(0);
-      await expect(approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ 440.00 บาท" })).toBeVisible();
-      await expect(approveDialog.getByText("ยอดนี้ต่ำกว่ายอดที่ต้องจ่าย", { exact: false })).toContainText("10.00");
-      await expect(approveDialog.getByText("เพิ่มยอดค้างส่วนตัว", { exact: false })).toBeVisible();
+      await expect(approveDialog.getByRole("button", { name: "อนุมัติ 440.00 บาท" })).toBeVisible();
+      await expect(approveDialog.getByText("เพิ่มยอดค้างของสมาชิก", { exact: false })).toContainText("10.00");
 
       for (let index = 0; index < 8; index += 1) {
         await page.keyboard.press("Tab");
@@ -247,15 +245,15 @@ test("admin member balance and slip decision stay clear at desktop and mobile wi
       await editAmount.click();
       await expect(approveAmount).toBeFocused();
       await expect(approveAmount).toHaveValue("440");
-      await expect(approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" })).toHaveCount(0);
+      await expect(approveDialog.getByRole("button", { name: /^อนุมัติ(?:ยอดใหม่)? \d/ })).toHaveCount(0);
       await approveAmount.fill("460");
-      await expect(approveDialog.getByText("เพิ่มเครดิตคงเหลือ", { exact: false })).toBeVisible();
+      await expect(approveDialog.getByText("เพิ่มเครดิตของสมาชิก", { exact: false })).toBeVisible();
       await approveAmount.fill("450");
-      await expect(approveDialog.getByText("ยอดตรงกับยอดที่ต้องจ่าย", { exact: false })).toBeVisible();
+      await expect(approveDialog.getByText("ยอดตรงกับที่ต้องจ่าย", { exact: false })).toBeVisible();
       await approveDialog.getByRole("button", { name: "ยกเลิกการแก้ไข" }).click();
       await expect(approveAmount).toHaveCount(0);
-      await expect(approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ 440.00 บาท" })).toBeVisible();
-      await expect(approveDialog.getByText("เพิ่มยอดค้างส่วนตัว", { exact: false })).toBeVisible();
+      await expect(approveDialog.getByRole("button", { name: "อนุมัติ 440.00 บาท" })).toBeVisible();
+      await expect(approveDialog.getByText("เพิ่มยอดค้างของสมาชิก", { exact: false })).toBeVisible();
       await editAmount.click();
       await approveAmount.fill("470");
       await page.keyboard.press("Escape");
@@ -264,7 +262,7 @@ test("admin member balance and slip decision stay clear at desktop and mobile wi
       await approveTrigger.click();
       await expect(approveDialog).toBeVisible();
       await expect(approveAmount).toHaveCount(0);
-      await expect(approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ 440.00 บาท" })).toBeVisible();
+      await expect(approveDialog.getByRole("button", { name: "อนุมัติ 440.00 บาท" })).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(approveDialog).toBeHidden();
 

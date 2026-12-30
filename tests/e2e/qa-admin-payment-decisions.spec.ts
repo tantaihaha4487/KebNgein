@@ -156,21 +156,23 @@ test.describe("QA group-admin payment decisions", () => {
       await trigger.click();
       const dialog = page.getByRole("dialog");
       const amount = dialog.getByLabel("ยอดที่จ่ายจริง (฿)");
-      const edit = dialog.getByRole("button", { name: "แก้ไขยอดที่จ่ายจริง" });
-      const confirm = dialog.getByRole("button", { name: "ยืนยันอนุมัติ" });
-      const review = dialog.getByRole("button", { name: "ตรวจทานยอดใหม่" });
+      const edit = dialog.getByRole("button", { name: "แก้ไขยอด" });
+      const confirm = dialog.getByRole("button", { name: /^อนุมัติ(?:ยอดใหม่)? \d/ });
+      const review = dialog.getByRole("button", { name: "ตรวจทานยอด" });
       const cancelEdit = dialog.getByRole("button", { name: "ยกเลิกการแก้ไข" });
-      const heading = dialog.getByRole("heading", { name: "อนุมัติการชำระเงิน" });
+      const heading = dialog.getByRole("heading", { name: "อนุมัติสลิป" });
       await expect(heading).toBeFocused();
       await expect(amount).toHaveCount(0);
       await page.keyboard.press("Space");
       await page.keyboard.press("Enter");
       await expect(amount).toHaveCount(0);
-      await expect(confirm).toHaveText(/100\.00/);
-      await dialog.getByRole("checkbox", { name: "ระบุเลขรายการที่ตรวจสอบได้" }).uncheck();
+      await expect(confirm).toHaveAccessibleName(/100\.00/);
+      await dialog.getByRole("checkbox", { name: "มีเลขรายการโอน", exact: true }).uncheck();
       await dialog.getByLabel("เหตุผลที่อนุมัติโดยไม่มีเลขรายการ").fill("ตรวจยอดเงินเข้าจากแอปธนาคารแล้ว");
-      await dialog.getByRole("checkbox", { name: "ตรวจสอบยอดเงินเข้าแล้ว" }).check();
+      await dialog.getByRole("checkbox", { name: "ตรวจยอดเงินเข้าแล้ว", exact: true }).check();
       await expect(confirm).toBeEnabled();
+      await expect(dialog.getByLabel("หมายเหตุ (ถ้ามี)")).toHaveCount(0);
+      await expect(dialog.getByRole("button", { name: "เพิ่มหมายเหตุ" })).toBeVisible();
       // The fixture is synthetic; capture the actual rendered dialog in both projects.
       await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
       await dialog.locator("#approve-review-body").evaluate((element) => { element.scrollTop = 0; });
@@ -184,7 +186,7 @@ test.describe("QA group-admin payment decisions", () => {
       await expect(amount).toHaveValue("100");
       await expect(confirm).toHaveCount(0);
       await amount.fill("125");
-      await expect(dialog.getByText("เพิ่มเครดิตคงเหลือ", { exact: false })).toBeVisible();
+      await expect(dialog.getByText("เพิ่มเครดิตของสมาชิก", { exact: false })).toBeVisible();
       await expect(dialog.locator("#approve-original-amount")).toContainText("100.00");
       await dialog.locator("#approve-edit-body").evaluate((element) => { element.scrollTop = 0; });
       await expect.poll(() => dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
@@ -193,14 +195,14 @@ test.describe("QA group-admin payment decisions", () => {
       await cancelEdit.click();
       await expect(edit).toBeFocused();
       await expect(amount).toHaveCount(0);
-      await expect(confirm).toHaveText(/100\.00/);
+      await expect(confirm).toHaveAccessibleName(/100\.00/);
       await edit.click();
       await amount.fill("130");
       await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();
       await trigger.click();
       await expect(amount).toHaveCount(0);
-      await expect(confirm).toHaveText(/100\.00/);
+      await expect(confirm).toHaveAccessibleName(/100\.00/);
       await edit.click();
       await expect(amount).toHaveValue("100");
       await amount.fill("125");
@@ -208,9 +210,9 @@ test.describe("QA group-admin payment decisions", () => {
       await amount.press("Enter");
       await expect(heading).toBeFocused();
       await expect(amount).toHaveCount(0);
-      await expect(confirm).toHaveText(/ยอดที่แก้ไข 125\.00/);
+      await expect(confirm).toHaveAccessibleName(/ยอดใหม่ 125\.00/);
       await expect(dialog.getByLabel("เหตุผลที่อนุมัติโดยไม่มีเลขรายการ")).toHaveValue("ตรวจยอดเงินเข้าจากแอปธนาคารแล้ว");
-      await expect(dialog.getByRole("checkbox", { name: "ตรวจสอบยอดเงินเข้าแล้ว" })).toBeChecked();
+      await expect(dialog.getByRole("checkbox", { name: "ตรวจยอดเงินเข้าแล้ว", exact: true })).toBeChecked();
       await page.keyboard.press("Enter");
       expect((await PaymentModel.findById(fixture.paymentId).lean())?.status).toBe("pending_review");
       await dialog.locator("#approve-review-body").evaluate((element) => { element.scrollTop = 0; });
@@ -219,15 +221,27 @@ test.describe("QA group-admin payment decisions", () => {
       await page.screenshot({ path: testInfo.outputPath("amount-reviewed.png"), animations: "disabled" });
       await dialog.getByRole("button", { name: "ใช้ยอดเดิม" }).click();
       await expect(edit).toBeFocused();
-      await expect(confirm).toHaveText(/100\.00/);
+      await expect(confirm).toHaveAccessibleName(/100\.00/);
       await edit.click();
       await amount.fill("100.00");
       await review.click();
-      await expect(confirm).toHaveText("ยืนยันอนุมัติ 100.00 บาท");
+      await expect(confirm).toHaveAccessibleName("อนุมัติ 100.00 บาท");
+      // Long allowed amount on a narrow display: CTA stays inside the dialog and viewport.
+      const originalViewport = page.viewportSize();
+      await page.setViewportSize({ width: 320, height: 660 });
+      await edit.click();
+      await amount.fill("1000000");
+      await review.click();
+      await expect(confirm).toHaveAccessibleName("อนุมัติยอดใหม่ 1,000,000.00 บาท");
+      await expect.poll(() => confirm.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+      await expect(confirm).toBeInViewport({ ratio: 1 });
+      await expect.poll(() => dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+      await dialog.getByRole("button", { name: "ใช้ยอดเดิม" }).click();
+      if (originalViewport) await page.setViewportSize(originalViewport);
       await edit.click();
       await amount.fill("125");
       await review.click();
-      await expect(confirm).toHaveText(/ยอดที่แก้ไข 125\.00/);
+      await expect(confirm).toHaveAccessibleName(/ยอดใหม่ 125\.00/);
       const responsePromise = page.waitForResponse((response) =>
         response.request().method() === "POST" &&
         response.url().endsWith(`/api/admin/${fixture.cohortCode}/payments/${fixture.paymentId}/approve`),
@@ -277,50 +291,55 @@ test.describe("QA group-admin payment decisions", () => {
       await page.getByRole("button", { name: "อนุมัติ", exact: true }).click();
       const approveDialog = page.getByRole("dialog");
       await expect(approveDialog).toBeVisible();
-      await expect(approveDialog.getByLabel("เลขรายการโอน")).toHaveValue("000OCRabc");
-      await approveDialog.getByRole("checkbox", { name: "ระบุเลขรายการที่ตรวจสอบได้" }).uncheck();
+      await expect(approveDialog.getByRole("textbox", { name: "เลขรายการโอน", exact: true })).toHaveValue("000OCRabc");
+      await approveDialog.getByRole("checkbox", { name: "มีเลขรายการโอน", exact: true }).uncheck();
       await approveDialog.getByLabel("เหตุผลที่อนุมัติโดยไม่มีเลขรายการ").fill("ตรวจยอดเงินเข้าแล้วจากแอปธนาคาร");
-      await expect(approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" })).toBeDisabled();
-      await approveDialog.getByRole("checkbox", { name: "ตรวจสอบยอดเงินเข้าแล้ว" }).check();
+      await expect(approveDialog.getByRole("button", { name: /^อนุมัติ(?:ยอดใหม่)? \d/ })).toBeDisabled();
+      await approveDialog.getByRole("checkbox", { name: "ตรวจยอดเงินเข้าแล้ว", exact: true }).check();
       const amountInput = approveDialog.getByLabel("ยอดที่จ่ายจริง (฿)");
-      const editAmount = approveDialog.getByRole("button", { name: "แก้ไขยอดที่จ่ายจริง" });
-      const reviewAmount = approveDialog.getByRole("button", { name: "ตรวจทานยอดใหม่" });
-      const confirmAmount = approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" });
+      const editAmount = approveDialog.getByRole("button", { name: "แก้ไขยอด" });
+      const reviewAmount = approveDialog.getByRole("button", { name: "ตรวจทานยอด" });
+      const confirmAmount = approveDialog.getByRole("button", { name: /^อนุมัติ(?:ยอดใหม่)? \d/ });
       await expect(amountInput).toHaveCount(0);
-      await expect(confirmAmount).toHaveText("ยืนยันอนุมัติ 90.00 บาท");
+      await expect(confirmAmount).toHaveAccessibleName("อนุมัติ 90.00 บาท");
+      await approveDialog.getByRole("button", { name: "เพิ่มหมายเหตุ" }).click();
+      const noteField = approveDialog.getByLabel("หมายเหตุ (ถ้ามี)");
+      await expect(noteField).toBeFocused();
+      await noteField.fill("ตรวจสลิปแล้ว");
       await editAmount.click();
       await expect(amountInput).toHaveValue("90");
       await amountInput.fill("0");
       await expect(reviewAmount).toBeDisabled();
       await expect(amountInput).toHaveAttribute("aria-invalid", "true");
       await expect(approveDialog.locator("#approve-amount-error")).toHaveText(
-        "กรุณากรอกยอดที่จ่ายจริงให้มากกว่า 0 บาท",
+        "กรอกยอดมากกว่า 0 บาท",
       );
       expect((await PaymentModel.findById(fixture.paymentId).lean())?.status).toBe("pending_review");
       await amountInput.fill("120");
       await reviewAmount.click();
-      await expect(confirmAmount).toHaveText(/120\.00/);
+      await expect(confirmAmount).toHaveAccessibleName(/120\.00/);
+      await expect(noteField).toHaveValue("ตรวจสลิปแล้ว");
       await approveDialog.getByRole("button", { name: "ใช้ยอดเดิม" }).click();
       await expect(amountInput).toHaveCount(0);
-      await expect(confirmAmount).toHaveText("ยืนยันอนุมัติ 90.00 บาท");
+      await expect(confirmAmount).toHaveAccessibleName("อนุมัติ 90.00 บาท");
       await expect(approveDialog.locator("#approve-amount-error")).toHaveCount(0);
       await editAmount.click();
       await amountInput.fill("115");
       await reviewAmount.click();
-      await expect(confirmAmount).toHaveText(/115\.00/);
+      await expect(confirmAmount).toHaveAccessibleName(/115\.00/);
       await page.keyboard.press("Escape");
       await expect(approveDialog).toBeHidden();
       await page.getByRole("button", { name: "อนุมัติ", exact: true }).click();
       await expect(amountInput).toHaveCount(0);
-      await expect(confirmAmount).toHaveText("ยืนยันอนุมัติ 90.00 บาท");
+      await expect(confirmAmount).toHaveAccessibleName("อนุมัติ 90.00 บาท");
       const approveResponsePromise = page.waitForResponse((response) =>
         response.request().method() === "POST" &&
         response.url().endsWith(`/api/admin/${fixture.cohortCode}/payments/${fixture.paymentId}/approve`),
       );
-      await approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" }).click();
+      await approveDialog.getByRole("button", { name: /^อนุมัติ(?:ยอดใหม่)? \d/ }).click();
       const approveResponse = await approveResponsePromise;
       expect(approveResponse.status()).toBe(200);
-      expect(approveResponse.request().postDataJSON()).toMatchObject({ paidAmountBaht: 90 });
+      expect(approveResponse.request().postDataJSON()).toMatchObject({ paidAmountBaht: 90, note: "ตรวจสลิปแล้ว" });
       expect(await approveResponse.json()).toEqual({ ok: true });
 
       await expect(approveDialog).toBeHidden();
@@ -351,7 +370,7 @@ test.describe("QA group-admin payment decisions", () => {
     }
   });
 
-  test("reads a replacement's QR, compares OCR, and blocks the same reference across cohorts", async ({ page, context }) => {
+  test("reads a replacement's QR, compares OCR, and blocks the same reference across cohorts", async ({ page, context }, testInfo) => {
     test.setTimeout(120_000);
     const first = await createPaymentDecisionFixture("approve");
     const second = await createPaymentDecisionFixture("approve");
@@ -394,10 +413,25 @@ test.describe("QA group-admin payment decisions", () => {
         data: { slipSubmissionId: String(first.slipId), paidAmountBaht: 100 },
       });
       expect(stale.status()).toBe(409);
-      const approved = await context.request.post(originalPath, {
-        data: { slipSubmissionId: firstSlip, paidAmountBaht: 100 },
-      });
+      // Verify the usual QR-backed approval is genuinely one final action. No
+      // optional note, editable amount or manual bank controls before confirmation.
+      await page.getByRole("button", { name: "อนุมัติ", exact: true }).click();
+      const dialog = page.getByRole("dialog");
+      const confirm = dialog.getByRole("button", { name: "อนุมัติ 100.00 บาท", exact: true });
+      await expect(dialog.getByRole("heading", { name: "อนุมัติสลิป" })).toBeFocused();
+      await expect(dialog.getByLabel("ยอดที่จ่ายจริง (฿)")).toHaveCount(0);
+      await expect(dialog.getByRole("checkbox", { name: "ตรวจยอดเงินเข้าแล้ว" })).toHaveCount(0);
+      await expect(dialog.getByLabel("หมายเหตุ (ถ้ามี)")).toHaveCount(0);
+      await expect(confirm).toBeEnabled();
+      await expect(confirm).toBeInViewport({ ratio: 1 });
+      await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
+      await page.screenshot({ path: testInfo.outputPath("amount-qr-default.png"), animations: "disabled" });
+      const approvedPromise = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith(originalPath));
+      await confirm.click();
+      const approved = await approvedPromise;
       expect(approved.status()).toBe(200);
+      expect(approved.request().postDataJSON()).toMatchObject({ slipSubmissionId: firstSlip, paidAmountBaht: 100 });
+      await expect(dialog).toBeHidden();
 
       await signInAsAdmin(second);
       await page.goto(`/admin/${second.cohortCode}/payments/${second.paymentId}`);
@@ -444,24 +478,24 @@ test.describe("QA group-admin payment decisions", () => {
       await page.waitForLoadState("networkidle");
       await page.getByRole("button", { name: "อนุมัติ", exact: true }).click();
       const approveDialog = page.getByRole("dialog");
-      await expect(approveDialog.getByLabel("เลขรายการโอน")).toHaveValue(referenceId);
+      await expect(approveDialog.getByRole("textbox", { name: "เลขรายการโอน", exact: true })).toHaveValue(referenceId);
       // A mistyped sending bank would otherwise form a new key for the same transfer.
       await approveDialog.getByLabel("รหัสธนาคารต้นทาง").fill("006");
-      await approveDialog.getByRole("checkbox", { name: "ตรวจสอบยอดเงินเข้าแล้ว" }).check();
+      await approveDialog.getByRole("checkbox", { name: "ตรวจยอดเงินเข้าแล้ว", exact: true }).check();
       const approvePath = `/api/admin/${second.cohortCode}/payments/${second.paymentId}/approve`;
       const flaggedPromise = page.waitForResponse((response) =>
         response.request().method() === "POST" && response.url().endsWith(approvePath));
-      await approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" }).click();
+      await approveDialog.getByRole("button", { name: /^อนุมัติ(?:ยอดใหม่)? \d/ }).click();
       expect((await flaggedPromise).status()).toBe(409);
       await expect(approveDialog.getByText(/เลขรายการนี้เคยใช้ชำระแล้วกับรหัสธนาคารอื่น/)).toBeInViewport();
-      await expect(approveDialog.getByRole("checkbox", { name: "ตรวจแล้วว่าเป็นคนละรายการโอน" })).toBeFocused();
-      await expect(approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" })).toBeDisabled();
+      await expect(approveDialog.getByRole("checkbox", { name: "ตรวจแล้วว่าเป็นคนละรายการโอน", exact: true })).toBeFocused();
+      await expect(approveDialog.getByRole("button", { name: /^อนุมัติ(?:ยอดใหม่)? \d/ })).toBeDisabled();
       expect((await PaymentModel.findById(second.paymentId).lean())?.status).toBe("pending_review");
 
-      await approveDialog.getByRole("checkbox", { name: "ตรวจแล้วว่าเป็นคนละรายการโอน" }).check();
+      await approveDialog.getByRole("checkbox", { name: "ตรวจแล้วว่าเป็นคนละรายการโอน", exact: true }).check();
       const approvedPromise = page.waitForResponse((response) =>
         response.request().method() === "POST" && response.url().endsWith(approvePath));
-      await approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" }).click();
+      await approveDialog.getByRole("button", { name: /^อนุมัติ(?:ยอดใหม่)? \d/ }).click();
       expect((await approvedPromise).status()).toBe(200);
       await expect(approveDialog).toBeHidden();
       const approved = await PaymentModel.findById(second.paymentId).lean();

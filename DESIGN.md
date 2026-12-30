@@ -431,6 +431,13 @@ content swaps in without a reflow. It carries `aria-busy` + an sr-only "กำ�
 `bg-black/10` + `backdrop-blur-xs`, fade + `zoom-95` at 100ms. Long previews scroll inside
 the dialog, never the page. Ghost icon close button top-right.
 
+Individual slip approval uses a wider `sm:max-w-md` dialog for amount comparison and
+manual bank checks, with the usual mobile width. Lead with one prominent amount,
+show amount source and balance impact without repeating figures, and disclose the
+optional note only on request. Edit and review use the same dialog; the footer
+remains visible while the form body scrolls. Follow [WORDING.md](docs/WORDING.md)
+for short Thai action labels and exact amounts in confirmation controls.
+
 ### Nav (`top-nav.tsx`, `nav-links.tsx`)
 
 Sticky, `z-40`, hairline bottom border, `bg-card/95` with `backdrop-blur`. Brand = a 36px
