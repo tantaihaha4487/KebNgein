@@ -630,20 +630,30 @@ test.describe("payment workflow improvements", () => {
       await page.getByRole("button", { name: "อนุมัติ" }).click();
       const approveDialog = page.getByRole("dialog");
       const approveAmount = approveDialog.getByLabel("ยอดที่จ่ายจริง (฿)");
-      await expect(approveAmount).not.toBeEditable();
-      await approveDialog.getByRole("checkbox", { name: "แก้ไขยอดที่จ่ายจริง" }).check();
-      await approveAmount.fill("0");
-      await approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" }).click();
-      await expect(approveAmount).toHaveAttribute("aria-invalid", "true");
+      await expect(approveAmount).toHaveCount(0);
+      await approveDialog.getByRole("button", { name: "แก้ไขยอดที่จ่ายจริง" }).click();
+      const review = approveDialog.getByRole("button", { name: "ตรวจทานยอดใหม่" });
       await expect(approveAmount).toBeFocused();
+      await expect(approveAmount).toHaveAttribute("type", "text");
+      await approveAmount.fill("0");
+      await expect(review).toBeDisabled();
+      await expect(approveAmount).toHaveAttribute("aria-invalid", "true");
       await expect(approveDialog.locator("#approve-amount-error")).toContainText("กรุณากรอกยอดที่จ่ายจริงให้มากกว่า 0 บาท");
-      await expect(approveAmount).toHaveAttribute("max", "1000000");
       await approveAmount.fill("12.345");
-      await approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" }).click();
+      await expect(review).toBeDisabled();
       await expect(approveDialog.locator("#approve-amount-error")).toHaveText("ยอดที่จ่ายจริงต้องมีทศนิยมไม่เกิน 2 ตำแหน่ง");
       await approveAmount.fill("1000000.01");
-      await approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" }).click();
+      await expect(review).toBeDisabled();
       await expect(approveDialog.locator("#approve-amount-error")).toHaveText("ยอดที่จ่ายจริงต้องไม่เกิน 1,000,000.00 บาท");
+      for (const invalid of ["", "-1", "1e2", "0x10", "1,000", "12.3450"]) {
+        await approveAmount.fill(invalid);
+        await expect(review).toBeDisabled();
+      }
+      for (const valid of ["0.01", "10.10", "1000000"]) {
+        await approveAmount.fill(valid);
+        await expect(review).toBeEnabled();
+      }
+      await expect(approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" })).toHaveCount(0);
       expect((await PaymentModel.findById(payment._id).lean())?.status).toBe("pending_review");
       await page.keyboard.press("Escape");
       await expect(approveDialog).toBeHidden();

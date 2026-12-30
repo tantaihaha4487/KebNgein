@@ -49,17 +49,26 @@ import {
 } from "@/lib/validation/amount";
 import { CheckIcon, Loader2Icon, XIcon } from "lucide-react";
 
-function approvalAmountError(validity?: ValidityState): string {
-  if (validity?.rangeOverflow) {
+function approvalAmountError(value: string): string {
+  const trimmed = value.trim();
+  const number = Number(trimmed);
+  if (number > MAX_AMOUNT_BAHT) {
     return formatMessage(messages.text, { MAX_AMOUNT_SATANG: `${formatBaht(MAX_AMOUNT_SATANG)}` });
   }
-  if (validity?.stepMismatch) {
+  if (/^\d*\.\d{3,}$/.test(trimmed)) {
     return messages.text2;
   }
-  if (validity?.badInput) {
+  if (trimmed && !/^\d*(?:\.\d*)?$/.test(trimmed)) {
     return messages.please;
   }
   return messages.please2;
+}
+
+function parseApprovalAmount(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(trimmed)) return null;
+  const amount = Number(trimmed);
+  return isValidPositiveAmountBaht(amount) ? bahtToSatang(amount) : null;
 }
 
 export function PaymentReviewActions({
@@ -89,7 +98,7 @@ export function PaymentReviewActions({
   const defaultAmountBaht = String(satangToBaht(defaultAmountSatang));
   const [editingAmount, setEditingAmount] = useState(false);
   const [overrideAmountBaht, setOverrideAmountBaht] = useState("");
-  const paidAmountBaht = editingAmount ? overrideAmountBaht : defaultAmountBaht;
+  const [reviewedAmountSatang, setReviewedAmountSatang] = useState<number | null>(null);
   const [note, setNote] = useState("");
   const suggestedReference = ocrReference && isSlipTransactionReference(ocrReference) ? ocrReference : "";
   const [hasManualReference, setHasManualReference] = useState(Boolean(suggestedReference));
@@ -105,7 +114,9 @@ export function PaymentReviewActions({
   const [submitting, setSubmitting] = useState(false);
   const [approvalError, setApprovalError] = useState("");
   const amountRef = useRef<HTMLInputElement>(null);
-  const editAmountRef = useRef<HTMLElement>(null);
+  const editAmountRef = useRef<HTMLButtonElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const returnToEditRef = useRef(false);
   const rejectionReasonRef = useRef<HTMLTextAreaElement>(null);
   const distinctReferenceRef = useRef<HTMLDivElement>(null);
 
@@ -118,26 +129,64 @@ export function PaymentReviewActions({
     warning?.querySelector<HTMLElement>("[role=checkbox]")?.focus();
   }, [serverFlaggedReference]);
 
-  const enteredBaht = Number(paidAmountBaht);
-  const amountToApproveSatang = isValidPositiveAmountBaht(enteredBaht)
-    ? bahtToSatang(enteredBaht)
-    : null;
+  const originalLabel = suggestedPaidAmountSatang != null ? messages.reportedAmount : messages.fallbackAmount;
+  const selectedAmountSatang = reviewedAmountSatang ?? parseApprovalAmount(defaultAmountBaht);
+  const draftAmountSatang = parseApprovalAmount(overrideAmountBaht);
+  const amountToApproveSatang = editingAmount ? draftAmountSatang : selectedAmountSatang;
+  const changed = amountToApproveSatang != null && amountToApproveSatang !== defaultAmountSatang;
+  const confirmText = selectedAmountSatang == null ? messages.confirm : formatMessage(
+    changed ? messages.confirmChangedAmount : messages.confirmAmount,
+    { amount: formatBaht(selectedAmountSatang) },
+  );
+
+  // Neither initial open nor transition to review focuses a mutating control.
+  useEffect(() => {
+    if (approveOpen) {
+      if (editingAmount) amountRef.current?.focus();
+      else if (returnToEditRef.current) {
+        returnToEditRef.current = false;
+        editAmountRef.current?.focus();
+      } else titleRef.current?.focus();
+    }
+  }, [approveOpen, editingAmount]);
 
   function resetAmountEdit() {
     setEditingAmount(false);
     setOverrideAmountBaht("");
+    setReviewedAmountSatang(null);
     setApprovalError("");
   }
 
   function handleApproveOpenChange(open: boolean) {
+    returnToEditRef.current = false;
     resetAmountEdit();
     setApproveOpen(open);
   }
 
-  function handleAmountEditChange(checked: boolean) {
-    setEditingAmount(checked);
-    setOverrideAmountBaht(checked ? defaultAmountBaht : "");
+  function cancelAmountEdit() {
+    returnToEditRef.current = true;
+    resetAmountEdit();
+  }
+
+  function useOriginalAmount() {
+    resetAmountEdit();
+    editAmountRef.current?.focus();
+  }
+
+  function startAmountEdit() {
+    if (submitting) return;
+    setOverrideAmountBaht(String(satangToBaht(reviewedAmountSatang ?? defaultAmountSatang)));
     setApprovalError("");
+    setEditingAmount(true);
+  }
+
+  function reviewAmount(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting || !editingAmount || draftAmountSatang == null) return;
+    setReviewedAmountSatang(draftAmountSatang === defaultAmountSatang ? null : draftAmountSatang);
+    setOverrideAmountBaht("");
+    setApprovalError("");
+    setEditingAmount(false);
   }
 
   function focusApprovalAmount() {
@@ -152,14 +201,14 @@ export function PaymentReviewActions({
 
   async function approve(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting || transactionUsed || (needsManualSlipReview && !confirmedBankDeposit) ||
+    if (editingAmount || submitting || transactionUsed || (needsManualSlipReview && !confirmedBankDeposit) ||
         (needsDistinctConfirm && !confirmDistinctReference)) return;
-    const amount = Number(paidAmountBaht);
-    if (!isValidPositiveAmountBaht(amount)) {
-      setApprovalError(approvalAmountError(amountRef.current?.validity));
+    if (selectedAmountSatang == null) {
+      setApprovalError(approvalAmountError(defaultAmountBaht));
       focusApprovalAmount();
       return;
     }
+    const amount = satangToBaht(selectedAmountSatang);
     setApprovalError("");
     setSubmitting(true);
     try {
@@ -253,67 +302,61 @@ export function PaymentReviewActions({
       <div className="flex flex-wrap gap-2">
       <Dialog open={approveOpen} onOpenChange={handleApproveOpenChange}>
         <DialogTrigger disabled={transactionUsed} render={<Button size="sm" />}>{messages.approve}</DialogTrigger>
-        <DialogContent initialFocus={editAmountRef}>
-          <DialogHeader>
-            <DialogTitle>{messages.copy2}</DialogTitle>
-            <DialogDescription>{messages.copy3}<MoneyAmount satang={netAmountDueSatang} />
-            </DialogDescription>
-            <div id="approve-amount-outcome" aria-live="polite" className="rounded-md border border-border bg-muted/30 p-3 text-body-sm">
-              <div className="flex items-center justify-between gap-4">
-                <span className="font-medium">{messages.copy4}</span>
-                {amountToApproveSatang != null ? <MoneyAmount satang={amountToApproveSatang} /> : <span>—</span>}
-              </div>
-              <p className="mt-1 text-caption text-subtle-foreground">
-                <ApprovalOutcomeMessage amountSatang={amountToApproveSatang} dueSatang={netAmountDueSatang} />
-              </p>
-            </div>
+        <DialogContent initialFocus={titleRef} className="flex min-h-0 flex-col gap-3 overflow-hidden">
+          <DialogHeader className="shrink-0 pr-7">
+            <DialogTitle ref={titleRef} tabIndex={-1} className="outline-none">{editingAmount ? messages.editTitle : messages.copy2}</DialogTitle>
+            <DialogDescription>{messages.copy3}<MoneyAmount satang={netAmountDueSatang} /></DialogDescription>
           </DialogHeader>
-          <form onSubmit={approve}>
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="approve-amount">{messages.copy5}</Label>
-                <Input
-                  ref={amountRef}
-                  id="approve-amount"
-                  type="number"
-                  min="0.01"
-                  max={MAX_AMOUNT_BAHT}
-                  step="0.01"
-                  inputMode="decimal"
-                  value={paidAmountBaht}
-                  readOnly={!editingAmount || submitting}
-                  onChange={(e) => {
-                    if (!editingAmount || submitting) return;
-                    setOverrideAmountBaht(e.target.value);
-                    setApprovalError("");
-                  }}
-                  onInvalid={(event) => setApprovalError(approvalAmountError(event.currentTarget.validity))}
-                  aria-invalid={Boolean(approvalError)}
-                  aria-describedby={[
-                    approvalError ? "approve-amount-error" : "",
-                    "approve-amount-outcome",
-                    "approve-amount-edit-hint",
-                  ].filter(Boolean).join(" ") || undefined}
-                  className={editingAmount ? "font-money" : "font-money bg-muted/30"}
-                  required={editingAmount}
-                />
-                <label className="flex min-h-11 cursor-pointer items-center gap-3 text-body-sm">
-                  <Checkbox
-                    ref={editAmountRef}
-                    aria-label={messages.editAmount}
-                    aria-describedby="approve-amount-edit-hint"
-                    checked={editingAmount}
-                    disabled={submitting}
-                    onCheckedChange={handleAmountEditChange}
-                  />
-                  {messages.editAmount}
-                </label>
-                <p id="approve-amount-edit-hint" className="text-caption text-subtle-foreground">
-                  {editingAmount ? (
-                    <>{messages.originalAmount}<MoneyAmount satang={defaultAmountSatang} />{messages.resetAmountHint}</>
-                  ) : messages.lockedAmountHint}
+          {editingAmount ? (
+            <form key="edit-amount" onSubmit={reviewAmount} className="flex min-h-0 flex-col gap-3">
+              <div id="approve-edit-body" className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto overscroll-contain p-1 -m-1">
+                <div className="flex flex-col gap-1.5">
+                  <p id="approve-original-amount" className="text-caption text-subtle-foreground">{originalLabel} <MoneyAmount satang={defaultAmountSatang} /></p>
+                  <Label htmlFor="approve-amount">{messages.copy5}</Label>
+                  <Input ref={amountRef} id="approve-amount" type="text" inputMode="decimal" autoComplete="off" value={overrideAmountBaht}
+                    onChange={(event) => { setOverrideAmountBaht(event.target.value); setApprovalError(""); }}
+                    aria-invalid={draftAmountSatang == null} aria-describedby={draftAmountSatang == null ? "approve-original-amount approve-amount-outcome approve-amount-edit-hint approve-amount-error" : "approve-original-amount approve-amount-outcome approve-amount-edit-hint"}
+                    className="font-money" />
+                  <p id="approve-amount-edit-hint" className="text-caption text-subtle-foreground">{messages.editAmountHint}</p>
+                  {draftAmountSatang == null && <p id="approve-amount-error" role="alert" className="text-body-sm text-destructive">{approvalAmountError(overrideAmountBaht)}</p>}
+                </div>
+                <div id="approve-amount-outcome" aria-live="polite" className="rounded-md border border-border bg-muted/30 p-3 text-body-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium">{messages.copy4}</span>
+                    {draftAmountSatang != null ? <MoneyAmount satang={draftAmountSatang} /> : <span>—</span>}
+                  </div>
+                  {changed && draftAmountSatang != null && <p className="mt-1 text-caption text-subtle-foreground">{messages.amountDifference} <MoneyAmount satang={draftAmountSatang - defaultAmountSatang} showPlus /></p>}
+                  <p className="mt-1 text-caption text-subtle-foreground"><ApprovalOutcomeMessage amountSatang={draftAmountSatang} dueSatang={netAmountDueSatang} /></p>
+                </div>
+              </div>
+              <DialogFooter className="grid shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] gap-2 bg-popover">
+                <Button type="button" variant="outline" onClick={cancelAmountEdit} className="min-h-12 h-auto whitespace-normal">{messages.cancelAmountEdit}</Button>
+                <Button type="submit" disabled={draftAmountSatang == null || submitting} className="min-h-12 h-auto whitespace-normal">{messages.reviewAmount}</Button>
+              </DialogFooter>
+            </form>
+          ) : (
+          <form key="review-amount" onSubmit={approve} className="flex min-h-0 flex-col gap-3" onKeyDown={(event) => {
+            // Do not implicitly approve from a text field using Enter.
+            if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault();
+          }}>
+            <div id="approve-review-body" className="flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto overscroll-contain p-1 -m-1">
+              <div id="approve-amount-outcome" aria-live="polite" className="rounded-md border border-border bg-muted/30 p-3 text-body-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium">{messages.copy4}</span>
+                  {selectedAmountSatang != null ? <MoneyAmount satang={selectedAmountSatang} numberClassName="text-h3" /> : <span>—</span>}
+                </div>
+                <p id="approve-original-amount" className="mt-1 text-caption text-subtle-foreground">
+                  {originalLabel} <MoneyAmount satang={defaultAmountSatang} />
+                  {changed && selectedAmountSatang != null && <> · {messages.amountDifference} <MoneyAmount satang={selectedAmountSatang - defaultAmountSatang} showPlus /></>}
                 </p>
-                {approvalError && <p id="approve-amount-error" role="alert" className="text-body-sm text-destructive">{approvalError}</p>}
+                <p className="mt-1 text-caption text-subtle-foreground">
+                  <ApprovalOutcomeMessage amountSatang={selectedAmountSatang} dueSatang={netAmountDueSatang} />
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <Button ref={editAmountRef} type="button" variant="outline" size="sm" disabled={submitting} onClick={startAmountEdit} className="min-h-11">{messages.editAmount}</Button>
+                  {changed && <Button type="button" variant="ghost" size="sm" disabled={submitting} onClick={useOriginalAmount} className="min-h-11">{messages.useOriginalAmount}</Button>}
+                </div>
+                {approvalError && <p role="alert" className="mt-2 text-body-sm text-destructive">{approvalError}</p>}
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="approve-note">{messages.copy6}</Label>
@@ -354,19 +397,21 @@ export function PaymentReviewActions({
                 </div>
               )}
             </div>
-            <DialogFooter>
-              <Button type="submit" disabled={submitting || transactionUsed || (needsManualSlipReview && !confirmedBankDeposit) ||
-                (needsDistinctConfirm && !confirmDistinctReference)} className="w-full">
+            <DialogFooter className="grid shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] gap-2 bg-popover">
+              <Button type="button" variant="outline" disabled={submitting} onClick={() => handleApproveOpenChange(false)} className="min-h-12 h-auto whitespace-normal">{messages.cancel}</Button>
+              <Button type="submit" disabled={submitting || selectedAmountSatang == null || transactionUsed || (needsManualSlipReview && !confirmedBankDeposit) ||
+                (needsDistinctConfirm && !confirmDistinctReference)} className="w-full min-h-12 h-auto whitespace-normal text-center">
                 {submitting ? (
                   <>
                     <Loader2Icon className="animate-spin" aria-hidden />{messages.saving}</>
                 ) : (
                   <>
-                    <CheckIcon aria-hidden />{messages.confirm}</>
+                    <CheckIcon aria-hidden />{confirmText}</>
                 )}
               </Button>
             </DialogFooter>
           </form>
+          )}
         </DialogContent>
       </Dialog>
 
