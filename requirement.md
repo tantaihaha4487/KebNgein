@@ -893,6 +893,15 @@ When admin approves:
 
 Admin may approve amount mismatch with warning.
 
+- Individual approval defaults to the member-submitted amount (or the amount due
+  if unavailable). The original amount is displayed as text. The reviewer explicitly opens the amount
+  editor, which has no approval action, and reviews a valid new amount before the
+  same dialog returns to a read-only confirmation. The final confirmation names
+  the actual amount; the preview shows the original, delta, and debt/credit impact.
+  Cancelling the edit, choosing the original amount, closing the dialog, or changing
+  the slip discards transient edits. Unchanged approvals retain the existing single
+  confirmation and bank-review requirements.
+
 - A confirmed transaction reference can settle only one payment across all cohorts. Claim
   it atomically with the paid status. A duplicate keeps its current status and the error
   reveals only that the reference has already been used. One transfer pays one payment:
