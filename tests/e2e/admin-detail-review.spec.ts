@@ -228,7 +228,14 @@ test("admin member balance and slip decision stay clear at desktop and mobile wi
       await expect(approveDialog).toBeVisible();
       const approveAmount = approveDialog.getByLabel("ยอดที่จ่ายจริง (฿)");
       await expect(approveAmount).toHaveValue("440");
-      await expect(approveAmount).toBeFocused();
+      const editAmount = approveDialog.getByRole("checkbox", { name: "แก้ไขยอดที่จ่ายจริง" });
+      await expect(editAmount).not.toBeChecked();
+      await expect(editAmount).toBeFocused();
+      await expect(approveAmount).not.toBeEditable();
+      await approveAmount.focus();
+      await page.keyboard.press("ArrowUp");
+      await page.keyboard.press("9");
+      await expect(approveAmount).toHaveValue("440");
       await expect(approveDialog.getByText("ยอดนี้ต่ำกว่ายอดที่ต้องจ่าย", { exact: false })).toContainText("10.00");
       await expect(approveDialog.getByText("เพิ่มยอดค้างส่วนตัว", { exact: false })).toBeVisible();
 
@@ -239,13 +246,28 @@ test("admin member balance and slip decision stay clear at desktop and mobile wi
       await page.keyboard.press("Shift+Tab");
       await expect.poll(() => approveDialog.evaluate((dialog) => dialog.contains(document.activeElement))).toBe(true);
 
+      await editAmount.check();
+      await expect(approveAmount).toBeEditable();
       await approveAmount.fill("460");
       await expect(approveDialog.getByText("เพิ่มเครดิตคงเหลือ", { exact: false })).toBeVisible();
       await approveAmount.fill("450");
       await expect(approveDialog.getByText("ยอดตรงกับยอดที่ต้องจ่าย", { exact: false })).toBeVisible();
+      await editAmount.uncheck();
+      await expect(approveAmount).not.toBeEditable();
+      await expect(approveAmount).toHaveValue("440");
+      await expect(approveDialog.getByText("เพิ่มยอดค้างส่วนตัว", { exact: false })).toBeVisible();
+      await editAmount.check();
+      await approveAmount.fill("470");
       await page.keyboard.press("Escape");
       await expect(approveDialog).toBeHidden();
       await expect(approveTrigger).toBeFocused();
+      await approveTrigger.click();
+      await expect(approveDialog).toBeVisible();
+      await expect(editAmount).not.toBeChecked();
+      await expect(approveAmount).not.toBeEditable();
+      await expect(approveAmount).toHaveValue("440");
+      await page.keyboard.press("Escape");
+      await expect(approveDialog).toBeHidden();
 
       await PaymentModel.updateOne({ _id: paymentId }, { $set: { status: "paid", paidAmountSatang: 43000 } });
       await page.goto(reviewUrl, { waitUntil: "commit" });

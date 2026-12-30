@@ -139,11 +139,93 @@ async function cleanupPaymentDecisionFixture(fixture: PaymentDecisionFixture): P
 }
 
 test.describe("QA group-admin payment decisions", () => {
+  test("locks the default amount and submits only an explicitly edited amount", async ({ page, context }, testInfo) => {
+    test.setTimeout(120_000);
+    const fixture = await createPaymentDecisionFixture("approve");
+    try {
+      await loginAs(context, {
+        email: fixture.adminEmail,
+        name: "ผู้ดูแลทดสอบ",
+        isGroupAdmin: true,
+        cohortCode: fixture.cohortCode,
+        status: "active",
+      });
+      await page.goto(`/admin/${fixture.cohortCode}/payments/${fixture.paymentId}`);
+      await page.waitForLoadState("networkidle");
+      const trigger = page.getByRole("button", { name: "อนุมัติ", exact: true });
+      await trigger.click();
+      const dialog = page.getByRole("dialog");
+      const amount = dialog.getByLabel("ยอดที่จ่ายจริง (฿)");
+      const edit = dialog.getByRole("checkbox", { name: "แก้ไขยอดที่จ่ายจริง" });
+      const confirm = dialog.getByRole("button", { name: "ยืนยันอนุมัติ" });
+      await expect(edit).toBeFocused();
+      await expect(edit).not.toBeChecked();
+      await expect(amount).not.toBeEditable();
+      await expect(amount).toHaveValue("100");
+      await amount.focus();
+      await page.keyboard.press("ArrowUp");
+      await page.keyboard.press("9");
+      await expect(amount).toHaveValue("100");
+      await dialog.getByRole("checkbox", { name: "ระบุเลขรายการที่ตรวจสอบได้" }).uncheck();
+      await dialog.getByLabel("เหตุผลที่อนุมัติโดยไม่มีเลขรายการ").fill("ตรวจยอดเงินเข้าจากแอปธนาคารแล้ว");
+      await dialog.getByRole("checkbox", { name: "ตรวจสอบยอดเงินเข้าแล้ว" }).check();
+      await expect(confirm).toBeEnabled();
+      // The fixture is synthetic; capture the actual rendered dialog in both projects.
+      await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
+      await dialog.evaluate((element) => { element.scrollTop = 0; });
+      await expect.poll(() => dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: testInfo.outputPath("amount-locked.png"), animations: "disabled" });
+      await edit.check();
+      await expect(amount).toBeEditable();
+      await amount.fill("125");
+      await expect(dialog.getByText("เพิ่มเครดิตคงเหลือ", { exact: false })).toBeVisible();
+      await expect(dialog.locator("#approve-amount-edit-hint")).toContainText("100.00");
+      await dialog.evaluate((element) => { element.scrollTop = 0; });
+      await expect.poll(() => dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: testInfo.outputPath("amount-edited.png"), animations: "disabled" });
+      await edit.uncheck();
+      await expect(amount).not.toBeEditable();
+      await expect(amount).toHaveValue("100");
+      await edit.check();
+      await amount.fill("130");
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await trigger.click();
+      await expect(edit).not.toBeChecked();
+      await expect(amount).not.toBeEditable();
+      await expect(amount).toHaveValue("100");
+      await edit.check();
+      await expect(amount).toHaveValue("100");
+      await amount.fill("125");
+      const responsePromise = page.waitForResponse((response) =>
+        response.request().method() === "POST" &&
+        response.url().endsWith(`/api/admin/${fixture.cohortCode}/payments/${fixture.paymentId}/approve`),
+      );
+      await confirm.click();
+      const response = await responsePromise;
+      expect(response.status()).toBe(200);
+      expect(response.request().postDataJSON()).toMatchObject({ paidAmountBaht: 125 });
+      await expect(dialog).toBeHidden();
+      await expect.poll(async () => {
+        const payment = await PaymentModel.findById(fixture.paymentId).lean();
+        return { status: payment?.status, amount: payment?.paidAmountSatang };
+      }).toEqual({ status: "paid", amount: 12_500 });
+    } finally {
+      await cleanupPaymentDecisionFixture(fixture);
+    }
+  });
+
   test("approves a payment from its detail dialog and completes the collection", async ({ page, context }) => {
     test.setTimeout(120_000);
     const fixture = await createPaymentDecisionFixture("approve");
 
     try {
+      // Distinct values catch an accidental reset to OCR or amount due instead
+      // of the member-submitted value when approval is locked.
+      await SlipSubmissionModel.updateOne(
+        { _id: fixture.slipId, groupId: fixture.groupId },
+        { $set: { submittedPaidAmountSatang: 9_000, ocrExtractedAmountSatang: 9_500 } },
+      );
       await loginAs(context, {
         email: fixture.adminEmail,
         name: "ผู้ดูแลทดสอบอนุมัติ",
@@ -170,8 +252,10 @@ test.describe("QA group-admin payment decisions", () => {
       await expect(approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" })).toBeDisabled();
       await approveDialog.getByRole("checkbox", { name: "ตรวจสอบยอดเงินเข้าแล้ว" }).check();
       const amountInput = approveDialog.getByLabel("ยอดที่จ่ายจริง (฿)");
-      await expect(amountInput).toHaveValue("100");
-
+      await expect(amountInput).toHaveValue("90");
+      const editAmount = approveDialog.getByRole("checkbox", { name: "แก้ไขยอดที่จ่ายจริง" });
+      await expect(amountInput).not.toBeEditable();
+      await editAmount.check();
       await amountInput.fill("0");
       await approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" }).click();
       await expect(amountInput).toHaveAttribute("aria-invalid", "true");
@@ -180,7 +264,19 @@ test.describe("QA group-admin payment decisions", () => {
       );
       expect((await PaymentModel.findById(fixture.paymentId).lean())?.status).toBe("pending_review");
 
-      await amountInput.fill("100");
+      await amountInput.fill("120");
+      await editAmount.uncheck();
+      await expect(amountInput).toHaveValue("90");
+      await expect(amountInput).not.toBeEditable();
+      await expect(approveDialog.locator("#approve-amount-error")).toHaveCount(0);
+      await editAmount.check();
+      await amountInput.fill("115");
+      await page.keyboard.press("Escape");
+      await expect(approveDialog).toBeHidden();
+      await page.getByRole("button", { name: "อนุมัติ", exact: true }).click();
+      await expect(editAmount).not.toBeChecked();
+      await expect(amountInput).not.toBeEditable();
+      await expect(amountInput).toHaveValue("90");
       const approveResponsePromise = page.waitForResponse((response) =>
         response.request().method() === "POST" &&
         response.url().endsWith(`/api/admin/${fixture.cohortCode}/payments/${fixture.paymentId}/approve`),
@@ -188,6 +284,7 @@ test.describe("QA group-admin payment decisions", () => {
       await approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" }).click();
       const approveResponse = await approveResponsePromise;
       expect(approveResponse.status()).toBe(200);
+      expect(approveResponse.request().postDataJSON()).toMatchObject({ paidAmountBaht: 90 });
       expect(await approveResponse.json()).toEqual({ ok: true });
 
       await expect(approveDialog).toBeHidden();
@@ -196,7 +293,7 @@ test.describe("QA group-admin payment decisions", () => {
       await expect(page.getByRole("button", { name: "อนุมัติ", exact: true })).toHaveCount(0);
       await expect(page.getByText("อนุมัติโดยไม่มีเลขรายการ", { exact: true })).toBeVisible();
       const approvedAmountRow = page.getByText("ยอดที่อนุมัติจริง", { exact: true }).locator("xpath=..");
-      await expect(approvedAmountRow.getByText("100.00", { exact: true })).toBeVisible();
+      await expect(approvedAmountRow.getByText("90.00", { exact: true })).toBeVisible();
 
       await expect.poll(async () => {
         const [payment, collection] = await Promise.all([
@@ -210,7 +307,7 @@ test.describe("QA group-admin payment decisions", () => {
         };
       }).toEqual({
         paymentStatus: "paid",
-        paidAmountSatang: AMOUNT_SATANG,
+        paidAmountSatang: 9_000,
         collectionStatus: "completed",
       });
     } finally {

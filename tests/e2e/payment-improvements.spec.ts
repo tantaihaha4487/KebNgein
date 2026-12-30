@@ -630,6 +630,8 @@ test.describe("payment workflow improvements", () => {
       await page.getByRole("button", { name: "อนุมัติ" }).click();
       const approveDialog = page.getByRole("dialog");
       const approveAmount = approveDialog.getByLabel("ยอดที่จ่ายจริง (฿)");
+      await expect(approveAmount).not.toBeEditable();
+      await approveDialog.getByRole("checkbox", { name: "แก้ไขยอดที่จ่ายจริง" }).check();
       await approveAmount.fill("0");
       await approveDialog.getByRole("button", { name: "ยืนยันอนุมัติ" }).click();
       await expect(approveAmount).toHaveAttribute("aria-invalid", "true");

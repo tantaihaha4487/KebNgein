@@ -85,9 +85,11 @@ export function PaymentReviewActions({
 }) {
   const router = useRouter();
   const [approveOpen, setApproveOpen] = useState(false);
-  const [paidAmountBaht, setPaidAmountBaht] = useState(
-    String(satangToBaht(suggestedPaidAmountSatang ?? netAmountDueSatang))
-  );
+  const defaultAmountSatang = suggestedPaidAmountSatang ?? netAmountDueSatang;
+  const defaultAmountBaht = String(satangToBaht(defaultAmountSatang));
+  const [editingAmount, setEditingAmount] = useState(false);
+  const [overrideAmountBaht, setOverrideAmountBaht] = useState("");
+  const paidAmountBaht = editingAmount ? overrideAmountBaht : defaultAmountBaht;
   const [note, setNote] = useState("");
   const suggestedReference = ocrReference && isSlipTransactionReference(ocrReference) ? ocrReference : "";
   const [hasManualReference, setHasManualReference] = useState(Boolean(suggestedReference));
@@ -103,6 +105,7 @@ export function PaymentReviewActions({
   const [submitting, setSubmitting] = useState(false);
   const [approvalError, setApprovalError] = useState("");
   const amountRef = useRef<HTMLInputElement>(null);
+  const editAmountRef = useRef<HTMLElement>(null);
   const rejectionReasonRef = useRef<HTMLTextAreaElement>(null);
   const distinctReferenceRef = useRef<HTMLDivElement>(null);
 
@@ -120,6 +123,28 @@ export function PaymentReviewActions({
     ? bahtToSatang(enteredBaht)
     : null;
 
+  function resetAmountEdit() {
+    setEditingAmount(false);
+    setOverrideAmountBaht("");
+    setApprovalError("");
+  }
+
+  function handleApproveOpenChange(open: boolean) {
+    resetAmountEdit();
+    setApproveOpen(open);
+  }
+
+  function handleAmountEditChange(checked: boolean) {
+    setEditingAmount(checked);
+    setOverrideAmountBaht(checked ? defaultAmountBaht : "");
+    setApprovalError("");
+  }
+
+  function focusApprovalAmount() {
+    if (editingAmount) amountRef.current?.focus();
+    else editAmountRef.current?.focus();
+  }
+
   function resetDistinctReference() {
     setServerFlaggedReference(false);
     setConfirmDistinctReference(false);
@@ -127,12 +152,12 @@ export function PaymentReviewActions({
 
   async function approve(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (transactionUsed || (needsManualSlipReview && !confirmedBankDeposit) ||
+    if (submitting || transactionUsed || (needsManualSlipReview && !confirmedBankDeposit) ||
         (needsDistinctConfirm && !confirmDistinctReference)) return;
     const amount = Number(paidAmountBaht);
     if (!isValidPositiveAmountBaht(amount)) {
       setApprovalError(approvalAmountError(amountRef.current?.validity));
-      amountRef.current?.focus();
+      focusApprovalAmount();
       return;
     }
     setApprovalError("");
@@ -167,7 +192,7 @@ export function PaymentReviewActions({
         }
         if (res.status === 400 && /ยอด|จำนวนเงิน/.test(message)) {
           setApprovalError(message);
-          amountRef.current?.focus();
+          focusApprovalAmount();
         } else {
           toast.error(message);
         }
@@ -175,7 +200,7 @@ export function PaymentReviewActions({
         return;
       }
       toast.success(messages.successToast);
-      setApproveOpen(false);
+      handleApproveOpenChange(false);
       router.refresh();
     } catch {
       toast.error(messages.errorToast);
@@ -226,9 +251,9 @@ export function PaymentReviewActions({
       </div>
 
       <div className="flex flex-wrap gap-2">
-      <Dialog open={approveOpen} onOpenChange={setApproveOpen}>
+      <Dialog open={approveOpen} onOpenChange={handleApproveOpenChange}>
         <DialogTrigger disabled={transactionUsed} render={<Button size="sm" />}>{messages.approve}</DialogTrigger>
-        <DialogContent initialFocus={amountRef}>
+        <DialogContent initialFocus={editAmountRef}>
           <DialogHeader>
             <DialogTitle>{messages.copy2}</DialogTitle>
             <DialogDescription>{messages.copy3}<MoneyAmount satang={netAmountDueSatang} />
@@ -256,8 +281,10 @@ export function PaymentReviewActions({
                   step="0.01"
                   inputMode="decimal"
                   value={paidAmountBaht}
+                  readOnly={!editingAmount || submitting}
                   onChange={(e) => {
-                    setPaidAmountBaht(e.target.value);
+                    if (!editingAmount || submitting) return;
+                    setOverrideAmountBaht(e.target.value);
                     setApprovalError("");
                   }}
                   onInvalid={(event) => setApprovalError(approvalAmountError(event.currentTarget.validity))}
@@ -265,10 +292,27 @@ export function PaymentReviewActions({
                   aria-describedby={[
                     approvalError ? "approve-amount-error" : "",
                     "approve-amount-outcome",
+                    "approve-amount-edit-hint",
                   ].filter(Boolean).join(" ") || undefined}
-                  className="font-money"
-                  required
+                  className={editingAmount ? "font-money" : "font-money bg-muted/30"}
+                  required={editingAmount}
                 />
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 text-body-sm">
+                  <Checkbox
+                    ref={editAmountRef}
+                    aria-label={messages.editAmount}
+                    aria-describedby="approve-amount-edit-hint"
+                    checked={editingAmount}
+                    disabled={submitting}
+                    onCheckedChange={handleAmountEditChange}
+                  />
+                  {messages.editAmount}
+                </label>
+                <p id="approve-amount-edit-hint" className="text-caption text-subtle-foreground">
+                  {editingAmount ? (
+                    <>{messages.originalAmount}<MoneyAmount satang={defaultAmountSatang} />{messages.resetAmountHint}</>
+                  ) : messages.lockedAmountHint}
+                </p>
                 {approvalError && <p id="approve-amount-error" role="alert" className="text-body-sm text-destructive">{approvalError}</p>}
               </div>
               <div className="flex flex-col gap-1.5">
